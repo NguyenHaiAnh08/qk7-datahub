@@ -4,6 +4,18 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.30-thu-vien-so-tu-cap-ma] — 2026-11-29
+
+### Mã Tài Liệu Thư Viện Số Do Máy Chủ Tự Cấp
+- **Trước:** người đăng gõ mã tay, nhiều tài liệu trùng mã.
+- **Nay:** khi đăng, máy chủ cấp mã kế tiếp `dm001`, `dm002`... (số lớn nhất đang có, kể cả thùng rác và chờ duyệt, cộng 1), khóa theo giao dịch để đăng cùng lúc không trùng. Mã gửi từ máy người dùng bị bỏ qua; sửa tài liệu giữ nguyên mã.
+- Ô "Mã tài liệu" trong biểu mẫu chỉ để xem. Điền gợi ý từ PDF không còn điền mã.
+- **Giới hạn:** xóa vĩnh viễn tài liệu mang mã lớn nhất thì mã đó được cấp lại. Không áp dụng cho số hiệu văn bản của Văn bản số.
+- **Dữ liệu cũ:** mã trùng sẵn có phải đổi bằng SQL, không tự đổi.
+- **Triển khai:** build lại giao diện và khởi động lại backend.
+
+---
+
 ## [v1.8.29-sua-loi-phe-duyet-va-canh-bao] — 2026-11-29
 
 ### 1. Chỉ Huy Duyệt Yêu Cầu Không Còn Báo "Thực Thi Thất Bại"
@@ -17,7 +29,7 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 - **Trước:** `STRICT_APPROVAL` chặn cảnh báo của người không phải Admin (`403 ROUTE_NOT_REGISTERED`), không ghi nhật ký và không khóa được.
 - **Nay:** ghi nhật ký; lần thứ 4 trong 24 giờ khóa tài khoản và thu hồi phiên. Quản trị tối cao chỉ ghi nhật ký, không tự khóa.
 - Máy chủ không còn lấy `user_id` từ token chưa xác thực phiên.
-- **Lưu ý vận hành:** sau khi mở khóa, các lần vi phạm trong 24 giờ trước vẫn được tính.
+- **Lưu ý vận hành:** mở khóa tài khoản đưa số lần vi phạm về 0.
 - **Triển khai:** build lại giao diện và khởi động lại backend.
 
 ---

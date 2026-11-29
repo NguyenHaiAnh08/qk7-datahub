@@ -28,7 +28,7 @@ const media = require('./library-media');
 
 const LIB_ID_RX = /^LIB-[A-Za-z0-9-]{1,46}$/i;
 const isLibraryId = (id) => /^LIB-/i.test(String(id || ''));
-const CODE_RX = /^[A-Za-z0-9À-ỹ][A-Za-z0-9À-ỹ\-/._ ]{0,99}$/;
+const CODE_PREFIX = 'dm'; // mã tài liệu thư viện: dm001, dm002...
 const EMPTY_TRASH_CONFIRM = 'DON-SACH-THUNG-RAC';
 const PUBLIC_LEVEL = 1;
 // Văn bản cấp Trường / Ban Giám hiệu dùng nhiều mã đơn vị (cùng cách gộp với Văn bản số)
@@ -261,7 +261,7 @@ function createLibraryRouter(deps) {
       title: pick('title', current?.title) || '',
       categoryId: pick('category_id', current?.category_id) || '',
       level: PUBLIC_LEVEL, // thư viện không phân cấp mật; giá trị gửi lên (nếu có) bị bỏ qua
-      code: pick('document_code', current?.document_code) || null,
+      code: current?.document_code || null, // mã do máy chủ cấp khi đăng (nextCode); không nhận mã nhập tay
       author: pick('author', current?.author) || null,
       publisher: pick('publisher', current?.publisher) || null,
       year: pick('publish_year', current?.publish_year) || null,
@@ -272,7 +272,6 @@ function createLibraryRouter(deps) {
     if (!f.title) return bad('Thiếu tên tài liệu', 'MISSING_TITLE');
     if (f.title.length > 500) return bad('Tên tài liệu tối đa 500 ký tự', 'TITLE_TOO_LONG');
     if (!f.categoryId) return bad('Thiếu thể loại', 'MISSING_CATEGORY');
-    if (f.code && !CODE_RX.test(f.code)) return bad('Mã tài liệu chỉ gồm chữ, số, gạch ngang, gạch chéo, dấu chấm', 'INVALID_DOCUMENT_CODE');
     if (f.author && f.author.length > 100) return bad('Tên tác giả tối đa 100 ký tự', 'AUTHOR_TOO_LONG');
     if (f.publisher && f.publisher.length > 200) return bad('Nhà xuất bản tối đa 200 ký tự', 'PUBLISHER_TOO_LONG');
     if (f.year !== null) {
@@ -450,6 +449,24 @@ function createLibraryRouter(deps) {
       await tx.rollback().catch(() => {});
       throw err;
     }
+  }
+
+  // Cấp mã kế tiếp = số lớn nhất đang có (kể cả thùng rác, chờ duyệt) + 1.
+  // Khóa theo giao dịch nên hai người đăng cùng lúc không nhận cùng một mã.
+  async function nextCode(q) {
+    const start = CODE_PREFIX.length + 1;
+    const r = await q().query(`
+      DECLARE @lk int;
+      EXEC @lk = sp_getapplock @Resource = N'LIBRARY_DOCUMENT_CODE', @LockMode = 'Exclusive',
+                               @LockOwner = 'Transaction', @LockTimeout = 15000;
+      IF @lk < 0 THROW 51000, 'Không khóa được bộ đếm mã tài liệu thư viện', 1;
+      SELECT ISNULL(MAX(TRY_CAST(SUBSTRING(x.document_code, ${start}, 18) AS bigint)), 0) AS n
+      FROM (SELECT document_code FROM DOCUMENT WHERE file_id LIKE 'LIB-%'
+            UNION ALL
+            SELECT document_code FROM DOCUMENT_REVISION_PROPOSAL WHERE file_id LIKE 'LIB-%') x
+      WHERE x.document_code LIKE '${CODE_PREFIX}[0-9]%'
+        AND SUBSTRING(x.document_code, ${start}, 100) NOT LIKE '%[^0-9]%'`);
+    return CODE_PREFIX + String(Number(r.recordset[0].n) + 1).padStart(3, '0');
   }
 
   const bindFields = (request, f) => request
@@ -834,11 +851,13 @@ function createLibraryRouter(deps) {
       const direct = actor.isAdmin || (actor.isCommander && !(await isPermissionLocked('LIB_UPLOAD')));
       const fileId = newId('LIB');
       const proposalId = direct ? null : newId('PROP');
-      const file = saveFile(req.file, f.code);
+      let file = null;
       let cover = null;
       try {
-        if (plan.cover) cover = saveCover(plan.cover, f.code);
         await inTransaction(async (q) => {
+          f.code = await nextCode(q);
+          file = saveFile(req.file, f.code);
+          if (plan.cover) cover = saveCover(plan.cover, f.code);
           await bindFields(q(), f)
             .input('fid', sql.VarChar(50), fileId)
             .input('orig', sql.NVarChar(255), file.originalName)
@@ -864,7 +883,7 @@ function createLibraryRouter(deps) {
           }
         });
       } catch (err) {
-        removeIfExists(file.absPath);
+        removeIfExists(file?.absPath);
         removeIfExists(cover?.absPath);
         throw err;
       }
@@ -872,11 +891,11 @@ function createLibraryRouter(deps) {
       if (direct) {
         await log(req, fileId, 'UPLOAD', `Thư viện số: ${file.originalName}`);
         syncToAI('ingest', aiDoc(fileId, f, file.relPath));
-        return res.status(201).json({ success: true, file_id: fileId });
+        return res.status(201).json({ success: true, file_id: fileId, document_code: f.code });
       }
       await log(req, fileId, 'UPLOAD_PROPOSAL_CREATED', `Thư viện số chờ duyệt: ${f.title}`);
       return res.status(201).json({
-        success: true, pending_approval: true, file_id: fileId, proposal_id: proposalId,
+        success: true, pending_approval: true, file_id: fileId, proposal_id: proposalId, document_code: f.code,
         message: 'Tài liệu đã được tiếp nhận và chuyển vào hàng chờ Chỉ huy / Quản trị viên phê duyệt.',
       });
     }));

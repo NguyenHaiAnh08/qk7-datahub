@@ -3830,7 +3830,7 @@ swaggerSpec.tags.push({ name: 'Library', description: 'Thư viện số — CRUD
   const itemForm = (required) => ({ requestBody: { required: true, content: { 'multipart/form-data': { schema: { type: 'object', required,
     properties: {
       file: { type: 'string', format: 'binary' }, title: { type: 'string' }, category_id: { type: 'string' },
-      document_code: { type: 'string' }, author: { type: 'string' },
+      author: { type: 'string' },
       publisher: { type: 'string' }, publish_year: { type: 'integer' }, issuing_unit_id: { type: 'string' },
       summary: { type: 'string' }, note: { type: 'string' }, force_upload: { type: 'string', enum: ['1'] },
       cover: { type: 'string', format: 'binary', description: 'Ảnh bìa JPG/PNG/WebP; bỏ trống thì lấy trang 1' },
@@ -3842,7 +3842,7 @@ swaggerSpec.tags.push({ name: 'Library', description: 'Thư viện số — CRUD
     '/api/library': {
       get: anyone('Danh sách, tìm kiếm, lọc, phân trang', { parameters: ['q', 'category', 'unit', 'include_children', 'year', 'page', 'page_size']
         .map((name) => ({ in: 'query', name, schema: { type: 'string' } })) }),
-      post: op('Đăng tải tài liệu', 'LIB_UPLOAD', itemForm(['file', 'title', 'category_id'])),
+      post: op('Đăng tải tài liệu (máy chủ tự cấp mã dm001, dm002...; trả về document_code, bỏ qua mã gửi lên)', 'LIB_UPLOAD', itemForm(['file', 'title', 'category_id'])),
     },
     '/api/library/{id}': {
       get: anyone('Chi tiết', { parameters: idParam }),

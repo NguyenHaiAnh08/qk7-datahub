@@ -2428,15 +2428,28 @@ module.exports = (app, deps) => {
         } catch (e) { res.status(500).json({ error: e.message }); }
     });
 
-    app.post('/api/admin/approval-requests/:id/mark-executed', requireProtectedAdmin, async (req, res) => {
+    // Đánh dấu đã thực thi: Quản trị viên, hoặc ĐÚNG người đã duyệt yêu cầu đó (vd Chỉ huy) —
+    // người đã duyệt chỉ được đánh dấu khi máy chủ đã nhận thao tác chạy lại (trạng thái EXECUTING)
+    app.post('/api/admin/approval-requests/:id/mark-executed', async (req, res) => {
         try {
             const id = req.params.id;
-            if (id.startsWith('PROP-')) return res.json({ success: true });
+            const isAdmin = isProtectedAdmin(req.user);
+            if (isAdmin && id.startsWith('PROP-')) return res.json({ success: true });
             const pool = await getPool();
-            await pool.request()
+            const r = await pool.request()
                 .input('rid', sql.VarChar(50), id)
-                .query(`UPDATE APPROVAL_REQUEST SET status='EXECUTED' 
-                        WHERE request_id=@rid AND status IN ('EXECUTING','APPROVED')`);
+                .input('uid', sql.VarChar(50), req.user?.user_id || null)
+                .query(`UPDATE APPROVAL_REQUEST SET status='EXECUTED'
+                        WHERE request_id=@rid AND ${isAdmin
+                            ? `status IN ('EXECUTING','APPROVED')`
+                            : `status = 'EXECUTING' AND reviewed_by = @uid`};
+                        SELECT @@ROWCOUNT AS n;`);
+            if (!isAdmin && r.recordset[0].n === 0) {
+                return res.status(403).json({
+                    error: 'Chỉ Quản trị viên hoặc người đã duyệt yêu cầu này được đánh dấu đã thực thi',
+                    code: 'NOT_REVIEWER',
+                });
+            }
             res.json({ success: true });
         } catch (e) { res.status(500).json({ error: e.message }); }
     });

@@ -1052,9 +1052,10 @@ const swaggerSpec = {
         tags: ['Security'],
         summary: 'Ghi nhận chụp màn hình (không bắt buộc JWT)',
         description:
-          'Endpoint **không bắt buộc đăng nhập** — nếu có Bearer token thì decode để lấy `user_id`, không thì dùng GUEST. ' +
+          'Endpoint **không bắt buộc đăng nhập** — `user_id` chỉ lấy từ phiên đăng nhập đã xác thực, không thì ghi là khách. ' +
           'Tự động JOIN `DOCUMENT / SECURITY_LEVEL / UNIT` để làm giàu thông tin `document` trả về. ' +
-          'Ghi `ACCESS_LOG` với action `SCREENSHOT_ATTEMPT`.',
+          'Ghi `ACCESS_LOG` với action `SCREENSHOT_ATTEMPT`. Không qua cơ chế duyệt. ' +
+          'Vi phạm lần thứ 4 trong 24 giờ: khóa tài khoản và thu hồi phiên (trừ Quản trị tối cao, trả `lock_exempt: true`).',
         requestBody: {
           required: true,
           content: { 'application/json': { schema: { type: 'object', properties: {
@@ -1087,6 +1088,7 @@ const swaggerSpec = {
       get: {
         tags: ['Security'],
         summary: '10 cảnh báo chụp màn hình gần nhất',
+        description: '**Yêu cầu permission:** `AUDIT_VIEW`.',
         responses: {
           200: { description: 'OK', content: { 'application/json': { schema: { type: 'object', properties: {
             ok: { type: 'boolean' },
@@ -1216,12 +1218,13 @@ const swaggerSpec = {
     '/api/admin/approval-requests/{id}/mark-executed': {
       post: {
         tags: ['Approval'],
-        summary: '⚠️ ProtectedAdmin đánh dấu đã thực thi',
-        description: 'Chỉ chuyển `EXECUTING` hoặc `APPROVED` → `EXECUTED`. Bỏ qua nếu `id` bắt đầu bằng `PROP-`.',
+        summary: 'Đánh dấu yêu cầu đã thực thi',
+        description: 'ProtectedAdmin: `EXECUTING` hoặc `APPROVED` → `EXECUTED` (bỏ qua nếu `id` bắt đầu bằng `PROP-`). ' +
+          'Người đã duyệt yêu cầu (vd Chỉ huy): chỉ `EXECUTING` → `EXECUTED` đối với yêu cầu do chính mình duyệt.',
         parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
         responses: {
           200: { description: 'OK' },
-          403: { description: 'Không phải ProtectedAdmin' },
+          403: { description: 'Không phải Quản trị viên hoặc người đã duyệt (`NOT_REVIEWER`)' },
         },
       },
     },

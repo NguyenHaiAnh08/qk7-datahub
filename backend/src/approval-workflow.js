@@ -49,6 +49,8 @@ const EXCLUDED_PATHS = [
   /^\/api\/admin\/users\/[^/]+\/pin\/generate$/,
   // Lưu tiến độ đọc của chính mình: thao tác cá nhân, không cần duyệt
   /^\/api\/library\/[^/]+\/reading$/,
+  // Cảnh báo chụp màn hình: ghi nhật ký an ninh cho mọi người dùng, không qua duyệt
+  /^\/api\/security\/screenshot-alert$/,
 ];
 
 // PUT /api/documents/:id và /api/library/:id (sửa) có luồng đề xuất riêng → miễn

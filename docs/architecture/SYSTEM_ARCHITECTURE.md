@@ -2,7 +2,7 @@
 
 > **Bảo mật:** Cấp Trường Quân sự Quân khu 7  
 > **Phiên bản kiến trúc:** v3.8-ENTERPRISE (Dual-Platform Desktop & iPadOS, React 18 + TS SPA, Express 5 Gateway, AI RAG & ZKTeco Biometric Engine)  
-> **Ngày cập nhật:** 21/10/2026  
+> **Ngày cập nhật:** 29/11/2026  
 
 ---
 
@@ -38,6 +38,13 @@
 29. [Chuẩn Hóa Phân Cấp & Thứ Tự Danh Mục Đơn Vị Ban Hành Quân Sự (Military Issuing Unit Hierarchy & Priority Order Engine)](#29-chuẩn-hóa-phân-cấp--thứ-tự-danh-mục-đơn-vị-ban-hành-quân-sự-military-issuing-unit-hierarchy--priority-order-engine)
 30. [Kiến Trúc Quy Trình Số Hóa Chia Đôi Màn Hình & Trình Xem Trước Cục Bộ (Split-Pane Digitization & Local Preview Engine)](#30-kiến-trúc-quy-trình-số-hóa-chia-đôi-màn-hình--trình-xem-trước-cục-bộ-split-pane-digitization--local-preview-engine)
 31. [Kiến Trúc Phân Cấp Phê Duyệt Chỉ Huy & Bảng Giám Sát Tiến Độ Phòng Ban Nhà Trường](#31-kiến-trúc-phân-cấp-phê-duyệt-chỉ-huy--bảng-giám-sát-tiến-độ-phòng-ban-nhà-trường)
+32. [Kiến Trúc Phân Hệ Bài Giảng Số & Gói Học Liệu Tương Tác SCORM / HTML5](#32-kiến-trúc-phân-hệ-bài-giảng-số--gói-học-liệu-tương-tác-scorm--html5-digital-lecture--scormhtml5-engine)
+33. [Kiến Trúc Hệ Thống Thiết Kế UI/UX Chuẩn Kỹ Sư & Khối Thiết Kế QK7](#33-kiến-trúc-hệ-thống-thiết-kế-uiux-chuẩn-kỹ-sư--khối-thiết-kế-qk7)
+34. [Kiến Trúc Phân Hệ Giảng Đường, Thừa Kế Đơn Vị Con & Phân Tách PDF Bài Giảng (v1.8.1 - v1.8.2)](#34-kiến-trúc-phân-hệ-giảng-đường-thừa-kế-đơn-vị-con--phân-tách-pdf-bài-giảng-v181---v182)
+35. [Kiến Trúc Vòng Đọc Tài Liệu Tương Phản Cao & Quản Trị Mặt Bằng Giảng Đường Toàn Diện (v1.8.3)](#35-kiến-trúc-vòng-đọc-tài-liệu-tương-phản-cao--quản-trị-mặt-bằng-giảng-đường-toàn-diện-v183)
+36. [Kiến Trúc Bảng Đo Hiệu Năng Từng Bước (v1.8.13)](#36-kiến-trúc-bảng-đo-hiệu-năng-từng-bước-v1813)
+37. [Kiến Trúc Phân Hệ Thư Viện Số, Phòng Đọc 3D & Tương Tác Độc Giả (v1.8.21 – v1.8.27)](#37-kiến-trúc-phân-hệ-thư-viện-số-phòng-đọc-3d--tương-tác-độc-giả-v1821--v1827)
+38. [Kiến Trúc Mã PIN Xem Lại Bằng Vân Tay (v1.8.26)](#38-kiến-trúc-mã-pin-xem-lại-bằng-vân-tay-v1826)
 
 ---
 
@@ -1682,23 +1689,31 @@ PerfMonitorPopup (chỉ ROL-01)             perf-system.js: lấy mẫu CPU/RAM/
 - Chi phí đo trên máy phát triển (6000 request thử): thêm khoảng 0,1–0,25 ms mỗi request và khoảng 40–50 MB bộ nhớ.
 - Dịch vụ AI, OCR và agent vân tay chỉ được đo từ phía Gateway (thời gian gọi, trạng thái kết nối), chưa đo từng bước bên trong.
 
-## 37. Kiến Trúc Phân Hệ Thư Viện Số (v1.8.21)
+## 37. Kiến Trúc Phân Hệ Thư Viện Số, Phòng Đọc 3D & Tương Tác Độc Giả (v1.8.21 – v1.8.27)
+
+> **Tài liệu chuyên sâu:** Xem đầy đủ sơ đồ ERD, bảng phân quyền, cơ chế Phòng đọc 3D, `HeartBurstButton` và KPI quản trị tại [`docs/architecture/THU_VIEN_SO.md`](./THU_VIEN_SO.md).
 
 ```text
-DOCUMENT (file_id 'LIB-…', luôn Cấp 1)  ── 1:1 ──  LIBRARY_ITEM (thể loại, nhà xuất bản, năm)  ── n:1 ──  LIBRARY_CATEGORY
-   ├─ LIBRARY_READING (người dùng × tài liệu: trang đang đọc, trang xa nhất, đã xong)
+DOCUMENT (file_id 'LIB-…', luôn Cấp 1)  ── 1:1 ──  LIBRARY_ITEM (thể loại, NXB, năm, page_count, cover_path, view_count)  ── n:1 ──  LIBRARY_CATEGORY
+   ├─ LIBRARY_READING  (user_id × file_id: trang đang đọc, trang xa nhất, đã xong)
+   ├─ LIBRARY_FAVORITE (user_id × file_id: sách yêu thích cá nhân)
+   ├─ LIBRARY_BOOKMARK (user_id × file_id × page_number: kẹp trang kèm ghi chú ≤ 300 ký tự)
    └─ DOCUMENT_REVISION_PROPOSAL  ── 1:1 ──  LIBRARY_PROPOSAL
-Tệp: backend/uploads/thu-vien-so/YYYY/MM/   |   Xem/tải: /api/files/:fileId/view   |   CRUD: /api/library
+Tệp: backend/uploads/thu-vien-so/YYYY/MM/   |   Xem/tải: /api/files/:fileId/view   |   CRUD & Tương tác: /api/library
 ```
 
 | Phương thức và đường dẫn | Quyền | Ghi chú |
 | --- | --- | --- |
-| `GET /api/library` | Mở cho mọi người | `q`, `category`, `unit`, `include_children`, `year`, `page`, `page_size` (tối đa 100) |
-| `GET /api/library/:id/cover` | Mở cho mọi người | Ảnh bìa JPEG; bản chờ duyệt, thùng rác cần quyền |
+| `GET /api/library` | Mở cho mọi người | `q`, `category`, `unit`, `include_children`, `year`, `favorite_only=1`, `sort` (`newest` \| `most_viewed` \| `most_favorited` \| `title_asc` dùng `COLLATE Vietnamese_100_CI_AS`), `page`, `page_size` (mặc định **`30`**, tối đa `100`). Trả kèm `view_count`, `favorite_count`, `is_favorited`, `bookmark_count` |
+| `GET /api/library/:id/cover` | Mở cho mọi người | Ảnh bìa JPEG (tối đa `540×765px` cho sách mới); bản chờ duyệt, thùng rác cần quyền |
 | `GET /api/library/proposals/:proposalId/cover` | Người gửi, người đăng, người duyệt | Bìa của đề xuất |
-| `GET /api/library/stats` | Mở cho mọi người | Số liệu bảng thống kê; `my_reading` khi đã đăng nhập |
-| `GET /api/library/reading` | Đăng nhập | Lịch sử đọc của chính mình |
-| `GET`, `PUT`, `DELETE /api/library/:id/reading` | Đăng nhập | `PUT`: `{ page, total_pages, completed }`; miễn bộ chặn duyệt |
+| `GET /api/library/stats` | Mở cho mọi người | Số liệu bảng thống kê (`total_views`, `by_category`, `by_unit`, `by_year`, `standardized`); kèm `my_reading`, `my_favorites` khi đã đăng nhập |
+| `GET /api/library/reading` | Đăng nhập (chặn `GUEST`) | Lịch sử đọc của chính `req.user.user_id` |
+| `GET`, `PUT`, `DELETE /api/library/:id/reading` | Đăng nhập (chặn `GUEST`) | `PUT`: `{ page, total_pages, completed }`; miễn bộ chặn duyệt |
+| `GET /api/library/favorites` | Đăng nhập (chặn `GUEST`) | Danh sách sách đã yêu thích của chính mình |
+| `POST /api/library/:id/view` | Công khai / Đăng nhập | Tăng `view_count` có chống cộng dồn **30 phút / người / sách** trong bộ nhớ |
+| `POST /api/library/:id/favorite` | Đăng nhập (chặn `GUEST`) | Bật/tắt yêu thích theo `req.user.user_id`, trả `{ is_favorited, favorite_count }` |
+| `GET`, `PUT`, `DELETE /api/library/:id/bookmarks[/:pageNumber]` | Đăng nhập (chặn `GUEST`) | Đọc, thêm/sửa ghi chú (`≤ 300` ký tự) và xóa kẹp trang theo số trang |
 | `GET /api/library/:id` | Mở cho mọi người | Bản chờ duyệt chỉ người đăng, chỉ huy, quản trị thấy |
 | `POST /api/library` | `LIB_UPLOAD` | multipart: `file`, `title`, `category_id`, tùy chọn `cover` (ảnh), `cover_auto`, `document_code`, `author`, `publisher`, `publish_year`, `issuing_unit_id`, `summary`, `note`, `force_upload` |
 | `PUT /api/library/:id` | `LIB_EDIT` | Lưu thẳng hoặc tạo đề xuất; trường không gửi được giữ nguyên |
@@ -1711,14 +1726,18 @@ Tệp: backend/uploads/thu-vien-so/YYYY/MM/   |   Xem/tải: /api/files/:fileId/
 | `GET /api/library/categories` | Mở cho mọi người | Kèm số tài liệu |
 | `POST`, `PUT`, `DELETE /api/library/categories[/:id]` | `LIB_CATEGORY_MANAGE` | Thể loại đang dùng không xóa được |
 
-- Tên cột dùng lại: `DOCUMENT.signer` chứa **tác giả**.
-- Vòng đời (chờ duyệt, từ chối, xóa, khôi phục) theo [`document-lifecycle.js`](../../backend/src/document-lifecycle.js), dùng chung với Văn bản số.
-- Duyệt, từ chối, thẩm định, người đăng xem trước: `/api/documents/proposals/*` (cùng quyền `APPROVAL_VALIDATE`).
-- Tài liệu thư viện được nạp vào kho AI như văn bản.
-- Số trang, ảnh bìa: `LIBRARY_ITEM.page_count / cover_path / cover_custom` (đề xuất dùng cột cùng tên ở `LIBRARY_PROPOSAL`, để trống là giữ nguyên). Bìa nằm cạnh tệp PDF trong `uploads/thu-vien-so`; API chỉ trả `cover_version`, không trả đường dẫn.
-- Không phân cấp mật. Tệp trùng nội dung với tài liệu Cấp 2 trở lên bị chặn (`CLASSIFIED_DUPLICATE`).
-- Chưa có `LIBRARY_READING`: các API tiến độ trả `503 READING_NOT_INITIALIZED`, phần còn lại vẫn chạy.
-- Máy chưa chạy migration: `/api/library` trả `503 LIBRARY_NOT_INITIALIZED`, các phân hệ khác không đổi.
+- **Lưu trữ & Vòng đời:** `DOCUMENT.signer` chứa **tác giả**; vòng đời (chờ duyệt, từ chối, xóa, khôi phục) theo [`document-lifecycle.js`](../../backend/src/document-lifecycle.js) dùng chung với Văn bản số; duyệt đề xuất qua `/api/documents/proposals/*` (`APPROVAL_VALIDATE`); tài liệu thư viện được nạp vào kho AI như văn bản.
+- **Số trang & Ảnh bìa:** `LIBRARY_ITEM.page_count / cover_path / cover_custom` (đề xuất lưu ở `LIBRARY_PROPOSAL`), ảnh bìa xuất mới nâng lên `540×765px` ([`library-media.js`](../../backend/src/library-media.js)), nằm cạnh PDF trong `uploads/thu-vien-so`; API chỉ trả `cover_version`, không trả đường dẫn. Frontend tự dựng **Bìa cứng Quân sự QK7** (`LibraryCover.tsx`) khi thiếu bìa hoặc ảnh gốc `< 90px`.
+- **Giao diện Sảnh Kệ Sách & Tủ Sách Cá Nhân (`LibraryPage`, `LibraryShelfGrid`, `LibraryReadingPage`):**
+  - Lưới Desktop cố định **5 cuốn/hàng × 30 cuốn/trang** (cuốn 31 sang Trang 2), luôn mở sẵn biểu đồ phân bổ dưới 4 KPI (`LibraryOverview`), **Tem `MỚI`** tự ẩn sau đúng **7 ngày** (`NEW_BOOK_DAYS = 7`), đồng bộ live qua sự kiện `LIBRARY_ENGAGEMENT_EVENT`.
+  - Thanh cuộn ngang được thay bằng cặp nút tròn `‹` / `›`: dải *Tiếp tục đọc* hiển thị chính xác **3 cuốn/khung** (`useHorizontalPager`); dải lọc thể loại **ghim cố định `Tất cả` & `♥ Yêu thích`** bên trái và phân trang gọn **5 nút thể loại/trang** (3 trên Tablet, 2 trên Mobile) để không bị che khuất.
+  - Màn hình `/library/reading` chuẩn hóa tên gọi **Tủ sách cá nhân** với 4 tab (`Đang đọc | Đã đọc xong | Yêu thích | Tất cả đã đọc`).
+  - Tích hợp nút yêu thích **HeartBurstButton** (Lucian UX/UI Prompt #022 — MIT License, CSS khép kín `.u022`, hệ màu QK7) đồng bộ tại 4 vị trí (`inline`, `pill`, `reader`, `icon`).
+- **Phòng Đọc Sách 3D & Tập Trung (`LibraryBookReader`, `LibraryFlipbookStage`, `LibraryBookReader.css`):**
+  - Tách bạch 3 chế độ: **Mở đôi 2 trang 3D** (`page-flip@2.0.7`, MIT, offline, CSS định vị tĩnh tuân thủ CSP Nonce, chống nhấp nháy thanh cuộn), **1 trang đơn lá giấy trượt mượt** (`.lbr-single-stage`, tự bật cho PDF 1 trang hoặc khổ ngang `aspect > 1.12`), và **Cuộn dọc** (`PdfPagesViewer` cô lập `scrollInitPage`).
+  - Gộp **Toàn màn hình + Chế độ tập trung** thành 1 nút duy nhất (`F`, vào thẳng tức thì, nút thoát tròn `X` ở lề ngoài góc trên phải), loại bỏ hoàn toàn tiếng lật giấy, dùng **con lăn chuột zoom trực tiếp `75%–200%`** kèm Lazy LRU Bitmap Cache (`≤ 18` trang), cô lập 3 chủ đề `Sáng / Sepia / Tối` (`0` rò rỉ `dark:`) và đủ 4 ngăn kéo offline (`Mục lục`, `Lưới trang`, `Tìm kiếm tiếng Việt`, `Kẹp trang` có ghim vàng trên Scrubber).
+- **Tổng Quan Hệ Thống Quản Trị (`AdminDashboardPage`):** Bổ sung **Khung 3: Tổng Quan Thư Viện Số** (nhận diện màu Vàng Kim `amber`, 4 thẻ KPI + 2 biểu đồ cân đối *Phân Bố Sách Theo Thể Loại Thư Viện* và *Top Cuốn Sách Được Đọc Nhiều Nhất* tối đa 7 cuốn).
+- **Bảo mật & Tương thích ngược:** Không phân cấp mật (Cấp 1 Công khai), chặn trùng tệp Cấp 2+ (`409 CLASSIFIED_DUPLICATE`). Nếu chưa chạy `add_library_engagement.cjs`, hàm `engagementReady()` tự suy thoái an toàn; chưa có `LIBRARY_READING` trả `503 READING_NOT_INITIALIZED`; chưa chạy `create_library_module.cjs` trả `503 LIBRARY_NOT_INITIALIZED` mà không ảnh hưởng các phân hệ khác.
 
 ---
 

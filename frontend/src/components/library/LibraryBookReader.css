@@ -1,0 +1,1161 @@
+/* QK7 DataHub — Phòng Đọc Sách Số Lật Trang 3D (LibraryBookReader)
+ * Kết hợp tinh hoa: thuviensachso.edu.vn, taphuan.nxbgd.vn & archive.org
+ * Chuẩn hóa bảng màu Quân đội QK7, hỗ trợ 3 nền đọc, Chế độ Tập trung & 100% offline.
+ */
+
+@keyframes lbrFadeBackdrop {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes lbrScaleCard {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes lbrReaderEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Chế độ 1 trang đơn: chuyển trang kiểu lá giấy trượt mượt (Paper Sheet Glide — không bóng trôi ngoài lề) */
+@keyframes lbrSheetEnterNext {
+  from {
+    transform: translate3d(100%, 0, 0);
+    box-shadow: -18px 0 32px -6px rgba(15, 23, 42, 0.28);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+    box-shadow: 0 0 0 0 rgba(15, 23, 42, 0);
+  }
+}
+
+@keyframes lbrSheetLeaveNext {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: translate3d(-24%, 0, 0) scale(0.975);
+    opacity: 0.25;
+  }
+}
+
+@keyframes lbrSheetEnterPrev {
+  from {
+    transform: translate3d(-24%, 0, 0) scale(0.975);
+    opacity: 0.35;
+  }
+  to {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes lbrSheetLeavePrev {
+  from {
+    transform: translate3d(0, 0, 0);
+    box-shadow: -16px 0 30px -6px rgba(15, 23, 42, 0.26);
+  }
+  to {
+    transform: translate3d(100%, 0, 0);
+    box-shadow: -8px 0 18px -6px rgba(15, 23, 42, 0.14);
+  }
+}
+
+.lbr-root {
+  --lbr-bg: radial-gradient(ellipse at 50% 45%, #eef2f7 0%, #dde4ee 70%, #d1dae7 100%);
+  --lbr-bg-solid: #e4eaf2;
+  --lbr-bar-bg: rgba(255, 255, 255, 0.96);
+  --lbr-bar-border: rgba(15, 23, 42, 0.11);
+  --lbr-panel-bg: #ffffff;
+  --lbr-input-bg: #f8fafc;
+  --lbr-ink: #0f172a;
+  --lbr-ink-muted: #64748b;
+  --lbr-hover: rgba(15, 23, 42, 0.06);
+  --lbr-accent: #166534;
+  --lbr-accent-hover: #14532d;
+  --lbr-accent-soft: rgba(22, 101, 52, 0.12);
+  --lbr-gold: #d97706;
+  --lbr-danger: #dc2626;
+  --lbr-danger-soft: rgba(220, 38, 38, 0.1);
+  --lbr-mark-bg: rgba(251, 191, 36, 0.45);
+  --lbr-dl-bg: #ecfdf5;
+  --lbr-dl-hover: #d1fae5;
+  --lbr-dl-border: #a7f3d0;
+  --lbr-dl-ink: #065f46;
+  --lbr-dl-run-bg: #f1f5f9;
+  --lbr-board: linear-gradient(145deg, #174c30 0%, #113823 55%, #0d2b1b 100%);
+  --lbr-board-ring: rgba(251, 191, 36, 0.24);
+  --lbr-page-bg: #ffffff;
+  --lbr-edge-paper: #ece9e2;
+  --lbr-edge-line: rgba(15, 23, 42, 0.16);
+  --lbr-book-shadow: 0 28px 64px -18px rgba(15, 23, 42, 0.36), 0 10px 24px -8px rgba(15, 23, 42, 0.18);
+  color-scheme: light;
+
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: var(--lbr-bg-solid);
+  background-image: var(--lbr-bg);
+  color: var(--lbr-ink);
+  font-family: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  transition: background-color 0.24s ease, color 0.22s ease;
+  user-select: none;
+  -webkit-user-select: none;
+  animation: lbrReaderEnter 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.lbr-root[data-reader-theme="sepia"] {
+  --lbr-bg: radial-gradient(ellipse at 50% 45%, #eee5d4 0%, #dfd1b8 72%, #d1bfa0 100%);
+  --lbr-bg-solid: #e3d7c0;
+  --lbr-bar-bg: rgba(248, 243, 233, 0.96);
+  --lbr-bar-border: rgba(44, 36, 25, 0.15);
+  --lbr-panel-bg: #faf6ee;
+  --lbr-input-bg: #f3ecde;
+  --lbr-ink: #2c2419;
+  --lbr-ink-muted: #6e5f4b;
+  --lbr-hover: rgba(44, 36, 25, 0.08);
+  --lbr-accent: #166534;
+  --lbr-accent-hover: #14532d;
+  --lbr-accent-soft: rgba(22, 101, 52, 0.13);
+  --lbr-gold: #b45309;
+  --lbr-danger: #b91c1c;
+  --lbr-danger-soft: rgba(185, 28, 28, 0.1);
+  --lbr-mark-bg: rgba(217, 119, 6, 0.28);
+  --lbr-dl-bg: rgba(22, 101, 52, 0.11);
+  --lbr-dl-hover: rgba(22, 101, 52, 0.18);
+  --lbr-dl-border: rgba(22, 101, 52, 0.28);
+  --lbr-dl-ink: #14532d;
+  --lbr-dl-run-bg: #ebe2d0;
+  --lbr-board: linear-gradient(145deg, #4b351e 0%, #372514 58%, #291b0e 100%);
+  --lbr-board-ring: rgba(245, 197, 99, 0.28);
+  --lbr-page-bg: #fcfaf4;
+  --lbr-edge-paper: #e3d8c3;
+  --lbr-edge-line: rgba(44, 36, 25, 0.18);
+  --lbr-book-shadow: 0 28px 64px -16px rgba(44, 36, 25, 0.4), 0 10px 24px -8px rgba(44, 36, 25, 0.22);
+  color-scheme: light;
+}
+
+.lbr-root[data-reader-theme="night"] {
+  --lbr-bg: radial-gradient(ellipse at 50% 45%, #162235 0%, #0b111c 68%, #070b12 100%);
+  --lbr-bg-solid: #0b111c;
+  --lbr-bar-bg: rgba(15, 23, 42, 0.96);
+  --lbr-bar-border: rgba(255, 255, 255, 0.11);
+  --lbr-panel-bg: #111827;
+  --lbr-input-bg: #0f172a;
+  --lbr-ink: #f1f5f9;
+  --lbr-ink-muted: #94a3b8;
+  --lbr-hover: rgba(255, 255, 255, 0.08);
+  --lbr-accent: #10b981;
+  --lbr-accent-hover: #059669;
+  --lbr-accent-soft: rgba(16, 185, 129, 0.18);
+  --lbr-gold: #fbbf24;
+  --lbr-danger: #f87171;
+  --lbr-danger-soft: rgba(248, 113, 113, 0.16);
+  --lbr-mark-bg: rgba(245, 158, 11, 0.38);
+  --lbr-dl-bg: rgba(16, 185, 129, 0.15);
+  --lbr-dl-hover: rgba(16, 185, 129, 0.24);
+  --lbr-dl-border: rgba(16, 185, 129, 0.35);
+  --lbr-dl-ink: #6ee7b7;
+  --lbr-dl-run-bg: #1e293b;
+  --lbr-board: linear-gradient(145deg, #103824 0%, #0a2618 60%, #071b11 100%);
+  --lbr-board-ring: rgba(52, 211, 153, 0.22);
+  --lbr-page-bg: #f8fafc;
+  --lbr-edge-paper: #d8dde6;
+  --lbr-edge-line: rgba(15, 23, 42, 0.28);
+  --lbr-book-shadow: 0 36px 80px -14px rgba(0, 0, 0, 0.85), 0 12px 28px -8px rgba(0, 0, 0, 0.6);
+  color-scheme: dark;
+}
+
+/* Cô lập nút Tải PDF (CompactDownloadButton) theo đúng chủ đề phòng đọc (day/sepia/night),
+ * KHÔNG bị rò rỉ lớp Tailwind dark: từ giao diện hệ thống bên ngoài */
+.lbr-root .lbr-download-wrap .u004-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: var(--lbr-dl-bg) !important;
+  border: 1px solid var(--lbr-dl-border) !important;
+  color: var(--lbr-dl-ink) !important;
+  box-shadow: none !important;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.lbr-root .lbr-download-wrap .u004-btn:hover:not(:disabled) {
+  background: var(--lbr-dl-hover) !important;
+}
+
+.lbr-root .lbr-download-wrap .u004-btn[role="progressbar"] {
+  width: auto;
+  min-width: 60px;
+  background: var(--lbr-dl-run-bg) !important;
+  border-color: var(--lbr-accent) !important;
+  color: var(--lbr-ink) !important;
+}
+
+.lbr-root .lbr-download-wrap .u004-btn[role="progressbar"] span {
+  color: var(--lbr-ink) !important;
+}
+
+.lbr-root .lbr-download-wrap .u004-btn.is-fold,
+.lbr-root .lbr-download-wrap .u004-btn:has(.u004-check) {
+  background: var(--lbr-accent) !important;
+  border-color: var(--lbr-accent) !important;
+  color: #ffffff !important;
+}
+
+/* Chế độ Cuộn dọc (PdfPagesViewer) kế thừa đồng bộ nền bàn đọc Sáng / Giấy ấm / Tối thay vì bám cứng dark: toàn cục */
+.lbr-scroll-stage > div > div {
+  background: transparent !important;
+}
+
+.lbr-root[data-reader-theme="sepia"] .lbr-scroll-stage canvas {
+  filter: sepia(0.14) contrast(0.98);
+}
+
+.lbr-root[data-reader-theme="night"] .lbr-scroll-stage canvas {
+  box-shadow: 0 18px 42px -12px rgba(0, 0, 0, 0.72);
+}
+
+/* Các màu trạng thái nội bộ trong phòng đọc (luôn ăn theo day/sepia/night, không lệch Light/Dark toàn app) */
+.lbr-heart-active {
+  fill: var(--lbr-danger);
+  color: var(--lbr-danger);
+}
+
+.lbr-mark {
+  padding: 0 2px;
+  border-radius: 3px;
+  background: var(--lbr-mark-bg);
+  color: var(--lbr-ink);
+  font-weight: 600;
+}
+
+.lbr-input {
+  background: var(--lbr-input-bg);
+  color: var(--lbr-ink);
+  border: 1px solid var(--lbr-bar-border);
+}
+
+.lbr-input::placeholder {
+  color: var(--lbr-ink-muted);
+}
+
+.lbr-input:focus {
+  border-color: var(--lbr-accent);
+}
+
+.lbr-primary-btn {
+  background: var(--lbr-accent);
+  color: #ffffff;
+}
+
+.lbr-primary-btn:hover:not(:disabled) {
+  background: var(--lbr-accent-hover);
+}
+
+/* ── Top Reader Toolbar ── */
+.lbr-topbar {
+  height: 54px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px;
+  background: var(--lbr-bar-bg);
+  border-bottom: 1px solid var(--lbr-bar-border);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  z-index: 40;
+  transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease;
+}
+
+/* Chế độ Tập Trung Đọc (Focus Mode): ẩn trượt hoàn toàn thanh trên/đáy (không nhận hover khi đang ẩn) để cuốn sách phóng lớn gần 100% khung hình */
+.lbr-root[data-focus-mode="true"] .lbr-topbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  transform: translateY(-102%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.lbr-root[data-focus-mode="true"][data-chrome-peek="true"] .lbr-topbar {
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Nút X tròn gọn ở lề ngoài góc trên phải khi đọc toàn màn hình (thẳng hàng nút lật phải, không đè lên trang sách) */
+.lbr-focus-exit-btn {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  z-index: 38;
+  width: 38px;
+  height: 38px;
+  border-radius: 9999px;
+  border: 1px solid var(--lbr-bar-border);
+  background: var(--lbr-panel-bg);
+  color: var(--lbr-ink);
+  box-shadow: 0 6px 18px -6px rgba(15, 23, 42, 0.28);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0.78;
+  transition: opacity 0.16s ease, transform 0.16s ease, background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.lbr-focus-exit-btn:hover {
+  opacity: 1;
+  background: var(--lbr-danger-soft);
+  color: var(--lbr-danger);
+  border-color: color-mix(in srgb, var(--lbr-danger) 40%, transparent);
+  transform: scale(1.06);
+}
+
+.lbr-focus-exit-btn:active {
+  transform: scale(0.95);
+}
+
+.lbr-focus-exit-btn:focus-visible {
+  opacity: 1;
+  outline: 2px solid var(--lbr-accent);
+  outline-offset: 2px;
+}
+
+.lbr-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 8px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--lbr-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  white-space: nowrap;
+}
+
+.lbr-icon-btn:hover:not(:disabled) {
+  background: var(--lbr-hover);
+}
+
+.lbr-icon-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.lbr-icon-btn[data-active="true"] {
+  background: var(--lbr-accent-soft);
+  color: var(--lbr-accent);
+  border-color: color-mix(in srgb, var(--lbr-accent) 30%, transparent);
+}
+
+.lbr-icon-btn:focus-visible {
+  outline: 2px solid var(--lbr-accent);
+  outline-offset: 1px;
+}
+
+/* ── Book Stage Wrapper & Physical Book Feel ── */
+/* Mặc định ở zoom ≤ 100% (sách đã tự căn vừa khít khung): khóa overflow: hidden để bóng đổ 3D & góc giấy
+ * đang uốn cong của StPageFlip (height: 2× chiều cao sách) KHÔNG bao giờ làm bật/nhấp nháy thanh cuộn góc phải & đáy.
+ * Chỉ bật overflow: auto khi người dùng chủ động phóng to > 100% (data-pannable="true"). */
+.lbr-stage-viewport {
+  position: relative;
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  padding: 18px 68px;
+}
+
+.lbr-stage-viewport[data-pannable="true"] {
+  overflow: auto;
+  cursor: grab;
+}
+
+.lbr-stage-viewport[data-panning="true"] {
+  cursor: grabbing;
+}
+
+/* Khi đang phóng to > 100%, vô hiệu hóa lật góc chuột để kéo tay (pan) di chuyển mượt trên bảng chữ nhỏ,
+ * đồng thời khóa overflow bên trong khung sách để khi bấm nút lật trang lúc đang zoom không làm thanh cuộn giật nhảy */
+.lbr-stage-viewport[data-pannable="true"] .lbr-book-mount {
+  pointer-events: none;
+  overflow: hidden;
+}
+
+@media (max-width: 767px) {
+  .lbr-stage-viewport {
+    padding: 10px 14px;
+  }
+}
+
+/* Khung bọc cuốn sách căn giữa tự động ở mọi mức zoom (margin: auto không bị cắt cạnh trên khi zoom > 100%) */
+.lbr-book-shell {
+  position: relative;
+  margin: auto;
+  flex: none;
+}
+
+.lbr-book-zoom-layer {
+  transform-origin: top left;
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Bìa lót cứng Quân sự bao quanh 2 trang sách đang mở tạo chiều sâu vật lý rõ nét */
+.lbr-book-frame {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  padding: 5px 6px;
+  background: var(--lbr-board);
+  box-shadow: inset 0 0 0 1px var(--lbr-board-ring), var(--lbr-book-shadow);
+  border-radius: 7px;
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease, background 0.3s ease, padding 0.3s ease;
+}
+
+/* Chế độ 1 trang đơn: khung trang gọn gàng có hiệu ứng gờ giấy nhẹ, cắt sạch mọi chuyển động trong đúng khung trang */
+.lbr-book-frame.is-single-mode {
+  padding: 0;
+  background: var(--lbr-page-bg);
+  box-shadow: 4px 4px 0 -1px var(--lbr-edge-paper), 5px 5px 0 0 var(--lbr-edge-line), var(--lbr-book-shadow);
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.lbr-single-stage {
+  position: relative;
+  overflow: hidden;
+  background: var(--lbr-page-bg);
+  touch-action: pan-y;
+}
+
+.lbr-single-sheet {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--lbr-page-bg);
+  will-change: transform, opacity;
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.08);
+}
+
+/* Nếp gáy siêu mảnh dọc cạnh trái tờ giấy tạo cảm giác trang sách tinh tế */
+.lbr-single-sheet::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 18px;
+  pointer-events: none;
+  background: linear-gradient(
+    to right,
+    rgba(15, 23, 42, 0.09) 0%,
+    rgba(15, 23, 42, 0.025) 45%,
+    transparent 100%
+  );
+  z-index: 3;
+}
+
+.lbr-single-sheet--enter-next {
+  z-index: 2;
+  animation: lbrSheetEnterNext 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.lbr-single-sheet--leave-next {
+  z-index: 1;
+  pointer-events: none;
+  animation: lbrSheetLeaveNext 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.lbr-single-sheet--enter-prev {
+  z-index: 1;
+  animation: lbrSheetEnterPrev 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.lbr-single-sheet--leave-prev {
+  z-index: 2;
+  pointer-events: none;
+  animation: lbrSheetLeavePrev 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Trang bìa đầu (trang 1 ở chế độ 2 trang): trượt mượt về chính giữa màn hình giống cuốn sách đóng gọn */
+.lbr-book-frame.is-cover-only {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  transform: translateX(-25%);
+}
+
+/* Trang bìa sau đứng lẻ bên trái ở cuối sách: trượt mượt về chính giữa màn hình */
+.lbr-book-frame.is-back-cover-only {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  transform: translateX(25%);
+}
+
+.lbr-book-frame.is-cover-only .stf__item,
+.lbr-book-frame.is-back-cover-only .stf__item {
+  box-shadow: 5px 5px 0 -1px var(--lbr-edge-paper), 6px 6px 0 0 var(--lbr-edge-line), var(--lbr-book-shadow);
+  border-radius: 2px 5px 5px 2px;
+}
+
+/* Xấp mép giấy động trái / phải (dày dần bên trái khi lật sâu vào sách) */
+.lbr-paper-stack {
+  flex: none;
+  align-self: stretch;
+  margin: 1px 0;
+  background-color: var(--lbr-edge-paper);
+  background-image: repeating-linear-gradient(
+    to right,
+    transparent 0px,
+    transparent 1.5px,
+    var(--lbr-edge-line) 1.5px,
+    var(--lbr-edge-line) 2.5px
+  );
+  transition: width 0.28s ease, opacity 0.24s ease;
+  cursor: pointer;
+}
+
+.lbr-paper-stack--left {
+  border-radius: 3px 0 0 3px;
+  border-top: 1px solid var(--lbr-edge-line);
+  border-bottom: 1px solid var(--lbr-edge-line);
+  border-left: 1px solid var(--lbr-edge-line);
+  box-shadow: inset -3px 0 6px rgba(0, 0, 0, 0.14);
+}
+
+.lbr-paper-stack--right {
+  border-radius: 0 3px 3px 0;
+  border-top: 1px solid var(--lbr-edge-line);
+  border-bottom: 1px solid var(--lbr-edge-line);
+  border-right: 1px solid var(--lbr-edge-line);
+  box-shadow: inset 3px 0 6px rgba(0, 0, 0, 0.14);
+}
+
+/* Khung mount StPageFlip:
+ * 1) Đặt tường minh toàn bộ quy tắc vị trí của stPageFlip.css trong stylesheet tĩnh ('self') để KHÔNG phụ thuộc
+ *    vào thẻ <style> runtime (có thể bị CSP nonce chặn) — tránh bóng .stf__outerShadow/.stf__innerShadow cao 2×
+ *    rơi về position: static gây bật thanh cuộn & lệch đổ bóng.
+ * 2) BẮT BUỘC đặt height: 100% cho .stf__wrapper & .stf__block để boundsRect.top = 0 (không cắt nửa trang). */
+.lbr-book-mount,
+.lbr-book-mount.stf__parent {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  transform: translateZ(0);
+  touch-action: pan-y;
+}
+
+.lbr-book-mount .stf__wrapper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.lbr-book-mount .stf__block {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  perspective: 2000px;
+}
+
+.lbr-book-mount .stf__item {
+  display: none;
+  position: absolute;
+  transform-style: preserve-3d;
+}
+
+.lbr-book-mount .stf__outerShadow,
+.lbr-book-mount .stf__innerShadow,
+.lbr-book-mount .stf__hardShadow,
+.lbr-book-mount .stf__hardInnerShadow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+
+/* Từng trang sách bên trong StPageFlip */
+.lbr-page {
+  position: relative;
+  background: var(--lbr-page-bg);
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.08);
+}
+
+/* Đổ bóng gáy sách tự nhiên dọc mép trong của trang trái & trang phải */
+.lbr-page.--left::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 30px;
+  pointer-events: none;
+  background: linear-gradient(
+    to left,
+    rgba(15, 23, 42, 0.2) 0%,
+    rgba(15, 23, 42, 0.07) 35%,
+    rgba(15, 23, 42, 0) 100%
+  );
+  z-index: 3;
+}
+
+.lbr-page.--right::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 30px;
+  pointer-events: none;
+  background: linear-gradient(
+    to right,
+    rgba(15, 23, 42, 0.16) 0%,
+    rgba(15, 23, 42, 0.05) 35%,
+    rgba(15, 23, 42, 0) 100%
+  );
+  z-index: 3;
+}
+
+/* Nếp gáy bìa trước (trang 1) khi đang đóng sách */
+.lbr-page.is-cover::after {
+  background: linear-gradient(
+    to right,
+    rgba(15, 23, 42, 0.24) 0%,
+    rgba(255, 255, 255, 0.22) 6px,
+    rgba(15, 23, 42, 0.09) 12px,
+    transparent 24px
+  );
+}
+
+.lbr-page-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  background: var(--lbr-page-bg);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.lbr-page-img.is-loaded {
+  opacity: 1;
+}
+
+.lbr-root[data-reader-theme="sepia"] .lbr-page-img {
+  filter: sepia(0.14) contrast(0.98);
+}
+
+.lbr-page-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--lbr-page-bg);
+  color: #94a3b8;
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.lbr-page-watermark {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 4;
+  overflow: hidden;
+}
+
+.lbr-page-watermark span {
+  transform: rotate(-35deg);
+  font-size: 13px;
+  font-weight: 700;
+  color: rgba(15, 23, 42, 0.13);
+  white-space: nowrap;
+  letter-spacing: 0.06em;
+}
+
+/* ── Floating Left / Right Page-Turn Arrows ── */
+.lbr-nav-fab {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 25;
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  border: 1px solid var(--lbr-bar-border);
+  background: var(--lbr-panel-bg);
+  color: var(--lbr-ink);
+  box-shadow: 0 8px 22px -6px rgba(15, 23, 42, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.16s ease, background-color 0.16s ease, color 0.16s ease, opacity 0.2s ease;
+}
+
+.lbr-nav-fab:hover:not(:disabled) {
+  background: var(--lbr-accent);
+  color: #ffffff;
+  border-color: var(--lbr-accent);
+  transform: translateY(-50%) scale(1.07);
+}
+
+.lbr-nav-fab:active:not(:disabled) {
+  transform: translateY(-50%) scale(0.95);
+}
+
+.lbr-nav-fab:disabled {
+  opacity: 0.2;
+  cursor: default;
+  pointer-events: none;
+}
+
+.lbr-nav-fab--prev {
+  left: 16px;
+}
+
+.lbr-nav-fab--next {
+  right: 16px;
+}
+
+/* Gợi ý phím tắt & thao tác mượt tự ẩn sau vài giây ở lần đầu mở sách */
+.lbr-hint-pill {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 26;
+  padding: 6px 14px;
+  border-radius: 9999px;
+  background: rgba(15, 23, 42, 0.82);
+  color: #f8fafc;
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 8px 20px -6px rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(8px);
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+
+.lbr-hint-pill[data-visible="false"] {
+  opacity: 0;
+  transform: translateX(-50%) translateY(6px);
+}
+
+/* Huy hiệu báo mức zoom thoáng qua khi lăn chuột giữa phóng to / thu nhỏ */
+.lbr-zoom-hud {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 32;
+  padding: 5px 14px;
+  border-radius: 9999px;
+  background: rgba(15, 23, 42, 0.84);
+  color: #f8fafc;
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  box-shadow: 0 8px 20px -6px rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(8px);
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.lbr-zoom-hud[data-visible="false"] {
+  opacity: 0;
+  transform: translateX(-50%) translateY(-4px) scale(0.95);
+}
+
+@media (max-width: 767px) {
+  .lbr-nav-fab {
+    width: 38px;
+    height: 38px;
+  }
+  .lbr-nav-fab--prev {
+    left: 6px;
+  }
+  .lbr-nav-fab--next {
+    right: 6px;
+  }
+  .lbr-hint-pill {
+    display: none;
+  }
+}
+
+/* ── Bottom Scrubber Bar (archive.org + Đường tiến độ liền mạch + Thumbnail Preview) ── */
+.lbr-scrubber-bar {
+  --lbr-thumb-size: 18px;
+  --lbr-thumb-half: 9px;
+  flex: none;
+  height: 50px;
+  padding: 0 16px;
+  background: var(--lbr-bar-bg);
+  border-top: 1px solid var(--lbr-bar-border);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  z-index: 40;
+  transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease;
+}
+
+.lbr-root[data-focus-mode="true"] .lbr-scrubber-bar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  transform: translateY(102%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.lbr-root[data-focus-mode="true"][data-chrome-peek="true"] .lbr-scrubber-bar {
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.lbr-scrubber-wrap {
+  position: relative;
+  flex: 1 1 0%;
+  height: 30px;
+  display: flex;
+  align-items: center;
+}
+
+.lbr-scrubber-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 6px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--lbr-ink) 14%, transparent);
+  overflow: visible;
+  pointer-events: none;
+  transition: height 0.14s ease;
+}
+
+.lbr-scrubber-wrap:hover .lbr-scrubber-track,
+.lbr-scrubber-wrap[data-scrubbing="true"] .lbr-scrubber-track {
+  height: 8px;
+}
+
+.lbr-scrubber-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 9999px;
+  background: var(--lbr-accent);
+  transition: width 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.lbr-scrubber-wrap[data-scrubbing="true"] .lbr-scrubber-fill {
+  transition: none;
+}
+
+.lbr-scrubber-ticks {
+  position: absolute;
+  left: var(--lbr-thumb-half);
+  right: var(--lbr-thumb-half);
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+
+.lbr-scrubber-tick {
+  position: absolute;
+  top: 50%;
+  width: 3px;
+  height: 3px;
+  border-radius: 9999px;
+  transform: translate(-50%, -50%);
+  background: color-mix(in srgb, var(--lbr-ink) 28%, transparent);
+}
+
+.lbr-scrubber-tick.is-passed {
+  background: rgba(255, 255, 255, 0.55);
+}
+
+/* Ghim vàng đánh dấu các trang đã kẹp (Bookmark) ngay trên thanh tiến trình đáy */
+.lbr-scrubber-bm-pin {
+  position: absolute;
+  top: 50%;
+  width: 6px;
+  height: 11px;
+  border-radius: 3px;
+  transform: translate(-50%, -50%);
+  background: var(--lbr-gold);
+  border: 1.5px solid var(--lbr-panel-bg);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.35);
+  z-index: 1;
+}
+
+/* Popover xem trước ảnh thu nhỏ trang sách khi rê chuột hoặc kéo thanh tiến trình */
+.lbr-scrubber-preview {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  transform: translateX(-50%);
+  width: 118px;
+  padding: 5px;
+  border-radius: 10px;
+  background: var(--lbr-panel-bg);
+  border: 1px solid var(--lbr-bar-border);
+  box-shadow: 0 14px 32px -8px rgba(15, 23, 42, 0.42);
+  pointer-events: none;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  animation: lbrFadeBackdrop 120ms ease-out;
+}
+
+.lbr-scrubber-preview-img {
+  width: 106px;
+  aspect-ratio: 2 / 2.75;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lbr-scrubber-preview-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.lbr-scrubber-preview-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--lbr-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lbr-range {
+  position: relative;
+  z-index: 2;
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 30px;
+  margin: 0;
+  background: transparent;
+  outline: none;
+  cursor: pointer;
+}
+
+.lbr-range::-webkit-slider-runnable-track {
+  height: 6px;
+  background: transparent;
+  border-radius: 9999px;
+}
+
+.lbr-range::-moz-range-track {
+  height: 6px;
+  background: transparent;
+  border-radius: 9999px;
+}
+
+.lbr-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: var(--lbr-thumb-size);
+  height: var(--lbr-thumb-size);
+  margin-top: calc((6px - var(--lbr-thumb-size)) / 2);
+  border-radius: 9999px;
+  background: var(--lbr-accent);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 2px 7px rgba(15, 23, 42, 0.36);
+  cursor: grab;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.lbr-range:hover::-webkit-slider-thumb,
+.lbr-range:focus-visible::-webkit-slider-thumb {
+  transform: scale(1.16);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--lbr-accent) 22%, transparent), 0 2px 8px rgba(15, 23, 42, 0.38);
+}
+
+.lbr-range:active::-webkit-slider-thumb {
+  cursor: grabbing;
+  transform: scale(1.22);
+}
+
+.lbr-range::-moz-range-thumb {
+  width: var(--lbr-thumb-size);
+  height: var(--lbr-thumb-size);
+  border-radius: 9999px;
+  background: var(--lbr-accent);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 2px 7px rgba(15, 23, 42, 0.36);
+  cursor: grab;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.lbr-range:hover::-moz-range-thumb,
+.lbr-range:focus-visible::-moz-range-thumb {
+  transform: scale(1.16);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--lbr-accent) 22%, transparent), 0 2px 8px rgba(15, 23, 42, 0.38);
+}
+
+.lbr-range:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+/* ── Side Panel / Drawer + Smooth Slide & Click-Outside Backdrop ── */
+.lbr-drawer-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.24);
+  z-index: 33;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.22s ease, visibility 0s linear 0.22s;
+}
+
+.lbr-drawer-backdrop[data-open="true"] {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 0.22s ease, visibility 0s;
+}
+
+.lbr-drawer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: min(344px, 88vw);
+  background: var(--lbr-panel-bg);
+  border-color: var(--lbr-bar-border);
+  box-shadow: 0 18px 44px -10px rgba(0, 0, 0, 0.36);
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease, visibility 0s linear 0.24s;
+}
+
+.lbr-drawer--left {
+  left: 0;
+  border-right: 1px solid var(--lbr-bar-border);
+  transform: translateX(-100%);
+}
+
+.lbr-drawer--right {
+  right: 0;
+  border-left: 1px solid var(--lbr-bar-border);
+  transform: translateX(100%);
+}
+
+.lbr-drawer[data-open="true"] {
+  transform: translateX(0);
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease, visibility 0s;
+}
+
+/* Coarse pointer / iPad touch targets */
+@media (pointer: coarse) {
+  .lbr-icon-btn {
+    min-width: 44px;
+    height: 44px;
+  }
+  .lbr-focus-exit-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .lbr-topbar {
+    height: 58px;
+  }
+  .lbr-scrubber-bar {
+    --lbr-thumb-size: 22px;
+    --lbr-thumb-half: 11px;
+    height: 54px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lbr-root,
+  .lbr-topbar,
+  .lbr-scrubber-bar,
+  .lbr-book-shell,
+  .lbr-book-zoom-layer,
+  .lbr-book-frame,
+  .lbr-paper-stack,
+  .lbr-page-img,
+  .lbr-nav-fab,
+  .lbr-scrubber-fill,
+  .lbr-scrubber-track,
+  .lbr-drawer,
+  .lbr-drawer-backdrop,
+  .lbr-hint-pill,
+  .lbr-single-sheet {
+    transition: none !important;
+    animation: none !important;
+  }
+}

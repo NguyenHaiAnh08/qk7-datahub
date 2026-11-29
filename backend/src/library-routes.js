@@ -103,6 +103,43 @@ async function mediaReady() {
   return ok;
 }
 
+let engagementCache = { ok: false, at: 0 };
+/** Đã chạy migration Giai đoạn 4 (view_count, LIBRARY_FAVORITE, LIBRARY_BOOKMARK) chưa */
+async function engagementReady() {
+  if (engagementCache.ok || Date.now() - engagementCache.at < 30 * 1000) return engagementCache.ok;
+  let ok = false;
+  try {
+    const r = await (await getPool()).request().query(`SELECT CASE WHEN
+      COL_LENGTH('LIBRARY_ITEM','view_count') IS NOT NULL
+      AND OBJECT_ID('LIBRARY_FAVORITE') IS NOT NULL
+      AND OBJECT_ID('LIBRARY_BOOKMARK') IS NOT NULL
+      THEN 1 ELSE 0 END AS ok`);
+    ok = r.recordset[0].ok === 1;
+  } catch (e) {
+    console.warn('[library] kiểm tra bảng tương tác lỗi:', e.message);
+  }
+  engagementCache = { ok, at: Date.now() };
+  return ok;
+}
+
+// Chống cộng dồn lượt đọc khi F5 liên tục: 1 người/IP chỉ tính 1 lượt mỗi 30 phút cho cùng 1 sách
+const VIEW_DEDUP_MS = 30 * 60 * 1000;
+const recentViews = new Map();
+function shouldCountView(viewerKey, fileId) {
+  const now = Date.now();
+  const k = `${viewerKey}|${fileId}`;
+  const last = recentViews.get(k);
+  if (last && now - last < VIEW_DEDUP_MS) return false;
+  if (recentViews.size > 5000) {
+    for (const [key, ts] of recentViews) {
+      if (now - ts >= VIEW_DEDUP_MS) recentViews.delete(key);
+    }
+    if (recentViews.size > 5000) recentViews.clear();
+  }
+  recentViews.set(k, now);
+  return true;
+}
+
 /** Xóa ảnh bìa khi không còn tài liệu hay đề xuất đang chờ nào dùng */
 async function removeCoverIfUnused(relPath) {
   if (!relPath || !COVER_PATH_RX.test(relPath)) return;
@@ -230,9 +267,20 @@ function createLibraryRouter(deps) {
     d.original_name, d.file_size, d.uploaded_by, up.full_name AS uploaded_by_name,
     d.created_at, d.updated_at`;
   // Không lộ đường dẫn ảnh bìa: chỉ trả "phiên bản" (đuôi tên tệp) để trình duyệt tải lại khi đổi bìa
-  const selectItem = async () => SELECT_ITEM + ((await mediaReady())
-    ? ', li.page_count, RIGHT(li.cover_path, 24) AS cover_version, li.cover_custom'
-    : ', NULL AS page_count, NULL AS cover_version, 0 AS cover_custom');
+  const selectItem = async (hasActorParam = false) => {
+    const mediaCols = (await mediaReady())
+      ? ', li.page_count, RIGHT(li.cover_path, 24) AS cover_version, li.cover_custom'
+      : ', NULL AS page_count, NULL AS cover_version, 0 AS cover_custom';
+    const engCols = (await engagementReady())
+      ? `, ISNULL(li.view_count, 0) AS view_count,
+         (SELECT COUNT(*) FROM LIBRARY_FAVORITE f WHERE f.file_id = d.file_id) AS favorite_count,
+         ${hasActorParam
+           ? `CASE WHEN @actorUid IS NOT NULL AND EXISTS (SELECT 1 FROM LIBRARY_FAVORITE f WHERE f.file_id = d.file_id AND f.user_id = @actorUid) THEN CAST(1 AS BIT) ELSE CAST(0 AS BIT) END AS is_favorited,
+              CASE WHEN @actorUid IS NOT NULL THEN (SELECT COUNT(*) FROM LIBRARY_BOOKMARK b WHERE b.file_id = d.file_id AND b.user_id = @actorUid) ELSE 0 END AS bookmark_count`
+           : 'CAST(0 AS BIT) AS is_favorited, 0 AS bookmark_count'}`
+      : ', 0 AS view_count, 0 AS favorite_count, CAST(0 AS BIT) AS is_favorited, 0 AS bookmark_count';
+    return SELECT_ITEM + mediaCols + engCols;
+  };
   const FROM_ITEM = `
     FROM DOCUMENT d
     JOIN LIBRARY_ITEM li ON li.file_id = d.file_id
@@ -243,9 +291,11 @@ function createLibraryRouter(deps) {
   /** Nạp một tài liệu để thao tác; tự trả lỗi 404 và trả null nếu không có */
   async function loadItem(req, res) {
     const id = req.params.fileId;
+    const actorUid = req.user?.is_authenticated ? req.user.user_id : null;
     const r = LIB_ID_RX.test(id) ? await (await getPool()).request()
       .input('fid', sql.VarChar(50), id)
-      .query(`SELECT ${await selectItem()}, d.stored_path, d.mime_type, d.sha256, d.deleted_at, d.deleted_reason
+      .input('actorUid', sql.VarChar(50), actorUid)
+      .query(`SELECT ${await selectItem(true)}, d.stored_path, d.mime_type, d.sha256, d.deleted_at, d.deleted_reason
               ${(await mediaReady()) ? ', li.cover_path' : ''}
               ${FROM_ITEM} WHERE d.file_id = @fid AND d.security_level_id = ${PUBLIC_LEVEL}`) : { recordset: [] };
     const item = r.recordset[0];
@@ -567,10 +617,18 @@ function createLibraryRouter(deps) {
   // ─── Danh sách ──────────────────────────────────────────────
   router.get('/', wrap('GET list', async (req, res) => {
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-    const pageSize = Math.min(100, Math.max(1, parseInt(req.query.page_size, 10) || 20));
+    const pageSize = Math.min(100, Math.max(1, parseInt(req.query.page_size, 10) || 30));
+    const actor = await actorOf(req);
+    const eng = await engagementReady();
+    const favoriteOnly = ['1', 'true'].includes(String(req.query.favorite_only || ''));
+    if (favoriteOnly && (!actor.authed || !eng)) {
+      return res.json({ total: 0, page, page_size: pageSize, items: [] });
+    }
+
     const r = (await getPool()).request()
       .input('off', sql.Int, (page - 1) * pageSize)
-      .input('size', sql.Int, pageSize);
+      .input('size', sql.Int, pageSize)
+      .input('actorUid', sql.VarChar(50), actor.userId || null);
     const where = ['d.deleted_at IS NULL', `d.security_level_id = ${PUBLIC_LEVEL}`];
     const q = String(req.query.q || '').trim().slice(0, 200);
     if (q) {
@@ -588,12 +646,26 @@ function createLibraryRouter(deps) {
     }
     const year = parseInt(req.query.year, 10);
     if (year) { where.push('li.publish_year = @year'); r.input('year', sql.Int, year); }
+    if (favoriteOnly) {
+      where.push('EXISTS (SELECT 1 FROM LIBRARY_FAVORITE f WHERE f.file_id = d.file_id AND f.user_id = @actorUid)');
+    }
+
+    const sortKey = String(req.query.sort || 'newest');
+    let orderBy = 'd.created_at DESC, d.file_id DESC';
+    if (sortKey === 'most_viewed' && eng) {
+      orderBy = 'ISNULL(li.view_count, 0) DESC, d.created_at DESC, d.file_id DESC';
+    } else if (sortKey === 'most_favorited' && eng) {
+      orderBy = '(SELECT COUNT(*) FROM LIBRARY_FAVORITE f WHERE f.file_id = d.file_id) DESC, ISNULL(li.view_count, 0) DESC, d.created_at DESC, d.file_id DESC';
+    } else if (sortKey === 'title_asc') {
+      orderBy = 'LTRIM(d.title) COLLATE Vietnamese_100_CI_AS ASC, d.file_id ASC';
+    }
+
     const filter = `WHERE ${where.join(' AND ')}`;
     const result = await r.query(`
       SELECT COUNT(*) AS total ${FROM_ITEM} ${filter};
-      SELECT ${await selectItem()} ${FROM_ITEM} ${filter}
-      ORDER BY d.created_at DESC, d.file_id OFFSET @off ROWS FETCH NEXT @size ROWS ONLY;`);
-    res.json({ total: result.recordsets[0][0].total, page, page_size: pageSize, items: result.recordsets[1] });
+      SELECT ${await selectItem(true)} ${FROM_ITEM} ${filter}
+      ORDER BY ${orderBy} OFFSET @off ROWS FETCH NEXT @size ROWS ONLY;`);
+    return res.json({ total: result.recordsets[0][0].total, page, page_size: pageSize, items: result.recordsets[1] });
   }));
 
   // ─── Thùng rác (khai báo TRƯỚC '/:fileId') ──────────────────
@@ -680,8 +752,21 @@ function createLibraryRouter(deps) {
         WHERE rd.user_id = @uid AND d.deleted_at IS NULL AND d.security_level_id = ${PUBLIC_LEVEL}`);
       mine = m.recordset[0];
     }
+    let totalViews = 0;
+    let myFavorites = null;
+    if (await engagementReady()) {
+      const ev = await pool.request().query(`SELECT ISNULL(SUM(ISNULL(li.view_count, 0)), 0) AS total_views ${ACTIVE_FROM}`);
+      totalViews = Number(ev.recordset[0]?.total_views) || 0;
+      if (actor.authed) {
+        const mf = await pool.request().input('uid', sql.VarChar(50), actor.userId).query(`
+          SELECT COUNT(*) AS n FROM LIBRARY_FAVORITE f JOIN DOCUMENT d ON d.file_id = f.file_id
+          WHERE f.user_id = @uid AND d.deleted_at IS NULL AND d.security_level_id = ${PUBLIC_LEVEL}`);
+        myFavorites = Number(mf.recordset[0]?.n) || 0;
+      }
+    }
     res.json({
       ...totals[0], total_bytes: Number(totals[0].total_bytes) || 0,
+      total_views: totalViews, my_favorites: myFavorites,
       by_category: categories, by_unit: units, by_year: years, my_reading: mine,
     });
   }));
@@ -691,12 +776,174 @@ function createLibraryRouter(deps) {
     : fail(res, 503, 'Chưa có bảng lưu tiến độ đọc. Chạy lại backend/migrations/create_library_module.sql', 'READING_NOT_INITIALIZED'));
 
   router.get('/reading', requireAuth, needReadingTable, wrap('GET reading list', async (req, res) => {
-    const r = await (await getPool()).request().input('uid', sql.VarChar(50), req.user.user_id)
-      .query(`SELECT ${await selectItem()}, rd.last_page, rd.max_page, rd.total_pages, rd.completed, rd.first_read_at, rd.last_read_at
+    const r = await (await getPool()).request()
+      .input('uid', sql.VarChar(50), req.user.user_id)
+      .input('actorUid', sql.VarChar(50), req.user.user_id)
+      .query(`SELECT ${await selectItem(true)}, rd.last_page, rd.max_page, rd.total_pages, rd.completed, rd.first_read_at, rd.last_read_at
               ${FROM_ITEM} JOIN LIBRARY_READING rd ON rd.file_id = d.file_id AND rd.user_id = @uid
               WHERE d.deleted_at IS NULL AND d.security_level_id = ${PUBLIC_LEVEL}
               ORDER BY rd.last_read_at DESC`);
     res.json({ total: r.recordset.length, items: r.recordset });
+  }));
+
+  // ─── Tương tác Giai đoạn 4: Lượt đọc, Yêu thích & Kẹp trang ──
+  const needEngagementTables = async (req, res, next) => ((await engagementReady()) ? next()
+    : fail(res, 503, 'Chưa khởi tạo bảng tương tác thư viện. Chạy: node backend/migrations/add_library_engagement.cjs', 'ENGAGEMENT_NOT_INITIALIZED'));
+
+  const blockGuestUser = (req, res, next) => {
+    if (!req.user?.user_id || req.user.user_id === 'GUEST') {
+      return fail(res, 401, 'Vui lòng đăng nhập để sử dụng tính năng này', 'AUTH_REQUIRED');
+    }
+    return next();
+  };
+
+  // Danh sách sách yêu thích của tôi (khai báo TRƯỚC '/:fileId')
+  router.get('/favorites', requireAuth, blockGuestUser, needEngagementTables, wrap('GET favorites', async (req, res) => {
+    const r = await (await getPool()).request()
+      .input('uid', sql.VarChar(50), req.user.user_id)
+      .input('actorUid', sql.VarChar(50), req.user.user_id)
+      .query(`SELECT ${await selectItem(true)}, f.created_at AS favorited_at
+              ${FROM_ITEM} JOIN LIBRARY_FAVORITE f ON f.file_id = d.file_id AND f.user_id = @uid
+              WHERE d.deleted_at IS NULL AND d.security_level_id = ${PUBLIC_LEVEL}
+              ORDER BY f.created_at DESC`);
+    res.json({ total: r.recordset.length, items: r.recordset });
+  }));
+
+  // Ghi nhận lượt mở đọc sách (mở cho mọi người, chống cộng dồn 30 phút/người/sách)
+  router.post('/:fileId/view', wrap('POST view', async (req, res) => {
+    const fileId = req.params.fileId;
+    if (!LIB_ID_RX.test(fileId)) return fail(res, 404, 'Không tìm thấy tài liệu thư viện', 'LIBRARY_NOT_FOUND');
+    if (!(await engagementReady())) {
+      return res.json({ success: true, file_id: fileId, view_count: 0, counted: false });
+    }
+    const actor = await actorOf(req);
+    const viewerKey = actor.userId || getClientIp(req) || 'anon';
+    const pool = await getPool();
+    if (!shouldCountView(viewerKey, fileId)) {
+      const cur = await pool.request().input('fid', sql.VarChar(50), fileId)
+        .query(`SELECT ISNULL(li.view_count, 0) AS view_count ${ACTIVE_FROM} AND d.file_id = @fid`);
+      if (!cur.recordset.length) return fail(res, 404, 'Không tìm thấy tài liệu thư viện', 'LIBRARY_NOT_FOUND');
+      return res.json({ success: true, file_id: fileId, view_count: Number(cur.recordset[0].view_count) || 0, counted: false });
+    }
+    const r = await pool.request().input('fid', sql.VarChar(50), fileId).query(`
+      UPDATE li
+      SET li.view_count = ISNULL(li.view_count, 0) + 1
+      OUTPUT INSERTED.view_count AS view_count
+      FROM LIBRARY_ITEM li
+      JOIN DOCUMENT d ON d.file_id = li.file_id
+      WHERE li.file_id = @fid AND d.deleted_at IS NULL AND d.security_level_id = ${PUBLIC_LEVEL}`);
+    if (!r.recordset.length) return fail(res, 404, 'Không tìm thấy tài liệu thư viện', 'LIBRARY_NOT_FOUND');
+    return res.json({ success: true, file_id: fileId, view_count: Number(r.recordset[0].view_count) || 0, counted: true });
+  }));
+
+  // Bật / tắt Yêu thích cho tài liệu thư viện (theo JWT user_id)
+  router.post('/:fileId/favorite', requireAuth, blockGuestUser, needEngagementTables, wrap('POST favorite', async (req, res) => {
+    const fileId = req.params.fileId;
+    if (!LIB_ID_RX.test(fileId)) return fail(res, 404, 'Không tìm thấy tài liệu thư viện', 'LIBRARY_NOT_FOUND');
+    const r = await (await getPool()).request()
+      .input('uid', sql.VarChar(50), req.user.user_id)
+      .input('fid', sql.VarChar(50), fileId)
+      .query(`
+        SET XACT_ABORT ON;
+        DECLARE @favorited BIT = 0;
+        DECLARE @found INT = 0;
+        BEGIN TRANSACTION;
+          SELECT @found = COUNT(*) ${ACTIVE_FROM} AND d.file_id = @fid;
+          IF @found > 0
+          BEGIN
+            DELETE FROM LIBRARY_FAVORITE WITH (UPDLOCK, HOLDLOCK) WHERE user_id = @uid AND file_id = @fid;
+            IF @@ROWCOUNT = 0
+            BEGIN
+              INSERT INTO LIBRARY_FAVORITE (user_id, file_id) VALUES (@uid, @fid);
+              SET @favorited = 1;
+            END
+          END
+        COMMIT TRANSACTION;
+        SELECT @found AS found, @favorited AS favorited,
+               (SELECT COUNT(*) FROM LIBRARY_FAVORITE WHERE file_id = @fid) AS favorite_count;`);
+    const row = r.recordset[0];
+    if (!row?.found) return fail(res, 404, 'Không tìm thấy tài liệu thư viện', 'LIBRARY_NOT_FOUND');
+    return res.json({
+      success: true,
+      file_id: fileId,
+      favorited: Boolean(row.favorited),
+      favorite_count: Number(row.favorite_count) || 0,
+    });
+  }));
+
+  // Danh sách kẹp trang (Bookmark) của tôi trong 1 cuốn sách
+  router.get('/:fileId/bookmarks', requireAuth, blockGuestUser, wrap('GET bookmarks', async (req, res) => {
+    const fileId = req.params.fileId;
+    if (!LIB_ID_RX.test(fileId) || !(await engagementReady())) {
+      return res.json({ total: 0, items: [] });
+    }
+    const r = await (await getPool()).request()
+      .input('uid', sql.VarChar(50), req.user.user_id)
+      .input('fid', sql.VarChar(50), fileId)
+      .query(`SELECT bookmark_id, file_id, page_number, note, created_at, updated_at
+              FROM LIBRARY_BOOKMARK
+              WHERE user_id = @uid AND file_id = @fid
+              ORDER BY page_number ASC`);
+    return res.json({ total: r.recordset.length, items: r.recordset });
+  }));
+
+  // Thêm / cập nhật ghi chú kẹp trang trên 1 trang cụ thể
+  router.put('/:fileId/bookmarks', requireAuth, blockGuestUser, needEngagementTables, wrap('PUT bookmark', async (req, res) => {
+    const fileId = req.params.fileId;
+    if (!LIB_ID_RX.test(fileId)) return fail(res, 404, 'Không tìm thấy tài liệu thư viện', 'LIBRARY_NOT_FOUND');
+    const pageNumber = Number(req.body?.page_number);
+    if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > MAX_PAGES) {
+      return fail(res, 400, 'Số trang kẹp sách không hợp lệ', 'INVALID_PAGE');
+    }
+    const rawNote = req.body?.note === undefined || req.body?.note === null ? '' : String(req.body.note).trim();
+    if (rawNote.length > 300) {
+      return fail(res, 400, 'Ghi chú kẹp trang tối đa 300 ký tự', 'NOTE_TOO_LONG');
+    }
+    const note = rawNote || null;
+    const r = await (await getPool()).request()
+      .input('uid', sql.VarChar(50), req.user.user_id)
+      .input('fid', sql.VarChar(50), fileId)
+      .input('page', sql.Int, pageNumber)
+      .input('note', sql.NVarChar(300), note)
+      .query(`
+        SET XACT_ABORT ON;
+        DECLARE @found INT = 0;
+        BEGIN TRANSACTION;
+          SELECT @found = COUNT(*) ${ACTIVE_FROM} AND d.file_id = @fid;
+          IF @found > 0
+          BEGIN
+            UPDATE LIBRARY_BOOKMARK WITH (UPDLOCK, HOLDLOCK)
+            SET note = @note, updated_at = GETDATE()
+            WHERE user_id = @uid AND file_id = @fid AND page_number = @page;
+            IF @@ROWCOUNT = 0
+            BEGIN
+              INSERT INTO LIBRARY_BOOKMARK (user_id, file_id, page_number, note)
+              VALUES (@uid, @fid, @page, @note);
+            END
+          END
+        COMMIT TRANSACTION;
+        SELECT @found AS found;
+        SELECT bookmark_id, file_id, page_number, note, created_at, updated_at
+        FROM LIBRARY_BOOKMARK WHERE user_id = @uid AND file_id = @fid AND page_number = @page;`);
+    if (!r.recordsets[0]?.[0]?.found) {
+      return fail(res, 404, 'Không tìm thấy tài liệu thư viện', 'LIBRARY_NOT_FOUND');
+    }
+    return res.json({ success: true, bookmark: r.recordsets[1]?.[0] || null });
+  }));
+
+  // Gỡ kẹp trang của tôi tại 1 trang cụ thể
+  router.delete('/:fileId/bookmarks/:pageNumber', requireAuth, blockGuestUser, needEngagementTables, wrap('DELETE bookmark', async (req, res) => {
+    const fileId = req.params.fileId;
+    const pageNumber = Number(req.params.pageNumber);
+    if (!LIB_ID_RX.test(fileId) || !Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > MAX_PAGES) {
+      return fail(res, 400, 'Tham số không hợp lệ', 'INVALID_PAGE');
+    }
+    const r = await (await getPool()).request()
+      .input('uid', sql.VarChar(50), req.user.user_id)
+      .input('fid', sql.VarChar(50), fileId)
+      .input('page', sql.Int, pageNumber)
+      .query('DELETE FROM LIBRARY_BOOKMARK WHERE user_id = @uid AND file_id = @fid AND page_number = @page');
+    return res.json({ success: true, removed: r.rowsAffected[0] });
   }));
 
   const forMine = async (req) => (await getPool()).request()

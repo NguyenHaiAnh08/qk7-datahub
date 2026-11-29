@@ -63,7 +63,7 @@ Mọi giao diện chạm tài liệu mật phải thể hiện rõ trạng thái
 
 Áp dụng chuẩn từ `humanizer` và thuật ngữ hành chính-quân sự thống nhất của Nhà trường:
 
-- **Thuật ngữ chuẩn:** *"Trung tâm dữ liệu số"*, *"Đơn vị của tôi"*, *"Văn bản số"*, *"Bài giảng số"*, *"Giảng đường"*, *"Cấp bậc"*, *"Độ mật"*, *"Phiên trực tuyến"*, *"Nhật ký kiểm toán SOC"*.
+- **Thuật ngữ chuẩn:** *"Trung tâm dữ liệu số"*, *"Đơn vị của tôi"*, *"Văn bản số"*, *"Bài giảng số"*, *"Thư viện số"*, *"Tủ sách cá nhân"*, *"Giảng đường"*, *"Cấp bậc"*, *"Độ mật"*, *"Phiên trực tuyến"*, *"Nhật ký kiểm toán SOC"*.
 - **Nhãn nút bấm:** Dùng động từ cụ thể theo kết quả hành động (`"Lưu thay đổi"`, `"Tải PDF"`, `"Khôi phục văn bản"`, `"Ngắt phiên"`, `"Quét vân tay"`), tránh từ mơ hồ như `"Xác nhận"` hay `"Gửi"` lặp lại ở mọi nơi.
 - **Thông báo lỗi thân thiện nhưng chính xác:** Nêu rõ *chuyện gì xảy ra* + *người dùng cần làm gì* (ví dụ: *"Không kết nối được máy quét vân tay (:9001). Kiểm tra cáp USB và khởi động lại Fingerprint Agent."*).
 
@@ -90,3 +90,28 @@ Nhân sự `uiverse-galaxy` quản lý **3,802 thành phần UI thủ công** t�
    - Đưa vào `frontend/src/components/common/` (nếu tái sử dụng toàn hệ thống) hoặc giữ cục bộ trong module tính năng tương ứng. Không tự tạo thư mục mới ngoài cấu trúc chuẩn tại `ANTIGRAVITY_MASTER_BRAIN.md`.
    - Thêm dòng chú thích bản quyền MIT:
      `/* Adapted from Uiverse.io Galaxy: <Danh-muc>/<ten-file>.html (MIT License) */`
+
+---
+
+## 7. Mẫu Tương tác Đặc thù Phân hệ Thư viện số, Phòng đọc 3D & Tổng Quan Hệ Thống
+
+### 7.1. Cô lập Chủ đề Phòng đọc Sách (`day / sepia / night`)
+- Phòng đọc sách [`LibraryBookReader.tsx`](../../frontend/src/components/library/LibraryBookReader.tsx) sử dụng chế độ **Read Mode** cô lập hoàn toàn khỏi Light/Dark Mode bên ngoài thông qua thuộc tính `data-reader-theme="day|sepia|night"` và bộ biến ngữ nghĩa `--lbr-*` trong [`LibraryBookReader.css`](../../frontend/src/components/library/LibraryBookReader.css).
+- **Quy tắc bắt buộc:** Tuyệt đối **không dùng lớp Tailwind `dark:`** bên trong cây DOM của phòng đọc. Các component dùng chung nhúng vào thanh công cụ phòng đọc (như [`CompactDownloadButton.tsx`](../../frontend/src/components/common/CompactDownloadButton.tsx)) phải nhận prop tường minh `surfaceTheme?: 'auto' | 'light' | 'dark'` để bám theo nền phòng đọc.
+- **Chế độ Toàn màn hình & Tập trung hợp nhất (`F`):** Chỉ hiển thị 1 nút Toàn màn hình duy nhất, kích hoạt ẩn ngay 2 thanh công cụ trên/đáy (`pointer-events: none` lúc ẩn, không giữ kẹt qua `:hover`/`:focus-within`) và cung cấp nút thoát tròn `X` đặt tại khoảng lề ngoài góc trên phải (`top: 14px; right: 16px`), không che trang sách.
+
+### 7.2. Vi thành phần Yêu thích `HeartBurstButton` (Lucian UX/UI Prompt #022 — MIT)
+- Đóng gói tại [`HeartBurstButton.tsx`](../../frontend/src/components/common/HeartBurstButton.tsx) và [`HeartBurstButton.css`](../../frontend/src/components/common/HeartBurstButton.css), phạm vi CSS khép kín hoàn toàn trong `.u022` (không sửa CSS toàn cục).
+- Giữ nguyên giấy phép MIT, động học gốc (tim thu mình → đổ đỏ → bật nảy `.7s`, vòng bung `.6s`, 14 hạt bung 7 góc `.7s`, số đếm 2 khe cuộn `.5s spring`) và ánh xạ màu sang hệ Quân đội QK7 (loại bỏ hoàn toàn màu tím AI `#6A57F2`).
+- Cung cấp 4 biến thể dùng thống nhất: `inline` (thẻ sách trên kệ — vỏ thẻ không dùng `overflow-hidden` để hạt bung tròn 360°), `pill` (cửa sổ chi tiết sách), `reader` (thanh công cụ phòng đọc, tôn trọng `day/sepia/night`) và `icon` (dạng bảng). Hỗ trợ bàn phím và `prefers-reduced-motion`.
+
+### 7.3. Điều hướng Ngang Không Thanh Cuộn (`useHorizontalPager`)
+- Đối với dải thẻ ngang (*Tiếp tục đọc*) và dải chip lọc (*Thể loại*): ẩn thanh cuộn ngang đáy (vẫn cho phép vuốt cảm ứng trên iPad) và cung cấp cặp nút tròn **`‹` / `›`** tự ẩn khi không tràn.
+- **Nhóm lọc chính ghim cố định:** Các chip trọng yếu (`Tất cả`, `♥ Yêu thích`) phải ghim cố định (`shrink-0`) bên trái trước vạch ngăn dọc (`h-5 w-px`); dải thể loại phía sau phân trang gọn **5 nút/trang trên Desktop** (`3` trên Tablet, `2` trên Mobile) chuyển bằng nút `‹` / `›` để không bao giờ bị che khuất hoặc cắt nửa chữ ở 2 mép.
+
+### 7.4. Chuẩn Màu Nhận Diện 3 Khung Tổng Quan Hệ Thống Quản Trị (`AdminDashboardPage`)
+- Phân biệt trực quan 3 phân hệ chính tại tab `overview` bằng cặp màu đồng nhất cho Icon + Nhãn pill:
+  - **Tổng Quan Văn Bản Số:** Xanh Lục Quân (`emerald`).
+  - **Tổng Quan Bài Giảng Số:** Xanh Dương Học Viện (`blue`).
+  - **Tổng Quan Thư Viện Số:** Vàng Kim / Hổ Phách (`amber`).
+- Trạng thái thu gọn của cả 3 khung thống nhất dùng nút mở rộng **`Bấm để xem chi tiết`** màu xanh lá (`text-emerald-600 dark:text-emerald-400`).

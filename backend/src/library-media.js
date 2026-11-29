@@ -11,8 +11,8 @@ const path = require('path');
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
 
 const TASK = 'library-media';
-const COVER_WIDTH = 360;
-const COVER_HEIGHT = 510;
+const COVER_WIDTH = 540;
+const COVER_HEIGHT = 765;
 const MAX_COVER_BYTES = 5 * 1024 * 1024;
 const RENDER_TIMEOUT_MS = parseInt(process.env.LIBRARY_COVER_TIMEOUT_MS || '30000', 10);
 const IMAGE_FORMATS = new Set(['jpeg', 'png', 'webp']);

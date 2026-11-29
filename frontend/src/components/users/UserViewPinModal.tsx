@@ -105,7 +105,7 @@ export const UserViewPinModal = ({ open, onClose }: { open: boolean; onClose: ()
     setError('');
     try {
       await userService.requestPin();
-      toast.success('Đã gửi yêu cầu cấp mã PIN. Vui lòng chờ người có thẩm quyền xử lý.');
+      toast.success('Đã gửi yêu cầu cấp mã PIN đến Quản trị viên hoặc Nhân viên IT.');
       await load();
     } catch (err: any) {
       setError(err.message || 'Không gửi được yêu cầu');
@@ -127,15 +127,16 @@ export const UserViewPinModal = ({ open, onClose }: { open: boolean; onClose: ()
   if (!open) return null;
 
   const requestBlock = status?.request_pending ? (
-    <p className="text-sm font-semibold text-amber-700 dark:text-amber-400">Yêu cầu của bạn đang chờ xử lý.</p>
+    <p className="text-sm font-semibold text-amber-700 dark:text-amber-400">Yêu cầu của bạn đang chờ Quản trị viên hoặc Nhân viên IT xử lý.</p>
   ) : (
     <button type="button" onClick={sendRequest} disabled={busy !== ''} className={PRIMARY}>
       {busy === 'request' && <Loader2 className="w-4 h-4 animate-spin" />}
-      {status?.has_pin ? 'Gửi yêu cầu đổi mã PIN' : 'Gửi yêu cầu cấp mã PIN'}
+      {status?.has_pin ? 'Gửi yêu cầu cấp mã PIN mới' : 'Gửi yêu cầu cấp mã PIN'}
     </button>
   );
 
   const text = (value: React.ReactNode) => <p className="text-sm text-slate-600 dark:text-slate-300">{value}</p>;
+  const leakHint = text('Nghi bị lộ mã PIN? Liên hệ Quản trị viên hoặc Nhân viên IT để được cấp mã mới.');
 
   let title = 'Mã PIN của tôi';
   let body: React.ReactNode;
@@ -151,6 +152,7 @@ export const UserViewPinModal = ({ open, onClose }: { open: boolean; onClose: ()
           {copied ? 'Đã sao chép' : 'Sao chép mã PIN'}
         </button>
         {text('Không đưa mã này cho người khác. Khi quên, mở lại bảng này và quét vân tay để xem.')}
+        {leakHint}
         <button type="button" onClick={onClose} className={PRIMARY}>Đã ghi nhớ, đóng</button>
       </>
     );
@@ -195,7 +197,7 @@ export const UserViewPinModal = ({ open, onClose }: { open: boolean; onClose: ()
   } else if (!status.viewable) {
     body = (
       <>
-        {text('Mã PIN của bạn được cấp theo cơ chế cũ nên chưa xem lại được. Nếu còn nhớ, hãy nhập đúng một lần khi mở tài liệu mật, sau đó sẽ xem lại được. Nếu đã quên, gửi yêu cầu đổi mã.')}
+        {text('Mã PIN của bạn được cấp theo cơ chế cũ nên chưa xem lại được. Nếu còn nhớ, hãy nhập đúng một lần khi mở tài liệu mật, sau đó sẽ xem lại được. Nếu đã quên hoặc nghi bị lộ, gửi yêu cầu cấp mã mới.')}
         {requestBlock}
       </>
     );
@@ -212,6 +214,7 @@ export const UserViewPinModal = ({ open, onClose }: { open: boolean; onClose: ()
           <Fingerprint className="w-4 h-4" />
           Quét vân tay để xem
         </button>
+        {leakHint}
       </>
     );
   }

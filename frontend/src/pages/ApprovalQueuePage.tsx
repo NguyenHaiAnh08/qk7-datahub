@@ -325,7 +325,9 @@ export const ApprovalQueuePage: React.FC = () => {
 
       // Yêu cầu cấp mã PIN: máy chủ đã cấp ngay khi duyệt, người duyệt không nhận mã PIN
       if (sRes?.pin_issued) {
-        toast.success(sRes.message, { title: 'ĐÃ CẤP MÃ PIN', badge: 'APPROVED' });
+        const pinTitle = sRes.mode === 'ROTATE' ? 'ĐÃ CẤP MÃ PIN MỚI'
+          : sRes.mode === 'REVIEW' ? 'GIỮ NGUYÊN MÃ PIN' : 'ĐÃ CẤP MÃ PIN';
+        toast.success(sRes.message, { title: pinTitle, badge: 'APPROVED' });
         setSelected(null);
         await load(true);
         await refreshApprovalCount();
@@ -504,7 +506,8 @@ export const ApprovalQueuePage: React.FC = () => {
         <div className="grid grid-cols-1 gap-3">
           {items.map((req) => {
             const isPin = req.http_path.includes('/pin/generate') || req.required_permission === 'PERM-USR-08';
-            const isForgotPin = isPin && (req.target_summary?.includes('Quên') || req.target_summary?.includes('cấp lại'));
+            // 'Quên' / 'cấp lại': chữ của các yêu cầu cũ còn trong hàng chờ
+            const isReissuePin = isPin && ['PIN mới', 'Quên', 'cấp lại'].some((k) => req.target_summary?.includes(k));
             const isProposal = req.request_id.startsWith('PROP-');
 
             // Kiểm tra tài liệu nội bộ phòng
@@ -544,9 +547,9 @@ export const ApprovalQueuePage: React.FC = () => {
 
                       {/* BADGE LOẠI YÊU CẦU */}
                       {isPin ? (
-                        isForgotPin ? (
+                        isReissuePin ? (
                           <span className="inline-flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-md bg-rose-500/15 text-rose-700 dark:text-rose-400 font-bold border border-rose-500/30 animate-pulse">
-                            <KeyRound className="w-3 h-3" /> QUÊN MÃ PIN
+                            <KeyRound className="w-3 h-3" /> XIN CẤP LẠI MÃ PIN
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-400 font-bold border border-amber-500/30">
@@ -601,7 +604,7 @@ export const ApprovalQueuePage: React.FC = () => {
                       <span
                         className={`${
                           isPin
-                            ? isForgotPin
+                            ? isReissuePin
                               ? 'text-rose-600 dark:text-rose-400 font-bold'
                               : 'text-amber-600 dark:text-amber-400 font-bold'
                             : 'text-emerald-700 dark:text-emerald-300 font-bold'
@@ -638,7 +641,7 @@ export const ApprovalQueuePage: React.FC = () => {
                     }}
                     className={`px-4 py-2.5 text-white text-xs font-bold rounded-xl flex items-center gap-2 cursor-pointer transition shadow-md active:scale-95 ${
                       isPin
-                        ? isForgotPin
+                        ? isReissuePin
                           ? 'bg-rose-600 hover:bg-rose-500 shadow-rose-950/20'
                           : 'bg-amber-600 hover:bg-amber-500 shadow-amber-950/20'
                         : 'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-950/20'
@@ -751,6 +754,10 @@ export const ApprovalQueuePage: React.FC = () => {
                       </strong>{' '}
                       đang yêu cầu cấp mã PIN xác thực để truy cập văn kiện mật.
                     </p>
+                    <p className="text-slate-500 mt-2 px-6 text-xs">
+                      Khi duyệt: chưa có mã thì cấp mã mới; mã cũ không xem lại được thì cũng cấp mã mới
+                      (mã cũ hết hiệu lực); mã còn xem lại được thì giữ nguyên, quân nhân quét vân tay để xem.
+                    </p>
                   </div>
 
                   {selected.request_reason && (
@@ -853,7 +860,8 @@ export const ApprovalQueuePage: React.FC = () => {
                     ) : (
                       <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                     )}
-                    <span>{isDelegate ? 'Thẩm định (chờ Chỉ huy xác nhận)' : selected.http_path.includes('/pin') ? 'Duyệt & Cấp PIN' : 'Phê duyệt & Thực thi'}</span>
+                    {/* Yêu cầu PIN: duyệt là cấp ngay, không qua bước thẩm định */}
+                    <span>{selected.http_path.includes('/pin') ? 'Duyệt & Cấp PIN' : isDelegate ? 'Thẩm định (chờ Chỉ huy xác nhận)' : 'Phê duyệt & Thực thi'}</span>
                   </button>
                 </>
               )}

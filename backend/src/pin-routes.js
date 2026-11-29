@@ -2,7 +2,7 @@
 'use strict';
 
 module.exports = function registerPinRoutes(app, {
-  sql, getPool, requireAuth, pinLimiter, pinVault, writeAccessLog, getClientIp,
+  sql, getPool, requireAuth, pinRevealLimiter, pinVault, writeAccessLog, getClientIp,
   decryptTemplate, requestScan, isAgentOnline,
 }) {
   const fail = (res, tag, err) => {
@@ -63,7 +63,7 @@ module.exports = function registerPinRoutes(app, {
   });
 
   // Xem lại mã PIN đang dùng: BẮT BUỘC quét đúng vân tay của chính chủ, trên đúng đầu đọc máy đang dùng
-  app.post('/api/user/my-pin/reveal', requireAuth, pinLimiter, async (req, res) => {
+  app.post('/api/user/my-pin/reveal', requireAuth, pinRevealLimiter, async (req, res) => {
     const userId = req.user.user_id;
     try {
       await pinVault.requireReady();

@@ -1678,23 +1678,27 @@ app.post('/api/auth/login/admin-fp-verify',
 // ═══════════════════════════════════════════════════════════════
 // [v5.1] XÁC THỰC MÃ PIN 6 SỐ CHO TÀI LIỆU CẤP 4-5
 // ═══════════════════════════════════════════════════════════════
-const pinLimiter = rateLimit({
+// Mỗi thao tác một bộ đếm riêng (5 lượt/phút/người): nhập sai PIN không làm kẹt việc xem lại hay gửi yêu cầu
+const createPinLimiter = (name, action) => rateLimit({
   windowMs: 60 * 1000,
   max: 5,
   keyGenerator: (req) => {
     // Ưu tiên user_id nếu đã xác thực, nếu không thì dùng IP đã chuẩn hóa
     const identifier = req.user?.user_id || ipKeyGenerator(req.ip);
-    return `${identifier}:pin`;
+    return `${identifier}:pin-${name}`;
   },
   standardHeaders: true,
   legacyHeaders: false,
   message: {
-    error: 'Quá nhiều lần nhập mã PIN. Vui lòng thử lại sau 1 phút.',
+    error: `Quá nhiều lần ${action}. Vui lòng thử lại sau 1 phút.`,
     code: 'PIN_RATE_LIMITED',
   },
 });
+const pinVerifyLimiter = createPinLimiter('verify', 'nhập mã PIN');
+const pinRevealLimiter = createPinLimiter('reveal', 'xem lại mã PIN');
+const pinRequestLimiter = createPinLimiter('request', 'gửi yêu cầu cấp mã PIN');
 
-app.post('/api/auth/pin/verify', requireAuth, pinLimiter, async (req, res) => {
+app.post('/api/auth/pin/verify', requireAuth, pinVerifyLimiter, async (req, res) => {
   try {
     const { pin_challenge_token, pin } = req.body;
     if (!pin_challenge_token || pin === undefined || pin === null) {
@@ -1726,7 +1730,7 @@ app.post('/api/auth/pin/verify', requireAuth, pinLimiter, async (req, res) => {
     const pinHash = uRes.recordset[0]?.pin_hash;
     if (!pinHash) {
       return res.status(403).json({
-        error: 'Tài khoản chưa được cấp PIN. Vui lòng liên hệ Quản trị viên.',
+        error: 'Tài khoản chưa được cấp PIN. Vui lòng liên hệ Quản trị viên hoặc Nhân viên IT.',
         code: 'PIN_NOT_SET',
         needs_admin_pin: true,
       });
@@ -1778,22 +1782,30 @@ app.post('/api/auth/pin/verify', requireAuth, pinLimiter, async (req, res) => {
 // ═══════════════════════════════════════════════════════════════
 // [v5.1] USER GỬI YÊU CẦU CẤP PIN (khi chưa có pin_hash)
 // ═══════════════════════════════════════════════════════════════
-app.post('/api/pin/request', requireAuth, pinLimiter, async (req, res) => {
+app.post('/api/pin/request', requireAuth, pinRequestLimiter, async (req, res) => {
     try {
         const pool = await getPool();
         const userId = req.user.user_id;
-        const requestId = 'REQ-PIN-' + Date.now(); 
+        const requestId = 'REQ-PIN-' + Date.now();
 
         // 1. Kiểm tra xem User này ĐÃ TỪNG có PIN chưa?
         const uRes = await pool.request()
             .input('uid', sql.VarChar(50), userId)
             .query(`SELECT pin_hash FROM [USER] WHERE user_id = @uid`);
-        
-        const hasPin = uRes.recordset[0]?.pin_hash !== null;
-        
-        // 2. PHÂN LOẠI NỘI DUNG (Sửa lại câu chữ theo đúng yêu cầu của bạn)
-        const requestSummary = hasPin 
-            ? 'Yêu cầu cấp lại mã PIN do Quên mã PIN' 
+
+        const hasPin = Boolean(uRes.recordset[0]?.pin_hash);
+
+        // Quên mã mà mã còn xem lại được: tự quét vân tay để xem, không cần gửi yêu cầu
+        if (hasPin && await pinVault.ready() && (await pinVault.readStoredPin(userId)).pin) {
+            return res.status(409).json({
+                error: 'Bạn đã có mã PIN. Bấm nút chuông ở thanh trên cùng và quét vân tay để xem lại. Nếu nghi bị lộ mã, hãy liên hệ Quản trị viên hoặc Nhân viên IT để được cấp mã mới.',
+                code: 'PIN_VIEWABLE',
+            });
+        }
+
+        // 2. PHÂN LOẠI NỘI DUNG
+        const requestSummary = hasPin
+            ? 'Yêu cầu cấp mã PIN mới (mã cũ không xem lại được)'
             : 'Yêu cầu cấp mã PIN lần đầu';
 
         // 3. Chống spam
@@ -1802,7 +1814,7 @@ app.post('/api/pin/request', requireAuth, pinLimiter, async (req, res) => {
             .query(`SELECT 1 FROM APPROVAL_REQUEST WHERE requester_id = @uid AND status = 'PENDING' AND required_permission = 'PERM-USR-08'`);
         
         if (check.recordset.length > 0) {
-            return res.status(400).json({ error: 'Bạn đã gửi yêu cầu rồi. Vui lòng chờ Admin duyệt.' });
+            return res.status(400).json({ error: 'Bạn đã gửi yêu cầu rồi. Vui lòng chờ Quản trị viên hoặc Nhân viên IT xử lý.' });
         }
 
         // 4. Insert vào bảng APPROVAL_REQUEST
@@ -2074,10 +2086,10 @@ app.post('/api/auth/fingerprint/verify', requireAuth, requirePermission('FP_VERI
         await writeAccessLog({
           userId: req.user.user_id, fileId: file_id, action: 'PIN_REQUEST',
           ip: getClientIp(req),
-          note: `Vân tay OK nhưng chưa có PIN — yêu cầu Admin cấp (Cấp ${security_level_id})`,  // ← MỚI
+          note: `Vân tay OK nhưng chưa có PIN — cần Quản trị viên hoặc Nhân viên IT cấp (Cấp ${security_level_id})`,
         });
         return res.status(403).json({
-          error: 'Tài khoản chưa được cấp mã PIN. Vui lòng gửi yêu cầu đến Quản trị viên (USR-001) để được cấp PIN trước khi mở tài liệu Cấp 4-5.',
+          error: 'Tài khoản chưa được cấp mã PIN. Vui lòng gửi yêu cầu đến Quản trị viên hoặc Nhân viên IT để được cấp PIN trước khi mở tài liệu Cấp 4-5.',
           code: 'PIN_NOT_SET',
           needs_admin_pin: true,
         });
@@ -2215,7 +2227,7 @@ app.post('/api/admin/fingerprint/enroll/:userId', requireAuth, requirePermission
 // MÃ PIN: cấp / đổi (Admin hoặc người có quyền) — chính chủ xem lần đầu, xem lại bằng vân tay
 // ═══════════════════════════════════════════════════════════════
 require('./src/pin-routes')(app, {
-  sql, getPool, requireAuth, pinLimiter, pinVault, writeAccessLog, getClientIp,
+  sql, getPool, requireAuth, pinRevealLimiter, pinVault, writeAccessLog, getClientIp,
   decryptTemplate, requestScan, isAgentOnline,
 });
 

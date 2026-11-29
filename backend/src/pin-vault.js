@@ -193,8 +193,10 @@ module.exports = function createPinVault({
    *   chưa có PIN           → sinh PIN mới (NEW)
    *   đã có PIN             → giữ nguyên, mời xem lại bằng vân tay (REVIEW)
    *   đã có PIN + rotate    → đổi PIN mới (ROTATE)
+   * replaceUnreadable (dùng khi DUYỆT yêu cầu): mã cũ không xem lại được thì cấp mã mới,
+   * vì giữ nguyên mã cũng không giúp được người đã quên.
    */
-  async function issue({ actor, targetUserId, rotate = false }) {
+  async function issue({ actor, targetUserId, rotate = false, replaceUnreadable = false }) {
     await requireReady();
     if (!(await canIssue(actor))) {
       throw new PinError(403, 'PIN_ISSUE_DENIED', 'Chỉ Quản trị viên hoặc người có quyền "Cấp mã PIN" được cấp mã PIN.');
@@ -221,7 +223,7 @@ module.exports = function createPinVault({
     let mode = null;
     if (!target.pin_hash && await writeNewPin(target.user_id, 'NEW', true)) {
       mode = 'NEW';
-    } else if (rotate) {
+    } else if (rotate || (replaceUnreadable && !(await readStoredPin(target.user_id)).pin)) {
       if (!target.has_fingerprint) throw noFingerprint();
       await writeNewPin(target.user_id, 'ROTATE', false);
       mode = 'ROTATE';

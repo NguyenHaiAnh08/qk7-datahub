@@ -91,6 +91,9 @@ const AntdAppWrapper: React.FC<{ children: React.ReactNode }> = ({ children }) =
             borderRadius: 8,
             colorBgContainer: isDark ? '#111827' : '#ffffff',
             colorBorder: isDark ? 'rgba(16, 185, 129, 0.3)' : '#cbd5e1',
+            optionSelectedBg: isDark ? 'rgba(16, 185, 129, 0.2)' : '#ecfdf5',
+            optionSelectedColor: isDark ? '#6ee7b7' : '#14532d',
+            optionActiveBg: isDark ? 'rgba(255, 255, 255, 0.06)' : '#f1f5f9',
           },
           TreeSelect: {
             controlHeight: 38,

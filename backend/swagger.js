@@ -3840,7 +3840,7 @@ swaggerSpec.tags.push({ name: 'Library', description: 'Thư viện số — CRUD
   const category = jsonBody({ name: { type: 'string' }, description: { type: 'string' }, sort_order: { type: 'integer' }, active: { type: 'boolean' } });
   Object.assign(swaggerSpec.paths, {
     '/api/library': {
-      get: anyone('Danh sách, tìm kiếm, lọc, phân trang', { parameters: ['q', 'category', 'unit', 'include_children', 'year', 'page', 'page_size']
+      get: anyone('Danh sách, tìm kiếm, lọc, sắp xếp, phân trang', { parameters: ['q', 'category', 'unit', 'include_children', 'year', 'sort', 'favorite_only', 'page', 'page_size']
         .map((name) => ({ in: 'query', name, schema: { type: 'string' } })) }),
       post: op('Đăng tải tài liệu (máy chủ tự cấp mã dm001, dm002...; trả về document_code, bỏ qua mã gửi lên)', 'LIB_UPLOAD', itemForm(['file', 'title', 'category_id'])),
     },
@@ -3864,6 +3864,16 @@ swaggerSpec.tags.push({ name: 'Library', description: 'Thư viện số — CRUD
     '/api/library/proposals/{id}/cover': { get: signedIn('Ảnh bìa của đề xuất', { parameters: idParam }) },
     '/api/library/stats': { get: anyone('Số liệu bảng thống kê') },
     '/api/library/reading': { get: signedIn('Lịch sử đọc của tôi') },
+    '/api/library/favorites': { get: signedIn('Danh sách tài liệu yêu thích của tôi') },
+    '/api/library/{id}/view': { post: anyone('Ghi nhận lượt mở đọc (chống cộng dồn 30 phút)', { parameters: idParam }) },
+    '/api/library/{id}/favorite': { post: signedIn('Bật/tắt yêu thích tài liệu', { parameters: idParam }) },
+    '/api/library/{id}/bookmarks': {
+      get: signedIn('Danh sách kẹp trang của tôi trong tài liệu', { parameters: idParam }),
+      put: signedIn('Lưu hoặc sửa ghi chú kẹp trang', { parameters: idParam, ...jsonBody({ page_number: { type: 'integer' }, note: { type: 'string' } }) }),
+    },
+    '/api/library/{id}/bookmarks/{pageNumber}': {
+      delete: signedIn('Xóa kẹp trang theo số trang', { parameters: [...idParam, { in: 'path', name: 'pageNumber', required: true, schema: { type: 'integer' } }] }),
+    },
     '/api/library/{id}/reading': {
       get: signedIn('Trang đang đọc của tôi', { parameters: idParam }),
       put: signedIn('Lưu tiến độ đọc', { parameters: idParam, ...jsonBody({ page: { type: 'integer' }, total_pages: { type: 'integer' }, completed: { type: 'boolean' } }) }),

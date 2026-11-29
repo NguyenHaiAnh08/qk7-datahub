@@ -52,7 +52,7 @@ export const ROUTE_ACCESS: Record<string, RouteAccessConfig> = {
   [ROUTE_PATHS.LIBRARY_READING]: {
     path: ROUTE_PATHS.LIBRARY_READING,
     requiresAuth: true,
-    description: 'Thư viện số — Sách đã đọc',
+    description: 'Thư viện số — Tủ sách cá nhân',
   },
 
   // Protected - Trung tâm văn bản

@@ -48,6 +48,8 @@ import {
   Fingerprint,
   Sparkles,
   ArrowUpDown,
+  Library,
+  Eye,
 } from 'lucide-react';
 
 import { TrashPage } from './TrashPage';
@@ -84,7 +86,9 @@ import { dashboardApi } from '../services/dashboardApi';
 import { permissionService } from '../services/permissionService';
 import { usersApi } from '../services/usersApi';
 import { lectureService } from '../services/lectureService';
+import { libraryService } from '../services/libraryService';
 import { reviewStageOf } from '../types/lecture';
+import type { LibraryItem, LibraryStats } from '../types/library';
 import { formatFileSize } from '../utils/formatFileSize';
 import {
   User,
@@ -349,8 +353,12 @@ export const AdminDashboardPage: React.FC = () => {
     readinessRate: number;
   } | null>(null);
   const [loadingLectureStats, setLoadingLectureStats] = useState(false);
+  const [libraryStats, setLibraryStats] = useState<LibraryStats | null>(null);
+  const [libraryTopRead, setLibraryTopRead] = useState<LibraryItem[]>([]);
+  const [loadingLibraryStats, setLoadingLibraryStats] = useState(false);
   const [isDataSectionExpanded, setIsDataSectionExpanded] = useState(true);
   const [isLectureSectionExpanded, setIsLectureSectionExpanded] = useState(true);
+  const [isLibrarySectionExpanded, setIsLibrarySectionExpanded] = useState(true);
   const [overviewRefreshKey, setOverviewRefreshKey] = useState(0);
 
   const tabStripRef = React.useRef<HTMLDivElement>(null);
@@ -678,6 +686,44 @@ const pinPendingCount = useMemo(
     }
   };
 
+  const loadLibraryStats = async () => {
+    setLoadingLibraryStats(true);
+    try {
+      const [statsRes, topRes] = await Promise.allSettled([
+        libraryService.stats(),
+        libraryService.list({ sort: 'most_viewed', page: 1, page_size: 7 }),
+      ]);
+      if (statsRes.status === 'fulfilled') {
+        setLibraryStats(statsRes.value);
+      } else {
+        throw statsRes.reason;
+      }
+      if (topRes.status === 'fulfilled') {
+        setLibraryTopRead((topRes.value.items || []).filter((it) => (it.view_count ?? 0) > 0).slice(0, 7));
+      } else {
+        setLibraryTopRead([]);
+      }
+    } catch (err: any) {
+      console.warn('Không thể nạp thống kê thư viện số:', err);
+      setLibraryStats({
+        total: 0,
+        total_bytes: 0,
+        total_views: 0,
+        new_30_days: 0,
+        standardized: 0,
+        latest_at: null,
+        by_category: [],
+        by_unit: [],
+        by_year: [],
+        my_reading: null,
+        my_favorites: null,
+      });
+      setLibraryTopRead([]);
+    } finally {
+      setLoadingLibraryStats(false);
+    }
+  };
+
   const loadUsers = async () => {
     try {
       const data = await usersApi.getUsers();
@@ -799,6 +845,7 @@ const pinPendingCount = useMemo(
       case 'overview':    
         loadStats(); 
         loadLectureStats();
+        loadLibraryStats();
         break;
       case 'users':
         loadUsers();
@@ -1172,7 +1219,7 @@ const pinPendingCount = useMemo(
                 <button
                   onClick={async () => {
                     setOverviewRefreshKey((prev) => prev + 1);
-                    await Promise.all([loadStats(), loadLectureStats()]);
+                    await Promise.all([loadStats(), loadLectureStats(), loadLibraryStats()]);
                     showToast('Đã làm mới dữ liệu tổng quan!', 'success');
                   }}
                   className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shrink-0"
@@ -1506,13 +1553,180 @@ const pinPendingCount = useMemo(
                     <button
                       type="button"
                       onClick={() => setIsLectureSectionExpanded(true)}
-                      className="text-blue-600 dark:text-blue-400 font-semibold hover:underline cursor-pointer select-none"
+                      className="text-emerald-600 dark:text-emerald-400 font-semibold hover:underline cursor-pointer select-none"
                     >
-                      Mở rộng bảng chỉ số HUD →
+                      Bấm để xem chi tiết
                     </button>
                   </div>
                 )}
               </div>
+
+              {/* ======================================================== */}
+              {/* KHUNG 3: TỔNG QUAN THƯ VIỆN SỐ (Kho sách & Khai thác)     */}
+              {/* ======================================================== */}
+              {(() => {
+                const libTotal = libraryStats?.total ?? 0;
+                const libStdRate = libTotal > 0 ? Math.round(((libraryStats?.standardized ?? 0) / libTotal) * 100) : 0;
+                const libUnitCount = (libraryStats?.by_unit || []).filter((u) => u.unit_id && u.count > 0).length;
+                const libCategoryItems = (libraryStats?.by_category || []).map((c) => ({
+                  id: c.category_id,
+                  label: c.name,
+                  count: c.count,
+                }));
+                const libTopReadItems = libraryTopRead.map((book) => ({
+                  id: book.file_id,
+                  label: book.title,
+                  count: book.view_count ?? 0,
+                }));
+
+                return (
+                  <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs transition-all duration-300">
+                    {/* Header Khung Thư viện số */}
+                    <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800/80 mb-4">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="p-2 rounded-xl bg-amber-500/10 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/20 shrink-0">
+                          <Library className="w-5 h-5" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h3 className="text-base font-bold text-slate-900 dark:text-white truncate">
+                              Tổng Quan Thư Viện Số
+                            </h3>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300 border border-amber-300 dark:border-amber-500/30">
+                              Thư Viện Số
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                            Giáo trình, sách chuyên khảo, lượt mở đọc trực tuyến và tỷ lệ chuẩn hóa biên mục
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setIsLibrarySectionExpanded((prev) => !prev)}
+                          className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/80 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer select-none"
+                          title={isLibrarySectionExpanded ? 'Thu gọn khung Thư viện số' : 'Mở rộng khung Thư viện số'}
+                        >
+                          {isLibrarySectionExpanded ? (
+                            <>
+                              <ChevronUp className="w-3.5 h-3.5 text-slate-500" />
+                              <span className="hidden sm:inline">Thu gọn</span>
+                            </>
+                          ) : (
+                            <>
+                              <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
+                              <span className="hidden sm:inline">Mở rộng</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    {isLibrarySectionExpanded ? (
+                      <div className="space-y-4 animate-in fade-in duration-200">
+                        <div
+                          className={
+                            isIPadLandscape
+                              ? 'grid grid-cols-4 gap-3'
+                              : isIPadPortrait
+                                ? 'grid grid-cols-2 gap-3'
+                                : 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4'
+                          }
+                        >
+                          <StatCard
+                            label="Tổng tài liệu thư viện"
+                            loading={loadingLibraryStats || !libraryStats}
+                            value={libraryStats?.total ?? '—'}
+                            icon={<BookOpen className="w-6 h-6" />}
+                            color="emerald"
+                            subtext={
+                              libraryStats?.new_30_days
+                                ? `+${libraryStats.new_30_days} sách mới bổ sung gần đây`
+                                : 'Toàn bộ sách & giáo trình công khai'
+                            }
+                            delay={0.0}
+                            refreshKey={overviewRefreshKey}
+                          />
+                          <StatCard
+                            label="Tổng lượt mở đọc"
+                            loading={loadingLibraryStats || !libraryStats}
+                            value={libraryStats?.total_views ?? 0}
+                            icon={<Eye className="w-6 h-6" />}
+                            color="blue"
+                            subtext="Khai thác trực tuyến trên Phòng đọc 3D"
+                            delay={0.05}
+                            refreshKey={overviewRefreshKey}
+                          />
+                          <StatCard
+                            label="Dung lượng kho sách"
+                            loading={loadingLibraryStats || !libraryStats}
+                            value={libraryStats ? formatFileSize(libraryStats.total_bytes) : '—'}
+                            icon={<HardDrive className="w-6 h-6" />}
+                            color="amber"
+                            subtext={`${libUnitCount} đơn vị tham gia đóng góp`}
+                            delay={0.1}
+                            refreshKey={overviewRefreshKey}
+                          />
+                          <StatCard
+                            label="Chuẩn hóa biên mục"
+                            loading={loadingLibraryStats || !libraryStats}
+                            value={libraryStats ? `${libStdRate}%` : '—'}
+                            icon={<CheckCircle2 className="w-6 h-6" />}
+                            color="cyan"
+                            subtext={`${libraryStats?.standardized ?? 0}/${libTotal} đủ tác giả, đơn vị, năm`}
+                            delay={0.15}
+                            refreshKey={overviewRefreshKey}
+                          />
+                        </div>
+
+                        <div
+                          className={
+                            isIPadLandscape
+                              ? 'grid grid-cols-2 gap-4'
+                              : isIPadPortrait
+                                ? 'grid grid-cols-1 gap-4'
+                                : 'grid grid-cols-1 xl:grid-cols-2 gap-4'
+                          }
+                        >
+                          <DistributionChart
+                            title="Phân Bố Sách Theo Thể Loại Thư Viện"
+                            icon={<Library className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />}
+                            barColor="emerald"
+                            items={libCategoryItems}
+                            refreshKey={overviewRefreshKey}
+                          />
+                          <DistributionChart
+                            title="Top Cuốn Sách Được Đọc Nhiều Nhất"
+                            icon={<Eye className="w-4 h-4 text-amber-500 dark:text-amber-400" />}
+                            barColor="amber"
+                            items={libTopReadItems}
+                            emptyMessage="Chưa có lượt mở đọc tài liệu thư viện"
+                            refreshKey={overviewRefreshKey}
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="py-2.5 px-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/40 border border-slate-100 dark:border-white/[0.04] text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between flex-wrap gap-2">
+                        <span className="font-medium tabular-nums">
+                          Tài liệu: <b className="text-slate-800 dark:text-slate-200">{libraryStats?.total ?? '—'}</b> •{' '}
+                          Lượt đọc: <b className="text-blue-700 dark:text-blue-400">{libraryStats?.total_views ?? 0}</b> •{' '}
+                          Dung lượng: <b className="text-slate-800 dark:text-slate-200">{libraryStats ? formatFileSize(libraryStats.total_bytes) : '—'}</b> •{' '}
+                          Chuẩn hóa: <b className="text-emerald-700 dark:text-emerald-400">{libStdRate}%</b>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setIsLibrarySectionExpanded(true)}
+                          className="text-emerald-600 dark:text-emerald-400 font-semibold hover:underline cursor-pointer"
+                        >
+                          Bấm để xem chi tiết
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           )}
 

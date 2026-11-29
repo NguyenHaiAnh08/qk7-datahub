@@ -1,12 +1,14 @@
 import React from 'react';
 import { Skeleton, Tooltip } from 'antd';
-import { BookOpen, Eye, Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import { Bookmark, BookOpen, Eye, Heart, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { CompactDownloadButton } from '../common/CompactDownloadButton';
+import { HeartBurstButton } from '../common/HeartBurstButton';
 import { TacticalEmptyState } from '../common/TacticalEmptyState';
 import { formatDate } from '../../utils/dateUtils';
 import { formatFileSize } from '../../utils/formatFileSize';
 import { LibraryCover } from './LibraryCover';
 import { libraryService } from '../../services/libraryService';
+import { isNewLibraryBook } from '../../utils/libraryPreview';
 import type { LibraryItem } from '../../types/library';
 
 export interface LibraryTableProps {
@@ -18,6 +20,7 @@ export interface LibraryTableProps {
   emptyDescription: string;
   onClearFilters?: () => void;
   onPreview?: (item: LibraryItem) => void;
+  onToggleFavorite?: (item: LibraryItem) => void;
   onDownload?: (item: LibraryItem, signal?: AbortSignal) => Promise<(() => void) | void>;
   onEdit?: (item: LibraryItem) => void;
   onDelete?: (item: LibraryItem) => void;
@@ -27,7 +30,7 @@ export interface LibraryTableProps {
 
 export const LibraryTable: React.FC<LibraryTableProps> = ({
   items, loading, trashMode = false, touch = false, emptyTitle, emptyDescription, onClearFilters,
-  onPreview, onDownload, onEdit, onDelete, onRestore, onPurge,
+  onPreview, onToggleFavorite, onDownload, onEdit, onDelete, onRestore, onPurge,
 }) => {
   const action = `inline-flex items-center justify-center rounded-lg border transition-colors cursor-pointer active:scale-95 ${touch ? 'w-11 h-11' : 'w-8 h-8'}`;
   const neutral = 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-transparent';
@@ -88,14 +91,36 @@ export const LibraryTable: React.FC<LibraryTableProps> = ({
                     />
                     <div className="min-w-0">
                       <Tooltip title={item.title} mouseEnterDelay={0.5}>
-                        <div className="font-semibold text-slate-900 dark:text-white line-clamp-2">{item.title}</div>
+                        <div className="font-semibold text-slate-900 dark:text-white line-clamp-2 flex items-center gap-1.5 flex-wrap">
+                          <span>{item.title}</span>
+                          {!trashMode && isNewLibraryBook(item.created_at) && (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9.5px] font-extrabold uppercase tracking-wider bg-red-600 text-white border border-amber-300/80 shrink-0">
+                              Mới
+                            </span>
+                          )}
+                        </div>
                       </Tooltip>
                       <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
                         {[item.author, item.document_code].filter(Boolean).join(' · ') || 'Chưa ghi tác giả'}
                       </div>
-                      {Boolean(item.page_count) && (
-                        <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">{item.page_count} trang</div>
-                      )}
+                      <div className="flex items-center gap-2.5 mt-0.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums flex-wrap">
+                        {Boolean(item.page_count) && <span>{item.page_count} trang</span>}
+                        {!trashMode && (
+                          <>
+                            <span className="inline-flex items-center gap-1" title="Lượt đọc">
+                              <Eye className="w-3 h-3" /> {item.view_count ?? 0}
+                            </span>
+                            <span className={`inline-flex items-center gap-1 ${item.is_favorited ? 'text-rose-600 dark:text-rose-400 font-semibold' : ''}`} title="Yêu thích">
+                              <Heart className={`w-3 h-3 ${item.is_favorited ? 'fill-current' : ''}`} /> {item.favorite_count ?? 0}
+                            </span>
+                            {Boolean(item.bookmark_count) && (
+                              <span className="inline-flex items-center gap-0.5 text-amber-600 dark:text-amber-400 font-semibold" title="Kẹp trang của bạn">
+                                <Bookmark className="w-3 h-3 fill-current" /> {item.bookmark_count}
+                              </span>
+                            )}
+                          </>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </td>
@@ -125,6 +150,21 @@ export const LibraryTable: React.FC<LibraryTableProps> = ({
                     </div>
                   ) : (
                     <div className="inline-flex items-center gap-1.5">
+                      {onToggleFavorite && (
+                        <Tooltip title={item.is_favorited ? 'Bỏ yêu thích' : 'Yêu thích'}>
+                          <span>
+                            <HeartBurstButton
+                              liked={Boolean(item.is_favorited)}
+                              count={item.favorite_count ?? 0}
+                              showCount={false}
+                              variant="icon"
+                              touch={touch}
+                              ariaLabel={item.is_favorited ? `Bỏ yêu thích ${item.title}` : `Yêu thích ${item.title}`}
+                              onToggle={() => onToggleFavorite(item)}
+                            />
+                          </span>
+                        </Tooltip>
+                      )}
                       {onPreview && iconButton('Đọc tài liệu', <Eye className="w-4 h-4" />, () => onPreview(item), neutral)}
                       {onDownload && (
                         <CompactDownloadButton

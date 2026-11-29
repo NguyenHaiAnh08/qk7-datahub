@@ -18,6 +18,11 @@ export interface LibraryItem {
   cover_version?: string | null;
   /** true: bìa do người đăng chọn, thay tệp PDF không làm đổi bìa */
   cover_custom?: boolean;
+  /** Giai đoạn 4: lượt đọc, tổng lượt yêu thích, trạng thái yêu thích & số kẹp trang của tôi */
+  view_count?: number;
+  favorite_count?: number;
+  is_favorited?: boolean;
+  bookmark_count?: number;
   uploaded_by?: string | null;
   uploaded_by_name?: string | null;
   created_at?: string;
@@ -37,14 +42,27 @@ export interface LibraryCategory {
   item_count: number;
 }
 
+export type LibrarySort = 'newest' | 'most_viewed' | 'most_favorited' | 'title_asc';
+
 export interface LibraryFilterParams {
   q?: string;
   category?: string;
   unit?: string;
   include_children?: 1;
   year?: number;
+  sort?: LibrarySort;
+  favorite_only?: 1;
   page?: number;
   page_size?: number;
+}
+
+export interface LibraryBookmark {
+  bookmark_id: number;
+  file_id: string;
+  page_number: number;
+  note?: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface LibraryListResponse {
@@ -57,6 +75,7 @@ export interface LibraryListResponse {
 export interface LibraryStats {
   total: number;
   total_bytes: number;
+  total_views?: number;
   new_30_days: number;
   standardized: number;
   latest_at?: string | null;
@@ -65,6 +84,8 @@ export interface LibraryStats {
   by_year: { year: number | null; count: number }[];
   /** null với Đại biểu hoặc khi chưa có bảng lưu tiến độ */
   my_reading: { reading: number; completed: number } | null;
+  /** Số sách đã yêu thích của tài khoản hiện tại (null với Đại biểu) */
+  my_favorites?: number | null;
 }
 
 export interface LibraryReadingProgress {

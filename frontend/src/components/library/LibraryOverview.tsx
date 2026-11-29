@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Activity, BookOpenCheck, Building2, FolderKanban, PieChart } from 'lucide-react';
+import { Activity, BarChart3, BookOpenCheck, Building2, ChevronDown, ChevronUp, FolderKanban, PieChart } from 'lucide-react';
 import { RollingNumber } from '../common/RollingNumber';
 import { SegmentedTabs } from '../common/SegmentedTabs';
 import { formatDate } from '../../utils/dateUtils';
@@ -15,6 +15,9 @@ export interface LibraryOverviewProps {
   stats: LibraryStats | null;
   units: Unit[];
   isGuest: boolean;
+  defaultShowCharts?: boolean;
+  /** Nếu truyền từ bên ngoài (controlled), ẩn nút tự bật/tắt riêng để gom gọn thanh công cụ */
+  showCharts?: boolean;
   selectedUnit?: string;
   selectedCategory?: string;
   selectedYear?: number;
@@ -25,8 +28,8 @@ export interface LibraryOverviewProps {
   onOpenHistory: () => void;
 }
 
-const card = 'text-left bg-white dark:bg-[#111827] p-4 rounded-xl border-y border-r border-slate-200 dark:border-white/[0.08] border-l-4 flex flex-col justify-between transition-colors';
-const clickable = 'cursor-pointer hover:bg-slate-50 dark:hover:bg-white/[0.03] focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600';
+const card = 'text-left bg-white dark:bg-[#111827] p-4 rounded-xl border-y border-r border-slate-200 dark:border-white/[0.08] border-l-4 flex flex-col justify-between transition-all duration-200';
+const clickable = 'cursor-pointer hover:bg-slate-50/90 dark:hover:bg-white/[0.04] hover:-translate-y-0.5 hover:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600';
 const panel = 'bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-white/[0.08] space-y-3';
 const percent = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
 
@@ -63,7 +66,7 @@ const Row: React.FC<{ label: string; count: number; max: number; total: number; 
         {note && <span className="ml-2 font-medium text-amber-700 dark:text-amber-300">{note}</span>}
       </span>
       <span className="tabular-nums shrink-0 text-slate-900 dark:text-white font-bold">
-        {count} <span className="font-medium text-slate-400">({percent(count, total)}%)</span>
+        {count} <span className="font-medium text-slate-400">· {percent(count, total)}%</span>
       </span>
     </span>
     <span className="block w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
@@ -73,10 +76,12 @@ const Row: React.FC<{ label: string; count: number; max: number; total: number; 
 );
 
 export const LibraryOverview: React.FC<LibraryOverviewProps> = ({
-  stats, units, isGuest, selectedUnit, selectedCategory, selectedYear,
+  stats, units, isGuest, defaultShowCharts = true, showCharts: controlledShowCharts, selectedUnit, selectedCategory, selectedYear,
   onSelectUnit, onSelectCategory, onSelectYear, onReset, onOpenHistory,
 }) => {
   const [tab, setTab] = useState<'category' | 'year'>('category');
+  const [internalShowCharts, setInternalShowCharts] = useState<boolean>(defaultShowCharts);
+  const showCharts = controlledShowCharts !== undefined ? controlledShowCharts : internalShowCharts;
   const total = stats?.total ?? 0;
 
   // Gộp số tài liệu của đơn vị con vào phòng, ban trực thuộc Trường
@@ -124,7 +129,7 @@ export const LibraryOverview: React.FC<LibraryOverviewProps> = ({
           icon={<span className={`${iconBox} bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400`}><FolderKanban className="w-4 h-4" /></span>}
           onClick={onReset}
           hint="Bỏ mọi bộ lọc và xem tất cả"
-          footer={`${formatFileSize(stats?.total_bytes ?? 0)} • ${stats?.new_30_days ? `+${stats.new_30_days} tài liệu mới (30 ngày)` : 'Chưa có tài liệu mới trong 30 ngày'}`}
+          footer={`${formatFileSize(stats?.total_bytes ?? 0)}${stats?.total_views ? ` • ${stats.total_views} lượt đọc` : ''}${stats?.new_30_days ? ` • +${stats.new_30_days} sách mới` : ' • Chưa có sách mới'}`}
         >
           <RollingNumber value={total} /> <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">tài liệu</span>
         </Card>
@@ -145,7 +150,7 @@ export const LibraryOverview: React.FC<LibraryOverviewProps> = ({
           label={isGuest ? 'Quyền khai thác' : 'Việc đọc của bạn'}
           icon={<span className={`${iconBox} bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-400`}><BookOpenCheck className="w-4 h-4" /></span>}
           onClick={isGuest ? undefined : onOpenHistory}
-          hint={isGuest ? undefined : 'Mở trang Sách đã đọc'}
+          hint={isGuest ? undefined : 'Mở Tủ sách cá nhân'}
           footer={isGuest
             ? 'Đăng nhập để hệ thống nhớ trang bạn đang đọc'
             : mine ? `${mine.completed} tài liệu đã đọc xong • bấm để đọc tiếp` : 'Chưa bật lưu tiến độ đọc'}
@@ -170,6 +175,22 @@ export const LibraryOverview: React.FC<LibraryOverviewProps> = ({
         </Card>
       </div>
 
+      {controlledShowCharts === undefined && (
+        <div className="flex items-center justify-end">
+          <button
+            type="button"
+            onClick={() => setInternalShowCharts((v) => !v)}
+            aria-expanded={showCharts}
+            className="inline-flex items-center gap-1.5 px-3 h-8 rounded-lg border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#111827] hover:bg-slate-50 dark:hover:bg-white/[0.04] text-xs font-semibold text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
+          >
+            <BarChart3 className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
+            {showCharts ? 'Thu gọn biểu đồ phân bổ' : 'Xem phân bổ theo đơn vị & thể loại'}
+            {showCharts ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+          </button>
+        </div>
+      )}
+
+      {showCharts && (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <section className={`lg:col-span-7 ${panel}`}>
           <div className="flex items-center justify-between gap-2 flex-wrap pb-3 border-b border-slate-100 dark:border-white/[0.06]">
@@ -179,7 +200,7 @@ export const LibraryOverview: React.FC<LibraryOverviewProps> = ({
             </h2>
             <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">{unitRows.length} đơn vị trực thuộc</span>
           </div>
-          <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
+          <div className="space-y-2 max-h-[260px] overflow-y-auto pr-1">
             {unitRows.map((u) => (
               <Row
                 key={u.unit_id}
@@ -216,7 +237,7 @@ export const LibraryOverview: React.FC<LibraryOverviewProps> = ({
               ]}
             />
           </div>
-          <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
+          <div className="space-y-2 max-h-[260px] overflow-y-auto pr-1">
             {tab === 'category' && categories.map((c) => (
               <Row
                 key={c.category_id}
@@ -246,6 +267,7 @@ export const LibraryOverview: React.FC<LibraryOverviewProps> = ({
           )}
         </section>
       </div>
+      )}
     </div>
   );
 };

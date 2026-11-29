@@ -4,6 +4,24 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.29-sua-loi-phe-duyet-va-canh-bao] — 2026-11-29
+
+### 1. Chỉ Huy Duyệt Yêu Cầu Không Còn Báo "Thực Thi Thất Bại"
+- **Trước:** thao tác đã chạy xong nhưng bước đánh dấu `mark-executed` chỉ cho Quản trị viên, nên Chỉ huy nhận thông báo thất bại và yêu cầu kẹt ở `EXECUTING`.
+- **Nay:** người đã duyệt yêu cầu cũng được đánh dấu, chỉ với yêu cầu do chính mình duyệt đang ở trạng thái `EXECUTING`.
+
+### 2. Cảnh Báo Chụp Màn Hình Của Người Khác Không Còn Bị Lộ
+- `GET /api/security/alerts/recent` yêu cầu quyền `AUDIT_VIEW` (trước đây tài khoản đăng nhập nào cũng đọc được).
+
+### 3. Ghi Nhận Vi Phạm Chụp Màn Hình Cho Mọi Vai Trò
+- **Trước:** `STRICT_APPROVAL` chặn cảnh báo của người không phải Admin (`403 ROUTE_NOT_REGISTERED`), không ghi nhật ký và không khóa được.
+- **Nay:** ghi nhật ký; lần thứ 4 trong 24 giờ khóa tài khoản và thu hồi phiên. Quản trị tối cao chỉ ghi nhật ký, không tự khóa.
+- Máy chủ không còn lấy `user_id` từ token chưa xác thực phiên.
+- **Lưu ý vận hành:** sau khi mở khóa, các lần vi phạm trong 24 giờ trước vẫn được tính.
+- **Triển khai:** build lại giao diện và khởi động lại backend.
+
+---
+
 ## [v1.8.28-cong-tac-chup-man-hinh-chi-admin] — 2026-11-28
 
 ### 1. Công Tắc Cho Phép Chụp Màn Hình Chỉ Dành Cho Quản Trị Viên

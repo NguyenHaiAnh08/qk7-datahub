@@ -1246,7 +1246,10 @@ Nhằm hỗ trợ thủ trưởng và cán bộ tác chiến tra cứu nhanh đi
   * Mã tệp (`file_id`), Số hiệu công văn (`document_code`), Trích yếu (`title`), Cấp mật (`security_name`), Đơn vị ban hành (`unit_name`), Loại phím tắt và Thời gian vi phạm.
 * **Mở rộng cột `ACCESS_LOG.note`:** CSDL SQL Server nâng cấp cột `note` lên `NVARCHAR(1000)` (thay vì 255), đảm bảo lưu đầy đủ trích yếu dài và toàn bộ metadata văn bản.
 * **Hiển thị trực quan tại SOC:** Component `SecurityAuditLog.tsx` nhận diện hành vi `SCREENSHOT_ATTEMPT`, render thẻ cảnh báo chuyên biệt màu đỏ tươi, hiển thị chính xác văn bản bị tác động thay vì báo `N/A`.
-* **Tùy chọn Dev Switch:** Menu người dùng cung cấp công tắc *"Dev: Cho phép chụp ảnh"* (`qk7_dev_allow_screenshot`) để kỹ sư phần mềm chụp ảnh màn hình trong quá trình lập trình/kiểm thử mà không bị lá chắn chặn.
+* **Không qua cơ chế duyệt:** `/api/security/screenshot-alert` nằm trong danh sách ngoại lệ của `approval-workflow.js`, nên cảnh báo của mọi vai trò đều được ghi kể cả khi bật `STRICT_APPROVAL`. Máy chủ chỉ gán vi phạm cho phiên đăng nhập đã xác thực.
+* **Tự khóa tài khoản:** lần vi phạm thứ 4 trong 24 giờ → khóa tài khoản, thu hồi phiên, ghi `ACCOUNT_LOCKED`; Quản trị viên mở khóa. Riêng tài khoản Quản trị tối cao (`PROTECTED_ADMIN_USER_ID`) chỉ ghi nhật ký, không tự khóa.
+* **Xem cảnh báo gần đây:** `GET /api/security/alerts/recent` yêu cầu quyền `AUDIT_VIEW`.
+* **Công tắc kiểm thử:** *"Cho phép chụp màn hình (kiểm thử)"* trong menu người dùng, chỉ Quản trị viên được máy chủ xác nhận mới thấy và dùng được.
 
 ---
 

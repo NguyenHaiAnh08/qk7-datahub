@@ -4435,14 +4435,9 @@ app.post('/api/access-logs/archive-run', requireAuth, requirePermission('AUDIT_V
 // ═══════════════════════════════════════════════════════════════
 app.post('/api/security/screenshot-alert', async (req, res) => {
   try {
-    let userId = req.user?.user_id || 'GUEST';
-    const authHeader = req.headers['authorization'];
-    if (authHeader && authHeader.startsWith('Bearer ') && userId === 'GUEST') {
-      try {
-        const decoded = jwt.verify(authHeader.split(' ')[1], JWT_SECRET);
-        if (decoded?.user_id) userId = decoded.user_id;
-      } catch (_) {}
-    }
+    // Chỉ tính vi phạm cho phiên đăng nhập ĐÃ ĐƯỢC XÁC THỰC: token cũ / đã thu hồi gửi kèm
+    // chế độ khách không được dùng để làm khóa tài khoản người khác
+    const userId = req.user?.is_authenticated ? req.user.user_id : 'GUEST';
 
     let body = req.body;
     if (typeof body === 'string') {
@@ -4510,6 +4505,8 @@ app.post('/api/security/screenshot-alert', async (req, res) => {
         // 🚨 CƠ CHẾ ĐẾM SỐ LẦN VI PHẠM & KHÓA TÀI KHOẢN KHI QUÁ 3 LẦN
     let violationCount = 1;
     let isLocked = false;
+    // Quản trị tối cao: vẫn ghi nhật ký nhưng KHÔNG tự khóa (tránh mất quyền quản trị toàn hệ thống)
+    const lockExempt = userId === PROTECTED_ADMIN_USER_ID;
 
     if (userId && userId !== 'GUEST') {
       try {
@@ -4531,7 +4528,7 @@ app.post('/api/security/screenshot-alert', async (req, res) => {
           .query(`SELECT status FROM [USER] WHERE user_id = @uid`);
         const currentStatus = userRes.recordset[0]?.status;
 
-        if (violationCount > 3 || currentStatus === 'locked') {
+        if (!lockExempt && (violationCount > 3 || currentStatus === 'locked')) {
           isLocked = true;
           await pool.request()
             .input('uid', sql.VarChar(50), userId)
@@ -4565,8 +4562,9 @@ app.post('/api/security/screenshot-alert', async (req, res) => {
         ? 'Tài khoản đã bị khóa do vi phạm chụp màn hình quá 3 lần. Vui lòng liên hệ Quản trị viên.'
         : 'Security alert successfully recorded in ACCESS_LOG',
       document: docInfo,
-      violation_count: violationCount,
+      violation_count: lockExempt ? Math.min(violationCount, 3) : violationCount,
       is_locked: isLocked,
+      lock_exempt: lockExempt,
     });
   } catch (err) {
     console.error('[screenshot-alert]', err.message);
@@ -4607,7 +4605,7 @@ app.get('/api/security/violation-status', async (req, res) => {
 
     res.json({
       ok: true,
-      violation_count: totalCount,
+      violation_count: userId === PROTECTED_ADMIN_USER_ID ? Math.min(totalCount, 3) : totalCount,
       is_locked: isLocked,
     });
   } catch (err) {
@@ -4616,7 +4614,8 @@ app.get('/api/security/violation-status', async (req, res) => {
   }
 });
 
-app.get('/api/security/alerts/recent', requireAuth, async (req, res) => {
+// Chứa họ tên, tên văn bản, IP của người khác → chỉ người có quyền xem nhật ký
+app.get('/api/security/alerts/recent', requireAuth, requirePermission('AUDIT_VIEW'), async (req, res) => {
   try {
     const pool = await getPool();
     const result = await pool.request()

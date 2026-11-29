@@ -220,7 +220,8 @@ export function useAntiScreenshot({ document: docItem, enabled = true, iframeRef
       } catch (_) {}
 
       // Nếu vượt quá 3 lần vi phạm HOẶC server báo đã khóa -> Khóa tài khoản vĩnh viễn
-      if (finalCount > 3 || serverResult?.is_locked || nextCount > 3) {
+      // lock_exempt: máy chủ miễn tự khóa tài khoản Quản trị tối cao
+      if (!serverResult?.lock_exempt && (finalCount > 3 || serverResult?.is_locked || nextCount > 3)) {
         setIsAccountLocked(true);
         try {
           sessionStorage.setItem('qk7_account_locked_screenshot', 'true');

@@ -13,6 +13,8 @@ export interface CompactDownloadButtonProps {
   doneLabel?: string;
   showLabelOnCompact?: boolean;
   icon?: React.ReactNode;
+  /** Cô lập chủ đề bề mặt (dùng cho Phòng đọc sách có Sáng/Giấy ấm/Tối độc lập với Light/Dark toàn cục) */
+  surfaceTheme?: 'auto' | 'light' | 'dark';
   className?: string;
 }
 
@@ -29,6 +31,7 @@ export const CompactDownloadButton: React.FC<CompactDownloadButtonProps> = ({
   doneLabel = 'Đã tải xuống',
   showLabelOnCompact,
   icon,
+  surfaceTheme = 'auto',
   className = '',
 }) => {
   const [state, setState] = useState<DownloadState>('idle');
@@ -241,8 +244,14 @@ export const CompactDownloadButton: React.FC<CompactDownloadButtonProps> = ({
   let stateClasses = '';
   if (state === 'idle') {
     if (isIcon) {
-      stateClasses =
-        'bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 dark:text-emerald-300 dark:border-emerald-800/60 shadow-xs';
+      if (surfaceTheme === 'light') {
+        stateClasses = 'bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 shadow-xs';
+      } else if (surfaceTheme === 'dark') {
+        stateClasses = 'bg-emerald-950/40 hover:bg-emerald-900/50 border border-emerald-800/60 text-emerald-300 shadow-xs';
+      } else {
+        stateClasses =
+          'bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 dark:text-emerald-300 dark:border-emerald-800/60 shadow-xs';
+      }
     } else if (isCompact) {
       stateClasses =
         'bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#166534] hover:to-[#15803d] text-white border border-amber-500/25 shadow-md shadow-emerald-950/20';
@@ -251,8 +260,14 @@ export const CompactDownloadButton: React.FC<CompactDownloadButtonProps> = ({
         'bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300';
     }
   } else if (state === 'run') {
-    stateClasses =
-      'bg-slate-100 dark:bg-slate-900 border border-emerald-500/50 text-slate-900 dark:text-white shadow-inner';
+    if (surfaceTheme === 'light') {
+      stateClasses = 'bg-slate-100 border border-emerald-500/50 text-slate-900 shadow-inner';
+    } else if (surfaceTheme === 'dark') {
+      stateClasses = 'bg-slate-900 border border-emerald-500/50 text-white shadow-inner';
+    } else {
+      stateClasses =
+        'bg-slate-100 dark:bg-slate-900 border border-emerald-500/50 text-slate-900 dark:text-white shadow-inner';
+    }
   } else if (state === 'fold') {
     stateClasses =
       'bg-[#166534] text-white border border-emerald-400/60 is-fold';

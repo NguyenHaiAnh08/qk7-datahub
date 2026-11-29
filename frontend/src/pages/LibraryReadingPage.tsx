@@ -1,23 +1,21 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Popconfirm, Skeleton } from 'antd';
-import { ArrowLeft, BookOpen, BookOpenCheck, Trash2 } from 'lucide-react';
+import { ArrowLeft, Bookmark, BookOpen, BookOpenCheck, Heart, Trash2 } from 'lucide-react';
 import { Header } from '../components/common/Header';
 import { SegmentedTabs } from '../components/common/SegmentedTabs';
 import { TacticalEmptyState } from '../components/common/TacticalEmptyState';
 import { toast } from '../components/common/Toast';
-import { DocumentPreviewModal } from '../components/document-desk/DocumentPreviewModal';
-import { libraryService } from '../services/libraryService';
+import { LibraryBookReader } from '../components/library/LibraryBookReader';
+import { libraryService, LIBRARY_ENGAGEMENT_EVENT } from '../services/libraryService';
 import { LibraryCover } from '../components/library/LibraryCover';
 import { READING_SAVED_EVENT } from '../hooks/useLibraryReading';
 import { useAuth } from '../hooks/useAuth';
 import { useDeviceMode } from '../hooks/useDeviceMode';
 import { ROUTE_PATHS } from '../routes/routePaths';
-import { toPreviewDocument } from '../utils/libraryPreview';
-import type { DocumentItem } from '../types';
-import type { LibraryReadingItem } from '../types/library';
+import type { LibraryItem, LibraryReadingItem } from '../types/library';
 
-type Filter = 'reading' | 'done' | 'all';
+type Filter = 'reading' | 'done' | 'favorites' | 'all';
 
 const formatDateTime = (value: string) => {
   const date = new Date(value);
@@ -31,15 +29,20 @@ export const LibraryReadingPage: React.FC = () => {
   const { deviceMode } = useDeviceMode();
   const touch = deviceMode === 'ipad';
   const [items, setItems] = useState<LibraryReadingItem[]>([]);
+  const [favoriteItems, setFavoriteItems] = useState<LibraryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('reading');
-  const [preview, setPreview] = useState<DocumentItem | null>(null);
+  const [readerState, setReaderState] = useState<{ item: LibraryItem; initialPage?: number } | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const res = await libraryService.readingList();
-      setItems(res.items || []);
+      const [readingRes, favRes] = await Promise.all([
+        libraryService.readingList(),
+        libraryService.favorites().catch(() => ({ total: 0, items: [] as LibraryItem[] })),
+      ]);
+      setItems(readingRes.items || []);
+      setFavoriteItems(favRes.items || []);
       setError(null);
     } catch (err: any) {
       setError(err.message || 'Không tải được lịch sử đọc.');
@@ -51,21 +54,23 @@ export const LibraryReadingPage: React.FC = () => {
   useEffect(() => {
     load();
     window.addEventListener(READING_SAVED_EVENT, load);
-    return () => window.removeEventListener(READING_SAVED_EVENT, load);
+    window.addEventListener(LIBRARY_ENGAGEMENT_EVENT, load);
+    return () => {
+      window.removeEventListener(READING_SAVED_EVENT, load);
+      window.removeEventListener(LIBRARY_ENGAGEMENT_EVENT, load);
+    };
   }, [load, user?.user_id]);
 
   const reading = items.filter((i) => !i.completed);
   const done = items.filter((i) => i.completed);
-  const visible = filter === 'reading' ? reading : filter === 'done' ? done : items;
+  const readingByFileId = new Map(items.map((i) => [i.file_id, i]));
+  const visibleReading = filter === 'reading' ? reading : filter === 'done' ? done : items;
 
-  const open = (item: LibraryReadingItem) => {
-    try {
-      if (!window.document.fullscreenElement) window.document.documentElement.requestFullscreen().catch(() => {});
-    } catch { /* trình duyệt không cho toàn màn hình */ }
-    setPreview(toPreviewDocument(item));
+  const openBook = (item: LibraryItem, startPage?: number) => {
+    setReaderState({ item, initialPage: startPage });
   };
 
-  const remove = async (item: LibraryReadingItem) => {
+  const removeReading = async (item: LibraryReadingItem) => {
     try {
       await libraryService.removeReading(item.file_id);
       toast.success('Đã xóa khỏi lịch sử đọc. Tài liệu vẫn còn trong thư viện.');
@@ -75,7 +80,18 @@ export const LibraryReadingPage: React.FC = () => {
     }
   };
 
+  const removeFavorite = async (item: LibraryItem) => {
+    try {
+      await libraryService.toggleFavorite(item.file_id);
+      toast.info('Đã bỏ khỏi danh sách yêu thích.');
+      await load();
+    } catch (err: any) {
+      toast.error(err.message || 'Không bỏ yêu thích được');
+    }
+  };
+
   const buttonSize = touch ? '!min-h-[44px]' : '';
+  const isEmpty = filter === 'favorites' ? favoriteItems.length === 0 : visibleReading.length === 0;
 
   return (
     <div className="min-h-screen bg-slate-200 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans selection:bg-emerald-500 selection:text-white">
@@ -86,22 +102,22 @@ export const LibraryReadingPage: React.FC = () => {
           <div>
             <h1 className="text-xl sm:text-2xl font-bold flex items-center gap-2.5">
               <BookOpenCheck className="w-6 h-6 text-emerald-700 dark:text-emerald-400" />
-              Sách đã đọc
+              Tủ sách cá nhân
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              Trang đang đọc được lưu trên máy chủ theo tài khoản của đồng chí
+              Lịch sử đọc, sách yêu thích và các trang đã kẹp được đồng bộ theo tài khoản của đồng chí
             </p>
           </div>
           <Link
             to={ROUTE_PATHS.LIBRARY}
-            className={`inline-flex items-center gap-2 px-3.5 rounded-lg border border-slate-300 dark:border-white/10 bg-white dark:bg-[#111827] text-sm font-semibold ${touch ? 'min-h-[44px]' : 'h-[38px]'}`}
+            className={`inline-flex items-center gap-2 px-3.5 rounded-lg border border-slate-300 dark:border-white/10 bg-white dark:bg-[#111827] hover:bg-slate-50 dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-200 text-sm font-semibold transition-colors ${touch ? 'min-h-[44px]' : 'h-[38px]'}`}
           >
             <ArrowLeft className="w-4 h-4" /> Về kho thư viện
           </Link>
         </div>
 
         <SegmentedTabs<Filter>
-          ariaLabel="Lọc lịch sử đọc"
+          ariaLabel="Lọc tủ sách cá nhân"
           surface="card"
           size={touch ? 'md' : 'sm'}
           value={filter}
@@ -109,7 +125,8 @@ export const LibraryReadingPage: React.FC = () => {
           items={[
             { value: 'reading', label: 'Đang đọc', count: reading.length, activeTone: 'emerald' },
             { value: 'done', label: 'Đã đọc xong', count: done.length, activeTone: 'emerald' },
-            { value: 'all', label: 'Tất cả', count: items.length, activeTone: 'emerald' },
+            { value: 'favorites', label: 'Yêu thích', count: favoriteItems.length, activeTone: 'danger' },
+            { value: 'all', label: 'Tất cả đã đọc', count: items.length, activeTone: 'emerald' },
           ]}
         />
 
@@ -122,31 +139,123 @@ export const LibraryReadingPage: React.FC = () => {
 
         {loading ? (
           <div className="bg-white dark:bg-[#111827] rounded-xl p-4"><Skeleton active paragraph={{ rows: 4 }} /></div>
-        ) : !visible.length ? (
+        ) : isEmpty ? (
           <div className="bg-white dark:bg-[#111827] rounded-xl border border-slate-200 dark:border-white/[0.08]">
             <TacticalEmptyState
-              title={items.length ? 'Không có tài liệu ở mục này' : 'Đồng chí chưa đọc tài liệu nào'}
-              description={items.length ? 'Chọn mục khác để xem.' : 'Mở một tài liệu trong kho thư viện, hệ thống sẽ tự ghi lại trang đang đọc.'}
-              icon={<BookOpen className="w-8 h-8 text-emerald-700 dark:text-emerald-400" />}
+              title={
+                filter === 'favorites'
+                  ? 'Chưa có tài liệu yêu thích'
+                  : items.length
+                    ? 'Không có tài liệu ở mục này'
+                    : 'Đồng chí chưa đọc tài liệu nào'
+              }
+              description={
+                filter === 'favorites'
+                  ? 'Bấm biểu tượng trái tim trên bất kỳ cuốn sách nào trong thư viện để lưu vào tủ sách yêu thích.'
+                  : items.length
+                    ? 'Chọn mục khác để xem.'
+                    : 'Mở một tài liệu trong kho thư viện, hệ thống sẽ tự ghi lại trang đang đọc.'
+              }
+              icon={filter === 'favorites' ? <Heart className="w-8 h-8 text-rose-600 dark:text-rose-400" /> : <BookOpen className="w-8 h-8 text-emerald-700 dark:text-emerald-400" />}
               compact
             />
           </div>
+        ) : filter === 'favorites' ? (
+          <ul className="bg-white dark:bg-[#111827] rounded-xl border border-slate-200 dark:border-white/[0.08] divide-y divide-slate-100 dark:divide-white/[0.06]">
+            {favoriteItems.map((item) => {
+              const prog = readingByFileId.get(item.file_id);
+              return (
+                <li key={item.file_id} className="p-4 flex flex-col md:flex-row md:items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => openBook(item, prog && !prog.completed ? prog.last_page : undefined)}
+                    className="shrink-0 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 cursor-pointer"
+                    aria-label={`Mở đọc ${item.title}`}
+                  >
+                    <LibraryCover
+                      url={libraryService.coverUrl(item.file_id, item.cover_version)}
+                      alt={`Bìa ${item.title}`}
+                      title={item.title}
+                      author={item.author}
+                      categoryName={item.category_name}
+                      className="w-16 h-[90px] hover:opacity-90 transition-opacity"
+                    />
+                  </button>
+                  <div className="min-w-0 flex-1">
+                    <button
+                      type="button"
+                      onClick={() => openBook(item, prog && !prog.completed ? prog.last_page : undefined)}
+                      className="text-left font-semibold text-slate-900 dark:text-white hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors line-clamp-2 cursor-pointer"
+                    >
+                      {item.title}
+                    </button>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-2 flex-wrap">
+                      <span>{[item.category_name, item.author, item.publish_year ? `Năm ${item.publish_year}` : null].filter(Boolean).join(' · ')}</span>
+                      {Boolean(item.bookmark_count) && (
+                        <span className="inline-flex items-center gap-0.5 text-amber-600 dark:text-amber-400 font-semibold tabular-nums">
+                          <Bookmark className="w-3 h-3 fill-current" /> {item.bookmark_count} kẹp trang
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button
+                      type="primary"
+                      className={buttonSize}
+                      icon={<BookOpen className="w-4 h-4" />}
+                      onClick={() => openBook(item, prog && !prog.completed ? prog.last_page : undefined)}
+                    >
+                      {prog && !prog.completed ? `Đọc tiếp trang ${prog.last_page}` : 'Đọc sách'}
+                    </Button>
+                    <Button
+                      className={buttonSize}
+                      aria-label={`Bỏ yêu thích ${item.title}`}
+                      title="Bỏ yêu thích"
+                      icon={<Heart className="w-4 h-4 fill-rose-600 text-rose-600" />}
+                      onClick={() => removeFavorite(item)}
+                    />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         ) : (
           <ul className="bg-white dark:bg-[#111827] rounded-xl border border-slate-200 dark:border-white/[0.08] divide-y divide-slate-100 dark:divide-white/[0.06]">
-            {visible.map((item) => {
+            {visibleReading.map((item) => {
               const done100 = item.completed;
               const value = done100 ? 100 : Math.round((item.last_page / item.total_pages) * 100);
               return (
                 <li key={item.file_id} className="p-4 flex flex-col md:flex-row md:items-center gap-3">
-                  <LibraryCover
-                    url={libraryService.coverUrl(item.file_id, item.cover_version)}
-                    alt={`Bìa ${item.title}`}
-                    className="w-16 h-[90px]"
-                  />
+                  <button
+                    type="button"
+                    onClick={() => openBook(item, done100 ? 1 : item.last_page)}
+                    className="shrink-0 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 cursor-pointer"
+                    aria-label={`Mở đọc ${item.title}`}
+                  >
+                    <LibraryCover
+                      url={libraryService.coverUrl(item.file_id, item.cover_version)}
+                      alt={`Bìa ${item.title}`}
+                      title={item.title}
+                      author={item.author}
+                      categoryName={item.category_name}
+                      className="w-16 h-[90px] hover:opacity-90 transition-opacity"
+                    />
+                  </button>
                   <div className="min-w-0 flex-1">
-                    <div className="font-semibold text-slate-900 dark:text-white line-clamp-2">{item.title}</div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      {[item.category_name, item.author].filter(Boolean).join(' · ')}
+                    <button
+                      type="button"
+                      onClick={() => openBook(item, done100 ? 1 : item.last_page)}
+                      className="text-left font-semibold text-slate-900 dark:text-white hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors line-clamp-2 cursor-pointer"
+                    >
+                      {item.title}
+                    </button>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-2 flex-wrap">
+                      <span>{[item.category_name, item.author].filter(Boolean).join(' · ')}</span>
+                      {Boolean(item.bookmark_count) && (
+                        <span className="inline-flex items-center gap-0.5 text-amber-600 dark:text-amber-400 font-semibold tabular-nums">
+                          <Bookmark className="w-3 h-3 fill-current" /> {item.bookmark_count} kẹp trang
+                        </span>
+                      )}
                     </div>
                     <div className="flex items-center gap-3 mt-2">
                       <div
@@ -170,7 +279,12 @@ export const LibraryReadingPage: React.FC = () => {
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <Button type="primary" className={buttonSize} icon={<BookOpen className="w-4 h-4" />} onClick={() => open(item)}>
+                    <Button
+                      type="primary"
+                      className={buttonSize}
+                      icon={<BookOpen className="w-4 h-4" />}
+                      onClick={() => openBook(item, done100 ? 1 : item.last_page)}
+                    >
                       {done100 ? 'Mở lại' : `Đọc tiếp trang ${item.last_page}`}
                     </Button>
                     <Popconfirm
@@ -179,7 +293,7 @@ export const LibraryReadingPage: React.FC = () => {
                       okText="Xóa"
                       cancelText="Hủy"
                       okButtonProps={{ danger: true }}
-                      onConfirm={() => remove(item)}
+                      onConfirm={() => removeReading(item)}
                     >
                       <Button className={buttonSize} aria-label={`Xóa ${item.title} khỏi lịch sử đọc`} icon={<Trash2 className="w-4 h-4" />} />
                     </Popconfirm>
@@ -191,16 +305,11 @@ export const LibraryReadingPage: React.FC = () => {
         )}
       </main>
 
-      <DocumentPreviewModal
-        open={Boolean(preview)}
-        document={preview}
-        userClearanceLevel={user?.clearance_level_id || 1}
-        onClose={() => {
-          setPreview(null);
-          try {
-            if (window.document.fullscreenElement) window.document.exitFullscreen().catch(() => {});
-          } catch { /* bỏ qua */ }
-        }}
+      <LibraryBookReader
+        open={Boolean(readerState)}
+        item={readerState?.item ?? null}
+        initialPage={readerState?.initialPage}
+        onClose={() => setReaderState(null)}
       />
     </div>
   );

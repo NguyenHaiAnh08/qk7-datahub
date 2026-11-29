@@ -4,6 +4,40 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.30-thu-vien-so-3d-tuong-tac-va-kpi-quan-tri] — 2026-11-29
+
+### 1. Tương Tác Độc Giả (Giai đoạn 4): Lượt Đọc, Yêu Thích, Kẹp Trang & Sắp Xếp Tiếng Việt
+- **CSDL ([`backend/migrations/add_library_engagement.sql`](../backend/migrations/add_library_engagement.sql) / [`.cjs`](../backend/migrations/add_library_engagement.cjs)):** Migration idempotent thêm cột `LIBRARY_ITEM.view_count` (`CHECK >= 0`, `IX_LIBRARY_ITEM_VIEWS`), bảng `LIBRARY_FAVORITE` (`PK (user_id, file_id)`, `ON DELETE CASCADE`) và bảng `LIBRARY_BOOKMARK` (`UNIQUE (user_id, file_id, page_number)`, `note NVARCHAR(300)`).
+- **API ([`backend/src/library-routes.js`](../backend/src/library-routes.js), [`backend/swagger.js`](../backend/swagger.js)):**
+  - Bổ sung 6 endpoint: `GET /api/library/favorites`, `POST /api/library/:id/view` (chống cộng dồn 30 phút/người/sách), `POST /api/library/:id/favorite`, `GET / PUT / DELETE /api/library/:id/bookmarks[/:pageNumber]`.
+  - Mở rộng `GET /api/library` (`page_size` mặc định **`30`**, `favorite_only=1`, 4 chế độ `sort`: `newest`, `most_viewed`, `most_favorited`, `title_asc` dùng `COLLATE Vietnamese_100_CI_AS` để sắp đúng chữ `Đ`) và `GET /api/library/stats` (`total_views`, `my_favorites`).
+  - Cơ chế tự dò schema `engagementReady()` giữ tương thích ngược an toàn; mọi thao tác ghi khóa chặt theo `req.user.user_id` (chống IDOR, chặn `GUEST`).
+- **Ảnh bìa ([`backend/src/library-media.js`](../backend/src/library-media.js)):** Nâng độ phân giải ảnh bìa JPEG xuất mới từ `360×510` lên **`540×765px`**.
+
+### 2. Phòng Đọc Sách 3D, Chế Độ 1 Trang Trượt Mượt & Toàn Màn Hình Tập Trung
+- **Động cơ đọc 3 chế độ ([`LibraryBookReader.tsx`](../frontend/src/components/library/LibraryBookReader.tsx), [`LibraryFlipbookStage.tsx`](../frontend/src/components/library/LibraryFlipbookStage.tsx), [`LibraryBookReader.css`](../frontend/src/components/library/LibraryBookReader.css)):**
+  - **Mở đôi 2 trang 3D** bằng `page-flip@2.0.7` (MIT, 0 dependency, 100% offline): bìa cứng trang 1 căn giữa, bìa lót cứng quân sự, xấp mép giấy động, sửa triệt để lỗi cắt nửa đầu trang PDF (`height: 100%` cho `.stf__block`) và lỗi nhấp nháy 2 thanh cuộn khi lật trang (đưa CSS định vị `.stf__*` vào stylesheet tĩnh tuân thủ CSP Nonce + `overflow: hidden` khi zoom `≤ 100%`).
+  - **Chế độ 1 trang đơn:** Sân khấu lá giấy trượt mượt GPU (`translate3d`) trong `overflow: hidden`, tự kích hoạt cho PDF 1 trang hoặc khổ ngang (`aspect > 1.12`).
+  - **Chế độ Cuộn dọc (`PdfPagesViewer`):** Cô lập `scrollInitPage` bất biến, khắc phục lỗi tự cuộn ngược lên trang 1.
+- **Toàn màn hình + Chế độ tập trung hợp nhất:** Gộp thành 1 nút duy nhất (`F`, bỏ icon con mắt riêng), vào thẳng chế độ tập trung tức thì (gỡ `:hover`/`:focus-within`, `pointer-events: none` lúc ẩn, cờ `focusRequireLeaveEdgeRef`), thay nhãn *"Thoát toàn màn hình"* bằng nút tròn **`X`** gọn gàng ở lề ngoài góc trên phải (`top: 14px; right: 16px`).
+- **Tương tác & Tối ưu:** Loại bỏ hoàn toàn tiếng lật giấy (xóa `pageFlipAudio.ts`), chuyển con lăn chuột sang phóng to/thu nhỏ trực tiếp (`75%–200%`) kèm HUD báo `%`, debounce `180ms` vẽ HiDPI tới `2200px` với **Lazy LRU Bitmap Cache** (`≤ 18` trang).
+- **Cô lập chủ đề & Công cụ offline:** Cô lập 100% nền `Sáng / Giấy ấm Sepia / Phòng đọc tối` (`0` lớp `dark:` rò rỉ, bổ sung prop `surfaceTheme` cho [`CompactDownloadButton.tsx`](../frontend/src/components/common/CompactDownloadButton.tsx)); 4 ngăn kéo offline (`Mục lục`, `Lưới trang Thumbnail`, `Tìm kiếm tiếng Việt`, `Kẹp trang & ghi chú` kèm ghim vàng và ảnh xem trước trên thanh Scrubber đáy).
+
+### 3. Sảnh Kệ Sách v2, Tủ Sách Cá Nhân & Vi Thành Phần `HeartBurstButton`
+- **Kệ sách chuẩn 5×6 ([`LibraryPage.tsx`](../frontend/src/pages/LibraryPage.tsx), [`LibraryShelfGrid.tsx`](../frontend/src/components/library/LibraryShelfGrid.tsx), [`LibraryOverview.tsx`](../frontend/src/components/library/LibraryOverview.tsx)):**
+  - Phân trang `30` cuốn/trang (cuốn 31 sang Trang 2), lưới Desktop cố định `5` cuốn/hàng, gỡ khung Spotlight thừa, gỡ toàn bộ số trong ngoặc đơn, luôn mở sẵn *Thống kê phân bổ* dưới 4 KPI, đồng bộ live qua `LIBRARY_ENGAGEMENT_EVENT`, tự dựng **Bìa cứng Quân sự QK7** ([`LibraryCover.tsx`](../frontend/src/components/library/LibraryCover.tsx)) khi thiếu/mờ ảnh bìa.
+  - **Tem `MỚI`** ([`libraryPreview.ts`](../frontend/src/utils/libraryPreview.ts)): Tự động gắn trên bìa cho sách đăng trong vòng **7 ngày** (`NEW_BOOK_DAYS = 7`) và tự biến mất sau đúng 1 tuần.
+  - **Điều hướng ngang `‹` / `›`:** Thay thanh kéo ngang ở đáy dải *Tiếp tục đọc* (`useHorizontalPager`, chính xác **3 cuốn/khung** trên PC) và dải lọc thể loại (**ghim cố định `Tất cả` và `♥ Yêu thích`** bên trái, phân trang gọn **5 nút thể loại/trang** trên Desktop / 3 trên Tablet / 2 trên Mobile để không bị nút `‹`/`›` che cắt).
+- **Tủ sách cá nhân:** Đổi tên đồng bộ `Sách đã đọc` → **`Tủ sách cá nhân`** toàn hệ thống; nâng cấp [`LibraryReadingPage.tsx`](../frontend/src/pages/LibraryReadingPage.tsx) thành 4 tab (`Đang đọc | Đã đọc xong | Yêu thích | Tất cả đã đọc`).
+- **Vi thành phần `HeartBurstButton` ([`HeartBurstButton.tsx`](../frontend/src/components/common/HeartBurstButton.tsx), [`.css`](../frontend/src/components/common/HeartBurstButton.css)):** Port chuẩn Lucian UX/UI Prompt #022 (MIT License, khép kín `.u022`, bảng màu QK7, hỗ trợ `prefers-reduced-motion`) cho cả 4 vị trí Yêu thích (`inline`, `pill`, `reader`, `icon`).
+
+### 4. Bổ Sung KPI Thư Viện Số Tại Tổng Quan Hệ Thống Quản Trị
+- **[`AdminDashboardPage.tsx`](../frontend/src/pages/AdminDashboardPage.tsx):** Bổ sung **Khung 3: Tổng Quan Thư Viện Số** (icon + nhãn màu **Vàng Kim `amber`** phân biệt với Văn bản số `emerald` và Bài giảng số `blue`), hiển thị 4 `StatCard` và 2 biểu đồ cân đối (*Phân Bố Sách Theo Thể Loại Thư Viện* + *Top Cuốn Sách Được Đọc Nhiều Nhất* tối đa 7 cuốn); đồng bộ nút thu gọn **`Bấm để xem chi tiết`** màu xanh lá trên cả 3 khung Tổng Quan Hệ Thống.
+- **Tài liệu:** Bổ sung đặc tả chuyên sâu [`docs/architecture/THU_VIEN_SO.md`](./architecture/THU_VIEN_SO.md), đồng bộ `SYSTEM_ARCHITECTURE.md`, `COMPONENTS_AND_PATTERNS.md`, `ROUTING_CONVENTION.md` và `README.md`.
+- **Triển khai:** Chạy `node backend/migrations/add_library_engagement.cjs` (hoặc tệp `.sql`), chạy `npm --prefix frontend run build`, khởi động lại backend.
+
+---
+
 ## [v1.8.29-sua-loi-phe-duyet-va-canh-bao] — 2026-11-29
 
 ### 1. Chỉ Huy Duyệt Yêu Cầu Không Còn Báo "Thực Thi Thất Bại"

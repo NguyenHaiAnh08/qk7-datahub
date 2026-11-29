@@ -29,11 +29,14 @@ frontend/src/routes/
 ├─ RouterProvider.tsx    # Component điều hướng, dùng hook useRoutes()
 └─ modules/
    ├─ auth.routes.tsx           # /login
-   ├─ portal.routes.tsx         # /portal (Trung tâm thư viện số)
-   ├─ myUnit.routes.tsx         # /my-unit (Đơn vị của tôi)
-   ├─ documentDesk.routes.tsx   # /document-desk (Bàn làm việc văn thư)
-   ├─ admin.routes.tsx          # /admin-dashboard
-   └─ users.routes.tsx          # /users
+   ├─ portal.routes.tsx         # /portal (Trung tâm dữ liệu số / Văn bản số)
+   ├─ myunit.routes.tsx         # /my-unit (Đơn vị của tôi)
+   ├─ desk.routes.tsx           # /document-desk (Bàn làm việc văn thư)
+   ├─ ecosystem.routes.tsx      # /lectures, /classrooms, /materials, /library, /library/reading (+ redirect /thu-vien-so)
+   ├─ myApprovals.routes.tsx    # /my-approvals (Yêu cầu chỉnh sửa của tôi)
+   ├─ admin.routes.tsx          # /admin-dashboard, /users, /admin/trash, /admin/sessions
+   ├─ error.routes.tsx          # /400, /401, /403, /404, /500, /502, /503, /error/:code
+   └─ fallback.routes.tsx       # * (404)
 ```
 
 ---
@@ -190,14 +193,14 @@ mới thuộc diện Cấp 3 trở lên, bổ sung ghi chú vào mục 4 (`Mô H
 
 ## Quy tắc sort order
 
-| Khoảng `order` | Phân hệ                                         |
-| :------------: | :---------------------------------------------- |
-|     `0–9`      | Auth (`/login`)                                 |
-|    `10–19`     | Portal — Trung tâm thư viện số                  |
-|    `20–29`     | Đơn vị của tôi (`/my-unit`)                     |
-|    `30–39`     | Bàn làm việc văn thư (`/document-desk`)         |
-|    `40–49`     | Quản trị (`/admin-dashboard`, `/users`)         |
-|     `50+`      | Phân hệ mới (tính năng bổ sung trong tương lai) |
+| Khoảng `order` | Phân hệ                                                                         |
+| :------------: | :------------------------------------------------------------------------------ |
+|     `0–9`      | Auth (`/login`) & Hệ sinh thái (`ecosystem.routes.tsx` — `order: 2.8`: Bài giảng số, Giảng đường, Thư viện số `/library`, Tủ sách cá nhân `/library/reading` bắt buộc đăng nhập) |
+|    `10–19`     | Portal — Cổng tra cứu văn bản số (`/portal`)                                    |
+|    `20–29`     | Đơn vị của tôi (`/my-unit`)                                                     |
+|    `30–39`     | Bàn làm việc văn thư (`/document-desk`)                                         |
+|    `40–49`     | Quản trị (`/admin-dashboard`, `/users`, `/admin/trash`, `/admin/sessions`)      |
+|     `50+`      | Phân hệ mới (tính năng bổ sung trong tương lai)                                 |
 
 **Lưu ý:** nếu thêm route vào module đã có, giữ nguyên `order` của module đó — chỉ cấp `order` mới khi
 tạo hẳn một module/phân hệ mới.

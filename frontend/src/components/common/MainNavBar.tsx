@@ -178,8 +178,8 @@ export const MainNavBar: React.FC<MainNavBarProps> = ({ activeNav: explicitActiv
           },
           {
             key: 'library-reading',
-            label: 'Sách đã đọc',
-            description: 'Đọc tiếp từ trang đang dở',
+            label: 'Tủ sách cá nhân',
+            description: 'Đọc tiếp, yêu thích và kẹp trang của bạn',
             to: ROUTE_PATHS.LIBRARY_READING,
             visible: !isGuest,
             isActive: (p) => p.startsWith(ROUTE_PATHS.LIBRARY_READING),

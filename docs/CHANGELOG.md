@@ -51,7 +51,7 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 - **Trước:** `STRICT_APPROVAL` chặn cảnh báo của người không phải Admin (`403 ROUTE_NOT_REGISTERED`), không ghi nhật ký và không khóa được.
 - **Nay:** ghi nhật ký; lần thứ 4 trong 24 giờ khóa tài khoản và thu hồi phiên. Quản trị tối cao chỉ ghi nhật ký, không tự khóa.
 - Máy chủ không còn lấy `user_id` từ token chưa xác thực phiên.
-- **Lưu ý vận hành:** sau khi mở khóa, các lần vi phạm trong 24 giờ trước vẫn được tính.
+- **Lưu ý vận hành:** mở khóa tài khoản đưa số lần vi phạm về 0.
 - **Triển khai:** build lại giao diện và khởi động lại backend.
 
 ---

@@ -16,7 +16,6 @@ const COVER_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 interface FormValues {
   title: string;
   category_id: string;
-  document_code?: string;
   author?: string;
   publisher?: string;
   publish_year?: number | null;
@@ -77,7 +76,6 @@ export const LibraryFormModal: React.FC<LibraryFormModalProps> = ({
       form.setFieldsValue({
         title: item.title,
         category_id: item.category_id,
-        document_code: item.document_code || '',
         author: item.author || '',
         publisher: item.publisher || '',
         publish_year: item.publish_year ?? null,
@@ -131,7 +129,6 @@ export const LibraryFormModal: React.FC<LibraryFormModalProps> = ({
       const next: Partial<FormValues> = {};
       const fromFileName = file.name.replace(/\.pdf$/i, '').replace(/[_]+/g, ' ');
       if (p.title && (!current.title || current.title === fromFileName)) next.title = p.title;
-      if (p.document_code && !current.document_code) next.document_code = p.document_code;
       if (p.signer && !current.author) next.author = p.signer;
       if (p.issued_date && !current.publish_year) {
         const year = Number(String(p.issued_date).match(/(19|20)\d{2}/)?.[0]);
@@ -165,7 +162,7 @@ export const LibraryFormModal: React.FC<LibraryFormModalProps> = ({
     }
     const data = new FormData();
     // Gửi cả giá trị rỗng để người dùng xóa được ô tùy chọn khi sửa
-    (['title', 'category_id', 'document_code', 'author', 'publisher', 'publish_year', 'issuing_unit_id', 'summary'] as const)
+    (['title', 'category_id', 'author', 'publisher', 'publish_year', 'issuing_unit_id', 'summary'] as const)
       .forEach((key) => data.append(key, values[key] === undefined || values[key] === null ? '' : String(values[key])));
     if (values.note) data.append('note', values.note);
     if (force) data.append('force_upload', '1');
@@ -319,12 +316,9 @@ export const LibraryFormModal: React.FC<LibraryFormModalProps> = ({
           <Form.Item name="publish_year" label="Năm xuất bản">
             <InputNumber min={1900} max={new Date().getFullYear() + 1} precision={0} className="!w-full" />
           </Form.Item>
-          <Form.Item
-            name="document_code"
-            label="Mã tài liệu"
-            rules={[{ pattern: /^[A-Za-z0-9À-ỹ][A-Za-z0-9À-ỹ\-/._ ]{0,99}$/, message: 'Chỉ gồm chữ, số, gạch ngang, gạch chéo, dấu chấm' }]}
-          >
-            <Input maxLength={100} />
+          {/* Mã do máy chủ cấp theo thứ tự, không nhập tay (không gắn name để không gửi đi) */}
+          <Form.Item label="Mã tài liệu" extra={isEdit ? undefined : 'Hệ thống tự cấp theo thứ tự khi lưu'}>
+            <Input value={item?.document_code || ''} placeholder={isEdit ? 'Chưa có mã' : 'Tự động'} disabled />
           </Form.Item>
         </div>
         <Form.Item name="issuing_unit_id" label="Đơn vị quản lý">

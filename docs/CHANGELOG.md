@@ -4,6 +4,15 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.31-ma-pin-duyet-quen-ma-va-gioi-han-rieng] — 2026-11-29
+- **Cơ chế:** Quản trị viên / người có quyền cấp mã lần đầu, người dùng xem ở nút chuông. Quên mã thì mở nút chuông, quét vân tay để xem lại (không gửi yêu cầu). Nghi lộ mã thì liên hệ Quản trị viên hoặc Nhân viên IT để được cấp mã mới.
+- **Sửa lỗi duyệt yêu cầu với PIN cũ:** duyệt yêu cầu của người có PIN không xem lại được nay cấp mã mới (`ROTATE`, cần đã đăng ký vân tay) thay vì báo `PIN_NOT_VIEWABLE` và để yêu cầu treo. PIN xem lại được vẫn giữ nguyên (`REVIEW`).
+- **`POST /api/pin/request`:** từ chối `409 PIN_VIEWABLE` khi mã còn xem lại được.
+- **Giới hạn tần suất:** nhập PIN, xem lại và gửi yêu cầu mỗi loại một bộ đếm riêng (5 lượt/phút/người).
+- **Giao diện:** bỏ nút "Quên mã PIN? Gửi yêu cầu cấp lại" và số hotline mẫu `0987.654.321` ở hộp nhập PIN; thông báo ghi "Quản trị viên hoặc Nhân viên IT" (bỏ "USR-001"); hàng chờ duyệt ghi đúng kết quả (cấp mới / giữ nguyên mã); bộ lọc "Chờ cấp PIN" gồm cả người xin cấp lại.
+- **Dọn mã:** xóa bản khai báo trùng `POST /api/pin/request` và API không dùng `GET /api/admin/pin-requests` trong `admin-routes.js`.
+- Cần build giao diện và khởi động lại backend. Không đổi cấu trúc CSDL.
+
 ## [v1.8.30-thu-vien-so-3d-tuong-tac-va-kpi-quan-tri] — 2026-11-29
 
 ### 1. Tương Tác Độc Giả (Giai đoạn 4): Lượt Đọc, Yêu Thích, Kẹp Trang & Sắp Xếp Tiếng Việt

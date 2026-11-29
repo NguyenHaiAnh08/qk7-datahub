@@ -408,11 +408,11 @@ const swaggerSpec = {
     '/api/pin/request': {
       post: {
         tags: ['Auth'],
-        summary: 'User gửi yêu cầu cấp PIN (tạo APPROVAL_REQUEST chờ ROL-01 duyệt)',
+        summary: 'User gửi yêu cầu cấp PIN (chờ Quản trị viên hoặc người có quyền USER_PIN_GENERATE xử lý)',
         description:
           'Tạo `APPROVAL_REQUEST` với `required_permission = "PERM-USR-08"` và `http_path = "/api/admin/users/{userId}/pin/generate"`. ' +
-          'Phân biệt "cấp lần đầu" vs "cấp lại do quên" dựa vào việc user đã có `pin_hash` hay chưa. ' +
-          'Chống spam: chỉ cho phép 1 request PENDING tại một thời điểm.',
+          'Chỉ nhận khi chưa có PIN, hoặc PIN cấp theo cơ chế cũ không xem lại được (duyệt sẽ cấp mã mới). ' +
+          'Người có PIN xem lại được thì tự quét vân tay để xem. Chống spam: 1 request PENDING tại một thời điểm; 5 lượt/phút.',
         responses: {
           200: { description: 'OK', content: { 'application/json': { schema: { type: 'object', properties: {
             success:    { type: 'boolean' },
@@ -421,6 +421,8 @@ const swaggerSpec = {
           } } } } },
           400: { description: 'Đã có request PENDING — `"Bạn đã gửi yêu cầu rồi"`' },
           401: { $ref: '#/components/responses/Unauthorized' },
+          409: { description: '`PIN_VIEWABLE` — đã có PIN xem lại được' },
+          429: { description: 'Quá 5 lần/phút (`PIN_RATE_LIMITED`)' },
         },
       },
     },
@@ -1179,6 +1181,8 @@ const swaggerSpec = {
           '**Chỉ ProtectedAdmin** (`user_id === "USR-001"` hoặc `roles.includes("ROL-01")`) mới được duyệt. ' +
           'Nếu `id` bắt đầu bằng `PROP-` → gọi `approveProposalCore` để áp dụng thay đổi vào DOCUMENT thật. ' +
           'Ngược lại → UPDATE `APPROVAL_REQUEST` từ `PENDING` sang `APPROVED`.\n\n' +
+          '**Yêu cầu cấp PIN:** Admin hoặc người có quyền `USER_PIN_GENERATE` duyệt là cấp ngay (`pin_issued`, `mode`): ' +
+          'chưa có PIN → `NEW`; PIN xem lại được → `REVIEW` (giữ mã); PIN cũ không xem lại được → `ROTATE` (cấp mã mới, cần đã đăng ký vân tay).\n\n' +
           'Sau khi duyệt xong, user gốc gọi lại endpoint ban đầu với header `X-Approval-Override: <request_id>`.',
         parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
         requestBody: {
@@ -2424,37 +2428,6 @@ const swaggerSpec = {
             revoked_count: { type: 'integer' },
             user_id:       { type: 'string' },
           } } } } },
-        },
-      },
-    },
-
-    // ═══════════════════════════════════════════════════════════
-    // ADMIN — PIN REQUESTS
-    // ═══════════════════════════════════════════════════════════
-    '/api/admin/pin-requests': {
-      get: {
-        tags: ['Admin'],
-        summary: '⚠️ Chỉ ROL-01 — Danh sách log PIN_REQUEST 7 ngày gần nhất',
-        description:
-          '**Yêu cầu:** inline check `roles.includes("ROL-01")`.\n\n' +
-          'Trả về các bản ghi `ACCESS_LOG` với action `PIN_REQUEST` trong 7 ngày gần nhất. ' +
-          'Đây là **log đọc** (không phải bảng APPROVAL_REQUEST) — để xem yêu cầu cấp PIN thực sự PENDING, dùng `/api/admin/approval-requests`.',
-        responses: {
-          200: { description: 'OK', content: { 'application/json': { schema: { type: 'object', properties: {
-            total: { type: 'integer' },
-            items: { type: 'array', items: { type: 'object', properties: {
-              log_id:    { type: 'string' },
-              user_id:   { type: 'string' },
-              full_name: { type: 'string', nullable: true },
-              rank_name: { type: 'string', nullable: true },
-              file_id:   { type: 'string', nullable: true },
-              timestamp: { type: 'string', format: 'date-time' },
-              ip:        { type: 'string', nullable: true },
-              note:      { type: 'string', nullable: true },
-              has_pin:   { type: 'integer', enum: [0, 1], description: '1 nếu user đã có pin_hash' },
-            } } },
-          } } } } },
-          403: { description: 'Không phải ROL-01' },
         },
       },
     },

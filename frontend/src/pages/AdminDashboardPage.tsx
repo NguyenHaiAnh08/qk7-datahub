@@ -407,7 +407,7 @@ const [filterPinPending, setFilterPinPending] = useState(false);
 
 // ✅ đếm số user đang chờ cấp PIN — dùng ở badge trên nút bấm
 const pinPendingCount = useMemo(
-  () => usersList.filter((u) => u.pin_requested && !u.has_pin).length,
+  () => usersList.filter((u) => u.pin_requested).length,
   [usersList]
 );
 
@@ -1084,7 +1084,7 @@ const pinPendingCount = useMemo(
 
     // 2️⃣ Lọc người đang chờ cấp PIN (badge đỏ)
     if (filterPinPending) {
-      result = result.filter((u) => u.pin_requested && !u.has_pin);
+      result = result.filter((u) => u.pin_requested);
     }
 
     return result;
@@ -1766,7 +1766,7 @@ const pinPendingCount = useMemo(
               <button
                 type="button"
                 onClick={() => setFilterPinPending((v) => !v)}
-                title={filterPinPending ? 'Bấm để bỏ lọc' : 'Chỉ hiện người đang chờ Admin cấp PIN'}
+                title={filterPinPending ? 'Bấm để bỏ lọc' : 'Chỉ hiện người đang chờ cấp PIN'}
                 className={`px-3 py-2 rounded-xl text-xs font-bold transition shrink-0 flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                   filterPinPending
                     ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-sm border border-rose-700'

@@ -107,7 +107,7 @@ export const UserTable: React.FC<UserTableProps> = ({
                       {u.pin_requested && (
                         <span className="inline-flex items-center gap-1 bg-rose-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full animate-pulse shadow-sm">
                           <span className="w-1.5 h-1.5 rounded-full bg-white"></span>
-                          {u.has_pin ? 'Quên PIN' : 'Chờ cấp PIN'}
+                          {u.has_pin ? 'Xin PIN mới' : 'Chờ cấp PIN'}
                         </span>
                       )}
                     </div>

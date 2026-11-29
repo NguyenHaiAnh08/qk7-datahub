@@ -3,8 +3,6 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Lock, ShieldCheck, KeyRound, X, Loader2, AlertTriangle } from 'lucide-react';
 import { pinService } from '../../services/pinService';
-import { userService } from '../../services/userService';
-import { toast } from '../common/Toast';
 import {
   VerificationCodeInput,
   VerificationCodeInputHandle,
@@ -34,7 +32,6 @@ export const PinVerifyModal: React.FC<PinVerifyModalProps> = ({
   const [codeStatus, setCodeStatus] = useState<VerificationCodeStatus>('idle');
   const [error, setError] = useState('');
   const [shakeKey, setShakeKey] = useState(0);
-  const [pinRequestSending, setPinRequestSending] = useState(false);
 
   const codeRef = useRef<VerificationCodeInputHandle | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -63,7 +60,6 @@ export const PinVerifyModal: React.FC<PinVerifyModalProps> = ({
       setCodeStatus('idle');
       setError('');
       setShakeKey(0);
-      setPinRequestSending(false);
       timerRef.current = setTimeout(() => codeRef.current?.focusFirst(), 200);
     }
   }, [open]);
@@ -143,20 +139,6 @@ export const PinVerifyModal: React.FC<PinVerifyModalProps> = ({
     onCancel();
   }, [onCancel]);
 
-  // ✅ Gửi yêu cầu cấp lại PIN khi user quên
-  const handleForgotPin = async () => {
-    if (pinRequestSending || loading) return;
-    setPinRequestSending(true);
-    try {
-      await userService.requestPin(documentLabel || '');
-      toast.success('Đã gửi yêu cầu cấp lại PIN đến Admin!');
-      handleClose();
-    } catch (e: any) {
-      toast.error(e?.message || 'Lỗi gửi yêu cầu cấp lại PIN');
-      setPinRequestSending(false);
-    }
-  };
-
   if (!open) return null;
 
   const modal = (
@@ -183,7 +165,7 @@ export const PinVerifyModal: React.FC<PinVerifyModalProps> = ({
               <div>
                 <h3 className="font-bold text-sm text-slate-900 dark:text-white">Xác Thực Mã PIN Cấp {securityLevelId}</h3>
                 <p className="text-[11px] mt-0.5 text-slate-500 dark:text-slate-400">
-                  {securityLevelId >= 5 ? 'TUYỆT MẬT' : 'TỐI MẬT'} · Nhập PIN 6 số do Admin cấp
+                  {securityLevelId >= 5 ? 'TUYỆT MẬT' : 'TỐI MẬT'} · Nhập mã PIN 6 số của bạn
                 </p>
               </div>
             </div>
@@ -243,34 +225,15 @@ export const PinVerifyModal: React.FC<PinVerifyModalProps> = ({
             )
           )}
 
-          {/* ✅ Khi có lỗi → hiện khu vực "Quên PIN + Hotline" */}
-          {error && (
-            <div className="flex flex-col gap-2 mt-1 mb-4 pt-3 border-t border-slate-200 dark:border-slate-800">
-              <p className="text-center text-xs text-slate-600 dark:text-slate-300">
-                Quên mã? Đóng bảng này, bấm <strong>nút chuông</strong> ở thanh trên cùng và quét vân tay để xem lại.
-              </p>
-              <button
-                type="button"
-                onClick={handleForgotPin}
-                disabled={loading || pinRequestSending}
-                className="w-full py-2.5 bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs rounded-xl transition shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98]"
-              >
-                {pinRequestSending ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <KeyRound className="w-3.5 h-3.5" />
-                )}
-                <span>
-                  {pinRequestSending ? 'Đang gửi yêu cầu...' : 'Quên mã PIN? Gửi yêu cầu cấp lại'}
-                </span>
-              </button>
-
-              <p className="text-center text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                Hoặc liên hệ Hotline Admin:{' '}
-                <strong className="text-emerald-600 dark:text-emerald-400">0987.654.321</strong>
-              </p>
-            </div>
-          )}
+          {/* Quên mã: tự xem lại bằng vân tay. Nghi lộ mã: gọi hỗ trợ để được cấp mã mới. */}
+          <div className="flex flex-col gap-1.5 mt-1 mb-4 pt-3 border-t border-slate-200 dark:border-slate-800 text-center text-xs text-slate-600 dark:text-slate-300">
+            <p>
+              <strong>Quên mã?</strong> Đóng bảng này, bấm <strong>nút chuông</strong> ở thanh trên cùng và quét vân tay để xem lại.
+            </p>
+            <p>
+              <strong>Nghi bị lộ mã?</strong> Liên hệ Quản trị viên hoặc Nhân viên IT để được cấp mã mới.
+            </p>
+          </div>
 
           <div className="flex items-center justify-between gap-2 mt-5 pt-3 border-t border-slate-200/60 dark:border-slate-800/60">
             <div className="text-[10px] text-slate-400 dark:text-slate-500">

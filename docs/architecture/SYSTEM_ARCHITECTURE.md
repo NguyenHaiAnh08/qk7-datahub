@@ -1748,4 +1748,6 @@ Tệp: backend/uploads/thu-vien-so/YYYY/MM/   |   Xem/tải: /api/files/:fileId/
 - **Mã nguồn:** [`pin-vault.js`](../../backend/src/pin-vault.js) (lưu, cấp, đổi), [`pin-routes.js`](../../backend/src/pin-routes.js) (API).
 - **Lưu trữ:** `USER.pin_hash` (bcrypt) dùng để kiểm tra; `USER.pin_enc` (AES-256-GCM, khóa `scrypt(FP_ENC_KEY, 'qk7-pin-salt')`, AAD = `user_id`) dùng để xem lại. `PIN_DELIVERY.pin_code` chỉ ghi loại thông báo `NEW` / `ROTATE` / `REVIEW`.
 - **Nguyên tắc:** mã PIN chỉ trả cho chính chủ: lượt xem đầu của người mới được cấp, hoặc sau khi máy chủ xác minh vân tay. Người cấp không nhận mã.
+- **Quên / nghi lộ (v1.8.31):** quên mã → người dùng tự quét vân tay ở nút chuông (`POST /api/pin/request` trả `409 PIN_VIEWABLE`). Nghi lộ → Quản trị viên hoặc người có quyền `USER_PIN_GENERATE` bấm "Đổi PIN mới". Yêu cầu chỉ nhận khi chưa có PIN hoặc PIN cũ không xem lại được; duyệt yêu cầu PIN cũ sẽ cấp mã mới.
+- **Giới hạn tần suất:** `pin-verify`, `pin-reveal`, `pin-request` đếm riêng, mỗi loại 5 lượt/phút/người.
 - **Lưu ý bảo mật:** vì PIN xem lại được bằng vân tay, người có phiên đăng nhập và vân tay của chính chủ sẽ lấy được PIN; hai yếu tố "vân tay + PIN" của tài liệu Cấp 4-5 không còn độc lập hoàn toàn.

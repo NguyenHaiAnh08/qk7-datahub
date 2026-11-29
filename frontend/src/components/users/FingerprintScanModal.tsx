@@ -258,7 +258,7 @@ export const FingerprintScanModal: React.FC<FingerprintScanModalProps> = ({
         setPhase('error');
         setRetryExhausted(true);
       } else if (isPinNotSet) {
-        setError('Tài khoản chưa được cấp mã PIN. Vui lòng gửi yêu cầu đến Quản trị viên (USR-001) để được cấp PIN trước khi mở tài liệu Cấp 4-5.');
+        setError('Tài khoản chưa được cấp mã PIN. Vui lòng gửi yêu cầu đến Quản trị viên hoặc Nhân viên IT để được cấp PIN trước khi mở tài liệu Cấp 4-5.');
         setPhase('error');
         setPinNotSet(true);
         setRetryExhausted(true);
@@ -450,7 +450,7 @@ export const FingerprintScanModal: React.FC<FingerprintScanModalProps> = ({
                     setPinReqMessage('');
                     try {
                       await userService.requestPin(fileId);
-                      setPinReqMessage('✅ Đã gửi yêu cầu thành công! Vui lòng liên hệ Admin.');
+                      setPinReqMessage('✅ Đã gửi yêu cầu đến Quản trị viên hoặc Nhân viên IT.');
                       // Đợi 2 giây để người dùng đọc thông báo rồi đóng modal
                       setTimeout(() => {
                         // Chỉ đóng nếu modal chưa bị đóng thủ công & component còn mount

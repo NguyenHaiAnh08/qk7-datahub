@@ -22,7 +22,7 @@ import { TreeSelect } from 'antd';
 import { Dropzone } from './Dropzone';
 import { SegmentedTabs } from '../common/SegmentedTabs';
 import { DocumentItem, DocumentType, Unit, SecurityLevel } from '../../types';
-import { documentService, ParseDocumentResult, CheckDuplicateResult } from '../../services/documentService';
+import { documentService, ParseDocumentResult, CheckDuplicateResult, ReviewField } from '../../services/documentService';
 import { buildUnitTree } from '../../utils/unitTree';
 import { PdfPagesViewer } from './PdfPagesViewer';
 import { DynamicWatermark } from '../common/DynamicWatermark';
@@ -110,6 +110,22 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
   const [parseTimeoutWarning, setParseTimeoutWarning] = useState(false);
   const [parseResult, setParseResult] = useState<ParseDocumentResult | null>(null);
   const [parseError, setParseError] = useState('');
+  // Ô đã được người đăng sửa thì thôi nhắc đối chiếu
+  const [checkedFields, setCheckedFields] = useState<ReviewField[]>([]);
+  const markChecked = (field: ReviewField) =>
+    setCheckedFields((prev) => (prev.includes(field) ? prev : [...prev, field]));
+  const reviewHint = (field: ReviewField, value: unknown) => {
+    const flag = parseResult?.review?.[field];
+    if (parsing || !parseResult?.review) return null;
+    const empty = !value;
+    if (!empty && (flag !== 'check' || checkedFields.includes(field))) return null;
+    return (
+      <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-amber-700 dark:text-amber-400">
+        <AlertCircle className="w-3 h-3 shrink-0" />
+        <span>{empty ? 'Chưa đọc được, đồng chí nhập tay.' : 'Đọc tự động, đồng chí đối chiếu lại.'}</span>
+      </p>
+    );
+  };
   const parsedFileRef = useRef<File | null>(null);
   const [duplicateInfo, setDuplicateInfo] = useState<CheckDuplicateResult | null>(null);
   const [allowOverride, setAllowOverride] = useState(false);
@@ -421,6 +437,8 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
     setParseStatus('classifying');
     setParseTimeoutWarning(false);
     setParseError('');
+    setParseResult(null);
+    setCheckedFields([]);
     setDuplicateInfo(null);
     setAllowOverride(false);
 
@@ -851,16 +869,15 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
 
               {/* Trạng thái Auto-parse PDF & Trích xuất AI */}
               {!parsing && parseResult && !parseError && (() => {
-                const filled = Object.values(parseResult.parsed).filter(
-                  (v) => v !== null && v !== undefined && String(v).trim() !== ''
-                ).length;
+                const flags = Object.values(parseResult.review ?? {});
+                const filled = 6 - flags.filter((f) => f === 'missing').length;
                 return (
                   <div className="p-3 bg-emerald-50/90 border border-emerald-200 dark:bg-emerald-500/10 dark:border-emerald-500/30 rounded-xl text-emerald-800 dark:text-emerald-300 text-xs space-y-1 shadow-2xs">
                     <div className="flex items-center gap-2 font-semibold">
                       <Sparkles className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                       <span>
-                        Đã tự động điền {filled} trường
-                        {parseResult.usedOcr && ' (đã dùng OCR cho số ẩn)'}
+                        Đã đọc tự động {filled}/6 trường
+                        {flags.length > 0 && `, ${flags.length} ô cần xem lại`}
                       </span>
                     </div>
                     <div className="text-[11px] text-emerald-700/85 dark:text-emerald-300/85">
@@ -956,10 +973,11 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
                   <input
                     type="text"
                     value={code}
-                    onChange={(e) => setCode(e.target.value)}
+                    onChange={(e) => { setCode(e.target.value); markChecked('document_code'); }}
                     placeholder="Ví dụ: 125/QĐ-QK7"
                     className="w-full px-3 py-2 bg-slate-50/70 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 font-mono text-xs focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 shadow-2xs transition-colors"
                   />
+                  {reviewHint('document_code', code)}
                 </div>
 
                 <div>
@@ -969,10 +987,11 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
                   <input
                     type="text"
                     value={signer}
-                    onChange={(e) => setSigner(e.target.value)}
+                    onChange={(e) => { setSigner(e.target.value); markChecked('signer'); }}
                     placeholder="Họ tên, chức danh người ký..."
                     className="w-full px-3 py-2 bg-slate-50/70 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 text-xs focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 shadow-2xs transition-colors"
                   />
+                  {reviewHint('signer', signer)}
                 </div>
               </div>
 
@@ -984,10 +1003,11 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
                 <textarea
                   rows={2}
                   value={title}
-                  onChange={(e) => setTitle(e.target.value)}
+                  onChange={(e) => { setTitle(e.target.value); markChecked('title'); }}
                   placeholder="Về việc chỉ đạo triển khai kế hoạch bảo đảm an toàn..."
                   className="w-full px-3 py-2 bg-slate-50/70 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 text-xs focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 resize-none leading-relaxed shadow-2xs transition-colors"
                 />
+                {reviewHint('title', title)}
               </div>
 
               {/* Khối Input: Loại văn bản & Độ mật bảo quản */}
@@ -998,7 +1018,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
                   </label>
                   <select
                     value={typeId}
-                    onChange={(e) => setTypeId(e.target.value)}
+                    onChange={(e) => { setTypeId(e.target.value); markChecked('doc_type_code'); }}
                     className={`w-full px-3 py-2 bg-slate-50/70 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 transition-colors shadow-2xs ${
                       typeId ? 'text-slate-900 dark:text-slate-100 font-medium' : 'text-slate-400 dark:text-slate-500'
                     }`}
@@ -1016,6 +1036,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
                       </option>
                     ))}
                   </select>
+                  {reviewHint('doc_type_code', typeId)}
                 </div>
 
                 <div>
@@ -1053,7 +1074,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
                 <div className="unit-treeselect-wrapper" style={{ position: 'relative', width: '100%' }}>
                   <TreeSelect
                     value={unitId || undefined}
-                    onChange={(val) => setUnitId(val || '')}
+                    onChange={(val) => { setUnitId(val || ''); markChecked('issuing_unit_id'); }}
                     treeData={unitTree}
                     placeholder="Chọn đơn vị ban hành"
                     allowClear
@@ -1104,6 +1125,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
                     }}
                   />
                 </div>
+                {reviewHint('issuing_unit_id', unitId)}
               </div>
 
               {/* Ngày ban hành & Tóm tắt ghi chú */}
@@ -1118,10 +1140,11 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
                   <SingleDatePicker
                     id="doc-issue-date-picker"
                     value={issueDate}
-                    onChange={setIssueDate}
+                    onChange={(val) => { setIssueDate(val); markChecked('issued_date'); }}
                     placeholder="Chọn ngày ban hành"
                     ariaLabel="Chọn ngày ban hành văn bản"
                   />
+                  {reviewHint('issued_date', issueDate)}
                 </div>
 
                 <div>

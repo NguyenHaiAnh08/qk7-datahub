@@ -55,11 +55,16 @@ export interface ParsedDocumentMetadata {
     unit_matched: boolean;
 }
 
+export type ReviewField =
+    'document_code' | 'title' | 'doc_type_code' | 'issued_date' | 'signer' | 'issuing_unit_id';
+
 export interface ParseDocumentResult {
     success: boolean;
     source: 'digital' | 'scan';
     usedOcr: boolean;
     missingFields: string[];
+    /** Trường cần người đăng nhập tay ('missing') hoặc đối chiếu lại ('check') */
+    review?: Partial<Record<ReviewField, 'missing' | 'check'>>;
     parsed: ParsedDocumentMetadata;
     sources: Record<string, string>;
     original_name?: string;

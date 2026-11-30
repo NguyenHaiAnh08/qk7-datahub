@@ -67,16 +67,11 @@ media_timeline_mgr = MediaTimelineManager()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Khởi động: Tự động index nếu kho vector đang trống
+    # Không tự quét thư mục uploads: chỉ CSDL biết cấp mật của từng tệp, tài liệu chỉ vào kho qua backend
     total = vector_store.get_total_chunks()
     print(f"[boxchat] Khởi động microservice. Tổng số chunks hiện có: {total}")
     if total == 0:
-        print("[boxchat] Kho vector đang trống, tiến hành tự động quét thư mục uploads...")
-        try:
-            indexed = vector_store.auto_index_uploads(pdf_processor, uploads_dir=UPLOADS_DIR)
-            print(f"[boxchat] Đã nạp tự động {indexed} tài liệu vào kho vector.")
-        except Exception as e:
-            print(f"[boxchat] Auto-index cảnh báo: {e}")
+        print("[boxchat] Kho vector đang trống. Gọi POST /api/ai/sync-all trên backend để nạp tài liệu theo CSDL.")
 
     # Warm-up mô hình LLM Ollama
     try:
@@ -206,6 +201,7 @@ async def ingest_document(req: IngestRequest):
     Hỗ trợ gọi OCR bất đồng bộ trong threadpool cho tệp PDF thuần scan.
     """
     try:
+        vector_store.delete_if_level_below(req.file_id, req.security_level_id)
         chunks = await run_in_threadpool(
             pdf_processor.extract_chunks,
             file_id=req.file_id,
@@ -242,6 +238,10 @@ async def sync_all_documents(req: SyncAllRequest):
     stale_file_ids = set(c.get("file_id") for c in vector_store.chunks_cache if c.get("file_id") and c.get("file_id") not in active_file_ids)
     for stale_id in stale_file_ids:
         vector_store.delete_file(stale_id)
+
+    # Gỡ hết mục đang ghi cấp thấp trước, vì bóc tách cả kho kéo dài nhiều phút
+    for doc in req.documents:
+        vector_store.delete_if_level_below(doc.file_id, doc.security_level_id)
 
     for doc in req.documents:
         try:

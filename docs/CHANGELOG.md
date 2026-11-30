@@ -4,6 +4,32 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.35-va-kho-ai-sai-cap-mat] — 2026-11-30
+- **Lỗi:** khi kho trống, dịch vụ AI tự quét `uploads` và đoán cấp mật theo tên tệp (mặc định 2). Văn bản cấp 3 vào kho với cấp 2, người cấp 2 tra ra được.
+- **Dịch vụ AI:** bỏ tự quét (`auto_index_uploads`); `boxchat/reindex_all.py` (tự gán cấp theo tên tệp) ngừng dùng; `/ai/ingest` và `/ai/sync-all` gỡ bản đang ghi cấp thấp hơn trước khi bóc tách lại.
+- **Backend:** `/api/ai/chat` đối chiếu trích dẫn với CSDL trước khi trả, không đạt thì chuyển sang tra cứu SQL và ghi `AI_ANSWER_BLOCKED` (`backend/src/ai-guard.js`). Việc này cũng áp quyền vân tay theo từng tệp cho câu trả lời của AI.
+- **`/api/ai/study-book/:fileId`:** mã không có trong CSDL hoặc đã xóa nay trả 404 (trước đây chuyển thẳng sang AI).
+- **Dữ liệu máy phát triển:** gỡ 8 mục `PDF-...` khỏi kho AI, bản sao lưu ở `boxchat/local_storage/qdrant_data/sao_luu_2026-11-30/`. Máy chủ triển khai chưa kiểm tra.
+- Cần khởi động lại backend và dịch vụ AI, rồi gọi `POST /api/ai/sync-all`. Không đổi CSDL.
+
+## [v1.8.34-quet-vung-dien-form-va-nguoi-ky] — 2026-11-30
+- **OCR bỏ bước đọc thừa:** khi VietOCR sẵn sàng, PaddleOCR chỉ tìm vị trí dòng. Đo ở 150 dpi trên 6 trang: chữ giống hệt, thời gian cả trang giảm từ khoảng 41 giây còn 17 giây (máy phát triển).
+- **Quét theo vùng để điền form:** thêm `POST /api/ocr/form` (`ocr-service/form_scan.py`) và `backend/src/form-scan.js`. Chỉ đọc phần đầu trang 1 và khối chữ ký; trang ảnh có lớp chữ ẩn cũng được OCR. Tắt bằng `OCR_FORM_SCAN=0`.
+- **Sửa lỗi điền sai người ký:** trước đây dòng chữ ngắn bất kỳ ở trang 1 bị điền làm người ký. Nay chỉ lấy họ tên trong khối chữ ký, không chắc thì để trống; chức danh cũng chỉ lấy trong khối này (`extractSigner` trong `backend/pdf-parser.js`). Thư viện số dùng chung bộ trích nên ô tác giả của sách có thể để trống.
+- **Đánh dấu trường cần kiểm tra:** `/api/documents/parse` trả thêm `review`; form đăng văn bản hiện nhắc màu vàng dưới ô tương ứng. Số hiệu và người ký đọc từ ảnh luôn được nhắc đối chiếu.
+- **Thử trên 19 tệp PDF mẫu:** số hiệu khớp tên tệp 14/19; loại, ngày, trích yếu, đơn vị có điền 19/19; người ký có điền 15/19; thời gian trung bình 9,4 giây (6,8–15,2). Độ đúng của tên người ký chưa được xác nhận hết.
+- **DPI giữ 150:** đo 150, 200, 260, 300 dpi không thấy tăng độ chính xác trên trang quét thật, chỉ chậm hơn và tốn RAM hơn.
+
+## [v1.8.33-ocr-chay-cpu] — 2026-11-30
+- **OCR chạy CPU với PaddlePaddle 3.3:** tắt oneDNN (`PADDLE_PDX_ENABLE_MKLDNN_BYDEFAULT=False` trong `ocr-service/main.py`); trước đó mọi trang lỗi `ConvertPirAttribute2RuntimeAttribute` và trả về văn bản rỗng.
+- **Windows có VietOCR:** `ocr-service/main.py` nạp `torch` trước Paddle, tránh lỗi `WinError 127 ... shm.dll` làm không nạp được `paddleocr`.
+- Máy chạy OCR cần môi trường `ocr-service/venv` và hai tệp `ocr-service/model_weight/vietocr/vgg_seq2seq.{yml,pth}` (không nằm trong Git).
+
+## [v1.8.32-giam-tai-giam-sat-va-chuyen-de-xuat] — 2026-11-30
+- **Màn hình giám sát giảng đường:** tự làm mới mỗi 10 giây (trước đây 2 giây). Trạng thái hiển thị trễ tối đa khoảng 10 giây; nút "Làm mới" và bấm chọn phòng vẫn tải ngay.
+- **Đề xuất sửa văn bản chờ người đăng:** bỏ lệnh tự chuyển cấp trong hai API đọc danh sách (`awaiting-owner`, `pending`); chạy theo lịch 10 phút một lần (trước đây mỗi giờ) và một lần sau khi khởi động. Hạn `PROPOSAL_OWNER_REVIEW_DAYS` không đổi.
+- Cần build giao diện và khởi động lại backend. Không đổi cấu trúc CSDL hay hợp đồng API.
+
 ## [v1.8.31-ma-pin-duyet-quen-ma-va-gioi-han-rieng] — 2026-11-29
 - **Cơ chế:** Quản trị viên / người có quyền cấp mã lần đầu, người dùng xem ở nút chuông. Quên mã thì mở nút chuông, quét vân tay để xem lại (không gửi yêu cầu). Nghi lộ mã thì liên hệ Quản trị viên hoặc Nhân viên IT để được cấp mã mới.
 - **Sửa lỗi duyệt yêu cầu với PIN cũ:** duyệt yêu cầu của người có PIN không xem lại được nay cấp mã mới (`ROTATE`, cần đã đăng ký vân tay) thay vì báo `PIN_NOT_VIEWABLE` và để yêu cầu treo. PIN xem lại được vẫn giữ nguyên (`REVIEW`).

@@ -21,6 +21,9 @@ import { SegmentedTabs } from '../common/SegmentedTabs';
 import { usePageTransition } from '../common/PageTransitionStage';
 import { useAuth } from '../../hooks/useAuth';
 
+// Nhịp tự làm mới màn hình giám sát. Nút "Làm mới" và bấm chọn phòng vẫn tải ngay.
+const MONITOR_REFRESH_MS = 10_000;
+
 interface Props {
   currentUserId?: string;
   canForceEnd?: boolean;
@@ -183,7 +186,7 @@ export const LiveMonitorPanel: React.FC<Props> = ({
   const selectedRoomIdRef = useRef<string | null>(null);
   selectedRoomIdRef.current = selectedRoomId;
 
-  // Initial and Periodic Refresh (2s pulse đồng bộ tiến độ thời gian thực siêu tốc)
+  // Tải lần đầu và tự làm mới định kỳ
   useEffect(() => {
     refreshAll();
     const timer = setInterval(() => {
@@ -195,7 +198,7 @@ export const LiveMonitorPanel: React.FC<Props> = ({
           setRoomDetail(res);
         }).catch(() => {});
       }
-    }, 2000); // 2s pulse
+    }, MONITOR_REFRESH_MS);
     return () => clearInterval(timer);
   }, [refreshAll, loadOverview, loadFloorPlan, loadLegacySessions]);
 

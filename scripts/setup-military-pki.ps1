@@ -17,20 +17,20 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$ScriptDir   = Split-Path -Parent $MyInvocation.MyCommand.Path
-$RootDir     = Split-Path -Parent $ScriptDir
-$CertsDir    = Join-Path $RootDir "backend\certs"
-$PkiDir      = Join-Path $CertsDir "military-pki"
+$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$RootDir = Split-Path -Parent $ScriptDir
+$CertsDir = Join-Path $RootDir "backend\certs"
+$PkiDir = Join-Path $CertsDir "military-pki"
 $TemplateDir = Join-Path $RootDir "config\military-infra\pki"
-$FpDir       = Join-Path $RootDir "fingerprint"
+$FpDir = Join-Path $RootDir "fingerprint"
 
 if ([string]::IsNullOrWhiteSpace($ServerIP)) {
     $detected = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
-        Where-Object {
-            $_.IPAddress -ne "127.0.0.1" -and
-            $_.IPAddress -notlike "169.254.*" -and
-            $_.InterfaceAlias -notmatch "Loopback|Bluetooth|vEthernet|Docker|WSL|VPN|Virtual"
-        } | Select-Object -First 1 -ExpandProperty IPAddress
+    Where-Object {
+        $_.IPAddress -ne "127.0.0.1" -and
+        $_.IPAddress -notlike "169.254.*" -and
+        $_.InterfaceAlias -notmatch "Loopback|Bluetooth|vEthernet|Docker|WSL|VPN|Virtual"
+    } | Select-Object -First 1 -ExpandProperty IPAddress
     $ServerIP = if ($detected) { $detected } else { "127.0.0.1" }
 }
 
@@ -62,24 +62,38 @@ Write-Host "  Target:  https://$Hostname (IP: $ServerIP)" -ForegroundColor Yello
 Write-Host "=======================================================================" -ForegroundColor Cyan
 
 # Tao cau truc thu muc PKI trong backend\certs\military-pki (da nam trong .gitignore)
-$rootCaDir    = Join-Path $PkiDir "root-ca"
+$rootCaDir = Join-Path $PkiDir "root-ca"
 $issuingCaDir = Join-Path $PkiDir "issuing-ca"
-$leafDir      = Join-Path $PkiDir "leaf"
+$leafDir = Join-Path $PkiDir "leaf"
 
 foreach ($d in @(
-    $CertsDir, $PkiDir, $leafDir,
-    "$rootCaDir\certs", "$rootCaDir\crl", "$rootCaDir\newcerts", "$rootCaDir\private",
-    "$issuingCaDir\certs", "$issuingCaDir\crl", "$issuingCaDir\newcerts", "$issuingCaDir\private", "$issuingCaDir\csr"
-)) {
+        $CertsDir, $PkiDir, $leafDir,
+        "$rootCaDir\certs", "$rootCaDir\crl", "$rootCaDir\newcerts", "$rootCaDir\private",
+        "$issuingCaDir\certs", "$issuingCaDir\crl", "$issuingCaDir\newcerts", "$issuingCaDir\private", "$issuingCaDir\csr"
+    )) {
     if (-not (Test-Path $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
 }
 
-$rootKey  = "$rootCaDir\private\root-ca.key.pem"
+$rootKey = "$rootCaDir\private\root-ca.key.pem"
 $rootCert = "$rootCaDir\certs\root-ca.cert.pem"
-$issKey   = "$issuingCaDir\private\issuing-ca.key.pem"
-$issCsr   = "$issuingCaDir\csr\issuing-ca.csr.pem"
-$issCert  = "$issuingCaDir\certs\issuing-ca.cert.pem"
+$issKey = "$issuingCaDir\private\issuing-ca.key.pem"
+$issCsr = "$issuingCaDir\csr\issuing-ca.csr.pem"
+$issCert = "$issuingCaDir\certs\issuing-ca.cert.pem"
 $chainPem = "$issuingCaDir\certs\ca-chain.cert.pem"
+
+function Invoke-OpenSsl([string[]]$SslArgs) {
+    $oldEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        & $openssl @SslArgs 2>$null
+        if ($LASTEXITCODE -ne 0) {
+            throw "OpenSSL command failed (exit $LASTEXITCODE): $($SslArgs -join ' ')"
+        }
+    }
+    finally {
+        $ErrorActionPreference = $oldEap
+    }
+}
 
 Push-Location $PkiDir
 try {
@@ -89,11 +103,10 @@ try {
         "" | Set-Content "$rootCaDir\index.txt" -NoNewline -Encoding ASCII
         "1000" | Set-Content "$rootCaDir\serial" -Encoding ASCII
 
-        & $openssl genrsa -out $rootKey 4096 2>$null
-        & $openssl req -config "$TemplateDir\root-ca.cnf" `
-            -key $rootKey -new -x509 -days 7300 -sha384 `
-            -extensions v3_ca -out $rootCert
-    } else {
+        Invoke-OpenSsl @("genrsa", "-out", $rootKey, "4096")
+        Invoke-OpenSsl @("req", "-config", "$TemplateDir\root-ca.cnf", "-key", $rootKey, "-new", "-x509", "-days", "7300", "-sha384", "-extensions", "v3_ca", "-out", $rootCert)
+    }
+    else {
         Write-Host "[1/5] Giu nguyen Offline Root CA hien co (de khong mat tin cay tren cac may da cai)." -ForegroundColor Green
     }
 
@@ -104,40 +117,35 @@ try {
         "2000" | Set-Content "$issuingCaDir\serial" -Encoding ASCII
         "1000" | Set-Content "$issuingCaDir\crlnumber" -Encoding ASCII
 
-        & $openssl genrsa -out $issKey 4096 2>$null
-        & $openssl req -config "$TemplateDir\issuing-ca.cnf" `
-            -new -sha256 -key $issKey -out $issCsr
-        & $openssl ca -batch -config "$TemplateDir\root-ca.cnf" `
-            -extensions v3_intermediate_ca -days 3650 -notext -md sha384 `
-            -in $issCsr -out $issCert 2>$null
+        Invoke-OpenSsl @("genrsa", "-out", $issKey, "4096")
+        Invoke-OpenSsl @("req", "-config", "$TemplateDir\issuing-ca.cnf", "-new", "-sha256", "-key", $issKey, "-out", $issCsr)
+        Invoke-OpenSsl @("ca", "-batch", "-config", "$TemplateDir\root-ca.cnf", "-extensions", "v3_intermediate_ca", "-days", "3650", "-notext", "-md", "sha384", "-in", $issCsr, "-out", $issCert)
 
         # Chuoi CA Chain (Issuing + Root)
         (Get-Content $issCert -Raw) + (Get-Content $rootCert -Raw) | Set-Content $chainPem -NoNewline -Encoding ASCII
-    } else {
+    }
+    else {
         Write-Host "[2/5] Giu nguyen Online Intermediate Issuing CA hien co." -ForegroundColor Green
     }
 
     #  TANG 3: LEAF SERVER TLS CERT (trungtamdulieuso.tqs.com + IP SAN) 
     Write-Host "[3/5] Cap chung chi Leaf TLS cho $Hostname va IP $ServerIP..." -ForegroundColor Yellow
-    $sanCfg   = Join-Path $leafDir "server-san.rendered.cnf"
-    $leafKey  = Join-Path $leafDir "server.key.pem"
-    $leafCsr  = Join-Path $leafDir "server.csr.pem"
+    $sanCfg = Join-Path $leafDir "server-san.rendered.cnf"
+    $leafKey = Join-Path $leafDir "server.key.pem"
+    $leafCsr = Join-Path $leafDir "server.csr.pem"
     $leafCert = Join-Path $leafDir "server.cert.pem"
 
     $tpl = Get-Content "$TemplateDir\server-san.cnf" -Raw
     $tpl = $tpl.Replace("__SERVER_DOMAIN__", $Hostname).Replace("__SERVER_IP__", $ServerIP)
     Set-Content $sanCfg $tpl -Encoding ASCII
 
-    & $openssl genrsa -out $leafKey 2048 2>$null
-    & $openssl req -config $sanCfg -new -sha256 -key $leafKey -out $leafCsr
-    & $openssl x509 -req -in $leafCsr `
-        -CA $issCert -CAkey $issKey -CAcreateserial `
-        -out $leafCert -days 397 -sha256 `
-        -extfile $sanCfg -extensions req_ext 2>$null
+    Invoke-OpenSsl @("genrsa", "-out", $leafKey, "2048")
+    Invoke-OpenSsl @("req", "-config", $sanCfg, "-new", "-sha256", "-key", $leafKey, "-out", $leafCsr)
+    Invoke-OpenSsl @("x509", "-req", "-in", $leafCsr, "-CA", $issCert, "-CAkey", $issKey, "-CAcreateserial", "-out", $leafCert, "-days", "397", "-sha256", "-extfile", $sanCfg, "-extensions", "req_ext")
 
     # Xuat Fullchain chuan cho Express Gateway / Nginx (Leaf + Issuing CA)
     $outCert = Join-Path $CertsDir "cert.pem"
-    $outKey  = Join-Path $CertsDir "private-key.pem"
+    $outKey = Join-Path $CertsDir "private-key.pem"
     $outRoot = Join-Path $CertsDir "rootCA.pem"
 
     (Get-Content $leafCert -Raw) + (Get-Content $issCert -Raw) | Set-Content $outCert -NoNewline -Encoding ASCII
@@ -151,9 +159,9 @@ try {
     Write-Host "[4/5] Xuat Apple Configuration Profile (.mobileconfig) cho iPad Air M4..." -ForegroundColor Yellow
     $rootDer = Join-Path $leafDir "rootCA.der"
     & $openssl x509 -in $rootCert -outform DER -out $rootDer
-    $b64Der  = [Convert]::ToBase64String([IO.File]::ReadAllBytes($rootDer))
-    $uuid1   = [guid]::NewGuid().ToString().ToUpper()
-    $uuid2   = [guid]::NewGuid().ToString().ToUpper()
+    $b64Der = [Convert]::ToBase64String([IO.File]::ReadAllBytes($rootDer))
+    $uuid1 = [guid]::NewGuid().ToString().ToUpper()
+    $uuid2 = [guid]::NewGuid().ToString().ToUpper()
     $mobileConfigPath = Join-Path $CertsDir "QK7-Military-Root-CA.mobileconfig"
 
     $mobileConfigXml = @"
@@ -220,7 +228,8 @@ Write-Host "[OK] Da nap QK7 Military Root CA vao Windows Trusted Root Store!" -F
     if ($isAdmin) {
         Import-Certificate -FilePath $outRoot -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
         Write-Host "       da nap QK7 Military Root CA vao Trusted Root Store cua may chu." -ForegroundColor Green
-    } else {
+    }
+    else {
         Write-Host "       Khong chay quyen Administrator  bo qua buoc tu nap vao LocalMachine\Root." -ForegroundColor Yellow
         Write-Host "         Chay lenh Admin sau de tin cay tren may nay:" -ForegroundColor Gray
         Write-Host "         Import-Certificate -FilePath `"$outRoot`" -CertStoreLocation Cert:\LocalMachine\Root" -ForegroundColor Cyan
@@ -234,6 +243,7 @@ Write-Host "[OK] Da nap QK7 Military Root CA vao Windows Trusted Root Store!" -F
     Write-Host "   iPad Air M4 Profile   : $mobileConfigPath" -ForegroundColor Yellow
     Write-Host "   Windows GPO Script    : $clientInstallScript" -ForegroundColor Yellow
     Write-Host "   [BAO MAT] Cat giu tep $rootKey o kho ngoai tuyen (HSM/Ket sat) khi len Production!" -ForegroundColor Magenta
-} finally {
+}
+finally {
     Pop-Location
 }

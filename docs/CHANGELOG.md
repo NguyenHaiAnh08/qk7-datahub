@@ -4,6 +4,22 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.36-offline-migration-pki-and-deploy-scripts] — 2026-11-30
+
+### 1. Bộ Kịch Bản Di Chuyển, Cài Đặt Offline 1:1, Kiểm Định 8 Tầng & Gỡ Cài Đặt Sạch
+- **Cài đặt máy mới Air-Gap 1:1 ([`scripts/cai-dat-may-moi-offline.bat`](../scripts/cai-dat-may-moi-offline.bat), [`setup.bat`](../setup.bat)):**
+  - Tự động phát hiện bộ nguồn di động `QK7_Migrate`, kiểm tra/sao chép `Python 3.13`, model AI Ollama (`qwen2.5:3b`, `bge-m3`), khôi phục CSDL `QK7_ThuVienSo.bak`, cập nhật `venv\pyvenv.cfg` và giữ nguyên môi trường virtualenv đóng gói sẵn khi chạy Air-Gap offline.
+- **Kiểm định toàn diện 8 tầng ([`scripts/kiem-tra-du-an-100.bat`](../scripts/kiem-tra-du-an-100.bat)):**
+  - Quét 40+ hạng mục từ gói nguồn migrate, phần mềm nền, native addons Node.js, AI Boxchat/Qdrant, OCR weights, script vận hành, kết nối SQL Server đến IP LAN/SSL/RootCA/Firewall; đã chuẩn hóa cú pháp PowerShell/Batch chạy sạch 100%.
+- **Công cụ gỡ bỏ & dọn dẹp an toàn ([`scripts/go-cai-dat-toan-bo.bat`](../scripts/go-cai-dat-toan-bo.bat), [`scripts/go-toan-bo-skill.bat`](../scripts/go-toan-bo-skill.bat)):**
+  - Bổ sung cơ chế tự sao chép ra `%TEMP%` để gỡ cài đặt sạch 100% không bị khóa thư mục và công cụ gỡ toàn bộ AI skill khỏi bản triển khai; đã loại bỏ phần trùng lặp ở `go-cai-dat-toan-bo.bat`.
+- **Tối ưu SSL/PKI & Đồng bộ IP LAN ([`scripts/gen_cert.ps1`](../scripts/gen_cert.ps1), [`scripts/setup-military-pki.ps1`](../scripts/setup-military-pki.ps1), [`scripts/switch-ip.ps1`](../scripts/switch-ip.ps1), [`scripts/generate-client-config.bat`](../scripts/generate-client-config.bat)):**
+  - Tự phát hiện `mkcert.exe` từ WinGet, kiểm tra RootCA đã tin cậy trước khi nạp, bổ sung `Invoke-OpenSsl` kiểm soát mã thoát, hỗ trợ chế độ non-interactive `QK7_NON_INTERACTIVE=1`.
+- **Tài liệu triển khai ([`docs/guides/SETUP_SERVER.md`](guides/SETUP_SERVER.md)):**
+  - Bổ sung hướng dẫn chi tiết cài đặt Python 3.13 / OCR `:8002` / DNS `:53` / HTTPS `:443` và quy trình di chuyển 1:1 sang máy mới Offline + Restore `.bak` SQL Server 2022+.
+
+---
+
 ## [v1.8.35-va-kho-ai-sai-cap-mat] — 2026-11-30
 - **Lỗi:** khi kho trống, dịch vụ AI tự quét `uploads` và đoán cấp mật theo tên tệp (mặc định 2). Văn bản cấp 3 vào kho với cấp 2, người cấp 2 tra ra được.
 - **Dịch vụ AI:** bỏ tự quét (`auto_index_uploads`); `boxchat/reindex_all.py` (tự gán cấp theo tên tệp) ngừng dùng; `/ai/ingest` và `/ai/sync-all` gỡ bản đang ghi cấp thấp hơn trước khi bóc tách lại.
@@ -38,6 +54,8 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 - **Giao diện:** bỏ nút "Quên mã PIN? Gửi yêu cầu cấp lại" và số hotline mẫu `0987.654.321` ở hộp nhập PIN; thông báo ghi "Quản trị viên hoặc Nhân viên IT" (bỏ "USR-001"); hàng chờ duyệt ghi đúng kết quả (cấp mới / giữ nguyên mã); bộ lọc "Chờ cấp PIN" gồm cả người xin cấp lại.
 - **Dọn mã:** xóa bản khai báo trùng `POST /api/pin/request` và API không dùng `GET /api/admin/pin-requests` trong `admin-routes.js`.
 - Cần build giao diện và khởi động lại backend. Không đổi cấu trúc CSDL.
+
+---
 
 ## [v1.8.30-thu-vien-so-3d-tuong-tac-va-kpi-quan-tri] — 2026-11-29
 

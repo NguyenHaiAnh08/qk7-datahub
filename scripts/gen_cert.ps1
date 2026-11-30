@@ -53,6 +53,11 @@ if ($Mode -eq "military-pki") {
         $mkcertExe = $mkcertCmd.Source
     } elseif (Test-Path (Join-Path $RootDir "deploy\https\may-chu\mkcert.exe")) {
         $mkcertExe = Join-Path $RootDir "deploy\https\may-chu\mkcert.exe"
+    } elseif ($env:LOCALAPPDATA) {
+        $wgLink = Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Links\mkcert.exe"
+        $wgPkg  = Get-ChildItem -Path (Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Packages\FiloSottile.mkcert*") -Filter "mkcert.exe" -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1
+        if (Test-Path $wgLink) { $mkcertExe = $wgLink }
+        elseif ($wgPkg) { $mkcertExe = $wgPkg.FullName }
     }
     if (-not $mkcertExe) {
         Write-Warning "Khong tim thay 'mkcert' trong PATH hoac deploy\https\may-chu\. Tu dong chuyen sang che do Private Military PKI (OpenSSL Air-Gap)..."
@@ -65,8 +70,23 @@ if ($Mode -eq "military-pki") {
         exit 1
     }
 
-    Write-Host "[1/3] Cai dat CA noi bo vao Windows Certificate Store..." -ForegroundColor Gray
-    & $mkcertExe -install
+    $caRoot = (& $mkcertExe -CAROOT).Trim()
+    $rootCaSrc = Join-Path $caRoot "rootCA.pem"
+    $caAlreadyTrusted = $false
+    if (Test-Path $rootCaSrc) {
+        try {
+            $caTmp = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($rootCaSrc)
+            $caAlreadyTrusted = [bool](Get-ChildItem Cert:\LocalMachine\Root -ErrorAction SilentlyContinue | Where-Object { $_.Thumbprint -eq $caTmp.Thumbprint } | Select-Object -First 1)
+            $caTmp.Dispose()
+        } catch {}
+    }
+
+    if ($caAlreadyTrusted) {
+        Write-Host "[1/3] CA noi bo mkcert da co san trong Windows Certificate Store." -ForegroundColor Green
+    } else {
+        Write-Host "[1/3] Cai dat CA noi bo vao Windows Certificate Store..." -ForegroundColor Gray
+        & $mkcertExe -install
+    }
 
     $certFile = Join-Path $CertsDir "cert.pem"
     $keyFile  = Join-Path $CertsDir "private-key.pem"
@@ -74,9 +94,6 @@ if ($Mode -eq "military-pki") {
     $sanList = @($Domain, $Hostname, "tqsqk7.cntt", "localhost", "127.0.0.1", "::1") | Select-Object -Unique
     Write-Host "[2/3] Sinh chung chi SAN: $($sanList -join ', ')..." -ForegroundColor Gray
     & $mkcertExe -cert-file $certFile -key-file $keyFile @sanList
-
-    $caRoot = (& $mkcertExe -CAROOT).Trim()
-    $rootCaSrc = Join-Path $caRoot "rootCA.pem"
     if (Test-Path $rootCaSrc) {
         $dstRoot = Join-Path $CertsDir "rootCA.pem"
         Copy-Item $rootCaSrc $dstRoot -Force

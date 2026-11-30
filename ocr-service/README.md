@@ -71,6 +71,20 @@ Trích xuất text từ các trang chỉ định của tệp PDF.
 }
 ```
 
+### `POST /api/ocr/form`
+Quét nhanh để điền form đăng tải: chỉ đọc phần đầu trang 1 và khối chữ ký.
+
+**Form Data:**
+- `file`: Tệp PDF.
+- `dpi`: mặc định `150` (`OCR_FORM_DPI`).
+- `full_first_page`: `true` để đọc cả trang 1 (khi phần đầu thiếu thông tin).
+
+**Response:** `mode = "text"` nếu trang 1 là văn bản số (không quét); `mode = "ocr"` kèm `head_text`, `head_confidence`, `sign_text`, `sign_confidence`, `sign_page`, `sign_method` (`text_layer` | `red_seal` | `last_page`).
+
+Tỉ lệ phần đầu trang: `OCR_FORM_HEAD_RATIO` (mặc định `0.36`). Cách chọn vùng nằm ở `form_scan.py`.
+
+Khi VietOCR sẵn sàng, PaddleOCR chỉ tìm vị trí dòng (không đọc chữ), VietOCR đọc.
+
 ---
 
 ## 4. Hướng Dẫn Cài Đặt & Vận Hành

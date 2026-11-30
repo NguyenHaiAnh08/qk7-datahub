@@ -43,6 +43,9 @@ os.environ.setdefault("PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK", "True")
 os.environ.setdefault("DISABLE_PADDLE_UPDATE_CHECK", "1")
 os.environ.setdefault("NO_ALBUMENTATIONS_UPDATE", "1")
 os.environ.setdefault("FLAGS_use_mkldnn", "0")
+# PaddlePaddle 3.3 chạy CPU lỗi "ConvertPirAttribute2RuntimeAttribute" khi PaddleOCR 3.x bật oneDNN
+# (FLAGS_use_mkldnn ở trên không đủ để tắt). Phải đặt trước khi import paddleocr.
+os.environ.setdefault("PADDLE_PDX_ENABLE_MKLDNN_BYDEFAULT", "False")
 os.environ.setdefault("GLOG_minloglevel", "2")
 import warnings
 warnings.filterwarnings("ignore", message=".*No ccache found.*", category=UserWarning)
@@ -61,6 +64,12 @@ from typing import List, Optional, Any, Tuple
 from contextlib import asynccontextmanager
 
 import cv2
+# Windows: phải nạp torch (VietOCR dùng) trước Paddle, nếu không paddleocr lỗi "WinError 127 ... shm.dll"
+if sys.platform == "win32":
+    try:
+        import torch  # pyright: ignore[reportMissingImports] # type: ignore # noqa: F401
+    except ImportError:
+        pass
 import uvicorn
 from fastapi import FastAPI, File, UploadFile, Form, HTTPException
 from fastapi.concurrency import run_in_threadpool
@@ -69,6 +78,9 @@ from pydantic import BaseModel
 import pymupdf
 import numpy as np
 from PIL import Image
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import form_scan  # noqa: E402  - chọn vùng cần quét cho form đăng tải
 
 # ═══════════════════════════════════════════════════════════════
 # Cấu hình logging
@@ -111,6 +123,9 @@ else:
 MONKEY_DEVICE = os.environ.get("MONKEY_DEVICE", "auto")  # "auto" | "cpu" | "cuda"
 DEFAULT_DPI    = int(os.environ.get("OCR_DEFAULT_DPI", "150"))
 MAX_DPI        = int(os.environ.get("OCR_MAX_DPI", "300"))
+# Quét điền form: đo trên 12 tệp mẫu, DPI cao hơn 150 không đọc đúng thêm trường nào mà chỉ chậm hơn
+FORM_DPI        = int(os.environ.get("OCR_FORM_DPI", "150"))
+FORM_HEAD_RATIO = float(os.environ.get("OCR_FORM_HEAD_RATIO", "0.36"))  # phần đầu trang 1 cần quét
 # Ưu tiên OCR_PORT / PORT_OCR; tự bảo vệ khỏi rò rỉ PORT=8000 của Backend từ root .env
 _explicit_ocr_port = os.environ.get("OCR_PORT") or os.environ.get("PORT_OCR")
 if _explicit_ocr_port:
@@ -136,6 +151,7 @@ _monkey_model: Optional[Any] = None
 _monkey_processor: Optional[Any] = None
 _monkey_device: Optional[str] = None
 _paddle_engine: Optional[Any] = None
+_paddle_det: Optional[Any] = None      # bộ chỉ tìm dòng, dùng khi VietOCR đọc chữ
 _vietocr_predictor: Optional[Any] = None
 _active_engine: Optional[str] = None   # "monkey" | "paddleocr" | None
 
@@ -291,14 +307,38 @@ def _load_paddle(set_active: bool = True):
                 _paddle_engine = PaddleOCR(use_angle_cls=True, lang="vi", show_log=False)
 
         logger.info("[PaddleOCR] ✅ Sẵn sàng!")
-        if USE_VIETOCR:
-            _load_vietocr()
+        if USE_VIETOCR and _load_vietocr() and is_v3_api:
+            _load_text_detector(det_name or "PP-OCRv5_mobile_det", det_path, paddle_device)
         if set_active:
             _active_engine = "paddleocr"
         return True
     except Exception as e:
         logger.error(f"[PaddleOCR] ❌ Không khởi tạo được: {e}", exc_info=True)
         return False
+
+
+def _load_text_detector(det_name: str, det_dir: Optional[str], device: str) -> None:
+    """
+    Nạp bộ chỉ-tìm-dòng. Khi VietOCR đã sẵn sàng thì chữ do PaddleOCR đọc bị ghi đè hết,
+    nên chỉ cần tìm vị trí dòng. Tham số giữ đúng mặc định của pipeline PaddleOCR để kết quả không đổi.
+    Lỗi thì bỏ qua, dịch vụ dùng pipeline đầy đủ như cũ.
+    """
+    global _paddle_det
+    try:
+        from paddleocr import TextDetection  # pyright: ignore[reportMissingImports] # type: ignore
+
+        _paddle_det = TextDetection(
+            model_name=det_name,
+            model_dir=det_dir,
+            device=device,
+            limit_side_len=64,
+            limit_type="min",
+            thresh=0.3,
+            box_thresh=0.6,
+            unclip_ratio=1.5,
+        )
+    except Exception as e:
+        logger.warning(f"[PaddleOCR] Không nạp được bộ tìm dòng riêng (dùng pipeline đầy đủ): {e}")
 
 
 def _load_vietocr() -> bool:
@@ -758,6 +798,49 @@ def _crop_polygon_to_pil(img_np: np.ndarray, poly: Any, pad_x: int = 4, pad_y: i
         return None
 
 
+def _detect_then_vietocr(img_np: np.ndarray) -> Optional[list]:
+    """
+    Tìm dòng rồi để VietOCR đọc, không cho PaddleOCR đọc chữ trước.
+    Trả về None nếu không dùng được đường này (khi đó gọi pipeline PaddleOCR đầy đủ).
+    """
+    if _paddle_det is None or _vietocr_predictor is None:
+        return None
+    try:
+        detected = list(_paddle_det.predict(img_np))[0]
+        polys: list = []
+        crops: List[Image.Image] = []
+        for poly in detected["dt_polys"]:
+            pts = poly.tolist() if hasattr(poly, "tolist") else poly
+            crop = _crop_polygon_to_pil(img_np, pts)
+            if crop is not None:
+                polys.append(pts)
+                crops.append(crop)
+        if not crops:
+            return []
+        texts, probs = _vietocr_predictor.predict_batch(crops, return_prob=True)
+        return [
+            (pts, (str(txt).strip(), float(prob)))
+            for pts, txt, prob in zip(polys, texts, probs)
+            if str(txt).strip()
+        ]
+    except Exception as err:
+        logger.warning(f"[OCR] Tìm dòng + VietOCR lỗi, dùng lại pipeline PaddleOCR đầy đủ: {err}")
+        return None
+
+
+def _boxes_to_page_text(boxes_with_text: list) -> Tuple[str, float]:
+    """Sắp xếp thứ tự đọc, chuẩn hóa chính tả và tính độ tin cậy trung bình của trang."""
+    if not boxes_with_text:
+        return "", 0.0
+    sorted_lines, flat_items = _sort_reading_order(boxes_with_text)
+    page_text = _correct_vietnamese_military_text("\n".join(sorted_lines))
+    avg_conf = (
+        sum(it["score"] for it in flat_items) / len(flat_items)
+        if flat_items else 0.0
+    )
+    return page_text, avg_conf
+
+
 def _ocr_with_paddle(pil_image: Image.Image) -> Tuple[str, float]:
     """
     Hybrid OCR chuyên biệt Tiếng Việt:
@@ -770,6 +853,11 @@ def _ocr_with_paddle(pil_image: Image.Image) -> Tuple[str, float]:
         raise RuntimeError("PaddleOCR engine chưa được khởi tạo!")
 
     img_np = np.array(pil_image)
+
+    fast_boxes = _detect_then_vietocr(img_np)
+    if fast_boxes is not None:
+        return _boxes_to_page_text(fast_boxes)
+
     boxes_with_text = []
 
     if hasattr(_paddle_engine, "predict"):
@@ -827,19 +915,7 @@ def _ocr_with_paddle(pil_image: Image.Image) -> Tuple[str, float]:
         if ocr_res and len(ocr_res) > 0 and ocr_res[0]:
             boxes_with_text = ocr_res[0]
 
-    if boxes_with_text:
-        sorted_lines, flat_items = _sort_reading_order(boxes_with_text)
-        raw_page_text = "\n".join(sorted_lines)
-        page_text = _correct_vietnamese_military_text(raw_page_text)
-        avg_conf = (
-            sum(it["score"] for it in flat_items) / len(flat_items)
-            if flat_items else 0.0
-        )
-    else:
-        page_text = ""
-        avg_conf = 0.0
-
-    return page_text, avg_conf
+    return _boxes_to_page_text(boxes_with_text)
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -1098,6 +1174,80 @@ async def extract_ocr(
 # ═══════════════════════════════════════════════════════════════
 # GET /api/ocr/engines — Danh sách engine khả dụng
 # ═══════════════════════════════════════════════════════════════
+class OcrFormResponse(BaseModel):
+    success: bool
+    mode: str                          # "text": trang 1 là văn bản số, không cần quét | "ocr": đã quét theo vùng
+    total_pages: int = 0
+    head_text: str = ""                # phần đầu trang 1 (đơn vị, số hiệu, ngày, trích yếu)
+    head_confidence: float = 0.0
+    sign_text: str = ""                # khối chữ ký
+    sign_confidence: float = 0.0
+    sign_page: Optional[int] = None    # đánh số từ 1
+    sign_method: Optional[str] = None  # "text_layer" | "red_seal" | "last_page"
+    elapsed_seconds: float = 0.0
+    error: Optional[str] = None
+
+
+@app.post("/api/ocr/form", response_model=OcrFormResponse)
+async def extract_form_regions(
+    file: UploadFile = File(...),
+    dpi: int = Form(default=FORM_DPI),
+    full_first_page: bool = Form(default=False),
+):
+    """
+    Quét nhanh để điền form đăng tải: chỉ đọc phần đầu trang 1 và khối chữ ký.
+    `full_first_page=true`: đọc lại cả trang 1 khi phần đầu thiếu thông tin (không quét lại khối chữ ký).
+    """
+    t0 = time.time()
+    dpi = max(72, min(dpi, MAX_DPI))
+    content = await file.read()
+    if not content:
+        raise HTTPException(status_code=400, detail="Tệp tải lên rỗng")
+
+    def _run() -> dict:
+        doc = pymupdf.open(stream=content, filetype="pdf")
+        try:
+            total = len(doc)
+            if not form_scan.page_is_scan(doc[0]):
+                return {"mode": "text", "total_pages": total}
+            if not _load_paddle(set_active=False):
+                raise RuntimeError("Không khởi tạo được PaddleOCR")
+
+            first = _render_page_to_image(doc, 0, dpi)
+            width, height = first.size
+            head = first if full_first_page else first.crop((0, 0, width, int(height * FORM_HEAD_RATIO)))
+            head_text, head_conf = _ocr_with_paddle(head)
+            out = {"mode": "ocr", "total_pages": total,
+                   "head_text": head_text, "head_confidence": round(head_conf, 3)}
+
+            if not full_first_page:
+                index, (x0, y0, x1, y1), method = form_scan.find_signature_region(doc)
+                page_img = first if index == 0 else _render_page_to_image(doc, index, dpi)
+                w, h = page_img.size
+                sign_text, sign_conf = _ocr_with_paddle(
+                    page_img.crop((int(w * x0), int(h * y0), int(w * x1), int(h * y1)))
+                )
+                out.update(sign_text=sign_text, sign_confidence=round(sign_conf, 3),
+                           sign_page=index + 1, sign_method=method)
+            return out
+        finally:
+            doc.close()
+            gc.collect()
+
+    try:
+        out = await run_in_threadpool(_run)
+        elapsed = round(time.time() - t0, 2)
+        logger.info(
+            f"[OCR form] mode={out['mode']} trang_ky={out.get('sign_page')} "
+            f"cach={out.get('sign_method')} trong {elapsed}s"
+        )
+        return OcrFormResponse(success=True, elapsed_seconds=elapsed, **out)
+    except Exception as e:
+        logger.error(f"[POST /api/ocr/form] Lỗi: {e}", exc_info=True)
+        return OcrFormResponse(success=False, mode="ocr", error=str(e),
+                               elapsed_seconds=round(time.time() - t0, 2))
+
+
 @app.get("/api/ocr/engines")
 def list_engines():
     """Kiểm tra trạng thái từng OCR engine."""

@@ -261,6 +261,17 @@ class HybridVectorStore:
         self._save_meta_store()
         return initial_count - len(self.chunks_cache)
 
+    def delete_if_level_below(self, file_id: str, security_level_id: int) -> int:
+        """
+        Tài liệu được nâng cấp mật: gỡ ngay các chunk đang ghi cấp thấp hơn, trước khi bóc tách lại.
+        Nếu bóc tách lỗi hoặc ra 0 chunk thì tài liệu vắng khỏi kho, không còn nằm ở cấp cũ.
+        """
+        outdated = any(
+            c.get("file_id") == file_id and int(c.get("security_level_id", 1)) < int(security_level_id)
+            for c in self.chunks_cache
+        )
+        return self.delete_file(file_id) if outdated else 0
+
     def add_chunks(self, chunks: List[Dict[str, Any]]) -> int:
         """
         Nạp mảng chunks vào kho vector và metadata store.
@@ -579,54 +590,3 @@ class HybridVectorStore:
         if not text:
             return ""
         return " ".join(text.lower().split())
-
-    def auto_index_uploads(self, pdf_processor, uploads_dir: str = "../backend/uploads"):
-        """
-        Quét và nạp toàn bộ các file PDF hiện có nếu kho vector đang trống
-        hoặc khi được yêu cầu đồng bộ.
-        """
-        abs_uploads = os.path.abspath(uploads_dir)
-        if not os.path.exists(abs_uploads):
-            return 0
-
-        indexed_files = set(c.get("file_id") for c in self.chunks_cache)
-        count_new_files = 0
-
-        for root, _, files in os.walk(abs_uploads):
-            for file_name in files:
-                if file_name.lower().endswith(".pdf"):
-                    full_path = os.path.join(root, file_name)
-                    # Tạo file_id tạm nếu chưa có
-                    rel_path = os.path.relpath(full_path, os.path.dirname(abs_uploads)).replace("\\", "/")
-                    file_id = "PDF-" + re.sub(r'[^A-Za-z0-9]', '', file_name)[:20]
-
-                    if file_id in indexed_files:
-                        continue
-
-                    # Suy đoán độ mật từ tên file hoặc mặc định cấp 2
-                    sec_level = 2
-                    if "tuyetmat" in file_name.lower() or "tuyet_mat" in full_path.lower():
-                        sec_level = 5
-                    elif "toimat" in file_name.lower() or "toi_mat" in full_path.lower():
-                        sec_level = 4
-                    elif "mat" in file_name.lower():
-                        sec_level = 3
-
-                    # Trích xuất số hiệu từ tên file
-                    doc_code = file_name.replace(".pdf", "")
-
-                    try:
-                        chunks = pdf_processor.extract_chunks(
-                            file_id=file_id,
-                            document_code=doc_code,
-                            title=f"Tài liệu {doc_code}",
-                            stored_path=full_path,
-                            security_level_id=sec_level
-                        )
-                        if chunks:
-                            self.add_chunks(chunks)
-                            count_new_files += 1
-                    except Exception as err:
-                        print(f"[VectorStore] Auto-index skip {file_name}: {err}")
-
-        return count_new_files

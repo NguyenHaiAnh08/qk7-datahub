@@ -16,6 +16,7 @@ const helmet = require('helmet');
 const swaggerUi = require('swagger-ui-express');
 const swaggerSpec = require('./swagger');
 const { parseDocumentPdf, extractTextFromDigitalPdf, extractMetadata } = require('./pdf-parser');
+const { scanForForm, buildReview } = require('./src/form-scan');
 // pdf-router.js và pdfWatermarkServer.js là module tiện ích độc lập
 const { getAuthoritativeServerTime, detectOsClockTamper, syncFromDatabase } = require('./src/clock-authority');
 const { sql, getPool, closePool, testConnection } = require('./src/db');
@@ -2589,7 +2590,16 @@ async function handleParsePdf(req, res) {
     const OCR_SERVICE_URL = process.env.OCR_SERVICE_URL || 'http://127.0.0.1:8002';
     const OCR_TIMEOUT_MS = parseInt(process.env.OCR_SERVICE_TIMEOUT_MS || '60000', 10);
 
-    if (hasTextLayer) {
+    // Trang quét (kể cả tệp có lớp chữ ẩn dưới ảnh): quét theo vùng, người ký lấy từ khối chữ ký.
+    // Trả { result: null } khi trang 1 là văn bản số hoặc dịch vụ không dùng được -> đi tiếp luồng bên dưới.
+    const formScan = await perfTrace.step('Quét vùng điền form', () => scanForForm(buffer, {
+      deps: { sql, getPool }, ocrUrl: OCR_SERVICE_URL, timeoutMs: OCR_TIMEOUT_MS, fileName: req.file.originalname,
+    }));
+
+    if (formScan.result) {
+      usedEngine = 'paddleocr';
+      source = 'ocr';
+    } else if (hasTextLayer) {
       // File có text layer (> 100 ký tự) -> Sử dụng trực tiếp text số hóa
       preExtractedText = digitalExtract.text;
       usedEngine = 'pdfjs-dist';
@@ -2602,6 +2612,7 @@ async function handleParsePdf(req, res) {
       console.log(`[parse] Phát hiện file scan (ký tự: ${digitalExtract.charCount} <= 100). Gửi sang OCR Microservice (${OCR_SERVICE_URL}, timeout: ${OCR_TIMEOUT_MS}ms)...`);
 
       try {
+        if (formScan.timedOut) throw new Error('quét vùng đã hết thời gian chờ, không gửi quét lại');
         const ocrFormData = new FormData();
         const pdfBlob = new Blob([buffer], { type: 'application/pdf' });
         ocrFormData.append('file', pdfBlob, req.file.originalname || 'scan_document.pdf');
@@ -2646,14 +2657,14 @@ async function handleParsePdf(req, res) {
     // ─────────────────────────────────────────────────────────────
     // 4. Nhận text sạch (từ Digital hoặc OCR), bóc tách Metadata
     // ─────────────────────────────────────────────────────────────
-    let result = await perfTrace.step('Đọc và trích thông tin văn bản PDF', () => parseDocumentPdf(buffer, { sql, getPool }, {
+    let result = formScan.result || await perfTrace.step('Đọc và trích thông tin văn bản PDF', () => parseDocumentPdf(buffer, { sql, getPool }, {
       preExtractedText,
       source,
       engine: usedEngine,
     }), () => ({ 'KB tệp': buffer.length / 1024, 'Nguồn chữ': source, 'Bộ đọc': usedEngine }));
 
     // Nếu là tài liệu scan nhiều trang và trang 1 chưa tìm thấy người ký -> OCR nhanh trang cuối qua :8002
-    if (source === 'ocr' && ocrTotalPages > 1 && !result?.parsed?.signer) {
+    if (!formScan.result && source === 'ocr' && ocrTotalPages > 1 && !result?.parsed?.signer) {
       try {
         const tailFormData = new FormData();
         tailFormData.append('file', new Blob([buffer], { type: 'application/pdf' }), req.file.originalname || 'scan_tail.pdf');
@@ -2759,6 +2770,8 @@ async function handleParsePdf(req, res) {
 
     res.json({
       ...result,
+      // Trường cần người đăng nhập tay ('missing') hoặc đối chiếu lại ('check')
+      review: buildReview(result?.parsed, { fromOcr: source !== 'digital', confidence: formScan.confidence }),
       original_name: req.file.originalname,
       file_size: req.file.size,
       sha256,
@@ -3441,13 +3454,14 @@ async function escalateStaleOwnerProposals() {
     return 0;
   }
 }
-setInterval(() => { escalateStaleOwnerProposals(); }, 60 * 60 * 1000);
+// Chỉ chạy theo lịch (và một lần sau khi khởi động), không chạy trong các API đọc danh sách
+setTimeout(() => { escalateStaleOwnerProposals(); }, 15 * 1000);
+setInterval(() => { escalateStaleOwnerProposals(); }, 10 * 60 * 1000);
 
 // Đề xuất đang chờ người đăng (là tôi) xem
 app.get('/api/documents/proposals/awaiting-owner', requireAuth, async (req, res) => {
   try {
     if (!(await ownerFlowReady())) return res.json({ total: 0, items: [], enabled: false });
-    await escalateStaleOwnerProposals();
     const pool = await getPool();
     const r = await pool.request()
       .input('me', sql.VarChar(50), req.user.user_id)
@@ -3582,7 +3596,6 @@ app.post('/api/documents/proposals/:proposalId/owner-reject', requireAuth, async
 
 app.get('/api/documents/proposals/pending', requireAuth, requirePermission('DOC_VIEW'), async (req, res) => {
   try {
-    await escalateStaleOwnerProposals();
     const pool = await getPool();
     // Danh sách theo BẢNG QUYỀN: Admin thấy hết; Chỉ huy / người được ủy quyền thấy trong phạm vi đơn vị; còn lại chỉ thấy của mình
     const auth = await approvalAuthority.getAuthority(req.user, 'APPROVAL_VALIDATE');

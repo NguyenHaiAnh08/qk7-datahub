@@ -65,6 +65,8 @@ export interface ParseDocumentResult {
     missingFields: string[];
     /** Trường cần người đăng nhập tay ('missing') hoặc đối chiếu lại ('check') */
     review?: Partial<Record<ReviewField, 'missing' | 'check'>>;
+  /** Có khi bước đọc tự động phải dừng vì quá thời gian */
+  notice?: { code: string; message: string } | null;
     parsed: ParsedDocumentMetadata;
     sources: Record<string, string>;
     original_name?: string;

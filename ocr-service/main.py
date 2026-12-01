@@ -60,7 +60,7 @@ import re
 import unicodedata
 import logging
 import concurrent.futures
-from typing import List, Optional, Any, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 from contextlib import asynccontextmanager
 
 import cv2
@@ -798,7 +798,7 @@ def _crop_polygon_to_pil(img_np: np.ndarray, poly: Any, pad_x: int = 4, pad_y: i
         return None
 
 
-def _detect_then_vietocr(img_np: np.ndarray) -> Optional[list]:
+def _detect_then_vietocr(img_np: np.ndarray, min_left: float = 0.0) -> Optional[list]:
     """
     Tìm dòng rồi để VietOCR đọc, không cho PaddleOCR đọc chữ trước.
     Trả về None nếu không dùng được đường này (khi đó gọi pipeline PaddleOCR đầy đủ).
@@ -811,6 +811,8 @@ def _detect_then_vietocr(img_np: np.ndarray) -> Optional[list]:
         crops: List[Image.Image] = []
         for poly in detected["dt_polys"]:
             pts = poly.tolist() if hasattr(poly, "tolist") else poly
+            if min_left and min(p[0] for p in pts) < min_left * img_np.shape[1]:
+                continue
             crop = _crop_polygon_to_pil(img_np, pts)
             if crop is not None:
                 polys.append(pts)
@@ -841,12 +843,13 @@ def _boxes_to_page_text(boxes_with_text: list) -> Tuple[str, float]:
     return page_text, avg_conf
 
 
-def _ocr_with_paddle(pil_image: Image.Image) -> Tuple[str, float]:
+def _ocr_with_paddle(pil_image: Image.Image, min_left: float = 0.0) -> Tuple[str, float]:
     """
     Hybrid OCR chuyên biệt Tiếng Việt:
       - Bước 1: Dùng PaddleOCR (PP-OCRv5_mobile_det trên GPU CUDA 11.8) để phát hiện tọa độ các hộp chữ.
       - Bước 2: Dùng VietOCR (vgg_seq2seq, 229 ký tự Quốc ngữ đủ 100% dấu) để nhận dạng từng hộp chữ.
       - Bước 3: Sắp xếp thứ tự đọc 2 cột hành chính và chuẩn hóa qua Từ điển Chính tả Quân sự QK7.
+    min_left > 0: chỉ đọc dòng bắt đầu từ tỉ lệ bề ngang này trở sang phải (khối chữ ký).
     Trả về: (text, avg_confidence)
     """
     if _paddle_engine is None:
@@ -854,9 +857,11 @@ def _ocr_with_paddle(pil_image: Image.Image) -> Tuple[str, float]:
 
     img_np = np.array(pil_image)
 
-    fast_boxes = _detect_then_vietocr(img_np)
+    fast_boxes = _detect_then_vietocr(img_np, min_left)
     if fast_boxes is not None:
         return _boxes_to_page_text(fast_boxes)
+    if min_left:  # pipeline PaddleOCR đầy đủ không lọc dòng được: cắt ảnh
+        img_np = img_np[:, int(img_np.shape[1] * min_left):]
 
     boxes_with_text = []
 
@@ -1183,7 +1188,9 @@ class OcrFormResponse(BaseModel):
     sign_text: str = ""                # khối chữ ký
     sign_confidence: float = 0.0
     sign_page: Optional[int] = None    # đánh số từ 1
-    sign_method: Optional[str] = None  # "text_layer" | "red_seal" | "last_page"
+    sign_method: Optional[str] = None  # "first_page" | "last_page" | "text_layer" | "red_seal" | "two_columns" | "scan"
+    # Các trang nên đọc tiếp (đúng thứ tự) nếu trang ở trên không có người ký
+    sign_candidates: List[Dict[str, Any]] = []
     elapsed_seconds: float = 0.0
     error: Optional[str] = None
 
@@ -1193,10 +1200,14 @@ async def extract_form_regions(
     file: UploadFile = File(...),
     dpi: int = Form(default=FORM_DPI),
     full_first_page: bool = Form(default=False),
+    sign_page: Optional[int] = Form(default=None),
+    skip_sign: bool = Form(default=False),
 ):
     """
-    Quét nhanh để điền form đăng tải: chỉ đọc phần đầu trang 1 và khối chữ ký.
+    Quét nhanh để điền form đăng tải: đọc phần đầu trang 1 và khối chữ ký.
     `full_first_page=true`: đọc lại cả trang 1 khi phần đầu thiếu thông tin (không quét lại khối chữ ký).
+    `sign_page=N` (từ 1): chỉ đọc nửa phải trang N, dùng khi backend chưa tìm thấy người ký.
+    `skip_sign=true`: trả phần đầu trang 1 ngay, chưa đọc trang ký; `sign_candidates` gồm đủ mọi trang cần dò.
     """
     t0 = time.time()
     dpi = max(72, min(dpi, MAX_DPI))
@@ -1208,10 +1219,20 @@ async def extract_form_regions(
         doc = pymupdf.open(stream=content, filetype="pdf")
         try:
             total = len(doc)
-            if not form_scan.page_is_scan(doc[0]):
+            if sign_page is None and not form_scan.page_is_scan(doc[0]):
                 return {"mode": "text", "total_pages": total}
+            if sign_page is not None and not 1 <= sign_page <= total:
+                raise ValueError(f"Trang {sign_page} nằm ngoài tài liệu ({total} trang)")
             if not _load_paddle(set_active=False):
                 raise RuntimeError("Không khởi tạo được PaddleOCR")
+
+            def _read_signature(page_img) -> dict:
+                text, conf = _ocr_with_paddle(page_img, min_left=form_scan.SIGN_MIN_LEFT)
+                return {"sign_text": text, "sign_confidence": round(conf, 3)}
+
+            if sign_page is not None:
+                found = _read_signature(_render_page_to_image(doc, sign_page - 1, dpi))
+                return {"mode": "ocr", "total_pages": total, "sign_page": sign_page, **found}
 
             first = _render_page_to_image(doc, 0, dpi)
             width, height = first.size
@@ -1221,14 +1242,15 @@ async def extract_form_regions(
                    "head_text": head_text, "head_confidence": round(head_conf, 3)}
 
             if not full_first_page:
-                index, (x0, y0, x1, y1), method = form_scan.find_signature_region(doc)
+                order = form_scan.signature_search_order(doc)
+                if skip_sign:
+                    out["sign_candidates"] = [{"page": i + 1, "method": m} for i, m in order]
+                    return out
+                # Bên gọi bản cũ (không gửi skip_sign): đọc sẵn trang cuối, còn lại để họ dò tiếp
+                index, method = next(entry for entry in order if entry[1] == "last_page")
                 page_img = first if index == 0 else _render_page_to_image(doc, index, dpi)
-                w, h = page_img.size
-                sign_text, sign_conf = _ocr_with_paddle(
-                    page_img.crop((int(w * x0), int(h * y0), int(w * x1), int(h * y1)))
-                )
-                out.update(sign_text=sign_text, sign_confidence=round(sign_conf, 3),
-                           sign_page=index + 1, sign_method=method)
+                out.update(_read_signature(page_img), sign_page=index + 1, sign_method=method,
+                           sign_candidates=[{"page": i + 1, "method": m} for i, m in order if i != index])
             return out
         finally:
             doc.close()

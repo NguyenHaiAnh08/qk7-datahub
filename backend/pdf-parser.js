@@ -768,7 +768,9 @@ function isSignatureAnchor(line) {
 /**
  * Tìm người ký: họ tên đầu tiên đứng sau "Nơi nhận", "TM./KT./TL." hoặc dòng chức danh in hoa.
  * Không có dấu hiệu khối chữ ký thì chỉ nhận dòng có cấp bậc đi kèm họ tên.
- * @returns {{signer: string, position: string|null}|null}
+ * anchored: họ tên đứng sau dấu hiệu khối chữ ký; standalone: đoạn cuối dòng chỉ ghi họ tên (kèm cấp bậc),
+ * phần trước dấu ngắt thường là đuôi dòng "Nơi nhận" lọt vào vùng cắt.
+ * @returns {{signer: string, position: string|null, anchored: boolean, standalone: boolean}|null}
  */
 function extractSigner(rawText, catalog = null) {
     const lines = sanitizeHiddenChars(rawText).split('\n').map(l => l.trim()).filter(Boolean);
@@ -785,6 +787,9 @@ function extractSigner(rawText, catalog = null) {
         const person = personNameInLine(lines[i]);
         if (!person) continue;
         const signer = person.rank ? `${person.rank} ${person.name}` : person.name;
+        const tail = lines[i].split(/[;:.,()|]|\s[-–—]\s/)
+            .map(s => s.replace(/^[\s\-–—*'"]+|[\s\-–—*'"]+$/g, '').replace(/\s+/g, ' ')).filter(Boolean).pop() || '';
+        const standalone = tail.endsWith(person.name) && tail.length <= signer.length + 6;
         if (i - anchor <= SIGN_WINDOW_LINES) {
             let position = null;
             if (catalog?.positionPattern) {
@@ -792,9 +797,9 @@ function extractSigner(rawText, catalog = null) {
                 const found = [...block.matchAll(new RegExp(catalog.positionPattern, 'g'))].map(m => m[0]);
                 if (found.length) position = found.reduce((a, b) => (a.length >= b.length ? a : b));
             }
-            return { signer, position };
+            return { signer, position, anchored: true, standalone };
         }
-        if (person.rank && !rankedOnly) rankedOnly = { signer, position: null };
+        if (person.rank && !rankedOnly) rankedOnly = { signer, position: null, anchored: false, standalone };
     }
     return rankedOnly;
 }
@@ -1202,7 +1207,7 @@ async function parseDocumentPdf(buffer, deps = {}, options = {}) {
             }
         } else {
             console.log('[parse] Phát hiện scan/garbage → Fallback OCR an toàn cho trang đầu...');
-            const ocrFullText = await ocrWholeDocument(buffer, 2);
+            const ocrFullText = options.noOcr ? '' : await ocrWholeDocument(buffer, 2);
             if (ocrFullText && ocrFullText.trim().length > 20) {
                 parsed = extractMetadata(ocrFullText, catalog);
                 sources = Object.fromEntries(Object.keys(parsed).filter(k => parsed[k]).map(k => [k, 'ocr-fallback']));
@@ -1227,7 +1232,11 @@ async function parseDocumentPdf(buffer, deps = {}, options = {}) {
         ['signer', 'signer_position'].includes(f)
     );
 
-    if (earlyMissing.length > 0 && !options.preExtractedText) {
+    // noOcr: đã quá hạn hoặc dịch vụ OCR đang quá tải — không chạy thêm OCR nào (Tesseract chạy trong
+    // tiến trình web mất nhiều phút và làm đứng cả máy chủ)
+    const mayOcr = () => !options.noOcr && !(options.deadline && Date.now() >= options.deadline);
+
+    if (earlyMissing.length > 0 && !options.preExtractedText && mayOcr()) {
         console.log(`[parse] Thiếu (đầu VB): ${earlyMissing.join(', ')} → OCR page 1`);
         let ocrText = '';
         // Ưu tiên gọi PaddleOCR Service (:8002) cho chất lượng cao và tốc độ nhanh
@@ -1253,7 +1262,7 @@ async function parseDocumentPdf(buffer, deps = {}, options = {}) {
         }
 
         // Fallback Tesseract nếu PaddleOCR offline
-        if (!ocrText) {
+        if (!ocrText && mayOcr()) {
             const images = await renderPdfToImages(buffer, PARSER_THRESHOLDS.renderScale);
             if (images.length > 0) {
                 ocrText = await ocrImage(images[0]);
@@ -1268,7 +1277,7 @@ async function parseDocumentPdf(buffer, deps = {}, options = {}) {
         }
     }
 
-    if (lateMissing.includes('signer') && !options.preExtractedText) {
+    if (lateMissing.includes('signer') && !options.preExtractedText && mayOcr()) {
         console.log(`[parse] Thiếu (cuối VB): signer → OCR các trang cuối`);
         // [PATCH 3 — 4.7] không truyền cứng 3 → dùng PARSER_THRESHOLDS.signerTailPages
         const signerResult = await ocrSignerFromTail(buffer, catalog);
@@ -1283,6 +1292,7 @@ async function parseDocumentPdf(buffer, deps = {}, options = {}) {
     }
 
     if (
+        mayOcr() &&
         parsed.document_code &&
         !parsed.document_number &&
         (parsed.document_code.startsWith('/') || parsed.document_code.startsWith('-'))

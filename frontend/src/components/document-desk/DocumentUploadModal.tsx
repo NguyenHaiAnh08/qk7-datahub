@@ -32,6 +32,10 @@ import { formatUserDisplayName, formatWatermarkDateTime } from '../../hooks/useF
 import { fileService } from '../../services/fileService';
 import { FingerprintScanModal } from '../users/FingerprintScanModal';
 import { useAuth } from '../../hooks/useAuth';
+import { toast } from '../common/Toast';
+
+// Máy chủ giới hạn 2 phút; cộng thêm thời gian tải tệp lên
+const PARSE_HARD_LIMIT_MS = 135_000;
 
 export type ParseStatus = 'idle' | 'classifying' | 'ocr_processing' | 'extracting' | 'done' | 'error';
 
@@ -455,9 +459,19 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
       setParseTimeoutWarning(true);
     }, 30000);
 
-    documentService
-      .parseDocument(selectedFile)
+    // Chốt chặn phía trình duyệt: máy chủ tự dừng sau 2 phút; nếu vẫn không trả lời thì thôi chờ
+    let hardTimer: ReturnType<typeof setTimeout> | undefined;
+    const hardLimit = new Promise<never>((_, reject) => {
+      hardTimer = setTimeout(() => {
+        const message = 'Đã quá 2 phút mà chưa đọc xong văn bản. Đồng chí nhập tay.';
+        toast.warning(message);
+        reject(new Error(message));
+      }, PARSE_HARD_LIMIT_MS);
+    });
+
+    Promise.race([documentService.parseDocument(selectedFile), hardLimit])
       .then((parseRes) => {
+        if (parseRes.notice) toast.warning(parseRes.notice.message);
         setParseStatus('extracting');
         if (parseRes.success && parseRes.parsed) {
           const p = parseRes.parsed;
@@ -492,6 +506,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
       .finally(() => {
         clearTimeout(stageTimer);
         clearTimeout(timeoutTimer);
+        clearTimeout(hardTimer);
         setParsing(false);
       });
   }, [selectedFile, isEdit, types, units]);

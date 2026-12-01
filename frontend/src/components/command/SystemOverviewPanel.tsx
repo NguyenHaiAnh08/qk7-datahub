@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   RotateCw, FileText, ClipboardCheck, Clock, ShieldAlert, Building2, Layers,
-  GraduationCap, AlertTriangle, ChevronRight, ChevronDown, Lock, Gauge,
+  GraduationCap, AlertTriangle, ChevronDown, Lock, Gauge,
 } from 'lucide-react';
 import { StatCard } from '../dashboard/StatCard';
 import { DistributionChart } from '../dashboard/DistributionChart';
+import { SectionTitle, Row } from './overviewParts';
+import { LibraryMonitorSection } from './LibraryMonitorSection';
 import { commandService, CommandOverview } from '../../services/commandService';
 import { ROUTE_PATHS } from '../../routes/routePaths';
 import { useAuth } from '../../hooks/useAuth';
@@ -34,35 +35,6 @@ const formatMinutes = (m: number): string => {
 const readCollapsed = (): boolean => {
   try { return localStorage.getItem(COLLAPSE_KEY) === '1'; } catch { return false; }
 };
-
-const SectionTitle: React.FC<{
-  icon: React.ReactNode; title: string; hint?: string; to?: string; toLabel?: string;
-}> = ({ icon, title, hint, to, toLabel }) => (
-  <div className="flex items-center justify-between gap-3 mb-3">
-    <div className="flex items-center gap-2 min-w-0">
-      <span className="text-emerald-700 dark:text-emerald-400 shrink-0">{icon}</span>
-      <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100 truncate">{title}</h3>
-      {hint && <span className="text-xs text-slate-500 dark:text-slate-400 truncate hidden sm:inline">{hint}</span>}
-    </div>
-    {to && (
-      <Link
-        to={to}
-        className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline min-h-[44px] sm:min-h-0 shrink-0"
-      >
-        {toLabel || 'Xem chi tiết'} <ChevronRight className="w-3.5 h-3.5" />
-      </Link>
-    )}
-  </div>
-);
-
-const Row: React.FC<{ label: string; value: React.ReactNode; danger?: boolean }> = ({ label, value, danger }) => (
-  <li className="flex items-center justify-between py-2.5 text-sm">
-    <span className="text-slate-700 dark:text-slate-300">{label}</span>
-    <span className={`font-mono tabular-nums font-bold ${danger ? 'text-red-700 dark:text-red-400' : 'text-slate-900 dark:text-white'}`}>
-      {value}
-    </span>
-  </li>
-);
 
 export interface SystemOverviewPanelProps {
   /** Đổi giá trị này để buộc tải lại (vd: nút Làm mới của trang chứa) */
@@ -245,6 +217,10 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({ refres
               <DistributionChart title="Theo loại văn bản" icon={<Layers className="w-4 h-4" />} items={typeItems} barColor="blue" refreshKey={tick} />
             </div>
           </div>
+
+          {data?.library && (
+            <LibraryMonitorSection data={data.library} restricted={data.scope.restricted} refreshKey={tick} />
+          )}
 
           {/* Huấn luyện + An ninh */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4">

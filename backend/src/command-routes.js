@@ -13,6 +13,7 @@
 const express = require('express');
 const { sql, getPool } = require('./db');
 const { getUserUnitScope } = require('./unit-scope');
+const { getLibraryOverview } = require('./command-library');
 
 const HANGING_MINUTES = 4 * 60; // đồng bộ với lecture-routes.js
 
@@ -52,7 +53,7 @@ module.exports = function createCommandRoutes({ requirePermission }) {
       };
       const q = () => pool.request().input('cl', sql.Int, clearance);
 
-      const [documents, byLevel, byUnit, byType, approvals, lectures, teaching, rooms, security] =
+      const [documents, byLevel, byUnit, byType, approvals, lectures, teaching, rooms, security, library] =
         await Promise.all([
           safe('documents', async () => {
             const r = q();
@@ -178,6 +179,8 @@ module.exports = function createCommandRoutes({ requirePermission }) {
               WHERE l.[timestamp] >= DATEADD(day,-1,GETDATE()) ${f}`);
             return out.recordset[0];
           }, { failed_logins_24h: 0, screenshot_attempts_24h: 0, sensitive_views_24h: 0 }),
+
+          safe('library', () => getLibraryOverview({ pool, unitFilter, unitIds }), null),
         ]);
 
       res.json({
@@ -185,7 +188,7 @@ module.exports = function createCommandRoutes({ requirePermission }) {
         scope: { restricted: !!scope.restricted, root_unit: scope.root_unit || null },
         clearance,
         documents, by_level: byLevel, by_unit: byUnit, by_type: byType,
-        approvals, lectures, teaching, rooms, security,
+        approvals, lectures, teaching, rooms, security, library,
         degraded,
       });
     } catch (err) {

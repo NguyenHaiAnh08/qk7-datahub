@@ -16,7 +16,7 @@ const helmet = require('helmet');
 const swaggerUi = require('swagger-ui-express');
 const swaggerSpec = require('./swagger');
 const { parseDocumentPdf, extractTextFromDigitalPdf, extractMetadata } = require('./pdf-parser');
-const { scanForForm, buildReview } = require('./src/form-scan');
+const { scanForForm, buildReview, buildTimeNotice } = require('./src/form-scan');
 // pdf-router.js và pdfWatermarkServer.js là module tiện ích độc lập
 const { getAuthoritativeServerTime, detectOsClockTamper, syncFromDatabase } = require('./src/clock-authority');
 const { sql, getPool, closePool, testConnection } = require('./src/db');
@@ -2589,11 +2589,15 @@ async function handleParsePdf(req, res) {
     let ocrTotalPages = digitalExtract.pageCount || 1;
     const OCR_SERVICE_URL = process.env.OCR_SERVICE_URL || 'http://127.0.0.1:8002';
     const OCR_TIMEOUT_MS = parseInt(process.env.OCR_SERVICE_TIMEOUT_MS || '60000', 10);
+    // Hạn chung cho cả bước đọc tự động: quá hạn thì trả phần đã đọc được và báo người đăng nhập tay
+    const PARSE_DEADLINE_MS = parseInt(process.env.OCR_PARSE_DEADLINE_MS || '120000', 10);
+    const deadline = Date.now() + PARSE_DEADLINE_MS;
 
     // Trang quét (kể cả tệp có lớp chữ ẩn dưới ảnh): quét theo vùng, người ký lấy từ khối chữ ký.
     // Trả { result: null } khi trang 1 là văn bản số hoặc dịch vụ không dùng được -> đi tiếp luồng bên dưới.
     const formScan = await perfTrace.step('Quét vùng điền form', () => scanForForm(buffer, {
       deps: { sql, getPool }, ocrUrl: OCR_SERVICE_URL, timeoutMs: OCR_TIMEOUT_MS, fileName: req.file.originalname,
+      deadline,
     }));
 
     if (formScan.result) {
@@ -2661,10 +2665,12 @@ async function handleParsePdf(req, res) {
       preExtractedText,
       source,
       engine: usedEngine,
+      deadline,
+      noOcr: formScan.timedOut,
     }), () => ({ 'KB tệp': buffer.length / 1024, 'Nguồn chữ': source, 'Bộ đọc': usedEngine }));
 
     // Nếu là tài liệu scan nhiều trang và trang 1 chưa tìm thấy người ký -> OCR nhanh trang cuối qua :8002
-    if (!formScan.result && source === 'ocr' && ocrTotalPages > 1 && !result?.parsed?.signer) {
+    if (!formScan.result && source === 'ocr' && ocrTotalPages > 1 && !result?.parsed?.signer && Date.now() < deadline) {
       try {
         const tailFormData = new FormData();
         tailFormData.append('file', new Blob([buffer], { type: 'application/pdf' }), req.file.originalname || 'scan_tail.pdf');
@@ -2673,7 +2679,7 @@ async function handleParsePdf(req, res) {
         const tailResp = await fetch(`${OCR_SERVICE_URL}/api/ocr/extract`, {
           method: 'POST',
           body: tailFormData,
-          signal: AbortSignal.timeout(Math.min(OCR_TIMEOUT_MS, 25000)),
+          signal: AbortSignal.timeout(Math.max(1, Math.min(OCR_TIMEOUT_MS, 25000, deadline - Date.now()))),
         });
         if (tailResp.ok) {
           const tailData = await tailResp.json();
@@ -2772,6 +2778,7 @@ async function handleParsePdf(req, res) {
       ...result,
       // Trường cần người đăng nhập tay ('missing') hoặc đối chiếu lại ('check')
       review: buildReview(result?.parsed, { fromOcr: source !== 'digital', confidence: formScan.confidence }),
+      notice: buildTimeNotice(result?.parsed, formScan, Date.now() >= deadline),
       original_name: req.file.originalname,
       file_size: req.file.size,
       sha256,

@@ -1,14 +1,17 @@
 /**
  * form-scan.js — Điền form đăng tải từ bản quét theo vùng.
  *
- * Dịch vụ OCR chỉ đọc phần đầu trang 1 và khối chữ ký (POST /api/ocr/form).
- * Thiếu thông tin ở phần đầu thì đọc lại cả trang 1. Người ký chỉ lấy từ khối chữ ký.
+ * Dịch vụ OCR đọc phần đầu trang 1 rồi từng trang cần dò chữ ký (POST /api/ocr/form).
+ * Thiếu thông tin ở phần đầu thì đọc lại cả trang 1. Người ký chỉ lấy từ khối chữ ký ở nửa phải trang,
+ * dò theo thứ tự dịch vụ OCR đề xuất: từ trên xuống, vì văn bản ban hành đứng trước phụ lục và biểu mẫu.
+ * Mọi lời gọi nằm trong một hạn chung (deadline); hết hạn thì trả những gì đã đọc được.
  */
 const { parseDocumentPdf, extractSigner, loadCatalogs } = require('../pdf-parser');
 
 const HEAD_FIELDS = ['document_code', 'doc_type_code', 'title', 'issued_date'];
 const LOW_CONFIDENCE = 0.8;
 const MIN_RESCAN_MS = 10000;
+const SIGN_PAGE_MIN_MS = 3000;     // còn ít hơn mức này thì không gửi thêm trang
 
 const squash = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 
@@ -18,10 +21,12 @@ function titleMayBeCut(title, headText) {
   return tail.length >= 12 && squash(headText).endsWith(tail);
 }
 
-async function requestRegions(buffer, { ocrUrl, timeoutMs, fileName, fullFirstPage = false }) {
+async function requestRegions(buffer, { ocrUrl, timeoutMs, fileName, fullFirstPage = false, signPage = null, skipSign = false }) {
   const form = new FormData();
   form.append('file', new Blob([buffer], { type: 'application/pdf' }), fileName || 'scan_document.pdf');
   if (fullFirstPage) form.append('full_first_page', 'true');
+  if (signPage) form.append('sign_page', String(signPage));
+  if (skipSign) form.append('skip_sign', 'true');
   const response = await fetch(`${ocrUrl}/api/ocr/form`, {
     method: 'POST', body: form, signal: AbortSignal.timeout(timeoutMs),
   });
@@ -32,17 +37,59 @@ async function requestRegions(buffer, { ocrUrl, timeoutMs, fileName, fullFirstPa
 }
 
 /**
- * @returns {Promise<{result: object|null, confidence: number|null, timedOut: boolean}>}
- *   result = null: không dùng đường quét vùng (văn bản số, dịch vụ tắt/cũ, lỗi) -> dùng luồng cũ.
+ * Tìm người ký: đọc lần lượt các trang theo thứ tự đề xuất, dừng ở trang đầu tiên có dấu hiệu khối chữ ký
+ * kèm một dòng chỉ ghi họ tên. Riêng trang cuối chỉ cần dấu hiệu khối chữ ký.
+ * @returns {Promise<{signature: object|null, page: number|null, method: string|null, reads: number, timedOut: boolean}>}
  */
-async function scanForForm(buffer, { deps, ocrUrl, timeoutMs, fileName }) {
+async function findSignature(buffer, regions, { catalog, ocrUrl, fileName, deadline }) {
+  // Dịch vụ OCR bản cũ đọc sẵn trang đầu danh sách; bản mới chỉ gửi danh sách trang
+  const queue = [...(regions.sign_candidates || [])];
+  if (regions.sign_page) {
+    queue.unshift({ page: regions.sign_page, method: regions.sign_method, text: regions.sign_text });
+  }
+  let fallback = { signature: null, page: null, method: null };
+  let reads = 0;
+  for (const candidate of queue) {
+    let { text } = candidate;
+    if (text === undefined) {
+      const remaining = deadline - Date.now();
+      if (remaining < SIGN_PAGE_MIN_MS) return { ...fallback, reads, timedOut: true };
+      try {
+        const data = await requestRegions(buffer, { ocrUrl, timeoutMs: remaining, fileName, signPage: candidate.page });
+        text = data.sign_text;
+      } catch (err) {
+        console.warn(`[form-scan] Dừng dò trang ký ở trang ${candidate.page}: ${err.message}`);
+        return { ...fallback, reads, timedOut: err.name === 'TimeoutError' };
+      }
+    }
+    reads += 1;
+    const found = extractSigner(text, catalog);
+    const hit = { signature: found, page: candidate.page, method: candidate.method };
+    if (candidate.method === 'last_page') {
+      if (found?.anchored) return { ...hit, reads, timedOut: false };
+      fallback = hit; // không trang nào chắc chắn thì dùng kết quả (nếu có) của trang cuối
+    } else if (found?.anchored && found.standalone) {
+      // Trang giữa tài liệu dễ nhận nhầm hơn nên đòi đủ cả hai dấu hiệu
+      return { ...hit, reads, timedOut: false };
+    }
+  }
+  return { ...fallback, reads, timedOut: false };
+}
+
+/**
+ * @returns {Promise<{result: object|null, confidence: number|null, timedOut: boolean, signTimedOut?: boolean}>}
+ *   result = null: không dùng đường quét vùng (văn bản số, dịch vụ tắt/cũ, lỗi) -> dùng luồng cũ.
+ *   timedOut: chưa đọc được gì vì hết giờ. signTimedOut: đọc được phần đầu nhưng hết giờ khi tìm người ký.
+ */
+async function scanForForm(buffer, { deps, ocrUrl, timeoutMs, fileName, deadline = Date.now() + timeoutMs * 2 }) {
   const none = { result: null, confidence: null, timedOut: false };
+  const within = (ms) => Math.max(1, Math.min(ms, deadline - Date.now()));
   if (process.env.OCR_FORM_SCAN === '0') return none;
 
   const started = Date.now();
   let regions;
   try {
-    regions = await requestRegions(buffer, { ocrUrl, timeoutMs, fileName });
+    regions = await requestRegions(buffer, { ocrUrl, timeoutMs: within(timeoutMs), fileName, skipSign: true });
   } catch (err) {
     console.warn(`[form-scan] Không quét theo vùng được: ${err.message}`);
     return { ...none, timedOut: err.name === 'TimeoutError' };
@@ -55,7 +102,7 @@ async function scanForForm(buffer, { deps, ocrUrl, timeoutMs, fileName }) {
 
   const incomplete = HEAD_FIELDS.some((f) => !result.parsed[f])
     || titleMayBeCut(result.parsed.title, regions.head_text);
-  const remaining = timeoutMs - (Date.now() - started);
+  const remaining = within(timeoutMs - (Date.now() - started));
   if (incomplete && remaining >= MIN_RESCAN_MS) {
     try {
       const page = await requestRegions(buffer, { ocrUrl, timeoutMs: remaining, fileName, fullFirstPage: true });
@@ -75,18 +122,20 @@ async function scanForForm(buffer, { deps, ocrUrl, timeoutMs, fileName }) {
   try { catalog = await loadCatalogs(deps.getPool, deps.sql); } catch (err) {
     console.warn('[form-scan] Không nạp được danh mục:', err.message);
   }
-  const signature = extractSigner(regions.sign_text, catalog);
+  const { signature, page: signPage, method: signMethod, reads, timedOut: signTimedOut } = await findSignature(
+    buffer, regions, { catalog, ocrUrl, fileName, deadline },
+  );
   result.parsed.signer = signature?.signer || null;
   result.parsed.signer_position = signature?.position || null;
-  if (signature) result.sources = { ...result.sources, signer: `paddleocr-${regions.sign_method}` };
+  if (signature) result.sources = { ...result.sources, signer: `paddleocr-${signMethod}` };
   result.missingFields = [
     ...(result.missingFields || []).filter((f) => f !== 'signer' && !result.parsed[f]),
     ...(signature ? [] : ['signer']),
   ];
 
   console.log(`[form-scan] Xong sau ${((Date.now() - started) / 1000).toFixed(1)}s `
-    + `(trang ký ${regions.sign_page ?? '-'}, cách ${regions.sign_method ?? '-'}, người ký: ${signature ? 'có' : 'để trống'})`);
-  return { result, confidence, timedOut: false };
+    + `(đọc ${reads} trang tìm chữ ký, ${signature ? `thấy ở trang ${signPage}, cách ${signMethod}` : 'để trống người ký'})`);
+  return { result, confidence, timedOut: false, signTimedOut: signTimedOut && !signature };
 }
 
 /**
@@ -115,4 +164,17 @@ function buildReview(parsed, { fromOcr, confidence } = {}) {
   return review;
 }
 
-module.exports = { scanForForm, buildReview, titleMayBeCut };
+/** Thông báo cho người đăng khi bước đọc tự động phải dừng vì thời gian; không dừng thì trả null */
+function buildTimeNotice(parsed, formScan, overDeadline) {
+  const missing = !parsed?.signer || !parsed?.document_code || !parsed?.title;
+  if (!missing || !(formScan.timedOut || formScan.signTimedOut || overDeadline)) return null;
+  const read = parsed?.document_code || parsed?.title;
+  return {
+    code: 'PARSE_TIME_LIMIT',
+    message: read
+      ? `Đã hết thời gian đọc tự động, chưa tìm được ${parsed?.signer ? 'đủ thông tin' : 'người ký'}. Đồng chí nhập tay các ô còn trống.`
+      : 'Máy quét quá thời gian chờ, chưa đọc được văn bản. Đồng chí nhập tay hoặc chọn lại tệp sau ít phút.',
+  };
+}
+
+module.exports = { scanForForm, buildReview, buildTimeNotice, titleMayBeCut };

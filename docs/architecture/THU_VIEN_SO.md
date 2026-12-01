@@ -64,8 +64,8 @@ flowchart LR
 | `backend/src/library-routes.js` | Toàn bộ API CRUD, tìm kiếm, sắp xếp tiếng Việt, phân trang 30 cuốn, thống kê, tiến độ đọc, lượt đọc (chống spam 30p), yêu thích, kẹp trang, thùng rác và thể loại |
 | `backend/src/library-media.js` | Worker xử lý nền lần lượt từng tệp PDF: đếm trang, giải ảnh scan JBIG2/JPEG 2000 (WASM cục bộ), mã hóa ảnh bìa JPEG tối đa `540×765px` |
 | `backend/src/document-lifecycle.js` | Dùng chung vòng đời chờ duyệt, từ chối, xóa mềm, khôi phục và tự đóng đề xuất khi xóa mềm |
-| `backend/migrations/create_library_module.sql` / `.cjs` | Migration Giai đoạn nền tảng: tạo 4 bảng (`LIBRARY_CATEGORY`, `LIBRARY_ITEM`, `LIBRARY_PROPOSAL`, `LIBRARY_READING`), 7 thể loại mẫu và 10 quyền `LIB_*` |
-| `backend/migrations/add_library_engagement.sql` / `.cjs` | Migration Giai đoạn 4 (idempotent): thêm `LIBRARY_ITEM.view_count`, bảng `LIBRARY_FAVORITE` và `LIBRARY_BOOKMARK` |
+| `backend/migrations/create_library_module.cjs` | Migration Giai đoạn nền tảng: tạo 4 bảng (`LIBRARY_CATEGORY`, `LIBRARY_ITEM`, `LIBRARY_PROPOSAL`, `LIBRARY_READING`), 7 thể loại mẫu và 10 quyền `LIB_*` |
+| `backend/migrations/add_library_engagement.cjs` | Migration Giai đoạn 4 (idempotent): thêm `LIBRARY_ITEM.view_count`, bảng `LIBRARY_FAVORITE` và `LIBRARY_BOOKMARK` |
 | `backend/swagger.js` | Đặc tả OpenAPI (`/api-docs`) cho toàn bộ route `/api/library*` |
 
 ### 2.2. Thành phần Frontend (`frontend/src/`)
@@ -266,7 +266,6 @@ flowchart TD
    node backend/migrations/create_library_module.cjs
    node backend/migrations/add_library_engagement.cjs
    ```
-   *(Hoặc chạy tay 2 tệp `.sql` tương ứng trong SSMS trên `QK7_ThuVienSo`.)*
 2. **Đóng gói Frontend & Nén tĩnh:**
    ```bash
    npm --prefix frontend run build

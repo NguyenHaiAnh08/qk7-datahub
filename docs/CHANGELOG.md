@@ -4,12 +4,32 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.38-phan-quyen-cong-quan-ly-dao-tao] — 2026-12-01
+
+### 1. Giới Hạn Cổng Đăng Nhập Hệ Thống Quản Lý Đào Tạo (Chỉ Admin, Chỉ Huy, Nhân Viên IT)
+- **Nguyên tắc phân cổng 3 tầng (UI → Gateway → SQL Server):**
+  - **Hệ Thống Quản Lý Đào Tạo (`portal = 'training'`):** Chỉ cho phép 3 vai trò **`ROL-01` (Admin)**, **`ROL-02` (Chỉ huy)** và **`ROL-06` (Nhân viên IT)** đăng nhập.
+  - **Trung Tâm Dữ Liệu Số (`portal = 'datahub'`):** Tiếp nhận toàn bộ vai trò Giảng viên (`ROL-07`) cùng các vai trò cán bộ khác (`Trợ lý`, `Văn thư`, `Cơ yếu`, `Chỉ huy`, `Nhân viên IT`, `Admin`).
+- **CSDL ([`backend/migrations/add_portal_support.cjs`](../backend/migrations/add_portal_support.cjs)):**
+  - Cập nhật `ROLE_PORTAL` chỉ giữ đúng 3 dòng cho `training`: `ROL-01`, `ROL-02`, `ROL-06`; gỡ bỏ `ROL-07` (Giáo viên) và mọi vai trò ngoài nhóm; tự động thu hồi các phiên `USER_SESSION.portal = 'training'` đang mở của tài khoản không còn quyền (`PORTAL_POLICY_UPDATED`).
+- **Backend Gateway ([`backend/src/portal.js`](../backend/src/portal.js), [`backend/server.js`](../backend/server.js)):**
+  - Cập nhật `DEFAULT_TRAINING_ROLES = ['ROL-01', 'ROL-02', 'ROL-06']` và fallback an toàn nếu `ROLE_PORTAL` rỗng.
+  - Bổ sung chốt chặn ở middleware xác thực JWT (ngoài Bước 1 `POST /api/login` và Bước 2 `POST /api/login/verify-admin-fp`): token mang `portal = 'training'` nhưng vai trò không còn hợp lệ bị từ chối `403 PORTAL_FORBIDDEN` ngay lập tức, đồng thời ghi `ACCESS_LOG` (`LOGIN_PORTAL_DENIED`) kèm thông báo hướng dẫn Giảng viên đăng nhập tại Trung Tâm Dữ Liệu Số.
+- **Giao diện Đăng nhập ([`TrainingLoginForm.tsx`](../frontend/src/components/auth/TrainingLoginForm.tsx), [`DualGatewayPortal.tsx`](../frontend/src/components/auth/DualGatewayPortal.tsx), [`LoginPage.tsx`](../frontend/src/pages/LoginPage.tsx)):**
+  - Gỡ bỏ thẻ `Giáo viên 012` và nhãn *"Giảng viên / Học viên"* khỏi cổng Quản Lý Đào Tạo; giữ đúng 3 thẻ kiểm thử nhanh (`Chỉ huy 002`, `Nhân viên IT 006`, `Quản trị viên 001`) và nhãn `Tài khoản Quản trị / Chỉ huy / Nhân viên IT`.
+  - Giữ gọn lưới 6 thẻ kiểm thử nhanh gốc trên cổng **Trung Tâm Dữ Liệu Số** (vai trò Giảng viên nhập trực tiếp tài khoản để đăng nhập tại cổng này).
+- **Triển khai:** Chạy `node backend/migrations/add_portal_support.cjs`, build frontend và khởi động lại backend.
+
+---
+
 ## [v1.8.37-tim-trang-ky-va-gioi-han-2-phut] — 2026-12-01
 - **Tìm người ký:** dò từ trên xuống vì văn bản ban hành đứng trước phụ lục, biểu mẫu: nửa phải trang 1, rồi các trang có "Nơi nhận", dấu đỏ, bố cục hai cột và trang cuối theo thứ tự trong tệp, sau cùng là các trang còn lại; dừng ở trang đầu tiên có khối chữ ký kèm họ tên. Nhận được cả mộc đen. Không cắt đôi ảnh mà chỉ đọc dòng bắt đầu ở nửa phải, để chữ bên trái không dính vào dòng họ tên.
 - **Giới hạn 2 phút** cho cả bước đọc tự động (`OCR_PARSE_DEADLINE_MS`). Phần đầu trang 1 đọc riêng nên vẫn trả được số hiệu, ngày, trích yếu khi hết giờ lúc tìm người ký. Giao diện hiện thông báo nhập tay.
 - **Lỗi đã sửa:** khi bước quét quá giờ, backend chuyển sang Tesseract chạy ngay trong tiến trình web, mất nhiều phút và làm đứng máy chủ (một lần đo được 350 giây). Nay không chạy thêm OCR trong trường hợp này.
 - **Thử trên 21 tệp (máy phát triển):** 19 tệp mẫu đọc được người ký 19/19 (trước 15/19), không tệp nào mất hoặc đổi tên đã đọc được; 53/2022 mất 14 giây. Bước quét 10–20 giây mỗi tệp, riêng TT176 và VBHN62 mất 43–50 giây vì phải đọc 8–10 trang trước khi tới trang ký. RAM đỉnh của OCR khoảng 1,8 GB.
 - Cần build giao diện, khởi động lại backend và dịch vụ OCR. Không đổi CSDL.
+
+---
 
 ## [v1.8.36-giam-sat-them-thu-vien-so] — 2026-12-01
 - **Trang Giám sát** thêm mục "Thư viện số": số tài liệu (và mới trong 30 ngày), người đọc 7 ngày, lượt đang đọc / đã đọc xong, hàng chờ duyệt, phân bổ theo thể loại, 5 tài liệu nhiều người đọc nhất, tổng số trang, dung lượng, thùng rác.

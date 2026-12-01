@@ -4,6 +4,16 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.39-passkey-scan-button-ui] — 2026-12-01
+
+### 1. Nâng Cấp Trải Nghiệm Quét Vân Tay Xem Mã PIN (`PasskeyScanButton`)
+- **Vi thành phần `PasskeyScanButton` ([`PasskeyScanButton.tsx`](../frontend/src/components/users/PasskeyScanButton.tsx), [`PasskeyScanButton.css`](../frontend/src/components/users/PasskeyScanButton.css)):**
+  - Thiết kế nút quét vân tay với 3 trạng thái trực quan (`idle`, `scanning`, `verified`), hỗ trợ đầy đủ `aria` accessibility và `prefers-reduced-motion`.
+- **Tích hợp vào hộp thoại xem mã PIN ([`UserViewPinModal.tsx`](../frontend/src/components/users/UserViewPinModal.tsx)):**
+  - Hiển thị phản hồi xác thực thành công rõ ràng trước khi mở mã PIN; giữ nguyên luồng bảo mật ZKTeco ZK9500 và dọn dẹp timer/abort controller khi đóng hoặc hủy quét.
+
+---
+
 ## [v1.8.38-phan-quyen-cong-quan-ly-dao-tao] — 2026-12-01
 
 ### 1. Giới Hạn Cổng Đăng Nhập Hệ Thống Quản Lý Đào Tạo (Chỉ Admin, Chỉ Huy, Nhân Viên IT)

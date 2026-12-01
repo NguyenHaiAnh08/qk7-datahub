@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CheckCircle2, Copy, Fingerprint, KeyRound, Loader2, X } from 'lucide-react';
+import { CheckCircle2, Copy, KeyRound, Loader2, X } from 'lucide-react';
 import { pinService, type PinStatus } from '../../services/pinService';
 import { fingerprintService } from '../../services/fingerprintService';
 import { userService } from '../../services/userService';
 import { toast } from '../common/Toast';
+import { PasskeyScanButton, type PasskeyScanState } from './PasskeyScanButton';
 
 // Máy chủ chờ đặt ngón tay tối đa khoảng 30 giây
 const SCAN_TIMEOUT_MS = 45_000;
@@ -22,9 +23,11 @@ export const UserViewPinModal = ({ open, onClose }: { open: boolean; onClose: ()
   const [loadError, setLoadError] = useState('');
   const [pin, setPin] = useState('');
   const [busy, setBusy] = useState<'' | 'view' | 'scan' | 'request'>('');
+  const [scanVerified, setScanVerified] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const scanRef = useRef<AbortController | null>(null);
+  const revealDelayRef = useRef<number | null>(null);
 
   const load = useCallback(async () => {
     setLoadError('');
@@ -42,9 +45,14 @@ export const UserViewPinModal = ({ open, onClose }: { open: boolean; onClose: ()
     return () => {
       scanRef.current?.abort();
       scanRef.current = null;
+      if (revealDelayRef.current !== null) {
+        window.clearTimeout(revealDelayRef.current);
+        revealDelayRef.current = null;
+      }
       setStatus(null);
       setPin('');
       setBusy('');
+      setScanVerified(false);
       setError('');
       setCopied(false);
     };
@@ -67,9 +75,15 @@ export const UserViewPinModal = ({ open, onClose }: { open: boolean; onClose: ()
     const controller = new AbortController();
     scanRef.current?.abort();
     scanRef.current = controller;
+    if (revealDelayRef.current !== null) {
+      window.clearTimeout(revealDelayRef.current);
+      revealDelayRef.current = null;
+    }
     const timer = window.setTimeout(() => controller.abort('timeout'), SCAN_TIMEOUT_MS);
     setBusy('scan');
+    setScanVerified(false);
     setError('');
+    let verifiedSuccess = false;
     try {
       let deviceId: string;
       try {
@@ -79,7 +93,19 @@ export const UserViewPinModal = ({ open, onClose }: { open: boolean; onClose: ()
       }
       if (controller.signal.aborted) return;
       const res = await pinService.reveal(deviceId, controller.signal);
-      if (scanRef.current === controller) setPin(res.pin);
+      if (scanRef.current === controller) {
+        verifiedSuccess = true;
+        setScanVerified(true);
+        const reduced =
+          typeof window !== 'undefined' &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        revealDelayRef.current = window.setTimeout(() => {
+          revealDelayRef.current = null;
+          setPin(res.pin);
+          setScanVerified(false);
+          setBusy('');
+        }, reduced ? 280 : 760);
+      }
     } catch (err: any) {
       if (scanRef.current !== controller) return; // đã đóng bảng hoặc bấm hủy
       setError(controller.signal.aborted
@@ -89,7 +115,7 @@ export const UserViewPinModal = ({ open, onClose }: { open: boolean; onClose: ()
       window.clearTimeout(timer);
       if (scanRef.current === controller) {
         scanRef.current = null;
-        setBusy('');
+        if (!verifiedSuccess) setBusy('');
       }
     }
   };
@@ -97,6 +123,11 @@ export const UserViewPinModal = ({ open, onClose }: { open: boolean; onClose: ()
   const cancelScan = () => {
     scanRef.current?.abort();
     scanRef.current = null;
+    if (revealDelayRef.current !== null) {
+      window.clearTimeout(revealDelayRef.current);
+      revealDelayRef.current = null;
+    }
+    setScanVerified(false);
     setBusy('');
   };
 
@@ -165,15 +196,6 @@ export const UserViewPinModal = ({ open, onClose }: { open: boolean; onClose: ()
     );
   } else if (!status) {
     body = <Loader2 className="w-6 h-6 animate-spin text-emerald-700 mx-auto" aria-label="Đang tải" />;
-  } else if (busy === 'scan') {
-    title = 'Quét vân tay';
-    body = (
-      <>
-        <Fingerprint className="w-14 h-14 mx-auto text-emerald-700 dark:text-emerald-400 animate-pulse" />
-        {text('Đặt ngón tay đã đăng ký lên máy quét.')}
-        <button type="button" onClick={cancelScan} className={SECONDARY}>Hủy quét</button>
-      </>
-    );
   } else if (!status.ready) {
     body = text('Chức năng xem mã PIN chưa được bật trên máy chủ. Vui lòng báo Quản trị viên.');
   } else if (!status.has_pin) {
@@ -204,17 +226,46 @@ export const UserViewPinModal = ({ open, onClose }: { open: boolean; onClose: ()
   } else if (!status.has_fingerprint) {
     body = text('Bạn chưa đăng ký vân tay nên chưa xem lại được mã PIN. Vui lòng liên hệ Quản trị viên để đăng ký.');
   } else {
-    if (status.notice === 'ROTATE') title = 'Mã PIN của bạn vừa được đổi';
+    const scanState: PasskeyScanState = scanVerified
+      ? 'verified'
+      : busy === 'scan'
+        ? 'scanning'
+        : 'idle';
+
+    if (scanState === 'scanning') title = 'Quét vân tay';
+    else if (scanState === 'verified') title = 'Xác thực thành công';
+    else if (status.notice === 'ROTATE') title = 'Mã PIN của bạn vừa được đổi';
+
     body = (
       <>
-        {text(status.notice === 'ROTATE'
-          ? 'Mã cũ đã hết hiệu lực. Quét vân tay để xem mã mới.'
-          : 'Quét vân tay của bạn để xem lại mã PIN đang dùng.')}
-        <button type="button" onClick={scanAndView} disabled={busy !== ''} className={PRIMARY}>
-          <Fingerprint className="w-4 h-4" />
-          Quét vân tay để xem
-        </button>
-        {leakHint}
+        {scanState === 'idle' &&
+          text(status.notice === 'ROTATE'
+            ? 'Mã cũ đã hết hiệu lực. Quét vân tay để xem mã mới.'
+            : 'Quét vân tay của bạn để xem lại mã PIN đang dùng.')}
+
+        <PasskeyScanButton
+          state={scanState}
+          label="Quét vân tay để xem"
+          scanningAriaText="Đang chờ đặt ngón tay đã đăng ký lên máy quét"
+          verifiedAriaText="Xác thực vân tay thành công, đang hiển thị mã PIN"
+          disabled={busy !== '' && busy !== 'scan'}
+          onClick={scanAndView}
+        />
+
+        {scanState === 'scanning' && (
+          <>
+            {text('Đặt ngón tay đã đăng ký lên máy quét.')}
+            <button type="button" onClick={cancelScan} className={SECONDARY}>Hủy quét</button>
+          </>
+        )}
+
+        {scanState === 'verified' && (
+          <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">
+            Xác thực vân tay thành công, đang mở mã PIN...
+          </p>
+        )}
+
+        {scanState === 'idle' && leakHint}
       </>
     );
   }

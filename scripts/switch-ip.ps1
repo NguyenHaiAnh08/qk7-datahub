@@ -33,7 +33,7 @@ $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$RootDir   = Split-Path -Parent $ScriptDir
+$RootDir = Split-Path -Parent $ScriptDir
 
 #  Helper: Kiem tra quyen Administrator 
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -42,21 +42,21 @@ $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIden
 if ([string]::IsNullOrWhiteSpace($NewIP)) {
     # Uu tien card mang co Default Gateway (card LAN thuc te)
     $gwIface = Get-NetRoute -DestinationPrefix "0.0.0.0/0" -ErrorAction SilentlyContinue |
-        Sort-Object RouteMetric | Select-Object -First 1 -ExpandProperty ifIndex
+    Sort-Object RouteMetric | Select-Object -First 1 -ExpandProperty ifIndex
 
     if ($gwIface) {
         $NewIP = Get-NetIPAddress -InterfaceIndex $gwIface -AddressFamily IPv4 -ErrorAction SilentlyContinue |
-            Where-Object { $_.IPAddress -ne "127.0.0.1" -and $_.IPAddress -notlike "169.254.*" } |
-            Select-Object -First 1 -ExpandProperty IPAddress
+        Where-Object { $_.IPAddress -ne "127.0.0.1" -and $_.IPAddress -notlike "169.254.*" } |
+        Select-Object -First 1 -ExpandProperty IPAddress
     }
 
     if ([string]::IsNullOrWhiteSpace($NewIP)) {
         $NewIP = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
-            Where-Object {
-                $_.IPAddress -ne "127.0.0.1" -and
-                $_.IPAddress -notlike "169.254.*" -and
-                $_.InterfaceAlias -notmatch "Loopback|Bluetooth|vEthernet|Docker|WSL|VPN|Virtual"
-            } | Select-Object -First 1 -ExpandProperty IPAddress
+        Where-Object {
+            $_.IPAddress -ne "127.0.0.1" -and
+            $_.IPAddress -notlike "169.254.*" -and
+            $_.InterfaceAlias -notmatch "Loopback|Bluetooth|vEthernet|Docker|WSL|VPN|Virtual"
+        } | Select-Object -First 1 -ExpandProperty IPAddress
     }
 
     if ([string]::IsNullOrWhiteSpace($NewIP)) {
@@ -141,7 +141,8 @@ function Update-EnvFile {
 
     if ($DryRun) {
         Write-Host "   [DRY-RUN] Se cap nhat $FilePath (SERVER_IP=$NewIP, SERVER_DOMAIN=$Hostname, ADMIN_ALLOWED_IP+=$AppendToAdminIp)" -ForegroundColor Magenta
-    } else {
+    }
+    else {
         $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
         [System.IO.File]::WriteAllLines($FilePath, $newLines, $utf8NoBom)
         Write-Host "   [OK] da dong bo: $FilePath" -ForegroundColor Green
@@ -166,18 +167,31 @@ Update-EnvFile -FilePath (Join-Path $RootDir "backend\.env") -Updates $envUpdate
 Write-Host "[2/7] Cap lai chung chi SSL/TLS (SAN: $Hostname + $NewIP)..." -ForegroundColor White
 if ($SkipCert) {
     Write-Host "   [Bo qua] Theo co -SkipCert" -ForegroundColor DarkGray
-} elseif ($DryRun) {
+}
+elseif ($DryRun) {
     Write-Host "   [DRY-RUN] Se chay scripts\gen_cert.ps1 -Domain $NewIP -Hostname $Hostname" -ForegroundColor Magenta
-} else {
+}
+else {
     $resolvedCertMode = $CertMode
     if ($resolvedCertMode -eq "auto") {
         $existingMilPki = Join-Path $RootDir "backend\certs\military-pki\root-ca\certs\root-ca.cert.pem"
-        $bundledMkcert  = Join-Path $RootDir "deploy\https\may-chu\mkcert.exe"
+        $bundledMkcert = Join-Path $RootDir "deploy\https\may-chu\mkcert.exe"
+        $wgMkcert = $null
+        if ($env:LOCALAPPDATA) {
+            $wgLink = Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Links\mkcert.exe"
+            if (Test-Path $wgLink) { $wgMkcert = $wgLink }
+            else {
+                $wgPkg = Get-ChildItem -Path (Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Packages\FiloSottile.mkcert*") -Filter "mkcert.exe" -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1
+                if ($wgPkg) { $wgMkcert = $wgPkg.FullName }
+            }
+        }
         if (Test-Path $existingMilPki) {
             $resolvedCertMode = "military-pki"
-        } elseif ((Get-Command mkcert -ErrorAction SilentlyContinue) -or (Test-Path $bundledMkcert)) {
+        }
+        elseif ((Get-Command mkcert -ErrorAction SilentlyContinue) -or (Test-Path $bundledMkcert) -or $wgMkcert) {
             $resolvedCertMode = "mkcert"
-        } else {
+        }
+        else {
             $resolvedCertMode = "military-pki"
         }
     }
@@ -189,11 +203,14 @@ Write-Host "[3/7] Cap nhat file hosts cuc bo & lam moi bo dem DNS..." -Foregroun
 $hostsPath = "C:\Windows\System32\drivers\etc\hosts"
 if ($SkipHosts) {
     Write-Host "   [Bo qua] Theo co -SkipHosts" -ForegroundColor DarkGray
-} elseif ($DryRun) {
+}
+elseif ($DryRun) {
     Write-Host "   [DRY-RUN] Se cap nhat $hostsPath -> $NewIP  $Hostname" -ForegroundColor Magenta
-} elseif (-not $isAdmin) {
+}
+elseif (-not $isAdmin) {
     Write-Warning "   Can chay PowerShell voi quyen Administrator de sua $hostsPath. Hay chay lai bang scripts\doi-ip.bat (tu dong xin quyen Admin)."
-} else {
+}
+else {
     $hostLines = Get-Content -Path $hostsPath -ErrorAction Stop
     $escapedHost = [regex]::Escape($Hostname)
     $filtered = $hostLines | Where-Object {
@@ -212,7 +229,8 @@ if ($SkipHosts) {
 Write-Host "[4/7] Dong bo cau hinh Tram Quet Van Tay ZKTeco..." -ForegroundColor White
 if ($DryRun) {
     Write-Host "   [DRY-RUN] Se cap nhat config\client.info & fingerprint\.env -> wss://$Hostname/ws/fingerprint" -ForegroundColor Magenta
-} else {
+}
+else {
     $oldNonInt = $env:QK7_NON_INTERACTIVE
     $env:QK7_NON_INTERACTIVE = "1"
     try {
@@ -221,7 +239,8 @@ if ($DryRun) {
             cmd /c "`"$genClientBat`"" | Out-Null
             Write-Host "   [OK] da sinh lai config\client.info (wss://$Hostname/ws/fingerprint)" -ForegroundColor Green
         }
-    } finally {
+    }
+    finally {
         $env:QK7_NON_INTERACTIVE = $oldNonInt
     }
 
@@ -236,7 +255,8 @@ if ($DryRun) {
 Write-Host "[5/7] Dong bo Ha tang Quan Doi Tu Chu (Air-Gapped DNS Zone & Proxy)..." -ForegroundColor White
 if ($DryRun) {
     Write-Host "   [DRY-RUN] Se cap nhat config\military-infra\dns\tqsqk7.edu.zone & haproxy-ha.cfg -> $NewIP" -ForegroundColor Magenta
-} else {
+}
+else {
     $dnsScript = Join-Path $ScriptDir "setup-military-dns.ps1"
     if (Test-Path $dnsScript) {
         & $dnsScript -ServerIP $NewIP -Hostname $Hostname
@@ -255,17 +275,20 @@ if ($DryRun) {
 Write-Host "[6/7] Cau hinh tuong lua Windows (Chi mo cong 443, 80, $BackendPort)..." -ForegroundColor White
 if ($SkipFirewall) {
     Write-Host "   [Bo qua] Theo co -SkipFirewall" -ForegroundColor DarkGray
-} elseif ($DryRun) {
+}
+elseif ($DryRun) {
     Write-Host "   [DRY-RUN] Se mo Inbound TCP ports 443, 80, $BackendPort (giu kin 8001, 8002, 9001)" -ForegroundColor Magenta
-} elseif (-not $isAdmin) {
+}
+elseif (-not $isAdmin) {
     Write-Warning "   Can quyen Administrator de tao rule Windows Firewall."
-} else {
+}
+else {
     $rules = @(
-        @{ Name = "QK7 HTTPS 443";            Port = $HttpsPublicPort;  Proto = "TCP" },
-        @{ Name = "QK7 HTTP Redirect 80";     Port = $HttpRedirectPort; Proto = "TCP" },
-        @{ Name = "QK7 Backend $BackendPort"; Port = $BackendPort;      Proto = "TCP" },
-        @{ Name = "QK7 Internal DNS 53 UDP";  Port = 53;                Proto = "UDP" },
-        @{ Name = "QK7 Internal DNS 53 TCP";  Port = 53;                Proto = "TCP" }
+        @{ Name = "QK7 HTTPS 443"; Port = $HttpsPublicPort; Proto = "TCP" },
+        @{ Name = "QK7 HTTP Redirect 80"; Port = $HttpRedirectPort; Proto = "TCP" },
+        @{ Name = "QK7 Backend $BackendPort"; Port = $BackendPort; Proto = "TCP" },
+        @{ Name = "QK7 Internal DNS 53 UDP"; Port = 53; Proto = "UDP" },
+        @{ Name = "QK7 Internal DNS 53 TCP"; Port = 53; Proto = "TCP" }
     )
     foreach ($r in $rules) {
         if ($r.Port -le 0) { continue }
@@ -273,7 +296,8 @@ if ($SkipFirewall) {
         if (-not $existing) {
             New-NetFirewallRule -DisplayName $r.Name -Direction Inbound -LocalPort $r.Port -Protocol $r.Proto -Action Allow -Profile Any | Out-Null
             Write-Host "   [OK] da tao Firewall rule: $($r.Name) ($($r.Proto) $($r.Port))" -ForegroundColor Green
-        } else {
+        }
+        else {
             Write-Host "   [OK] Firewall rule da ton tai: $($r.Name) ($($r.Proto) $($r.Port))" -ForegroundColor DarkGreen
         }
     }

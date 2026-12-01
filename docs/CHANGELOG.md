@@ -4,6 +4,24 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.38-phan-quyen-cong-quan-ly-dao-tao] — 2026-12-01
+
+### 1. Giới Hạn Cổng Đăng Nhập Hệ Thống Quản Lý Đào Tạo (Chỉ Admin, Chỉ Huy, Nhân Viên IT)
+- **Nguyên tắc phân cổng 3 tầng (UI → Gateway → SQL Server):**
+  - **Hệ Thống Quản Lý Đào Tạo (`portal = 'training'`):** Chỉ cho phép 3 vai trò **`ROL-01` (Admin)**, **`ROL-02` (Chỉ huy)** và **`ROL-06` (Nhân viên IT)** đăng nhập.
+  - **Trung Tâm Dữ Liệu Số (`portal = 'datahub'`):** Tiếp nhận toàn bộ vai trò Giảng viên (`ROL-07`) cùng các vai trò cán bộ khác (`Trợ lý`, `Văn thư`, `Cơ yếu`, `Chỉ huy`, `Nhân viên IT`, `Admin`).
+- **CSDL ([`backend/migrations/add_portal_support.cjs`](../backend/migrations/add_portal_support.cjs)):**
+  - Cập nhật `ROLE_PORTAL` chỉ giữ đúng 3 dòng cho `training`: `ROL-01`, `ROL-02`, `ROL-06`; gỡ bỏ `ROL-07` (Giáo viên) và mọi vai trò ngoài nhóm; tự động thu hồi các phiên `USER_SESSION.portal = 'training'` đang mở của tài khoản không còn quyền (`PORTAL_POLICY_UPDATED`).
+- **Backend Gateway ([`backend/src/portal.js`](../backend/src/portal.js), [`backend/server.js`](../backend/server.js)):**
+  - Cập nhật `DEFAULT_TRAINING_ROLES = ['ROL-01', 'ROL-02', 'ROL-06']` và fallback an toàn nếu `ROLE_PORTAL` rỗng.
+  - Bổ sung chốt chặn ở middleware xác thực JWT (ngoài Bước 1 `POST /api/login` và Bước 2 `POST /api/login/verify-admin-fp`): token mang `portal = 'training'` nhưng vai trò không còn hợp lệ bị từ chối `403 PORTAL_FORBIDDEN` ngay lập tức, đồng thời ghi `ACCESS_LOG` (`LOGIN_PORTAL_DENIED`) kèm thông báo hướng dẫn Giảng viên đăng nhập tại Trung Tâm Dữ Liệu Số.
+- **Giao diện Đăng nhập ([`TrainingLoginForm.tsx`](../frontend/src/components/auth/TrainingLoginForm.tsx), [`DualGatewayPortal.tsx`](../frontend/src/components/auth/DualGatewayPortal.tsx), [`LoginPage.tsx`](../frontend/src/pages/LoginPage.tsx)):**
+  - Gỡ bỏ thẻ `Giáo viên 012` và nhãn *"Giảng viên / Học viên"* khỏi cổng Quản Lý Đào Tạo; giữ đúng 3 thẻ kiểm thử nhanh (`Chỉ huy 002`, `Nhân viên IT 006`, `Quản trị viên 001`) và nhãn `Tài khoản Quản trị / Chỉ huy / Nhân viên IT`.
+  - Giữ gọn lưới 6 thẻ kiểm thử nhanh gốc trên cổng **Trung Tâm Dữ Liệu Số** (vai trò Giảng viên nhập trực tiếp tài khoản để đăng nhập tại cổng này).
+- **Triển khai:** Chạy `node backend/migrations/add_portal_support.cjs`, build frontend và khởi động lại backend.
+
+---
+
 ## [v1.8.36-giam-sat-them-thu-vien-so] — 2026-12-01
 - **Trang Giám sát** thêm mục "Thư viện số": số tài liệu (và mới trong 30 ngày), người đọc 7 ngày, lượt đang đọc / đã đọc xong, hàng chờ duyệt, phân bổ theo thể loại, 5 tài liệu nhiều người đọc nhất, tổng số trang, dung lượng, thùng rác.
 - **API:** `/api/command/overview` trả thêm trường `library` (`backend/src/command-library.js`); các trường cũ giữ nguyên. Quyền vẫn là `COMMAND_VIEW`, không trả danh sách người đọc.

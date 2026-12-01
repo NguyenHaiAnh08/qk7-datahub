@@ -585,7 +585,7 @@ const config = createConfigModule({ sql, getPool });
 const { createPortalModule, normalizePortal, isTrainingOnlyPath, PORTAL_DATAHUB, PORTAL_TRAINING } = require('./src/portal');
 const portalModule = createPortalModule({ sql, getPool });
 const PORTAL_DENIED_MESSAGE = {
-  [PORTAL_TRAINING]: 'Tài khoản của bạn không có quyền vào cổng Quản lý đào tạo (chỉ dành cho Quản trị viên và Chỉ huy).',
+  [PORTAL_TRAINING]: 'Tài khoản của bạn không có quyền vào Hệ thống Quản lý Đào tạo (chỉ dành cho Quản trị viên, Chỉ huy và Nhân viên IT). Vai trò Giảng viên vui lòng đăng nhập tại Trung Tâm Dữ Liệu Số.',
   [PORTAL_DATAHUB]: 'Tài khoản của bạn không có quyền vào cổng này.',
 };
 
@@ -826,6 +826,15 @@ app.use('/api', async function xacThucPhien(req, res, next) {
       raw_token: rawToken,
       portal: decoded.portal || PORTAL_DATAHUB, // token cũ (trước khi có cổng) coi là cổng Dữ liệu số
     };
+
+    // Chốt chặn bổ sung: nếu token thuộc cổng Quản lý đào tạo nhưng vai trò không còn được phép → từ chối ngay
+    if (req.user.portal === PORTAL_TRAINING && !(await portalModule.canEnterPortal(req.user.roles, PORTAL_TRAINING))) {
+      return res.status(403).json({
+        error: PORTAL_DENIED_MESSAGE[PORTAL_TRAINING],
+        code: 'PORTAL_FORBIDDEN',
+        portal: PORTAL_TRAINING,
+      });
+    }
 
     // Các API GIÁM SÁT chỉ dùng được với token của cổng Quản lý đào tạo (xem TRAINING_ONLY_PATHS trong src/portal.js)
     if (isTrainingOnlyPath(req.originalUrl) && req.user.portal !== PORTAL_TRAINING) {

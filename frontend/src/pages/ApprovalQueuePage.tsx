@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { LIBRARY_PERMISSION_NAMES } from '../constants/permissionGroups';
 import { createPortal } from 'react-dom';
 import {
   ShieldCheck,
@@ -10,9 +11,7 @@ import {
   Loader2,
   FileText,
   KeyRound,
-  Copy,
   CheckCircle2,
-  AlertTriangle,
   Building,
   User,
   Shield,
@@ -87,6 +86,7 @@ const formatRequestAction = (method: string, path: string): string => {
 
 // Helper: Dịch Mã Quyền
 const PERMISSION_NAMES: Record<string, string> = {
+  ...LIBRARY_PERMISSION_NAMES,
   DOC_EDIT: 'Sửa văn bản',
   USER_DELETE: 'Xóa tài khoản',
   USER_ROLE_ASSIGN: 'Gán vai trò',
@@ -117,8 +117,6 @@ export const ApprovalQueuePage: React.FC = () => {
   const [actionInputMode, setActionInputMode] = useState<'idle' | 'reject' | 'explain'>('idle');
 
   // Modal hiển thị PIN sau khi duyệt
-  const [generatedPinResult, setGeneratedPinResult] = useState<{ pin: string; userId: string } | null>(null);
-  const [copied, setCopied] = useState(false);
 
   const load = async (silent = false) => {
     if (!silent) setLoading(true);
@@ -154,6 +152,13 @@ export const ApprovalQueuePage: React.FC = () => {
       .map((item) => {
         const base = item.proposal_data || {};
         return {
+          library_media: base.library_media,
+          library_category_name: base.library_category_name,
+          current_library_category_name: base.current_library_category_name,
+          publisher: base.publisher,
+          current_publisher: base.current_publisher,
+          publish_year: base.publish_year,
+          current_publish_year: base.current_publish_year,
           proposal_id: item.request_id,
           file_id: base.file_id || item.http_path?.replace('/api/documents/', '') || '',
           document_code: base.document_code || item.document_code,
@@ -318,6 +323,17 @@ export const ApprovalQueuePage: React.FC = () => {
         return;
       }
 
+      // Yêu cầu cấp mã PIN: máy chủ đã cấp ngay khi duyệt, người duyệt không nhận mã PIN
+      if (sRes?.pin_issued) {
+        const pinTitle = sRes.mode === 'ROTATE' ? 'ĐÃ CẤP MÃ PIN MỚI'
+          : sRes.mode === 'REVIEW' ? 'GIỮ NGUYÊN MÃ PIN' : 'ĐÃ CẤP MÃ PIN';
+        toast.success(sRes.message, { title: pinTitle, badge: 'APPROVED' });
+        setSelected(null);
+        await load(true);
+        await refreshApprovalCount();
+        return;
+      }
+
       // Yêu cầu XEM: duyệt xong là người dùng tự xem được (cấp quyền theo thời hạn), không chạy lại API
       if (String(selected.http_method).toUpperCase() === 'GET') {
         toast.success(`Đã cho phép xem (${selected.request_id})`, {
@@ -330,10 +346,8 @@ export const ApprovalQueuePage: React.FC = () => {
         return;
       }
 
-      const isPinRequest = selected.http_path.includes('/pin') || selected.required_permission === 'PIN_GENERATE';
-
-      if (isPinRequest) {
-        const res: any = await http(selected.http_path, {
+      try {
+        await http(selected.http_path, {
           method: selected.http_method,
           headers: {
             'Content-Type': 'application/json',
@@ -341,37 +355,15 @@ export const ApprovalQueuePage: React.FC = () => {
           },
           body: selected.http_body || undefined,
         });
-
         await approvalService.markExecuted(selected.request_id);
-
-        const newPin = res.pin || res.data?.pin;
-        if (newPin) {
-          setSelected(null);
-          setGeneratedPinResult({ pin: newPin, userId: selected.requester_id });
-        } else {
-          toast.success('Đã cấp PIN thành công');
-          setSelected(null);
-        }
-      } else {
-        try {
-          await http(selected.http_path, {
-            method: selected.http_method,
-            headers: {
-              'Content-Type': 'application/json',
-              'X-Approval-Override': selected.request_id,
-            },
-            body: selected.http_body || undefined,
-          });
-          await approvalService.markExecuted(selected.request_id);
-          toast.success(`Đã duyệt & thực thi thành công ${selected.request_id}`, {
-            title: 'PHÊ DUYỆT HOÀN TẤT',
-            badge: 'APPROVED',
-          });
-        } catch (execErr: any) {
-          toast.error(`Đã duyệt nhưng thực thi thất bại: ${execErr.message}`);
-        }
-        setSelected(null);
+        toast.success(`Đã duyệt & thực thi thành công ${selected.request_id}`, {
+          title: 'PHÊ DUYỆT HOÀN TẤT',
+          badge: 'APPROVED',
+        });
+      } catch (execErr: any) {
+        toast.error(`Đã duyệt nhưng thực thi thất bại: ${execErr.message}`);
       }
+      setSelected(null);
 
       await load(true);
       await refreshApprovalCount();
@@ -410,13 +402,6 @@ export const ApprovalQueuePage: React.FC = () => {
     }
   };
 
-  const handleCopyPin = () => {
-    if (!generatedPinResult) return;
-    navigator.clipboard.writeText(generatedPinResult.pin);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
   const isSelfRequest = selected?.requester_id === user?.user_id;
   const blockSelfApprove = isSelfRequest && !canSelfApprove;
 
@@ -425,6 +410,13 @@ export const ApprovalQueuePage: React.FC = () => {
     if (!selected || !selected.request_id.startsWith('PROP-')) return null;
     const base = selected.proposal_data || {};
     return {
+      library_media: base.library_media,
+      library_category_name: base.library_category_name,
+      current_library_category_name: base.current_library_category_name,
+      publisher: base.publisher,
+      current_publisher: base.current_publisher,
+      publish_year: base.publish_year,
+      current_publish_year: base.current_publish_year,
       proposal_id: selected.request_id,
       file_id: base.file_id || selected.http_path?.replace('/api/documents/', '') || '',
       document_code: base.document_code || selected.document_code,
@@ -514,7 +506,8 @@ export const ApprovalQueuePage: React.FC = () => {
         <div className="grid grid-cols-1 gap-3">
           {items.map((req) => {
             const isPin = req.http_path.includes('/pin/generate') || req.required_permission === 'PERM-USR-08';
-            const isForgotPin = isPin && (req.target_summary?.includes('Quên') || req.target_summary?.includes('cấp lại'));
+            // 'Quên' / 'cấp lại': chữ của các yêu cầu cũ còn trong hàng chờ
+            const isReissuePin = isPin && ['PIN mới', 'Quên', 'cấp lại'].some((k) => req.target_summary?.includes(k));
             const isProposal = req.request_id.startsWith('PROP-');
 
             // Kiểm tra tài liệu nội bộ phòng
@@ -554,9 +547,9 @@ export const ApprovalQueuePage: React.FC = () => {
 
                       {/* BADGE LOẠI YÊU CẦU */}
                       {isPin ? (
-                        isForgotPin ? (
+                        isReissuePin ? (
                           <span className="inline-flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-md bg-rose-500/15 text-rose-700 dark:text-rose-400 font-bold border border-rose-500/30 animate-pulse">
-                            <KeyRound className="w-3 h-3" /> QUÊN MÃ PIN
+                            <KeyRound className="w-3 h-3" /> XIN CẤP LẠI MÃ PIN
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-400 font-bold border border-amber-500/30">
@@ -611,7 +604,7 @@ export const ApprovalQueuePage: React.FC = () => {
                       <span
                         className={`${
                           isPin
-                            ? isForgotPin
+                            ? isReissuePin
                               ? 'text-rose-600 dark:text-rose-400 font-bold'
                               : 'text-amber-600 dark:text-amber-400 font-bold'
                             : 'text-emerald-700 dark:text-emerald-300 font-bold'
@@ -648,7 +641,7 @@ export const ApprovalQueuePage: React.FC = () => {
                     }}
                     className={`px-4 py-2.5 text-white text-xs font-bold rounded-xl flex items-center gap-2 cursor-pointer transition shadow-md active:scale-95 ${
                       isPin
-                        ? isForgotPin
+                        ? isReissuePin
                           ? 'bg-rose-600 hover:bg-rose-500 shadow-rose-950/20'
                           : 'bg-amber-600 hover:bg-amber-500 shadow-amber-950/20'
                         : 'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-950/20'
@@ -761,6 +754,10 @@ export const ApprovalQueuePage: React.FC = () => {
                       </strong>{' '}
                       đang yêu cầu cấp mã PIN xác thực để truy cập văn kiện mật.
                     </p>
+                    <p className="text-slate-500 mt-2 px-6 text-xs">
+                      Khi duyệt: chưa có mã thì cấp mã mới; mã cũ không xem lại được thì cũng cấp mã mới
+                      (mã cũ hết hiệu lực); mã còn xem lại được thì giữ nguyên, quân nhân quét vân tay để xem.
+                    </p>
                   </div>
 
                   {selected.request_reason && (
@@ -863,63 +860,11 @@ export const ApprovalQueuePage: React.FC = () => {
                     ) : (
                       <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                     )}
-                    <span>{isDelegate ? 'Thẩm định (chờ Chỉ huy xác nhận)' : selected.http_path.includes('/pin') ? 'Duyệt & Cấp PIN' : 'Phê duyệt & Thực thi'}</span>
+                    {/* Yêu cầu PIN: duyệt là cấp ngay, không qua bước thẩm định */}
+                    <span>{selected.http_path.includes('/pin') ? 'Duyệt & Cấp PIN' : isDelegate ? 'Thẩm định (chờ Chỉ huy xác nhận)' : 'Phê duyệt & Thực thi'}</span>
                   </button>
                 </>
               )}
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
-
-      {/* ========================================================= */}
-      {/* MODAL HIỂN THỊ MÃ PIN SAU KHI DUYỆT THÀNH CÔNG           */}
-      {/* ========================================================= */}
-      {generatedPinResult && createPortal(
-        <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 font-sans">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-emerald-500/30 text-center animate-in zoom-in-95">
-            <div className="w-16 h-16 bg-emerald-100 dark:bg-emerald-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
-              <CheckCircle2 className="w-8 h-8 text-emerald-600 dark:text-emerald-400" />
-            </div>
-
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">
-              Cấp Mã PIN Thành Công!
-            </h3>
-            <p className="text-xs text-slate-500 mb-6">
-              Quân nhân: <strong className="text-slate-800 dark:text-slate-200">{generatedPinResult.userId}</strong>
-            </p>
-
-            <div className="p-4 rounded-xl border border-emerald-200 dark:border-emerald-800/50 bg-emerald-50 dark:bg-emerald-950/30 mb-4">
-              <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 mb-2 uppercase tracking-widest">
-                Mã PIN mới
-              </div>
-              <div className="text-4xl font-mono font-bold tracking-[0.3em] text-emerald-900 dark:text-white">
-                {generatedPinResult.pin}
-              </div>
-            </div>
-
-            <div className="flex items-start gap-2 text-[11px] text-left p-3 rounded-lg bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-500/30 mb-6">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>
-                Vui lòng <strong>Copy</strong> mã PIN này và gửi cho quân nhân. Mã PIN chỉ hiển thị 1 lần duy nhất.
-              </span>
-            </div>
-
-            <div className="flex gap-2">
-              <button
-                onClick={handleCopyPin}
-                className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition cursor-pointer"
-              >
-                {copied ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
-                {copied ? 'Đã Copy' : 'Copy PIN'}
-              </button>
-              <button
-                onClick={() => setGeneratedPinResult(null)}
-                className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl transition shadow-md cursor-pointer"
-              >
-                Đóng
-              </button>
             </div>
           </div>
         </div>,

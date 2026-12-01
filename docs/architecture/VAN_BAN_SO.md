@@ -180,16 +180,20 @@ stateDiagram-v2
   PENDING --> REJECTED: người duyệt mức FINAL
 ```
 
-Mỗi văn bản chỉ có một đề xuất đang chờ (`409 PROPOSAL_ALREADY_PENDING`). Việc tự chuyển lên chạy mỗi giờ và khi mở danh sách.
+Mỗi văn bản chỉ có một đề xuất đang chờ (`409 PROPOSAL_ALREADY_PENDING`). Việc tự chuyển lên chạy theo lịch 10 phút một lần (và một lần sau khi backend khởi động), nên đề xuất quá hạn hoặc có người đăng bị khóa đến cấp trên chậm tối đa khoảng 10 phút.
 
 ## 7. Luồng nghiệp vụ
 
 ### 7.1 Bóc tách PDF — `POST /api/documents/parse`
 1. Kiểm tệp: đuôi `.pdf`, MIME, chữ ký `%PDF-`, tối đa 50MB, tên không chứa `..`.
-2. Đọc lớp chữ. Trên 100 ký tự thì dùng luôn.
-3. Ít hơn: coi là bản quét, gửi trang 1 sang OCR :8002 (150 dpi, hạn 60 giây). OCR lỗi hoặc không chạy thì dùng Tesseract.
-4. Nhận diện số hiệu, loại, ngày, người ký, đơn vị. Bản quét nhiều trang chưa thấy người ký thì OCR thêm trang cuối.
+2. Gọi `POST /api/ocr/form` của OCR :8002 (hạn 60 giây). Trang 1 là **trang quét** (ảnh phủ trên 70% trang, kể cả khi có lớp chữ ẩn bên dưới, hoặc không quá 100 ký tự) thì dịch vụ chỉ đọc:
+   - 36% phần đầu trang 1 (đơn vị, số hiệu, ngày, trích yếu), 150 dpi;
+   - khối chữ ký: tìm theo "Nơi nhận" trong lớp chữ, rồi con dấu đỏ, cuối cùng là trang cuối.
+   Thiếu số hiệu, loại, trích yếu, ngày hoặc trích yếu chạm mép vùng quét thì đọc lại cả trang 1.
+3. Trang 1 là văn bản số, hoặc không gọi được đầu quét vùng (dịch vụ tắt, bản cũ, lỗi): dùng lớp chữ nếu trên 100 ký tự; ít hơn thì gửi trang 1 sang `POST /api/ocr/extract`, thiếu người ký thì thêm trang cuối; OCR không chạy thì dùng Tesseract. Tắt quét vùng bằng biến `OCR_FORM_SCAN=0`.
+4. Nhận diện số hiệu, loại, ngày, người ký, đơn vị. **Người ký và chức danh chỉ lấy trong khối chữ ký** (sau "Nơi nhận", "TM./KT./TL." hoặc dòng chức danh in hoa; hoặc dòng có cấp bậc kèm họ tên). Không chắc thì để trống.
 5. Kiểm trùng theo SHA-256 và theo số hiệu, trả `duplicate_check`.
+6. Trả thêm `review`: trường nào `missing` (nhập tay) hoặc `check` (đối chiếu lại). Form đăng tải hiện nhắc màu vàng dưới ô tương ứng.
 
 Giới hạn 20 lần mỗi phút.
 
@@ -293,6 +297,14 @@ Mã lỗi nghiệp vụ hay gặp: `CLEARANCE_EXCEEDED`, `INVALID_DOCUMENT_CODE`
 | OCR :8002 (`/api/ocr/extract`) | Bóc tách bản quét | Dùng Tesseract trong Node, chậm và kém chính xác hơn |
 | AI :8001 (`/ai/ingest`, `DELETE /ai/documents/:id`) | Đăng, sửa, duyệt, xóa, khôi phục | Chỉ ghi cảnh báo, **không thử lại**; chỉ mục lệch tới khi đồng bộ lại (`/ai/sync-all`) |
 | Agent vân tay | Mở văn bản cấp 3+ | Không mở được |
+
+**Kho AI và cấp mật** (CSDL là nguồn quyết định, kho AI chỉ là bản sao):
+
+- Tài liệu chỉ vào kho AI qua backend, kèm cấp mật lấy từ CSDL. Dịch vụ AI không tự quét thư mục `uploads`. Kho trống thì gọi `POST /api/ai/sync-all`.
+- Khi cấp mật được nâng, dịch vụ AI gỡ bản cũ trước khi bóc tách lại; bóc tách lỗi thì tài liệu vắng khỏi kho.
+- `/api/ai/chat` đối chiếu mọi trích dẫn với CSDL (`backend/src/ai-guard.js`). Trích dẫn không có trong CSDL, đã xóa, vượt cấp người hỏi, hoặc cấp 3+ mở khóa mà chưa quét vân tay đúng tệp thì bỏ cả câu trả lời, trả kết quả tra cứu SQL và ghi `AI_ANSWER_BLOCKED`.
+- `/api/ai/study-book/:fileId` trả 404 cho mã không có trong CSDL hoặc đã xóa.
+- Hậu kiểm chỉ che được đường đi qua backend. Cổng 8001 không có xác thực, phải chặn bằng tường lửa, chỉ cho máy backend gọi.
 
 Danh sách văn bản loại trừ bản ghi có mã `DOC-LEC-*` (tệp thuộc phân hệ bài giảng).
 

@@ -16,7 +16,7 @@ graph TD
     
     Sub2["2. BÀI GIẢNG SỐ<br/>(ĐÃ HOÀN THIỆN & ĐANG VẬN HÀNH)<br/>• Quản lý bài giảng số & gói SCORM/HTML5<br/>• Giải nén an toàn chống ZipSlip & ZipBomb<br/>• Phòng học trực tiếp LiveSessionRoom<br/>• Giám sát giảng dạy LiveMonitor thời gian thực"]
     
-    Sub3["3. THƯ VIỆN SỐ<br/>(SẮP PHÁT TRIỂN TRONG TƯƠNG LAI)<br/>• Số hóa sách, giáo trình, tạp chí quân sự<br/>• Kho tư liệu lịch sử LLVT Quân khu 7<br/>• Hệ thống mượn/trả tài liệu điện tử nội bộ<br/>• Phân loại thập phân & độc giả số"]
+    Sub3["3. THƯ VIỆN SỐ<br/>(ĐÃ HOÀN THIỆN & ĐANG VẬN HÀNH)<br/>• Kho giáo trình, sách, tạp chí, NCKH công khai (Cấp 1)<br/>• Phòng đọc lật trang 3D, chế độ tập trung & zoom chuột<br/>• Tủ sách cá nhân, lượt đọc, yêu thích & kẹp trang<br/>• KPI Thư viện số trực tiếp trên Tổng quan quản trị"]
     
     Sub4["4. HỌC LIỆU SỐ<br/>(SẮP PHÁT TRIỂN TRONG TƯƠNG LAI)<br/>• Kho mô hình 3D vũ khí, trang bị kỹ thuật<br/>• Học liệu thực tế ảo/tăng cường (AR/VR)<br/>• Mô phỏng chiến thuật & sa bàn tác chiến số<br/>• Cẩm nang học liệu tương tác đa phương tiện"]
 
@@ -41,10 +41,12 @@ graph TD
    * Bảng giám sát chỉ huy thời gian thực (**`LiveMonitorPanel`**) theo dõi tiến độ %, slide hiện tại, sĩ số và cảnh báo treo lớp học.
    * Luồng phê duyệt bài giảng điện tử đa cấp (Chỉ huy Khoa / Ban Giám hiệu duyệt kèm lý do từ chối).
 
-3. **Thư viện số (Sắp phát triển trong tương lai):**
-   * Số hóa toàn bộ đầu sách, tài liệu nghiên cứu khoa học quân sự, lịch sử truyền thống Quân khu 7.
-   * Cung cấp cổng tra cứu thư viện trực tuyến, mượn/trả tài liệu điện tử có bảo vệ bản quyền số (DRM nội bộ).
-   * Tự động lập chỉ mục nội dung sách và trích xuất tóm tắt phục vụ công tác nghiên cứu học thuật.
+3. **Thư viện số (Đã hoàn thiện & Đang vận hành chính thức):**
+   * Kho lưu trữ công khai (Cấp 1) dành cho giáo trình quân sự, sách chuyên khảo, tài liệu lịch sử truyền thống, tạp chí, nghiên cứu khoa học và sáng kiến cải tiến; tự động chặn tệp trùng mã băm SHA-256 với tài liệu mật từ Cấp 2 trở lên (`409 CLASSIFIED_DUPLICATE`).
+   * **Sảnh kệ sách chuẩn 5×6 (30 cuốn/trang):** Tự động dán tem **`MỚI`** trong vòng 7 ngày kể từ khi đăng, sắp xếp 4 chiều chuẩn tiếng Việt (`COLLATE Vietnamese_100_CI_AS`), điều hướng ngang bằng nút **`‹` / `›`** (dải *Tiếp tục đọc* 3 cuốn/khung, ghim cố định chip **`Tất cả`** & **`♥ Yêu thích`**), ảnh bìa tự động `540×765px` kèm **Bìa cứng Quân sự QK7** dự phòng và thống kê phân bổ luôn mở sẵn dưới dải KPI.
+   * **Phòng đọc sách 3D & Tập trung (`LibraryBookReader`):** Lật cong 3D 2 trang (`page-flip@2.0.7`, 100% offline), chế độ 1 trang đơn lá giấy trượt mượt, chế độ cuộn dọc dự phòng, nút hợp nhất **Toàn màn hình + Tập trung (`F`)** kèm nút thoát `X` ngoài lề, con lăn chuột phóng to/thu nhỏ `75%–200%` với Lazy LRU Bitmap Cache (`≤ 18` trang), cô lập 3 chủ đề `Sáng / Sepia / Tối`, đủ 4 công cụ offline (*Mục lục*, *Lưới trang*, *Tìm kiếm tiếng Việt*, *Kẹp trang & ghi chú*) và giữ nguyên lớp Watermark + Anti-Screenshot.
+   * **Tủ sách cá nhân (`/library/reading`) & Tương tác độc giả:** Theo dõi tiến độ đọc, lượt đọc (chống cộng dồn 30 phút), yêu thích với vi thành phần `HeartBurstButton` (#022 MIT), kẹp trang có ghi chú (`LIBRARY_READING`, `LIBRARY_FAVORITE`, `LIBRARY_BOOKMARK`) và tích hợp **Khung 3: Tổng Quan Thư Viện Số** trên trang Quản trị.
+   * Tài liệu kỹ thuật đầy đủ: **[THU_VIEN_SO.md](./docs/architecture/THU_VIEN_SO.md)**.
 
 4. **Học liệu số (Sắp phát triển trong tương lai):**
    * Kho học liệu đa phương tiện: bản đồ số hóa tác chiến, sơ đồ bố phòng, mô hình 3D vũ khí trang bị.
@@ -57,6 +59,8 @@ graph TD
 
 * 🧠 **ANTIGRAVITY_MASTER_BRAIN.md**: **Hiến pháp tối cao của dự án — AI Agent bắt buộc phải đọc đầu tiên** *(tệp cấu hình nội bộ máy trạm, được bảo vệ qua `.gitignore`, lưu cục bộ trên máy phát triển)*.
 * 👉 **[SYSTEM_ARCHITECTURE.md](./docs/architecture/SYSTEM_ARCHITECTURE.md)**: Kiến trúc toàn diện 5 tầng, ERD, luồng dữ liệu, phân quyền bảo mật 3 lớp.
+* 👉 **[VAN_BAN_SO.md](./docs/architecture/VAN_BAN_SO.md)**: Tài liệu kỹ thuật chuyên sâu phân hệ Văn bản số.
+* 👉 **[THU_VIEN_SO.md](./docs/architecture/THU_VIEN_SO.md)**: Tài liệu kỹ thuật & cơ chế tính năng phân hệ Thư viện số (Phòng đọc 3D, Tủ sách cá nhân, tương tác độc giả & KPI quản trị).
 * 👉 **[SETUP_SERVER.md](./docs/guides/SETUP_SERVER.md)**: Sổ tay hướng dẫn cài đặt Server, Client, ZKTeco SDK và kết nối phần cứng.
 * 👉 **[SECURITY.md](./docs/security/SECURITY.md)**: Chính sách an ninh thông tin, danh mục Security Headers và **DevSecOps Pipeline (4 Chốt Chặn)**.
 * 👉 **[SECURITY_AUDIT_REPORT.md](./docs/security/SECURITY_AUDIT_REPORT.md)**: Báo cáo khắc phục toàn diện kiểm toán an ninh v4.0.
@@ -64,7 +68,7 @@ graph TD
 * 👉 **[ROUTING_CONVENTION.md](./docs/guides/ROUTING_CONVENTION.md)**: Quy chuẩn định tuyến Frontend Auto-Discovery.
 * 👉 **[TROUBLESHOOTING_HISTORY.md](./docs/guides/TROUBLESHOOTING_HISTORY.md)**: **Sổ tay tổng hợp toàn bộ sự cố kỹ thuật từ trước đến nay và phương án khắc phục dứt điểm**.
 * 👉 **[ENTERPRISE_RESTRUCTURING_REPORT.md](./docs/guides/ENTERPRISE_RESTRUCTURING_REPORT.md)**: Báo cáo thực thi thiết lập Bộ Não Tổng & Tái cấu trúc mã nguồn.
-* 👉 **[DESIGN.md](./docs/design/DESIGN.md)** & **[SKILL.md](./docs/design/SKILL.md)**: Quy chuẩn thiết kế UI/UX Anti-AI-Slop và Design System Bản sắc Quân đội.
+* 👉 **[docs/design/README.md](./docs/design/README.md)** & **[DESIGN.md](./docs/design/DESIGN.md)**: Hệ thống Tài liệu Thiết kế UX/UI Chuẩn Kỹ sư (`TOKENS.md`, `COMPONENTS_AND_PATTERNS.md`, `REVIEW_CHECKLIST.md`).
 * 👉 **[docs/CHANGELOG.md](./docs/CHANGELOG.md)**: Nhật ký thay đổi và các mốc phát hành phiên bản.
 
 ---
@@ -203,6 +207,13 @@ Hệ thống tích hợp quy trình kiểm toán tự động hóa hoàn toàn t
 * 📦 **Software Composition Analysis (SCA):** Quét các thư viện `npm` và `pip` xem phiên bản đang dùng có dính mã độc hay lỗ hổng bảo mật đã công bố quốc tế (CVE) hay không.
 * 🏗️ **Build Verification:** Đảm bảo code trên `main` chắc chắn build được thành công (không bị lỗi TypeScript hay thiếu file), tránh tình trạng kéo code về máy chủ triển khai thì bị vỡ giao diện.
 
+
+### 18. Bảng Đo Hiệu Năng Từng Bước (Quản Trị Viên)
+Đăng nhập bằng tài khoản Quản trị viên (ROL-01), bấm **Đo hiệu năng** ở góc dưới trái hoặc nhấn `Ctrl+Shift+M`:
+* **Tác vụ trên máy này:** mỗi lần bấm, chuyển trang, tải trang được tách thành từng bước, kèm các bước tương ứng trên máy chủ.
+* **Máy chủ:** mọi yêu cầu gần nhất và tác vụ nền, gồm thời gian, CPU, bộ nhớ, SQL, tệp, dịch vụ ngoài.
+* **Tổng hợp bước / Tài nguyên:** thống kê theo từng loại bước; CPU, RAM, ổ đĩa, CSDL, dịch vụ, tiến trình.
+* Số liệu giữ trong bộ nhớ (mất khi khởi động lại). Trình duyệt không cho đo % CPU, % RAM, % GPU của máy con.
 
 ---
 

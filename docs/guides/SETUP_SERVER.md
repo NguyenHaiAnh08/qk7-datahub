@@ -12,7 +12,7 @@ Mở **PowerShell** và chạy các lệnh:
 ```powershell
 node --version        # Yêu cầu >= 22.13 (Tải tại: https://nodejs.org/)
 npm --version
-python --version      # Yêu cầu >= 3.10  (Tải tại: https://www.python.org/downloads/)
+python --version      # Yêu cầu Python 3.13.17 (Tải tại: https://www.python.org/downloads/)
 ```
 
 ### 2. Kiểm tra dịch vụ Microsoft SQL Server
@@ -77,18 +77,26 @@ SSL_CERT_PATH=./certs/cert.pem
 ---
 
 ### 4. Cấu hình biến môi trường AI boxchat (`boxchat\.env`)
-Tạo hoặc mở file `boxchat\.env` (nếu chưa có thì tạo mới):
+Tạo hoặc mở file `boxchat\.env` (hoặc copy từ `boxchat\.env.example`):
 ```env
-BACKEND_UPLOADS_DIR=../backend/uploads
-QDRANT_STORAGE_PATH=./local_storage/qdrant_data
-OLLAMA_BASE_URL=http://localhost:11434
+PORT=8001
+HOST=0.0.0.0
+OLLAMA_BASE_URL=http://127.0.0.1:11434
 OLLAMA_MODEL=qwen2.5:3b
+OLLAMA_EMBED_MODEL=bge-m3
+OLLAMA_KEEP_ALIVE=3m
+OLLAMA_NUM_CTX=4096
+OLLAMA_EMBED_NUM_CTX=2048
+OLLAMA_NUM_GPU=99
+BACKEND_UPLOADS_DIR=../backend/uploads
+BACKEND_API_URL=http://127.0.0.1:8000
+QDRANT_STORAGE_PATH=./local_storage/qdrant_data
 ```
 
 ---
 
 ### 5. Cài đặt dependencies (Chỉ lần đầu)
-Mở cửa sổ Command Prompt (CMD) và chạy lần lượt:
+Có thể chạy trình cài đặt tự động **`setup.bat`** ở thư mục gốc dự án (tự động nhận diện chế độ Online hoặc Air-Gap Offline qua `offline_packages`), hoặc mở Command Prompt (CMD) cài thủ công lần lượt:
 ```cmd
 cd /d D:\QK7_DataHub\qk7-datahub\backend
 npm install
@@ -98,7 +106,11 @@ npm install
 
 cd /d D:\QK7_DataHub\qk7-datahub\boxchat
 pip install -r requirements.txt
+
+cd /d D:\QK7_DataHub\qk7-datahub\fingerprint
+pip install -r requirements.txt
 ```
+*(Dịch vụ OCR `:8002` dùng virtualenv riêng trong `ocr-service\venv`, xem chi tiết ở Mục D.4 hoặc chạy qua `setup.bat`).*
 
 ---
 
@@ -136,22 +148,37 @@ node setup-passwords.js
 ---
 
 ### 8. Mở Firewall Windows trên máy Server
-Chạy PowerShell (Run as Administrator) mở port 8000 cho các máy Client trong mạng LAN:
+Chạy PowerShell (Run as Administrator) mở cổng `8000` (Gateway), `443` (HTTPS chuẩn khi `USE_HTTPS=true`) và UDP `53` (nếu bật DNS nội bộ) cho các máy Client trong mạng LAN:
 ```powershell
 New-NetFirewallRule -DisplayName "QK7 Backend 8000" -Direction Inbound -LocalPort 8000 -Protocol TCP -Action Allow
+New-NetFirewallRule -DisplayName "QK7 Backend HTTPS 443" -Direction Inbound -LocalPort 443 -Protocol TCP -Action Allow
+New-NetFirewallRule -DisplayName "QK7 Internal DNS 53" -Direction Inbound -LocalPort 53 -Protocol UDP -Action Allow
 ```
 
 ---
 
 ## PHẦN B — CHẠY SERVER (HÀNG NGÀY)
 
-1. **Khởi động hệ thống máy chủ (Backend + AI boxchat):**
-   - Click đúp vào tệp `s.bat` trong thư mục `scripts/s.bat` (hoặc chạy lệnh `scripts\s.bat` từ thư mục gốc dự án).
+1. **Khởi động hệ thống máy chủ (Backend `:8000`/`:443`, AI boxchat `:8001`, OCR Service `:8002`, DNS nội bộ `:53`):**
+   - Click đúp vào tệp `s.bat` ở thư mục gốc (hoặc chạy `scripts\s.bat`).
 2. **Khởi động trạm quét vân tay trên máy chủ (nếu server có cắm máy quét ZK9500):**
    ```cmd
    cd /d D:\QK7_DataHub\qk7-datahub\fingerprint
    python agent.py
    ```
+
+---
+
+### Đo hiệu năng (tùy chọn, trong `backend/.env`)
+
+| Biến | Mặc định | Ý nghĩa |
+| :--- | :--- | :--- |
+| `PERF_TIMING` | `true` | `false` tắt toàn bộ đo thời gian |
+| `PERF_TRACE` | `true` | `false` tắt đo từng bước (bảng đo không còn dấu vết máy chủ) |
+| `PERF_TRACE_KEEP` | `600` | Số tác vụ gần nhất giữ trong bộ nhớ |
+| `PERF_SAMPLE_MS` | `2000` | Chu kỳ lấy mẫu tài nguyên máy chủ (ms) |
+
+Xem số liệu: đăng nhập tài khoản ROL-01, nhấn `Ctrl+Shift+M`. Sau khi cập nhật mã cần build lại giao diện và khởi động lại backend.
 
 ---
 
@@ -230,9 +257,10 @@ python agent.py
 ## 🌐 KIỂM TRA TRUY CẬP HOÀN TẤT
 
 Sau khi thiết lập hoàn tất, mở trình duyệt từ máy Client hoặc Server để kiểm tra:
-* **Giao diện Web TRƯỜNG QUÂN SỰ QUÂN KHU 7 DATAHUB:** 👉 **`http://192.168.1.229:8000`** *(hoặc IP máy server của bạn)*
-* **Tài liệu Swagger API:** `http://192.168.1.229:8000/api-docs`
-* **Microservice AI boxchat:** `http://192.168.1.229:8001/docs`
+* **Giao diện Web TRƯỜNG QUÂN SỰ QUÂN KHU 7 DATAHUB:** 👉 **`https://192.168.1.229:8000`** *(hoặc `https://trungtamdulieuso.tqsqk7.edu` nếu đã bật HTTPS/DNS nội bộ; `http://192.168.1.229:8000` nếu tắt HTTPS)*
+* **Tài liệu Swagger API:** `https://192.168.1.229:8000/api-docs` *(khi `ENABLE_SWAGGER=true`)*
+* **Microservice AI boxchat:** `http://127.0.0.1:8001/docs`
+* **Microservice OCR (MonkeyOCRv2 / PaddleOCR):** `http://127.0.0.1:8002/docs`
 * **Trạm kiểm soát vân tay nội bộ:** `http://127.0.0.1:9001/device-id`
 
 ---
@@ -268,3 +296,112 @@ python -m venv venv
 .\start-ocr.bat
 ```
 *Dịch vụ sẽ tự động mở trên cổng `8002` khi bạn chạy `s.bat` từ thư mục gốc của hệ thống.*
+
+---
+
+## PHẦN E — DI CHUYỂN / BÊ NGUYÊN 1:1 SANG MÁY MỚI (OFFLINE / AIR-GAP)
+
+Quy trình chuẩn khi cần chuyển toàn bộ hệ thống (mã nguồn, `node_modules`, `ocr-service\venv`, trọng số AI/OCR, dữ liệu PDF `uploads`, vector Qdrant, `.env`, CSDL SQL Server và model Ollama) sang một máy chủ mới **hoàn toàn Offline** thông qua ổ cứng di động (ví dụ ổ **`F:\`**).
+
+> **Lưu ý quan trọng:** Không nén trực tiếp thư mục dự án bằng trình nén mặc định của Windows Explorer hoặc WinRAR vì `backend\node_modules\qk7-datahub` có thể chứa Junction trỏ vòng về thư mục gốc gây lỗi `Path too long` hoặc treo nén. Luôn dùng **`robocopy /XJ`** (bỏ qua Junction) để sao chép sạch sẽ.
+
+### Giai đoạn 1 — Đóng gói từ Máy trạm cũ sang ổ di động (`F:\QK7_Migrate`)
+
+1. **Copy toàn bộ thư mục dự án (bỏ qua Junction vòng lặp, cache biên dịch & file `.lock` tạm của Qdrant):**
+   ```cmd
+   robocopy "D:\QK7_DataHub\qk7-datahub" "F:\QK7_Migrate\qk7-datahub" /E /XJ /MT:8 /R:1 /W:1 /XD __pycache__ .mypy_cache /XF *.lock
+   ```
+2. **Copy môi trường Python 3.13 (chứa sẵn thư viện cho `boxchat` và `fingerprint`):**
+   ```cmd
+   robocopy "%LOCALAPPDATA%\Programs\Python\Python313" "F:\QK7_Migrate\Python313" /E /XJ /MT:8
+   ```
+3. **Copy các model LLM của Ollama (ví dụ `qwen2.5:3b`, `bge-m3`):**
+   ```cmd
+   robocopy "%USERPROFILE%\.ollama\models" "F:\QK7_Migrate\ollama_models" /E /MT:8
+   ```
+4. **Backup cơ sở dữ liệu SQL Server (`QK7_ThuVienSo`):**
+   ```cmd
+   sqlcmd -S localhost\SQLEXPRESS -E -Q "BACKUP DATABASE [QK7_ThuVienSo] TO DISK = N'F:\QK7_Migrate\QK7_ThuVienSo.bak' WITH INIT"
+   ```
+   *(Lưu ý: không dùng `WITH COMPRESSION` vì SQL Server Express Edition không hỗ trợ tùy chọn nén backup. Nếu đăng nhập bằng tài khoản `sa` thì thay `-E` bằng `-U sa -P "<mật_khẩu_sa>"`, hoặc dùng SSMS → chuột phải DB `QK7_ThuVienSo` → **Tasks → Back Up...**).*
+5. **Chuẩn bị sẵn bộ cài phần mềm nền trong `F:\QK7_Migrate\Installers\`:**
+   - Trình cài đặt **Node.js `>= 22.13`** (`.msi`)
+   - Trình cài đặt **SQL Server Express** + **SSMS** (nếu máy mới chưa có)
+   - Trình cài đặt **Ollama** (`.exe`)
+   - **Driver ZKTeco ZK9500** (`libzkfp.dll`) nếu máy mới có gắn đầu đọc vân tay
+
+### Giai đoạn 2 — Các bước bung ra trên MÁY MỚI (Offline)
+
+> **Cách nhanh nhất (1-Click Tự động hoàn toàn có thanh `%` tiến trình trực quan):** Chạy trực tiếp tệp **`F:\QK7_Migrate\qk7-datahub\scripts\cai-dat-may-moi-offline.bat`** (hoặc copy tệp `scripts\cai-dat-may-moi-offline.bat` ra `F:\QK7_Migrate\` rồi click đúp). Script tự xin quyền Administrator, **tắt QuickEdit chống treo console**, **hỏi chọn ổ đĩa đích (`E`, `D`, `C`...) và tùy chọn tên thư mục dự án (ví dụ nhập `trungtamdulieuso` $\rightarrow$ `E:\trungtamdulieuso\qk7-datahub`, hoặc nhấn `Enter` $\rightarrow$ `E:\qk7-datahub`)**, hiển thị thanh `%` tiến trình tổng và `%` sao chép thực (`GB`, `MB/s`, tên file) cho từng bước: phần mềm nền → chép dự án → `Python313` (kiểm tra đủ thư viện `boxchat`) + `PATH` + tự sửa `pyvenv.cfg` → `ollama_models` → cấu hình SQL Server Mixed Mode/TCP `1433` & kiểm tra `QK7_ThuVienSo` (**3 tùy chọn nếu đã có DB cũ: `[1]` Cài đè, `[2]` Xóa sạch cài lại từ `.bak`, `[3]` Giữ DB hiện tại**) → **tự nhận IP LAN mới và gọi `scripts\switch-ip.ps1` đồng bộ `SERVER_IP` trong `.env` gốc (cho DNS `:53`), `ADMIN_ALLOWED_IP`, SSL, `hosts` & mở Firewall `8000`/`443`/`80`/`53`** → báo `[ĐỦ RỒI]` / tự bổ sung phần thiếu → tự chạy `scripts\s.bat`.
+>
+> **Gỡ cài đặt sạch 100% (khi cần xóa bỏ toàn bộ dự án trên máy vừa cài):** Click đúp tệp **`scripts\go-cai-dat-toan-bo.bat`** (trực tiếp từ thư mục dự án đã cài hoặc copy ra Desktop / USB `F:\QK7_Migrate\`). Script tự xin quyền Administrator, **tự tách bản sao chạy từ `%TEMP%` và tự xóa bản tạm khi kết thúc** (tránh khóa thư mục dự án), tự bảo vệ nguồn `QK7_Migrate` (không bao giờ xóa nhầm ổ USB gốc), hỗ trợ 2 chế độ: `[1]` Gỡ sạch 100% dự án (mã nguồn + mọi file ẩn/hệ thống/read-only/Junction/đường dẫn >260 ký tự, thư mục cha rỗng, `Python313` + `PATH`, `.ollama`, DB `[QK7_ThuVienSo]` + file `.bak`, chứng chỉ RootCA + `mkcert`, `hosts`, Firewall `QK7 *`, Fingerprint Agent, cache AI ẩn & `%TEMP%`) hoặc `[2]` Gỡ sạch 100% cả phần mềm nền (`Ollama`, `Node.js`, driver `ZK9500`, tùy chọn riêng `SQL Server Express`), kèm bảng kiểm tra xác minh `[SACH 100%]` cuối quy trình.
+>
+> Nếu muốn thao tác thủ công từng bước, thực hiện theo trình tự dưới đây:
+
+1. **Cài đặt phần mềm nền:**
+   - Cài **Node.js `>= 22.13`**, **SQL Server Express**, **Ollama** (và **driver ZK9500** nếu dùng máy quét vân tay).
+2. **Chép mã nguồn & dữ liệu dự án:**
+   - Chép `F:\QK7_Migrate\qk7-datahub` vào **`D:\QK7_DataHub\qk7-datahub`**.
+3. **Khôi phục Python 3.13 & cấu hình `PATH`:**
+   - Chép `F:\QK7_Migrate\Python313` vào **`%LOCALAPPDATA%\Programs\Python\Python313`** trên máy mới (và thêm `%LOCALAPPDATA%\Programs\Python\Python313` cùng `%LOCALAPPDATA%\Programs\Python\Python313\Scripts` vào biến môi trường `PATH` của Windows).
+   - **Lưu ý quan trọng:** Nếu tên User Windows trên máy mới **khác `PC`** (ví dụ `Admin`), hãy mở file `D:\QK7_DataHub\qk7-datahub\ocr-service\venv\pyvenv.cfg` và sửa `PC` thành tên User mới ở 2 dòng `home =` và `executable =`, nếu không `ocr-service` sẽ báo không tìm thấy Python. *(Khi chạy `setup.bat`, script cũng tự động kiểm tra và cập nhật 2 dòng này nếu phát hiện đường dẫn cũ không còn tồn tại).*
+4. **Khôi phục model AI Ollama:**
+   - Chép `F:\QK7_Migrate\ollama_models` vào **`%USERPROFILE%\.ollama\models`**.
+5. **Restore cơ sở dữ liệu SQL Server & đối chiếu `.env`:**
+   - **Restore** file `F:\QK7_Migrate\QK7_ThuVienSo.bak` vào SQL Server (`MSSQL$SQLEXPRESS`) theo hướng dẫn chi tiết tại **Mục E.3** bên dưới *(nên copy `.bak` sang `C:\Temp\QK7_ThuVienSo.bak` trước khi restore để tránh lỗi phân quyền đọc USB/ổ di động)*.
+   - Kiểm tra lại `DB_SERVER`, `DB_USER`, `DB_PASSWORD` trong `backend\.env` cho khớp máy mới. *(Bắt buộc giữ nguyên `FP_ENC_KEY` và `JWT_SECRET` cũ trong `backend\.env` nếu muốn tiếp tục giải mã các mẫu vân tay đã lưu trong `USER_FINGERPRINT`).*
+6. **Cập nhật chứng chỉ SSL & Firewall (nếu đổi IP LAN):**
+   - Nếu máy mới **đổi IP LAN**, cấp lại chứng chỉ SSL theo hướng dẫn tại Mục A.5.1:
+     ```powershell
+     powershell -ExecutionPolicy Bypass -File scripts\gen_cert.ps1 -Mode mkcert -Domain <IP_MỚI>
+     ```
+   - Mở Firewall Windows cổng **`8000`** (và **`443`** nếu `USE_HTTPS=true`, UDP **`53`** nếu bật DNS nội bộ).
+7. **Khởi chạy và nghiệm thu hệ thống:**
+   - Chạy **`scripts\s.bat`** (hoặc `s.bat` ở thư mục gốc) để khởi động đồng bộ Backend, AI Boxchat, OCR Service và DNS nội bộ.
+
+---
+
+### Giai đoạn 3 — Thao tác chi tiết với file `QK7_ThuVienSo.bak` (Mục E.3)
+
+> **Điều kiện tiên quyết:** SQL Server trên máy mới phải từ bản **2022 (`16.0.x`) trở lên** (không restore được `.bak` từ SQL 2022 về các bản cũ hơn như SQL 2019). Copy file `F:\QK7_Migrate\QK7_ThuVienSo.bak` vào `C:\Temp\QK7_ThuVienSo.bak` trước khi thao tác để dịch vụ `MSSQL$SQLEXPRESS` đọc được tệp.
+
+#### Tình huống A — Máy mới chưa có DB `QK7_ThuVienSo`
+* **Qua giao diện SSMS:** Chuột phải **Databases** → **Restore Database...** → chọn **Source: Device** → chọn `C:\Temp\QK7_ThuVienSo.bak` → tab **Files** tích **Relocate all files to folder** → bấm **OK**.
+* **Hoặc qua `sqlcmd` (CMD Run as Administrator):**
+  ```cmd
+  sqlcmd -S localhost\SQLEXPRESS -E -Q "RESTORE DATABASE [QK7_ThuVienSo] FROM DISK = N'C:\Temp\QK7_ThuVienSo.bak' WITH REPLACE"
+  ```
+  *(Nếu thư mục cài SQL Server trên máy mới khác `MSSQL16.SQLEXPRESS`, dùng kèm `MOVE` với 2 tên logic `QK7_ThuVienSo` và `QK7_ThuVienSo_log` trỏ tới thư mục `DATA` thực tế của máy mới).*
+
+#### Tình huống B — Máy mới đã có sẵn `QK7_ThuVienSo` cũ và cần lên đời bản mới từ `.bak`
+Vì bảng `DOCUMENT` trong SQL Server liên kết trực tiếp với file trong `backend\uploads\` và vector trong `boxchat\local_storage\`, nếu bạn đã chép bộ dữ liệu mới sang máy mới thì chọn 1 trong 2 phương án sau:
+
+1. **Thay thế hoàn toàn DB cũ bằng bản mới trong `.bak` (khi không cần giữ dữ liệu cũ ở máy mới):**
+   * **Bước 1 (Backup phòng hờ DB cũ trên máy mới):**
+     ```sql
+     BACKUP DATABASE [QK7_ThuVienSo] TO DISK = N'C:\Temp\QK7_ThuVienSo_OLD.bak' WITH INIT;
+     ```
+   * **Bước 2 (Restore đè an toàn, tự ngắt kết nối đang mở để tránh lỗi *database is in use*):**
+     ```sql
+     USE [master];
+     ALTER DATABASE [QK7_ThuVienSo] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+     RESTORE DATABASE [QK7_ThuVienSo]
+     FROM DISK = N'C:\Temp\QK7_ThuVienSo.bak'
+     WITH REPLACE;
+     ALTER DATABASE [QK7_ThuVienSo] SET MULTI_USER;
+     ```
+     *(Nếu dùng giao diện SSMS: chuột phải `QK7_ThuVienSo` → **Tasks → Restore → Database...** → sang tab **Options**, tích cả **Overwrite the existing database (WITH REPLACE)** và **Close existing connections to destination database** → **OK**).*
+
+2. **Giữ lại dữ liệu thật đang chạy trên máy mới (không ghi đè mất dữ liệu cũ):**
+   * **Nâng cấp schema giữ nguyên dữ liệu:** chạy các file migration còn thiếu trong `backend\migrations\` (ví dụ `create_library_module.sql`, `add_library_engagement.sql`, `add_pin_view_again.sql`, hoặc các script `.cjs` tương ứng) trực tiếp lên DB `QK7_ThuVienSo`.
+   * **Hoặc restore bản `.bak` sang một tên DB tạm để đối chiếu/trích xuất:**
+     ```sql
+     RESTORE DATABASE [QK7_ThuVienSo_NEW]
+     FROM DISK = N'C:\Temp\QK7_ThuVienSo.bak'
+     WITH MOVE N'QK7_ThuVienSo' TO N'C:\Program Files\Microsoft SQL Server\MSSQL16.SQLEXPRESS\MSSQL\DATA\QK7_ThuVienSo_NEW.mdf',
+          MOVE N'QK7_ThuVienSo_log' TO N'C:\Program Files\Microsoft SQL Server\MSSQL16.SQLEXPRESS\MSSQL\DATA\QK7_ThuVienSo_NEW_log.ldf';
+     ```
+
+#### Cấu hình bắt buộc sau khi Restore (để Backend kết nối được)
+1. **Bật Mixed Mode & tài khoản `sa`:** Trong SSMS, chuột phải Server → **Properties → Security** → chọn **SQL Server and Windows Authentication mode**; kiểm tra Login `sa` đã bật (**Enabled**) và đặt mật khẩu khớp `DB_PASSWORD` trong `backend\.env`.
+2. **Mở cổng TCP/IP `1433`:** Mở **SQL Server Configuration Manager** → **SQL Server Network Configuration** → **Protocols for SQLEXPRESS** → bật **TCP/IP = Enabled**, tại tab **IP Addresses → IPAll** xóa `TCP Dynamic Ports` và điền **`TCP Port = 1433`**, sau đó khởi động lại dịch vụ **`SQL Server (SQLEXPRESS)`**.

@@ -71,6 +71,24 @@ Trích xuất text từ các trang chỉ định của tệp PDF.
 }
 ```
 
+### `POST /api/ocr/form`
+Quét nhanh để điền form đăng tải: đọc phần đầu trang 1 và khối chữ ký. Dò từ trên xuống (văn bản ban hành đứng trước phụ lục): trang 1, rồi các trang giống trang ký và trang cuối theo thứ tự trong tệp, cuối cùng là các trang còn lại. Ở trang ký không cắt ảnh: tìm dòng trên cả trang, chỉ đọc dòng bắt đầu từ 40% bề ngang trở sang phải.
+
+**Form Data:**
+- `file`: Tệp PDF.
+- `dpi`: mặc định `150` (`OCR_FORM_DPI`).
+- `full_first_page`: `true` để đọc cả trang 1 (khi phần đầu thiếu thông tin).
+- `skip_sign`: `true` để chỉ đọc phần đầu và trả danh sách trang cần dò.
+- `sign_page`: chỉ đọc nửa phải trang này (đánh số từ 1), dùng để dò tiếp khi trang cuối không có người ký.
+
+**Response:** `mode = "text"` nếu trang 1 là văn bản số (không quét); `mode = "ocr"` kèm `head_text`, `head_confidence`, `sign_text`, `sign_confidence`, `sign_page`, `sign_method` và `sign_candidates` (các trang cần dò, đúng thứ tự: `first_page`, rồi từ trên xuống các trang mang nhãn `text_layer` / `red_seal` / `two_columns` / `last_page`, cuối cùng là `scan`).
+
+Backend (`backend/src/form-scan.js`) gọi với `skip_sign=true` để lấy phần đầu trước, rồi dò theo `sign_candidates` và dừng ở trang đầu tiên có dấu hiệu khối chữ ký kèm dòng họ tên. Cả bước đọc tự động giới hạn `OCR_PARSE_DEADLINE_MS` (mặc định `120000`); quá hạn thì trả phần đã đọc và báo người đăng nhập tay.
+
+Tỉ lệ phần đầu trang: `OCR_FORM_HEAD_RATIO` (mặc định `0.36`). Cách chọn trang và vùng chữ ký nằm ở `form_scan.py`.
+
+Khi VietOCR sẵn sàng, PaddleOCR chỉ tìm vị trí dòng (không đọc chữ), VietOCR đọc.
+
 ---
 
 ## 4. Hướng Dẫn Cài Đặt & Vận Hành

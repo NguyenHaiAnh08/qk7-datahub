@@ -6,11 +6,19 @@ import {
   GraduationCap,
   ArrowRight,
   ArrowLeft,
-  Sparkles,
+  ShieldAlert,
+  Activity,
+  BarChart3,
+  Fingerprint,
+  BookOpen,
+  FileCheck2,
+  Lock,
 } from 'lucide-react';
 import { User } from '../../types/user';
 import { LoginForm } from './LoginForm';
 import { TrainingLoginForm } from './TrainingLoginForm';
+import { SegmentedTabs } from '../common/SegmentedTabs';
+import './DualGatewayPortal.css';
 
 export interface DualGatewayPortalProps {
   activePortal: 'datahub' | 'training';
@@ -20,6 +28,28 @@ export interface DualGatewayPortalProps {
   onOpenTrainingSupport: () => void;
 }
 
+/** Họa tiết la bàn quân sự SVG tĩnh nét mảnh đặt cố định ở hậu cảnh mỗi mặt tấm trượt */
+const TacticalCompassOrnament: React.FC<{ tone: 'gold' | 'emerald' }> = ({ tone }) => {
+  const stroke = tone === 'gold' ? 'rgba(212, 175, 55, 0.16)' : 'rgba(52, 211, 153, 0.16)';
+  const strokeSoft = tone === 'gold' ? 'rgba(212, 175, 55, 0.09)' : 'rgba(52, 211, 153, 0.09)';
+  return (
+    <svg viewBox="0 0 320 320" fill="none" aria-hidden="true" className="dgp-emblem-bg">
+      <circle cx="160" cy="160" r="146" stroke={strokeSoft} strokeWidth="1" />
+      <circle cx="160" cy="160" r="118" stroke={stroke} strokeWidth="1" strokeDasharray="4 6" />
+      <circle cx="160" cy="160" r="84" stroke={strokeSoft} strokeWidth="1" />
+      <circle cx="160" cy="160" r="46" stroke={stroke} strokeWidth="1" />
+      <path d="M160 12V308M12 160H308" stroke={strokeSoft} strokeWidth="1" />
+      <path d="M55 55L265 265M265 55L55 265" stroke={strokeSoft} strokeWidth="0.75" />
+      <polygon
+        points="160,96 172,148 224,160 172,172 160,224 148,172 96,160 148,148"
+        stroke={stroke}
+        strokeWidth="1"
+        fill="none"
+      />
+    </svg>
+  );
+};
+
 export const DualGatewayPortal: React.FC<DualGatewayPortalProps> = ({
   activePortal,
   onPortalChange,
@@ -27,45 +57,56 @@ export const DualGatewayPortal: React.FC<DualGatewayPortalProps> = ({
   onToast,
   onOpenTrainingSupport,
 }) => {
+  const switchPortal = (
+    e: React.MouseEvent<HTMLButtonElement>,
+    target: 'datahub' | 'training'
+  ) => {
+    // Gỡ focus khỏi nút vừa bấm trước khi tấm trượt dịch chuyển để trình duyệt không tự cuộn khung overflow
+    e.currentTarget.blur();
+    onPortalChange(target);
+  };
+
   return (
     <div className="w-full flex flex-col items-center justify-center">
       {/* ══════════════════════════════════════════════════════════════════
           1. MORPHING PILL SELECTOR CHO MOBILE & MÀN HÌNH NHỎ (< 768px)
           ══════════════════════════════════════════════════════════════════ */}
       <div className="md:hidden w-full max-w-sm mb-3">
-        <div className="p-1 rounded-2xl bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 shadow-md backdrop-blur-md flex items-center">
-          <button
-            type="button"
-            onClick={() => onPortalChange('datahub')}
-            className={`flex-1 py-2 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-              activePortal === 'datahub'
-                ? 'bg-gradient-to-r from-[#14532d] to-[#166534] text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Dữ Liệu Số</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onPortalChange('training')}
-            className={`flex-1 py-2 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-              activePortal === 'training'
-                ? 'bg-gradient-to-r from-[#1E3A8A] to-[#2563EB] text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <GraduationCap className="w-3.5 h-3.5 text-amber-300" />
-            <span>Quản Lý Đào Tạo</span>
-          </button>
-        </div>
+        <SegmentedTabs
+          ariaLabel="Chọn cổng đăng nhập"
+          size="md"
+          surface="card"
+          fullWidth
+          value={activePortal}
+          onChange={onPortalChange}
+          items={[
+            {
+              value: 'datahub',
+              label: 'Dữ Liệu Số',
+              icon: <ShieldCheck className="w-3.5 h-3.5" />,
+              activeTone: 'emerald',
+            },
+            {
+              value: 'training',
+              label: 'Quản Lý Đào Tạo',
+              icon: <GraduationCap className="w-3.5 h-3.5" />,
+              activeTone: 'navy',
+            },
+          ]}
+        />
       </div>
 
       {/* ══════════════════════════════════════════════════════════════════
           2. MOBILE CARD VIEW (< 768px): HIỂN THỊ FORM TƯƠNG ỨNG
           ══════════════════════════════════════════════════════════════════ */}
-      <div className="md:hidden w-full max-w-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-2xl">
+      <div className="md:hidden relative w-full max-w-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-2xl overflow-hidden">
+        <div
+          className={`absolute top-0 left-0 right-0 h-1 ${
+            activePortal === 'training'
+              ? 'bg-gradient-to-r from-[#1e3a8a] via-[#d4af37] to-[#2563eb]'
+              : 'bg-gradient-to-r from-[#14532d] via-[#10b981] to-[#d4af37]'
+          }`}
+        />
         <AnimatePresence mode="wait">
           {activePortal === 'datahub' ? (
             <motion.div
@@ -111,7 +152,7 @@ export const DualGatewayPortal: React.FC<DualGatewayPortalProps> = ({
       {/* ══════════════════════════════════════════════════════════════════
           3. DESKTOP & TABLET: THE DOUBLE-SLIDER CONTAINER (>= 768px)
           ══════════════════════════════════════════════════════════════════ */}
-      <div className="hidden md:block relative w-full max-w-[980px] min-h-[620px] rounded-[28px] overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.18)] border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 transition-all">
+      <div className="hidden md:block relative w-full max-w-[980px] h-[624px] rounded-[28px] overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.2)] border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900">
         {/* ── FORM BÊN TRÁI: TRUNG TÂM DỮ LIỆU SỐ ── */}
         <div
           className={`absolute top-0 left-0 w-1/2 h-full p-6 sm:p-7 flex flex-col justify-center overflow-y-auto no-scrollbar bg-white dark:bg-slate-900 transition-all duration-500 ease-[cubic-bezier(0.25,1,0.5,1)] ${
@@ -157,134 +198,203 @@ export const DualGatewayPortal: React.FC<DualGatewayPortalProps> = ({
         </div>
 
         {/* ══════════════════════════════════════════════════════════════════
-            4. TẤM OVERLAY TRƯỢT CHIẾN THUẬT (DOUBLE-SLIDER PARALLAX)
+            4. TẤM TRƯỢT ĐIỀU HÀNH HAI CỔNG (SOVEREIGN MILITARY CRAFT)
             ══════════════════════════════════════════════════════════════════ */}
         <div
-          className={`tactical-overlay-hud absolute top-0 left-1/2 w-1/2 h-full overflow-hidden z-30 transition-transform duration-500 ease-[cubic-bezier(0.25,1,0.5,1)] ${
+          className={`dgp-overlay absolute top-0 left-1/2 w-1/2 h-full z-30 transition-transform duration-500 ease-[cubic-bezier(0.25,1,0.5,1)] ${
             activePortal === 'training' ? '-translate-x-full' : 'translate-x-0'
           }`}
         >
-          {/* Lớp nền bên trong (Rộng 200%, dịch ngược chiều tạo hiệu ứng Parallax mượt) */}
+          {/* Khung trượt parallax 200% gồm 2 mặt độc lập sắc nét */}
           <div
             className={`relative -left-full w-[200%] h-full transition-transform duration-500 ease-[cubic-bezier(0.25,1,0.5,1)] ${
               activePortal === 'training' ? 'translate-x-1/2' : 'translate-x-0'
             }`}
           >
-            {/* Nền Gradient chuyển sắc: Trái (Lục Quân) -> Phải (Cobalt Navy) */}
-            <div className="absolute inset-0 bg-gradient-to-r from-[#052E16] via-[#166534] via-45% to-[#0F172A] to-100%" />
-            <div className="absolute inset-0 bg-gradient-to-br from-transparent via-[#1E3A8A]/40 to-blue-950/70 pointer-events-none" />
-
-            {/* Lưới kỹ thuật số radial-gradient */}
-            <div className="absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.12)_1px,transparent_1px)] [background-size:20px_20px] pointer-events-none opacity-80" />
-
-            {/* 4 Reticle HUD siêu mảnh */}
-            <div className="absolute top-3.5 left-4 font-mono text-white/40 text-[10px] select-none">⌜</div>
-            <div className="absolute top-3.5 right-4 font-mono text-white/40 text-[10px] select-none">⌝</div>
-            <div className="absolute bottom-3.5 left-4 font-mono text-white/40 text-[10px] select-none">⌞</div>
-            <div className="absolute bottom-3.5 right-4 font-mono text-white/40 text-[10px] select-none">⌟</div>
-
-            {/* 2 Vòng tròn kính mờ lớn lệch pha (Neumorphic Glass Rings) */}
+            {/* ══════════════════════════════════════════════════════════
+                MẶT PHẢI: MỜI CHUYỂN SANG HỆ THỐNG QUẢN LÝ ĐÀO TẠO
+                (Hiển thị khi đang ở Trung Tâm Dữ Liệu Số)
+                ══════════════════════════════════════════════════════════ */}
             <div
-              className={`absolute -top-16 -right-16 w-64 h-64 rounded-full border border-[#C5A880]/30 bg-white/[0.04] backdrop-blur-md pointer-events-none transition-transform duration-700 ease-[cubic-bezier(0.25,1,0.5,1)] ${
-                activePortal === 'training'
-                  ? 'translate-x-8 translate-y-8 scale-110'
-                  : 'translate-x-0 translate-y-0 scale-100'
-              }`}
-            />
-            <div
-              className={`absolute -bottom-20 -left-20 w-80 h-80 rounded-full border border-[#C5A880]/25 bg-white/[0.04] backdrop-blur-md pointer-events-none transition-transform duration-700 ease-[cubic-bezier(0.25,1,0.5,1)] ${
-                activePortal === 'training'
-                  ? '-translate-x-8 -translate-y-8 scale-110'
-                  : 'translate-x-0 translate-y-0 scale-100'
-              }`}
-            />
+              className={`dgp-face dgp-face--training ${activePortal === 'training' ? 'is-inactive' : ''}`}
+              aria-hidden={activePortal === 'training'}
+            >
+              <div className="dgp-top-beam" aria-hidden="true" />
+              <div className="dgp-grid-layer" aria-hidden="true" />
+              <TacticalCompassOrnament tone="gold" />
 
-            {/* ── NỬA PHẢI CỦA OVERLAY: Mời chuyển sang Quản Lý Đào Tạo (Hiện khi ở DataHub) ── */}
-            <div className="absolute top-0 right-0 w-1/2 h-full flex flex-col items-center justify-center p-8 sm:p-10 text-white text-center select-none">
-              <div className="w-16 h-16 rounded-3xl bg-white/10 border border-white/20 backdrop-blur-md flex items-center justify-center mb-4 shadow-xl shadow-blue-950/40 group">
-                <GraduationCap className="w-9 h-9 text-[#C5A880] stroke-[2.2] drop-shadow-md" />
-              </div>
-
-              <h2
-                className="text-2xl font-black tracking-tight mb-2 text-white drop-shadow-md"
-                style={{ color: '#ffffff' }}
-              >
-                Hệ Thống Quản Lý Đào Tạo
-              </h2>
-
-              <p
-                className="overlay-subtext text-xs text-slate-100 max-w-xs leading-relaxed mb-5 font-normal"
-                style={{ color: 'rgba(241, 245, 249, 0.92)' }}
-              >
-                Điều hành chương trình huấn luyện, quản lý học viên, lịch giảng dạy và theo dõi kết quả đào tạo toàn Trường.
-              </p>
-
-              {/* 3 chips điểm nhấn */}
-              <div className="flex flex-wrap justify-center gap-1.5 mb-6 max-w-xs">
-                <span className="overlay-chip px-2.5 py-1 rounded-full text-[10px] font-bold text-white shadow-xs">
-                  Lịch huấn luyện
-                </span>
-                <span className="overlay-chip px-2.5 py-1 rounded-full text-[10px] font-bold text-white shadow-xs">
-                  Quản lý học viên
-                </span>
-                <span className="overlay-chip px-2.5 py-1 rounded-full text-[10px] font-bold text-white shadow-xs">
-                  Đánh giá kết quả
+              {/* Tầng 1: Dải định danh cổng */}
+              <div className="dgp-top-strip">
+                <span className="dgp-portal-tag">
+                  <span className="dgp-status-dot" />
+                  <span>Cổng 02 • Giám sát đào tạo</span>
                 </span>
               </div>
 
-              {/* Nút chuyển đổi: Chuyển sang Quản lý Đào tạo */}
-              <button
-                type="button"
-                onClick={() => onPortalChange('training')}
-                className="overlay-btn-training group relative px-6 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider transition-all duration-300 shadow-xl cursor-pointer flex items-center gap-2 overflow-hidden active:scale-95"
-              >
-                <span>Chuyển sang Quản lý Đào tạo</span>
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-              </button>
+              {/* Tầng 2: Huy hiệu trung tâm & Tiêu đề */}
+              <div className="dgp-hero">
+                <div className="dgp-crest-wrap">
+                  <span className="dgp-crest-ring" aria-hidden="true" />
+                  <div className="dgp-crest-core">
+                    <GraduationCap className="w-7 h-7 text-[#f5d07a] stroke-[2.1]" />
+                  </div>
+                </div>
+                <h2 className="dgp-title">Hệ Thống Quản Lý Đào Tạo</h2>
+                <div className="dgp-accent-rule" aria-hidden="true" />
+                <p className="dgp-lead">
+                  Cổng điều hành, giám sát huấn luyện toàn Trường — dành riêng cho Chỉ huy, Quản trị và Nhân viên IT.
+                </p>
+              </div>
+
+              {/* Tầng 3: 3 thẻ năng lực cốt lõi */}
+              <div className="dgp-features">
+                <div className="dgp-feature-card">
+                  <div className="dgp-feature-icon dgp-feature-icon--gold">
+                    <ShieldAlert className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="dgp-feature-title">Phân quyền truy cập chuyên biệt</div>
+                    <div className="dgp-feature-desc">Chỉ dành cho Quản trị viên, Chỉ huy và Nhân viên IT</div>
+                  </div>
+                </div>
+
+                <div className="dgp-feature-card">
+                  <div className="dgp-feature-icon dgp-feature-icon--blue">
+                    <Activity className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="dgp-feature-title">Giám sát giảng đường trực tuyến</div>
+                    <div className="dgp-feature-desc">Theo dõi phiên giảng dạy, lớp học theo thời gian thực</div>
+                  </div>
+                </div>
+
+                <div className="dgp-feature-card">
+                  <div className="dgp-feature-icon dgp-feature-icon--emerald">
+                    <BarChart3 className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="dgp-feature-title">Tổng quan chỉ số điều hành</div>
+                    <div className="dgp-feature-desc">Thống kê bài giảng, kho thư viện và quy trình duyệt</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Tầng 4: Nút chuyển cổng cao cấp & Dải chân (ghim cố định đáy) */}
+              <div className="dgp-bottom">
+                <button
+                  type="button"
+                  tabIndex={activePortal === 'training' ? -1 : 0}
+                  onClick={(e) => switchPortal(e, 'training')}
+                  className="dgp-cta dgp-cta--training"
+                >
+                  <span className="w-7 shrink-0" aria-hidden="true" />
+                  <span className="flex-1 text-center">Chuyển sang Quản Lý Đào Tạo</span>
+                  <span className="dgp-cta-arrow" aria-hidden="true">
+                    <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+                  </span>
+                </button>
+
+                <div className="dgp-foot-strip dgp-muted">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Lock className="w-3 h-3 text-[#f5d07a]" />
+                    <span>Mạng nội bộ bảo mật</span>
+                  </span>
+                  <span>Phiên độc lập theo từng cổng</span>
+                </div>
+              </div>
             </div>
-              
-            {/* ── NỬA TRÁI CỦA OVERLAY: Mời quay lại Trung Tâm Dữ Liệu Số (Hiện khi ở Training) ── */}
-            <div className="absolute top-0 left-0 w-1/2 h-full flex flex-col items-center justify-center p-8 sm:p-10 text-white text-center select-none">
-              <div className="w-16 h-16 rounded-3xl bg-white/10 border border-white/20 backdrop-blur-md flex items-center justify-center mb-4 shadow-xl shadow-emerald-950/40">
-                <ShieldCheck className="w-9 h-9 text-emerald-400 stroke-[2.2] drop-shadow-md" />
-              </div>
 
-              <h2
-                className="text-2xl font-black tracking-tight mb-2 text-white drop-shadow-md"
-                style={{ color: '#ffffff' }}
-              >
-                Trung Tâm Dữ Liệu Số
-              </h2>
+            {/* ══════════════════════════════════════════════════════════
+                MẶT TRÁI: MỜI QUAY LẠI TRUNG TÂM DỮ LIỆU SỐ
+                (Hiển thị khi đang ở Hệ Thống Quản Lý Đào Tạo)
+                ══════════════════════════════════════════════════════════ */}
+            <div
+              className={`dgp-face dgp-face--datahub ${activePortal === 'datahub' ? 'is-inactive' : ''}`}
+              aria-hidden={activePortal === 'datahub'}
+            >
+              <div className="dgp-top-beam" aria-hidden="true" />
+              <div className="dgp-grid-layer" aria-hidden="true" />
+              <TacticalCompassOrnament tone="emerald" />
 
-              <p
-                className="overlay-subtext text-xs text-slate-100 max-w-xs leading-relaxed mb-5 font-normal"
-                style={{ color: 'rgba(241, 245, 249, 0.92)' }}
-              >
-                Lưu trữ, tra cứu, trình duyệt văn bản quân sự bảo mật đa cấp độ từ Công khai đến Tuyệt mật.
-              </p>
-
-              {/* 3 chips điểm nhấn */}
-              <div className="flex flex-wrap justify-center gap-1.5 mb-6 max-w-xs">
-                <span className="overlay-chip px-2.5 py-1 rounded-full text-[10px] font-bold text-white shadow-xs">
-                  Bảo mật đa cấp
-                </span>
-                <span className="overlay-chip px-2.5 py-1 rounded-full text-[10px] font-bold text-white shadow-xs">
-                  Ký duyệt phân cấp
-                </span>
-                <span className="overlay-chip px-2.5 py-1 rounded-full text-[10px] font-bold text-white shadow-xs">
-                  Watermark động
+              {/* Tầng 1: Dải định danh cổng */}
+              <div className="dgp-top-strip">
+                <span className="dgp-portal-tag">
+                  <span className="dgp-status-dot" />
+                  <span>Cổng 01 • Dữ liệu tập trung</span>
                 </span>
               </div>
 
-              {/* Nút chuyển đổi: Quay lại Trung tâm Dữ liệu số */}
-              <button
-                type="button"
-                onClick={() => onPortalChange('datahub')}
-                className="overlay-btn-datahub group relative px-6 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider transition-all duration-300 shadow-xl cursor-pointer flex items-center gap-2 overflow-hidden active:scale-95"
-              >
-                <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
-                <span>Quay lại Trung tâm Dữ liệu số</span>
-              </button>
+              {/* Tầng 2: Huy hiệu trung tâm & Tiêu đề */}
+              <div className="dgp-hero">
+                <div className="dgp-crest-wrap">
+                  <span className="dgp-crest-ring" aria-hidden="true" />
+                  <div className="dgp-crest-core">
+                    <ShieldCheck className="w-7 h-7 text-[#6ee7b7] stroke-[2.1]" />
+                  </div>
+                </div>
+                <h2 className="dgp-title">Trung Tâm Dữ Liệu Số</h2>
+                <div className="dgp-accent-rule" aria-hidden="true" />
+                <p className="dgp-lead">
+                  Cổng làm việc cho toàn bộ cán bộ, giảng viên khai thác văn bản số, bài giảng số và thư viện số.
+                </p>
+              </div>
+
+              {/* Tầng 3: 3 thẻ năng lực cốt lõi */}
+              <div className="dgp-features">
+                <div className="dgp-feature-card">
+                  <div className="dgp-feature-icon dgp-feature-icon--emerald">
+                    <Fingerprint className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="dgp-feature-title">Bảo mật 5 cấp & Sinh trắc 2FA</div>
+                    <div className="dgp-feature-desc">Xác thực vân tay ZKTeco ZK9500, kiểm soát 3 tầng</div>
+                  </div>
+                </div>
+
+                <div className="dgp-feature-card">
+                  <div className="dgp-feature-icon dgp-feature-icon--gold">
+                    <BookOpen className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="dgp-feature-title">Văn bản, Bài giảng & Thư viện 3D</div>
+                    <div className="dgp-feature-desc">Tra cứu, soạn giảng và đọc sách trực tuyến</div>
+                  </div>
+                </div>
+
+                <div className="dgp-feature-card">
+                  <div className="dgp-feature-icon dgp-feature-icon--blue">
+                    <FileCheck2 className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="dgp-feature-title">Ký duyệt phân cấp & Watermark động</div>
+                    <div className="dgp-feature-desc">Đóng dấu bản quyền 45° và kiểm toán SOC 24/7</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Tầng 4: Nút chuyển cổng cao cấp & Dải chân (ghim cố định đáy) */}
+              <div className="dgp-bottom">
+                <button
+                  type="button"
+                  tabIndex={activePortal === 'datahub' ? -1 : 0}
+                  onClick={(e) => switchPortal(e, 'datahub')}
+                  className="dgp-cta dgp-cta--datahub"
+                >
+                  <span className="dgp-cta-arrow" aria-hidden="true">
+                    <ArrowLeft className="w-4 h-4 stroke-[2.5]" />
+                  </span>
+                  <span className="flex-1 text-center">Quay lại Trung Tâm Dữ Liệu Số</span>
+                  <span className="w-7 shrink-0" aria-hidden="true" />
+                </button>
+
+                <div className="dgp-foot-strip dgp-muted">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Lock className="w-3 h-3 text-[#6ee7b7]" />
+                    <span>Bảo vệ dữ liệu 5 cấp mật</span>
+                  </span>
+                  <span>Giảng viên & Cán bộ sử dụng</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>

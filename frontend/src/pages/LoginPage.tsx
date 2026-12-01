@@ -271,7 +271,7 @@ export const LoginPage: React.FC = () => {
                 </button>
               </div>
               <p>
-                Trường hợp quên mật khẩu tài khoản Quản Lý Đào Tạo hoặc cần phân quyền giảng dạy, vui lòng liên hệ:
+                Cổng Quản Lý Đào Tạo chỉ dành cho Quản trị viên, Chỉ huy và Nhân viên IT (Giảng viên vui lòng đăng nhập tại Trung Tâm Dữ Liệu Số). Trường hợp quên mật khẩu hoặc cần cấp quyền truy cập, vui lòng liên hệ:
               </p>
               <div className="p-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl space-y-1.5 font-mono text-[11px]">
                 <div className="font-semibold text-slate-800 dark:text-slate-200">Phòng Đào tạo - Trường Quân sự QK7</div>

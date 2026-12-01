@@ -1,0 +1,297 @@
+/* Lucian UX/UI Prompt #407 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#407 */
+/* Adapted for QK7 DataHub Military Triad (Emerald Light/Dark) — strictly scoped inside .u407 */
+
+.u407 {
+  --ux-surface: #ffffff;
+  --ux-ink: #0f172a;
+  --ux-ink-3: #64748b;
+  --ux-line-2: rgba(15, 23, 42, 0.16);
+  --ux-accent: #166534;
+  --ux-mint: #15803d;
+  --ux-shadow-strong: rgba(15, 23, 42, 0.28);
+  --ux-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ux-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+
+  --u407-btn-bg: #047857;
+  --u407-btn-bg-hover: #059669;
+  --u407-btn-fg: #ffffff;
+  --u407-btn-shadow: rgba(4, 120, 87, 0.3);
+  --u407-ok-fg: #ffffff;
+
+  position: relative;
+  width: 100%;
+  min-height: 54px;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  font-family: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  transition: min-height 0.5s var(--ux-spring);
+}
+
+.u407.is-scan {
+  min-height: 128px;
+}
+
+.u407.is-scan.is-ok {
+  min-height: 84px;
+}
+
+html.dark .u407 {
+  --ux-surface: #1e293b;
+  --ux-ink: #f1f5f9;
+  --ux-ink-3: rgba(241, 245, 249, 0.45);
+  --ux-line-2: rgba(255, 255, 255, 0.18);
+  --ux-accent: #10b981;
+  --ux-mint: #10b981;
+  --ux-shadow-strong: rgba(0, 0, 0, 0.65);
+
+  --u407-btn-bg: #059669;
+  --u407-btn-bg-hover: #10b981;
+  --u407-btn-fg: #ffffff;
+  --u407-btn-shadow: rgba(16, 185, 129, 0.32);
+  --u407-ok-fg: #ffffff;
+}
+
+.u407 *,
+.u407 *::before,
+.u407 *::after {
+  box-sizing: border-box;
+}
+
+.u407-b {
+  position: relative;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  overflow: clip;
+  width: 280px;
+  max-width: 100%;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 26px;
+  background: var(--u407-btn-bg);
+  color: var(--u407-btn-fg);
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  box-shadow: 0 10px 24px -14px var(--u407-btn-shadow);
+  transition:
+    width 0.6s var(--ux-spring),
+    height 0.6s var(--ux-spring),
+    border-radius 0.5s var(--ux-ease),
+    background 0.35s,
+    color 0.35s,
+    box-shadow 0.35s,
+    transform 0.4s var(--ux-spring);
+}
+
+.u407:not(.is-scan) .u407-b:hover:not(:disabled) {
+  background: var(--u407-btn-bg-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 14px 28px -12px var(--u407-btn-shadow);
+}
+
+.u407:not(.is-scan) .u407-b:active:not(:disabled) {
+  transform: scale(0.97, 0.94);
+  transition-duration: 0.6s, 0.6s, 0.5s, 0.35s, 0.35s, 0.35s, 0.1s;
+}
+
+.u407 .u407-b:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.u407 .u407-b:focus-visible {
+  outline: 2px solid var(--ux-accent);
+  outline-offset: 3px;
+}
+
+.u407-b > * {
+  grid-area: 1 / 1;
+}
+
+.u407-t {
+  padding-left: 34px;
+  white-space: nowrap;
+  color: inherit;
+  font-weight: 700;
+  transition: opacity 0.2s, transform 0.45s var(--ux-spring), filter 0.2s;
+}
+
+.u407-fp {
+  width: 64px;
+  height: 64px;
+  overflow: visible;
+  transform: translate(var(--fx, -78px), 1.5px) scale(0.38);
+  transition: transform 0.6s var(--ux-spring), opacity 0.25s;
+}
+
+.u407-fp path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.3;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  transition: stroke-width 0.5s;
+}
+
+.u407-fp .ac path {
+  stroke: var(--ux-accent);
+}
+
+.u407-fp .cr {
+  transform: translateY(-66px);
+}
+
+.u407-fp .sl {
+  opacity: 0;
+}
+
+.u407-fp .sl rect:last-child {
+  fill: var(--ux-accent);
+}
+
+.u407-fp stop {
+  stop-color: var(--ux-accent);
+}
+
+.u407.is-scan .u407-b {
+  width: 120px;
+  height: 120px;
+  border-radius: 36px;
+  background: var(--ux-surface);
+  color: color-mix(in srgb, var(--ux-ink-3) 55%, transparent);
+  box-shadow: inset 0 0 0 1px var(--ux-line-2), 0 18px 40px -22px var(--ux-shadow-strong);
+  cursor: default;
+}
+
+.u407.is-scan .u407-t {
+  opacity: 0;
+  transform: scale(0.9);
+  filter: blur(2px);
+}
+
+.u407.is-scan .u407-fp {
+  transform: none;
+}
+
+.u407.is-scan .u407-fp path {
+  stroke-width: 2.6;
+  animation: u407-draw 0.6s var(--ux-ease) backwards;
+  animation-delay: calc(0.15s + var(--i) * 70ms);
+}
+
+/* Chạy nhịp quét đầu đúng 1.2s delay .75s theo #407 và tự lặp mượt khi chờ đặt ngón tay lên ZKTeco */
+.u407.is-scan:not(.is-ok) .u407-fp .cr {
+  animation: u407-sweep 1.2s cubic-bezier(0.45, 0, 0.4, 1) 0.75s infinite;
+}
+
+.u407.is-scan:not(.is-ok) .u407-fp .sl {
+  animation: u407-line 1.2s cubic-bezier(0.45, 0, 0.4, 1) 0.75s infinite;
+}
+
+@keyframes u407-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes u407-sweep {
+  from {
+    transform: translateY(-66px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes u407-line {
+  0% {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  12% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(56px);
+  }
+}
+
+.u407-ck {
+  width: 30px;
+  height: 30px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+  transform: scale(0.4);
+  transition: opacity 0.2s, transform 0.5s var(--ux-spring);
+}
+
+.u407-ck path {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  transition: stroke-dashoffset 0.4s var(--ux-ease) 0.18s;
+}
+
+.u407.is-scan.is-ok .u407-b {
+  width: 72px;
+  height: 72px;
+  border-radius: 36px;
+  background: var(--ux-mint);
+  color: var(--u407-ok-fg);
+  box-shadow: 0 14px 30px -18px var(--ux-mint);
+}
+
+.u407.is-ok .u407-fp {
+  opacity: 0;
+  transform: scale(0.5);
+}
+
+.u407.is-ok .u407-ck {
+  opacity: 1;
+  transform: none;
+}
+
+.u407.is-ok .u407-ck path {
+  stroke-dashoffset: 0;
+}
+
+.u407-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .u407,
+  .u407 *,
+  .u407 *::before,
+  .u407 *::after {
+    transition-duration: 0.001ms !important;
+  }
+  .u407.is-scan .u407-fp path {
+    animation-duration: 0.01s;
+    animation-delay: 0s;
+  }
+  .u407.is-scan:not(.is-ok) .u407-fp .cr,
+  .u407.is-scan:not(.is-ok) .u407-fp .sl {
+    animation-duration: 0.5s;
+    animation-delay: 0.1s;
+    animation-iteration-count: 1;
+    animation-fill-mode: forwards;
+  }
+}

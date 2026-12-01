@@ -39,13 +39,13 @@ if "!PYTHON_CMD!"=="" (
 )
 echo   [OK] Python da san sang: !PY_DETECTED_VER! (!PYTHON_CMD!)
 
-REM Kiem tra Git
+REM Kiem tra Git (Khong bat buoc trong moi truong Air-Gap chay tu goi copy 1:1)
 where git >nul 2>&1
 if !errorlevel! neq 0 (
-    set "ERR_MSG=Thieu Git tren he thong. Yeu cau cai dat Git truoc khi tiep tuc."
-    goto :error_handler
+    echo   [CANH BAO] Khong tim thay Git tren he thong. Bo qua tinh nang Git ^(van cai dat va van hanh binh thuong^).
+) else (
+    for /f "tokens=*" %%v in ('git --version 2^>nul') do echo   [OK] Git da san sang: %%v
 )
-for /f "tokens=*" %%v in ('git --version 2^>nul') do echo   [OK] Git da san sang: %%v
 
 REM Kiem tra ket noi mang qua ping pypi.org va curl
 echo   [INFO] Dang kiem tra ket noi mang toi pypi.org...
@@ -98,8 +98,12 @@ if not exist "node_modules" (
     echo   [SKIP] backend\node_modules da ton tai san.
 )
 if not exist "%ROOT%offline_packages\npm\backend_node_modules" (
-    echo   [INFO] Dang sao chep backend node_modules vao offline_packages...
-    xcopy /E /I /Y /Q "%ROOT%backend\node_modules" "%ROOT%offline_packages\npm\backend_node_modules" >nul
+    echo   [INFO] Dang sao chep backend node_modules vao offline_packages ^(bo qua Junction vong lap^)...
+    robocopy "%ROOT%backend\node_modules" "%ROOT%offline_packages\npm\backend_node_modules" /E /XJ /MT:8 /NFL /NDL /NJH /NJS /NC /NS >nul
+    if !errorlevel! geq 8 (
+        set "ERR_MSG=Sao chep backend node_modules vao offline_packages that bai"
+        goto :error_handler
+    )
     echo   [OK] Da dong goi backend_node_modules thanh cong.
 ) else (
     echo   [SKIP] offline_packages\npm\backend_node_modules da co san.
@@ -118,7 +122,11 @@ if not exist "node_modules" (
 )
 if not exist "%ROOT%offline_packages\npm\frontend_node_modules" (
     echo   [INFO] Dang sao chep frontend node_modules vao offline_packages...
-    xcopy /E /I /Y /Q "%ROOT%frontend\node_modules" "%ROOT%offline_packages\npm\frontend_node_modules" >nul
+    robocopy "%ROOT%frontend\node_modules" "%ROOT%offline_packages\npm\frontend_node_modules" /E /XJ /MT:8 /NFL /NDL /NJH /NJS /NC /NS >nul
+    if !errorlevel! geq 8 (
+        set "ERR_MSG=Sao chep frontend node_modules vao offline_packages that bai"
+        goto :error_handler
+    )
     echo   [OK] Da dong goi frontend_node_modules thanh cong.
 ) else (
     echo   [SKIP] offline_packages\npm\frontend_node_modules da co san.
@@ -179,10 +187,14 @@ if "%HAS_INTERNET%"=="1" (
     if not exist "node_modules" (
         echo   [INFO] Khoi phuc backend node_modules tu goi Offline...
         if exist "%ROOT%offline_packages\npm\backend_node_modules" (
-            xcopy /E /I /Y /Q "%ROOT%offline_packages\npm\backend_node_modules" "%ROOT%backend\node_modules" >nul
+            robocopy "%ROOT%offline_packages\npm\backend_node_modules" "%ROOT%backend\node_modules" /E /XJ /MT:8 /NFL /NDL /NJH /NJS /NC /NS >nul
+            if !errorlevel! geq 8 (
+                set "ERR_MSG=Khoi phuc backend node_modules tu offline package that bai"
+                goto :error_handler
+            )
             echo   [OK] Da khoi phuc backend node_modules tu offline package.
         ) else (
-            set "ERR_MSG=Khong tim thay offline_packages\npm\backend_node_modules trong che do Air-Gap"
+            set "ERR_MSG=Khong tim thay backend\node_modules hoac offline_packages\npm\backend_node_modules trong che do Air-Gap"
             goto :error_handler
         )
     ) else (
@@ -203,10 +215,14 @@ if not exist "node_modules" (
     ) else (
         echo   [INFO] Khoi phuc frontend node_modules tu goi Offline...
         if exist "%ROOT%offline_packages\npm\frontend_node_modules" (
-            xcopy /E /I /Y /Q "%ROOT%offline_packages\npm\frontend_node_modules" "%ROOT%frontend\node_modules" >nul
+            robocopy "%ROOT%offline_packages\npm\frontend_node_modules" "%ROOT%frontend\node_modules" /E /XJ /MT:8 /NFL /NDL /NJH /NJS /NC /NS >nul
+            if !errorlevel! geq 8 (
+                set "ERR_MSG=Khoi phuc frontend node_modules tu offline package that bai"
+                goto :error_handler
+            )
             echo   [OK] Da khoi phuc frontend node_modules tu offline package.
         ) else (
-            set "ERR_MSG=Khong tim thay offline_packages\npm\frontend_node_modules trong che do Air-Gap"
+            set "ERR_MSG=Khong tim thay frontend\node_modules hoac offline_packages\npm\frontend_node_modules trong che do Air-Gap"
             goto :error_handler
         )
     )
@@ -228,6 +244,7 @@ for %%S in (boxchat ocr-service fingerprint) do (
     echo   --------------------------------------------------------
     cd /d "%ROOT%%%S"
     
+    set "VENV_PREEXISTED=0"
     if not exist "venv" (
         echo   [INFO] Dang tao moi virtual environment venv cho %%S...
         call %PYTHON_CMD% -m venv venv
@@ -237,17 +254,20 @@ for %%S in (boxchat ocr-service fingerprint) do (
         )
         echo   [OK] Da tao venv tai %%S.
     ) else (
+        set "VENV_PREEXISTED=1"
         echo   [SKIP] %%S da co thu muc venv san.
+        if exist "venv\pyvenv.cfg" if defined PY_DIR (
+            powershell -NoProfile -ExecutionPolicy Bypass -Command "$cfg=(Resolve-Path 'venv\pyvenv.cfg').Path; $pyDir=($env:PY_DIR).TrimEnd('\'); $lines=Get-Content $cfg; $homeLine=($lines | Where-Object { $_ -match '^home\s*=' } | Select-Object -First 1); if ($homeLine) { $oldHome=($homeLine -replace '^home\s*=\s*','').Trim(); if ($oldHome -and -not (Test-Path $oldHome) -and (Test-Path $pyDir)) { $newLines=$lines | ForEach-Object { if ($_ -match '^home\s*=') { 'home = ' + $pyDir } elseif ($_ -match '^executable\s*=') { 'executable = ' + $pyDir + '\python.exe' } else { $_ } }; [System.IO.File]::WriteAllLines($cfg, [string[]]$newLines); Write-Host '  [SUA] Da cap nhat duong dan Python trong venv\pyvenv.cfg ->' $pyDir } }"
+        )
     )
 
     if exist "venv\Scripts\activate.bat" (
-        call venv\Scripts\activate.bat
-        if !errorlevel! neq 0 (
-            set "ERR_MSG=Khong the kich hoat venv tai %%S"
-            goto :error_handler
-        )
-
         if "%HAS_INTERNET%"=="1" (
+            call venv\Scripts\activate.bat
+            if !errorlevel! neq 0 (
+                set "ERR_MSG=Khong the kich hoat venv tai %%S"
+                goto :error_handler
+            )
             echo   [INFO] Cai dat dependencies truc tuyen cho %%S...
             python -m pip install --upgrade pip >nul 2>&1
             if exist "requirements.txt" (
@@ -255,25 +275,37 @@ for %%S in (boxchat ocr-service fingerprint) do (
                 if !errorlevel! neq 0 (
                     echo   [CANH BAO] Cai dat requirements day du cho %%S co the can kiem tra them.
                     if "%%S"=="ocr-service" (
-                        echo   [INFO] Cai dat cac goi OCR co ban (fastapi, uvicorn, pymupdf, opencv)...
+                        echo   [INFO] Cai dat cac goi OCR co ban ^(fastapi, uvicorn, pymupdf, opencv^)...
                         pip install fastapi uvicorn python-multipart pydantic pymupdf pypdfium2 pillow opencv-python >nul 2>&1
                     )
                 ) else (
                     echo   [OK] Da cai dat requirements cho %%S thanh cong.
                 )
             )
+            call deactivate
         ) else (
-            echo   [INFO] Cai dat dependencies tu offline_packages\pip cho %%S...
-            if exist "requirements.txt" (
-                pip install --no-index --find-links="%ROOT%offline_packages\pip" -r requirements.txt
+            if exist "%ROOT%offline_packages\pip\*" (
+                call venv\Scripts\activate.bat
                 if !errorlevel! neq 0 (
-                    echo   [CANH BAO] Cai dat offline requirements cho %%S co the thieu mot so wheel.
-                ) else (
-                    echo   [OK] Da cai dat offline requirements cho %%S thanh cong.
+                    set "ERR_MSG=Khong the kich hoat venv tai %%S"
+                    goto :error_handler
                 )
+                echo   [INFO] Cai dat dependencies tu offline_packages\pip cho %%S...
+                if exist "requirements.txt" (
+                    pip install --no-index --find-links="%ROOT%offline_packages\pip" -r requirements.txt
+                    if !errorlevel! neq 0 (
+                        echo   [CANH BAO] Cai dat offline requirements cho %%S co the thieu mot so wheel.
+                    ) else (
+                        echo   [OK] Da cai dat offline requirements cho %%S thanh cong.
+                    )
+                )
+                call deactivate
+            ) else if "!VENV_PREEXISTED!"=="1" (
+                echo   [OK] Giu nguyen venv da dong goi san cho %%S ^(che do copy 1:1 Air-Gap^).
+            ) else (
+                echo   [CANH BAO] Khong co Internet va khong tim thay offline_packages\pip de cai requirements cho %%S.
             )
         )
-        call deactivate
     ) else (
         set "ERR_MSG=Khong tim thay venv\Scripts\activate.bat tai %%S"
         goto :error_handler
@@ -471,10 +503,13 @@ echo   [+] MonkeyOCRv2 Model Weights: DA KIEM TRA
 echo   [+] Static Assets: Da build san tai backend\public\index.html
 echo.
 echo   Luu y quan trong:
-echo   1. Kiem tra lai file backend\.env de cau hinh ket noi SQL Server (DB_PASSWORD)
+echo   1. Kiem tra lai file backend\.env de cau hinh ket noi SQL Server ^(DB_SERVER, DB_PASSWORD^)
 echo      va JWT_SECRET / FP_ENC_KEY theo quy dinh bao mat quan su.
-echo   2. De khoi dong he thong, hay chay: scripts\s.bat (hoac s.bat)
-echo   3. De chay che do Development, chay: scripts\s-dev.bat
+echo   2. Neu may chu doi IP LAN hoac chua co chung chi SSL, chay:
+echo      powershell -ExecutionPolicy Bypass -File scripts\gen_cert.ps1 -Mode mkcert -Domain ^<IP_LAN^>
+echo   3. Mo Firewall cong 8000 ^(va 443 neu bat USE_HTTPS=true^) cho mang LAN.
+echo   4. De khoi dong he thong, hay chay: scripts\s.bat ^(hoac s.bat o thu muc goc^)
+echo   5. De chay che do Development, chay: scripts\s-dev.bat
 echo ========================================================================
 echo.
 pause

@@ -79,6 +79,27 @@ const swaggerSpec = {
     // ═══════════════════════════════════════════════════════════
     // SYSTEM
     // ═══════════════════════════════════════════════════════════
+    // ── Đo hiệu năng (chỉ Quản trị viên ROL-01, chỉ đọc) ──
+    ...Object.fromEntries([
+      ['/api/admin/perf', 'Thời gian phản hồi cộng dồn theo API (reset=1 để xóa)', ['reset']],
+      ['/api/admin/perf/traces', 'Các tác vụ gần nhất trên máy chủ; full=1 kèm mọi bước', ['limit', 'full']],
+      ['/api/admin/perf/traces/{id}', 'Các bước của một tác vụ (id lấy từ tiêu đề phản hồi X-Perf-Id)', []],
+      ['/api/admin/perf/steps', 'Tổng hợp thời gian và CPU theo từng loại bước', []],
+      ['/api/admin/perf/background', 'Các bước của tác vụ chạy nền', ['limit']],
+      ['/api/admin/perf/system', 'CPU, bộ nhớ, tiến trình, ổ đĩa, CSDL, dịch vụ của máy chủ', []],
+    ].map(([route, summary, query]) => [route, {
+      get: {
+        tags: ['System'], summary, security: [{ BearerAuth: [] }],
+        parameters: [
+          ...(route.includes('{id}') ? [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }] : []),
+          ...query.map((name) => ({ name, in: 'query', required: false, schema: { type: 'string' } })),
+        ],
+        responses: {
+          200: { description: 'Số liệu' }, 401: { description: 'Chưa đăng nhập' }, 403: { description: 'Không phải ROL-01' },
+          ...(route.includes('{id}') ? { 404: { description: 'Không còn dấu vết' } } : {}),
+        },
+      },
+    }])),
     '/api/health': {
       get: {
         tags: ['System'],
@@ -387,11 +408,11 @@ const swaggerSpec = {
     '/api/pin/request': {
       post: {
         tags: ['Auth'],
-        summary: 'User gửi yêu cầu cấp PIN (tạo APPROVAL_REQUEST chờ ROL-01 duyệt)',
+        summary: 'User gửi yêu cầu cấp PIN (chờ Quản trị viên hoặc người có quyền USER_PIN_GENERATE xử lý)',
         description:
           'Tạo `APPROVAL_REQUEST` với `required_permission = "PERM-USR-08"` và `http_path = "/api/admin/users/{userId}/pin/generate"`. ' +
-          'Phân biệt "cấp lần đầu" vs "cấp lại do quên" dựa vào việc user đã có `pin_hash` hay chưa. ' +
-          'Chống spam: chỉ cho phép 1 request PENDING tại một thời điểm.',
+          'Chỉ nhận khi chưa có PIN, hoặc PIN cấp theo cơ chế cũ không xem lại được (duyệt sẽ cấp mã mới). ' +
+          'Người có PIN xem lại được thì tự quét vân tay để xem. Chống spam: 1 request PENDING tại một thời điểm; 5 lượt/phút.',
         responses: {
           200: { description: 'OK', content: { 'application/json': { schema: { type: 'object', properties: {
             success:    { type: 'boolean' },
@@ -400,6 +421,8 @@ const swaggerSpec = {
           } } } } },
           400: { description: 'Đã có request PENDING — `"Bạn đã gửi yêu cầu rồi"`' },
           401: { $ref: '#/components/responses/Unauthorized' },
+          409: { description: '`PIN_VIEWABLE` — đã có PIN xem lại được' },
+          429: { description: 'Quá 5 lần/phút (`PIN_RATE_LIMITED`)' },
         },
       },
     },
@@ -407,7 +430,7 @@ const swaggerSpec = {
     '/api/user/check-new-pin': {
       get: {
         tags: ['Auth'],
-        summary: 'Kiểm tra user có PIN mới chưa đọc (dùng cho notification đỏ)',
+        summary: 'Có thông báo mã PIN cho tôi không (chấm đỏ ở nút chuông)',
         responses: {
           200: { description: 'OK', content: { 'application/json': { schema: { type: 'object', properties: {
             has_new_pin: { type: 'boolean' },
@@ -416,16 +439,53 @@ const swaggerSpec = {
       },
     },
 
+    '/api/user/pin-status': {
+      get: {
+        tags: ['Auth'],
+        summary: 'Tình trạng mã PIN của chính mình (không chứa mã PIN)',
+        responses: {
+          200: { description: 'OK', content: { 'application/json': { schema: { type: 'object', properties: {
+            ready:           { type: 'boolean', description: 'false: chưa chạy add_pin_view_again.sql' },
+            has_pin:         { type: 'boolean' },
+            viewable:        { type: 'boolean', description: 'false: PIN cấp theo cơ chế cũ, chưa xem lại được' },
+            has_fingerprint: { type: 'boolean' },
+            request_pending: { type: 'boolean' },
+            notice:          { type: 'string', nullable: true, enum: ['NEW', 'ROTATE', 'REVIEW'] },
+          } } } } },
+        },
+      },
+    },
+
     '/api/user/my-pin': {
       get: {
         tags: ['Auth'],
-        summary: 'Lấy PIN mới — CHỈ XEM ĐƯỢC 1 LẦN (xóa khỏi PIN_DELIVERY ngay sau khi trả về)',
+        summary: 'Xem PIN lần đầu (không cần vân tay) — chỉ người vừa được cấp PIN lần đầu, một lần, trong 24 giờ',
         responses: {
           200: { description: 'OK', content: { 'application/json': { schema: { type: 'object', properties: {
             success: { type: 'boolean' },
             pin:     { type: 'string', example: '583920' },
           } } } } },
-          404: { description: 'Không có PIN chờ' },
+          404: { description: '`PIN_NO_FIRST_VIEW` — không có lượt xem đầu đang chờ' },
+        },
+      },
+    },
+
+    '/api/user/my-pin/reveal': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Xem lại mã PIN đang dùng sau khi quét đúng vân tay của chính mình',
+        parameters: [{ in: 'header', name: 'x-device-fp', required: true, schema: { type: 'string' }, description: 'Đầu đọc vân tay đang dùng (không tự chuyển sang đầu đọc khác)' }],
+        responses: {
+          200: { description: 'OK', content: { 'application/json': { schema: { type: 'object', properties: {
+            success: { type: 'boolean' },
+            pin:     { type: 'string', example: '583920' },
+          } } } } },
+          403: { description: 'Vân tay không khớp hoặc chưa đăng ký vân tay' },
+          404: { description: '`PIN_NOT_SET`' },
+          408: { description: 'Hết thời gian chờ quét' },
+          409: { description: '`PIN_NOT_VIEWABLE` hoặc yêu cầu quét bị hủy' },
+          429: { description: 'Thử quá nhiều lần' },
+          503: { description: 'Máy quét chưa sẵn sàng, hoặc `PIN_VAULT_NOT_INITIALIZED`' },
         },
       },
     },
@@ -994,9 +1054,10 @@ const swaggerSpec = {
         tags: ['Security'],
         summary: 'Ghi nhận chụp màn hình (không bắt buộc JWT)',
         description:
-          'Endpoint **không bắt buộc đăng nhập** — nếu có Bearer token thì decode để lấy `user_id`, không thì dùng GUEST. ' +
+          'Endpoint **không bắt buộc đăng nhập** — `user_id` chỉ lấy từ phiên đăng nhập đã xác thực, không thì ghi là khách. ' +
           'Tự động JOIN `DOCUMENT / SECURITY_LEVEL / UNIT` để làm giàu thông tin `document` trả về. ' +
-          'Ghi `ACCESS_LOG` với action `SCREENSHOT_ATTEMPT`.',
+          'Ghi `ACCESS_LOG` với action `SCREENSHOT_ATTEMPT`. Không qua cơ chế duyệt. ' +
+          'Vi phạm lần thứ 4 trong 24 giờ: khóa tài khoản và thu hồi phiên (trừ Quản trị tối cao, trả `lock_exempt: true`).',
         requestBody: {
           required: true,
           content: { 'application/json': { schema: { type: 'object', properties: {
@@ -1029,6 +1090,7 @@ const swaggerSpec = {
       get: {
         tags: ['Security'],
         summary: '10 cảnh báo chụp màn hình gần nhất',
+        description: '**Yêu cầu permission:** `AUDIT_VIEW`.',
         responses: {
           200: { description: 'OK', content: { 'application/json': { schema: { type: 'object', properties: {
             ok: { type: 'boolean' },
@@ -1119,6 +1181,8 @@ const swaggerSpec = {
           '**Chỉ ProtectedAdmin** (`user_id === "USR-001"` hoặc `roles.includes("ROL-01")`) mới được duyệt. ' +
           'Nếu `id` bắt đầu bằng `PROP-` → gọi `approveProposalCore` để áp dụng thay đổi vào DOCUMENT thật. ' +
           'Ngược lại → UPDATE `APPROVAL_REQUEST` từ `PENDING` sang `APPROVED`.\n\n' +
+          '**Yêu cầu cấp PIN:** Admin hoặc người có quyền `USER_PIN_GENERATE` duyệt là cấp ngay (`pin_issued`, `mode`): ' +
+          'chưa có PIN → `NEW`; PIN xem lại được → `REVIEW` (giữ mã); PIN cũ không xem lại được → `ROTATE` (cấp mã mới, cần đã đăng ký vân tay).\n\n' +
           'Sau khi duyệt xong, user gốc gọi lại endpoint ban đầu với header `X-Approval-Override: <request_id>`.',
         parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
         requestBody: {
@@ -1158,12 +1222,13 @@ const swaggerSpec = {
     '/api/admin/approval-requests/{id}/mark-executed': {
       post: {
         tags: ['Approval'],
-        summary: '⚠️ ProtectedAdmin đánh dấu đã thực thi',
-        description: 'Chỉ chuyển `EXECUTING` hoặc `APPROVED` → `EXECUTED`. Bỏ qua nếu `id` bắt đầu bằng `PROP-`.',
+        summary: 'Đánh dấu yêu cầu đã thực thi',
+        description: 'ProtectedAdmin: `EXECUTING` hoặc `APPROVED` → `EXECUTED` (bỏ qua nếu `id` bắt đầu bằng `PROP-`). ' +
+          'Người đã duyệt yêu cầu (vd Chỉ huy): chỉ `EXECUTING` → `EXECUTED` đối với yêu cầu do chính mình duyệt.',
         parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
         responses: {
           200: { description: 'OK' },
-          403: { description: 'Không phải ProtectedAdmin' },
+          403: { description: 'Không phải Quản trị viên hoặc người đã duyệt (`NOT_REVIEWER`)' },
         },
       },
     },
@@ -1549,24 +1614,28 @@ const swaggerSpec = {
     '/api/admin/users/{userId}/pin/generate': {
       post: {
         tags: ['Admin'],
-        summary: '⚠️ Chỉ ROL-01 — Tạo PIN 6 số cho user',
+        summary: 'Cấp / đổi mã PIN — Admin hoặc người có quyền USER_PIN_GENERATE (không qua khóa bảo vệ)',
         description:
-          '**Yêu cầu:** ROL-01 (inline check `roles.includes("ROL-01")`). Route này **không có** rule trong `route-permissions.js` → non-ROL-01 sẽ bị `NO_RULE` từ middleware.\n\n' +
-          '**Cơ chế:**\n' +
-          '1. Random 6 số → hash bcrypt → lưu `USER.pin_hash`\n' +
-          '2. Đánh dấu các `APPROVAL_REQUEST` PENDING có `required_permission = "PERM-USR-08"` của user này → `EXECUTED`\n' +
-          '3. Lưu PIN plaintext vào `PIN_DELIVERY` (hạn 24h) để user xem 1 lần qua `/api/user/my-pin`\n\n' +
-          '**⚠️ Response trả cả PIN plaintext** để Admin copy nếu cần.',
+          '- Chưa có PIN: sinh PIN mới (`NEW`), chính chủ xem lần đầu qua `/api/user/my-pin`.\n' +
+          '- Đã có PIN: giữ nguyên, mời xem lại bằng vân tay (`REVIEW`).\n' +
+          '- `rotate: true`: đổi PIN mới (`ROTATE`), cần quân nhân đã đăng ký vân tay.\n\n' +
+          '**Phản hồi không chứa mã PIN.** Người không phải Admin không được cấp cho chính mình hoặc cho tài khoản Admin.',
         parameters: [{ in: 'path', name: 'userId', required: true, schema: { type: 'string' } }],
+        requestBody: { required: false, content: { 'application/json': { schema: { type: 'object', properties: {
+          rotate: { type: 'boolean', default: false },
+        } } } } },
         responses: {
           200: { description: 'OK', content: { 'application/json': { schema: { type: 'object', properties: {
             success:   { type: 'boolean' },
             user_id:   { type: 'string' },
             full_name: { type: 'string' },
-            pin:       { type: 'string', example: '583920', description: 'PIN plaintext — admin copy gửi user' },
+            mode:      { type: 'string', enum: ['NEW', 'ROTATE', 'REVIEW'] },
+            message:   { type: 'string' },
           } } } } },
-          403: { description: 'Không phải ROL-01' },
+          403: { description: '`PIN_ISSUE_DENIED`, `PIN_SELF_ISSUE`, `ADMIN_ROLE_LOCKED`, `PROTECTED_ADMIN_TARGET`' },
           404: { description: 'Không tìm thấy user' },
+          409: { description: '`TARGET_NO_FINGERPRINT`, `PIN_NOT_VIEWABLE`' },
+          503: { description: '`PIN_VAULT_NOT_INITIALIZED`' },
         },
       },
     },
@@ -2359,37 +2428,6 @@ const swaggerSpec = {
             revoked_count: { type: 'integer' },
             user_id:       { type: 'string' },
           } } } } },
-        },
-      },
-    },
-
-    // ═══════════════════════════════════════════════════════════
-    // ADMIN — PIN REQUESTS
-    // ═══════════════════════════════════════════════════════════
-    '/api/admin/pin-requests': {
-      get: {
-        tags: ['Admin'],
-        summary: '⚠️ Chỉ ROL-01 — Danh sách log PIN_REQUEST 7 ngày gần nhất',
-        description:
-          '**Yêu cầu:** inline check `roles.includes("ROL-01")`.\n\n' +
-          'Trả về các bản ghi `ACCESS_LOG` với action `PIN_REQUEST` trong 7 ngày gần nhất. ' +
-          'Đây là **log đọc** (không phải bảng APPROVAL_REQUEST) — để xem yêu cầu cấp PIN thực sự PENDING, dùng `/api/admin/approval-requests`.',
-        responses: {
-          200: { description: 'OK', content: { 'application/json': { schema: { type: 'object', properties: {
-            total: { type: 'integer' },
-            items: { type: 'array', items: { type: 'object', properties: {
-              log_id:    { type: 'string' },
-              user_id:   { type: 'string' },
-              full_name: { type: 'string', nullable: true },
-              rank_name: { type: 'string', nullable: true },
-              file_id:   { type: 'string', nullable: true },
-              timestamp: { type: 'string', format: 'date-time' },
-              ip:        { type: 'string', nullable: true },
-              note:      { type: 'string', nullable: true },
-              has_pin:   { type: 'integer', enum: [0, 1], description: '1 nếu user đã có pin_hash' },
-            } } },
-          } } } } },
-          403: { description: 'Không phải ROL-01' },
         },
       },
     },
@@ -3749,6 +3787,77 @@ ScormTracking: {
     },
   },
 };
+
+// ─── Thư viện số ───
+swaggerSpec.tags.push({ name: 'Library', description: 'Thư viện số — CRUD, thùng rác, thể loại (duyệt đề xuất dùng /api/documents/proposals)' });
+{
+  const idParam = [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }];
+  const op = (summary, permission, extra = {}) => ({
+    tags: ['Library'], summary, description: `**Yêu cầu permission:** \`${permission}\`.`,
+    security: [{ BearerAuth: [] }], responses: { 200: { description: 'OK' }, 403: { description: 'Thiếu quyền hoặc vượt cấp mật' } }, ...extra,
+  });
+  const anyone = (summary, extra = {}) => ({
+    tags: ['Library'], summary, description: 'Mở cho mọi người.', responses: { 200: { description: 'OK' } }, ...extra,
+  });
+  const signedIn = (summary, extra = {}) => ({ ...anyone(summary, extra), description: 'Cần đăng nhập.', security: [{ BearerAuth: [] }] });
+  const itemForm = (required) => ({ requestBody: { required: true, content: { 'multipart/form-data': { schema: { type: 'object', required,
+    properties: {
+      file: { type: 'string', format: 'binary' }, title: { type: 'string' }, category_id: { type: 'string' },
+      author: { type: 'string' },
+      publisher: { type: 'string' }, publish_year: { type: 'integer' }, issuing_unit_id: { type: 'string' },
+      summary: { type: 'string' }, note: { type: 'string' }, force_upload: { type: 'string', enum: ['1'] },
+      cover: { type: 'string', format: 'binary', description: 'Ảnh bìa JPG/PNG/WebP; bỏ trống thì lấy trang 1' },
+      cover_auto: { type: 'string', enum: ['1'], description: 'Khi sửa: quay về bìa lấy từ trang 1' },
+    } } } } } });
+  const jsonBody = (properties) => ({ requestBody: { content: { 'application/json': { schema: { type: 'object', properties } } } } });
+  const category = jsonBody({ name: { type: 'string' }, description: { type: 'string' }, sort_order: { type: 'integer' }, active: { type: 'boolean' } });
+  Object.assign(swaggerSpec.paths, {
+    '/api/library': {
+      get: anyone('Danh sách, tìm kiếm, lọc, sắp xếp, phân trang', { parameters: ['q', 'category', 'unit', 'include_children', 'year', 'sort', 'favorite_only', 'page', 'page_size']
+        .map((name) => ({ in: 'query', name, schema: { type: 'string' } })) }),
+      post: op('Đăng tải tài liệu (máy chủ tự cấp mã dm001, dm002...; trả về document_code, bỏ qua mã gửi lên)', 'LIB_UPLOAD', itemForm(['file', 'title', 'category_id'])),
+    },
+    '/api/library/{id}': {
+      get: anyone('Chi tiết', { parameters: idParam }),
+      put: op('Sửa hoặc gửi đề xuất sửa', 'LIB_EDIT', { parameters: idParam, ...itemForm([]) }),
+      delete: op('Xóa vào thùng rác', 'LIB_DELETE', { parameters: idParam, ...jsonBody({ reason: { type: 'string' } }) }),
+    },
+    '/api/library/trash': {
+      get: op('Thùng rác thư viện', 'LIB_TRASH_VIEW'),
+      delete: op('Dọn thùng rác', 'LIB_PURGE', jsonBody({ confirm: { type: 'string', example: 'DON-SACH-THUNG-RAC' } })),
+    },
+    '/api/library/{id}/restore': { post: op('Khôi phục', 'LIB_RESTORE', { parameters: idParam }) },
+    '/api/library/{id}/purge': { delete: op('Xóa vĩnh viễn', 'LIB_PURGE', { parameters: idParam, ...jsonBody({ confirm: { type: 'string' } }) }) },
+    '/api/library/parse': { post: op('Đọc PDF để điền gợi ý (không lưu)', 'LIB_PARSE', itemForm(['file'])) },
+    '/api/library/categories': {
+      get: anyone('Danh sách thể loại'),
+      post: op('Thêm thể loại', 'LIB_CATEGORY_MANAGE', category),
+    },
+    '/api/library/{id}/cover': { get: anyone('Ảnh bìa', { parameters: idParam }) },
+    '/api/library/proposals/{id}/cover': { get: signedIn('Ảnh bìa của đề xuất', { parameters: idParam }) },
+    '/api/library/stats': { get: anyone('Số liệu bảng thống kê') },
+    '/api/library/reading': { get: signedIn('Lịch sử đọc của tôi') },
+    '/api/library/favorites': { get: signedIn('Danh sách tài liệu yêu thích của tôi') },
+    '/api/library/{id}/view': { post: anyone('Ghi nhận lượt mở đọc (chống cộng dồn 30 phút)', { parameters: idParam }) },
+    '/api/library/{id}/favorite': { post: signedIn('Bật/tắt yêu thích tài liệu', { parameters: idParam }) },
+    '/api/library/{id}/bookmarks': {
+      get: signedIn('Danh sách kẹp trang của tôi trong tài liệu', { parameters: idParam }),
+      put: signedIn('Lưu hoặc sửa ghi chú kẹp trang', { parameters: idParam, ...jsonBody({ page_number: { type: 'integer' }, note: { type: 'string' } }) }),
+    },
+    '/api/library/{id}/bookmarks/{pageNumber}': {
+      delete: signedIn('Xóa kẹp trang theo số trang', { parameters: [...idParam, { in: 'path', name: 'pageNumber', required: true, schema: { type: 'integer' } }] }),
+    },
+    '/api/library/{id}/reading': {
+      get: signedIn('Trang đang đọc của tôi', { parameters: idParam }),
+      put: signedIn('Lưu tiến độ đọc', { parameters: idParam, ...jsonBody({ page: { type: 'integer' }, total_pages: { type: 'integer' }, completed: { type: 'boolean' } }) }),
+      delete: signedIn('Xóa khỏi lịch sử đọc', { parameters: idParam }),
+    },
+    '/api/library/categories/{id}': {
+      put: op('Sửa thể loại', 'LIB_CATEGORY_MANAGE', { parameters: idParam, ...category }),
+      delete: op('Xóa thể loại chưa dùng', 'LIB_CATEGORY_MANAGE', { parameters: idParam }),
+    },
+  });
+}
 
 // ─── Debug log — DYNAMIC, KHÔNG HARDCODE ───
 const swaggerPaths  = Object.keys(swaggerSpec.paths);

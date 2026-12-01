@@ -1,6 +1,7 @@
 // src/admin-routes.js
 const bcrypt = require('./bcrypt-lib');
 const { createApprovalAuthority, delegatedReady } = require('./approval-authority');
+const { isLibraryId, enrichLibraryProposals } = require('./library-routes');
 const { AUTO_PERMISSIONS, getAutoRequiredPermission } = require('./route-permissions');
 let invalidateCatalogCache;
 try {
@@ -122,14 +123,16 @@ module.exports = (app, deps) => {
 
         const proposalMine = (propResult.recordset || []).map((p) => {
           const docCodeDisplay = p.document_code || p.current_document_code || p.file_id;
+          const isLib = isLibraryId(p.file_id);
+          const noun = isLib ? 'tài liệu thư viện' : 'văn bản';
           return {
             request_id: p.proposal_id,
             requester_id: p.requester_id,
             requester_name: p.requester_name,
-            required_permission: 'DOC_EDIT',
+            required_permission: isLib ? 'LIB_EDIT' : 'DOC_EDIT',
             http_method: 'PUT',
-            http_path: `/api/documents/${p.file_id}`,
-            target_summary: `Đề xuất chỉnh sửa văn bản [${docCodeDisplay}]: ${p.title}`,
+            http_path: isLib ? `/api/library/${p.file_id}` : `/api/documents/${p.file_id}`,
+            target_summary: `Đề xuất chỉnh sửa ${noun} [${docCodeDisplay}]: ${p.title}`,
             status: p.status === 'PENDING_OWNER' ? 'PENDING' : p.status,
             stage: p.status === 'PENDING_OWNER' ? 'WAITING_OWNER' : undefined,
             reviewed_by: p.reviewed_by,
@@ -315,12 +318,12 @@ module.exports = (app, deps) => {
             const pool = await getPool();
             const [u, d, byLv, byType, byUnit, logs24, trash] = await Promise.all([
                 pool.request().query(`SELECT COUNT(*) AS n FROM [USER]`),
-                pool.request().query(`SELECT COUNT(*) AS n, ISNULL(SUM(file_size),0) AS size FROM DOCUMENT WHERE deleted_at IS NULL`),
-                pool.request().query(`SELECT sl.level_id AS lv, sl.name AS lvName, COUNT(d.file_id) AS n FROM SECURITY_LEVEL sl LEFT JOIN DOCUMENT d ON d.security_level_id = sl.level_id AND d.deleted_at IS NULL GROUP BY sl.level_id, sl.name ORDER BY sl.level_id`),
-                pool.request().query(`SELECT dt.type_id AS id, dt.name, COUNT(d.file_id) AS n FROM DOCUMENT_TYPE dt LEFT JOIN DOCUMENT d ON d.doc_type_id = dt.type_id AND d.deleted_at IS NULL GROUP BY dt.type_id, dt.name ORDER BY n DESC`),
-                pool.request().query(`SELECT u.unit_id AS id, u.name, COUNT(d.file_id) AS n FROM UNIT u LEFT JOIN DOCUMENT d ON d.issuing_unit_id = u.unit_id AND d.deleted_at IS NULL GROUP BY u.unit_id, u.name ORDER BY n DESC`),
+                pool.request().query(`SELECT COUNT(*) AS n, ISNULL(SUM(file_size),0) AS size FROM DOCUMENT WHERE deleted_at IS NULL AND file_id NOT LIKE 'LIB-%'`),
+                pool.request().query(`SELECT sl.level_id AS lv, sl.name AS lvName, COUNT(d.file_id) AS n FROM SECURITY_LEVEL sl LEFT JOIN DOCUMENT d ON d.security_level_id = sl.level_id AND d.deleted_at IS NULL AND d.file_id NOT LIKE 'LIB-%' GROUP BY sl.level_id, sl.name ORDER BY sl.level_id`),
+                pool.request().query(`SELECT dt.type_id AS id, dt.name, COUNT(d.file_id) AS n FROM DOCUMENT_TYPE dt LEFT JOIN DOCUMENT d ON d.doc_type_id = dt.type_id AND d.deleted_at IS NULL AND d.file_id NOT LIKE 'LIB-%' GROUP BY dt.type_id, dt.name ORDER BY n DESC`),
+                pool.request().query(`SELECT u.unit_id AS id, u.name, COUNT(d.file_id) AS n FROM UNIT u LEFT JOIN DOCUMENT d ON d.issuing_unit_id = u.unit_id AND d.deleted_at IS NULL AND d.file_id NOT LIKE 'LIB-%' GROUP BY u.unit_id, u.name ORDER BY n DESC`),
                 pool.request().query(`SELECT COUNT(*) AS n FROM ACCESS_LOG WHERE [timestamp] >= DATEADD(day,-1,GETDATE())`),
-                pool.request().query(`SELECT COUNT(*) AS n FROM DOCUMENT WHERE deleted_at IS NOT NULL`),
+                pool.request().query(`SELECT COUNT(*) AS n FROM DOCUMENT WHERE deleted_at IS NOT NULL AND ISNULL(deleted_reason, '') <> 'PENDING_APPROVAL' AND file_id NOT LIKE 'LIB-%'`),
             ]);
             res.json({
                 users: u.recordset[0].n,
@@ -373,10 +376,17 @@ module.exports = (app, deps) => {
                 (rolesByUser[row.user_id] ||= []).push(row.role_id);
                 (roleNamesByUser[row.user_id] ||= []).push(row.name);
             }
+            // Chỉ cho biết CÓ bản mã hay chưa, không bao giờ trả bản mã
+            const viewable = new Set();
+            if (await deps.pinVault.ready()) {
+                const enc = await pool.request().query(`SELECT user_id FROM [USER] WHERE pin_enc IS NOT NULL`);
+                enc.recordset.forEach((x) => viewable.add(x.user_id));
+            }
             const items = r.recordset.map(u => ({
                 ...u,
                 has_fingerprint: u.has_fingerprint === 1,
                 has_pin: u.has_pin === 1,
+                pin_viewable: viewable.has(u.user_id),
                 pin_requested: u.pin_requested === 1, // ✅ THÊM DÒNG NÀY ĐỂ MAP SANG BOOLEAN
                 roles: rolesByUser[u.user_id] || [],
                 role_names: roleNamesByUser[u.user_id] || [],
@@ -2086,10 +2096,13 @@ module.exports = (app, deps) => {
             }
             propQuery += ` ORDER BY p.created_at DESC`;
             const propRes = await propRequest.query(propQuery);
+            await enrichLibraryProposals(propRes.recordset);
 
             const proposalItems = (propRes.recordset || []).map((p) => {
               const docCodeDisplay = p.document_code || p.current_document_code || p.file_id;
               const isNewUpload = (p.deleted_reason === 'PENDING_APPROVAL' || (p.note && p.note.includes('Đăng tải')));
+              const isLib = isLibraryId(p.file_id);
+              const noun = isLib ? 'tài liệu thư viện' : 'văn bản';
               return {
                 request_id: p.proposal_id,
                 requester_id: p.requester_id,
@@ -2100,9 +2113,11 @@ module.exports = (app, deps) => {
                 requester_unit_name: p.requester_unit_name,
                 document_issuing_unit_id: p.document_issuing_unit_id,
                 document_issuing_unit_name: p.current_unit_name,
-                required_permission: isNewUpload ? 'DOC_UPLOAD' : 'DOC_EDIT',
+                required_permission: `${isLib ? 'LIB' : 'DOC'}_${isNewUpload ? 'UPLOAD' : 'EDIT'}`,
                 http_method: isNewUpload ? 'POST' : 'PUT',
-                http_path: isNewUpload ? `/api/documents/upload` : `/api/documents/${p.file_id}`,
+                http_path: isLib
+                  ? (isNewUpload ? '/api/library' : `/api/library/${p.file_id}`)
+                  : (isNewUpload ? `/api/documents/upload` : `/api/documents/${p.file_id}`),
                 http_body: JSON.stringify({
                   file_id: p.file_id,
                   document_code: p.document_code,
@@ -2113,8 +2128,8 @@ module.exports = (app, deps) => {
                   note: p.note,
                 }),
                 target_summary: isNewUpload
-                  ? `Đăng tải văn bản mới [${docCodeDisplay}]: ${p.title}`
-                  : `Đề xuất chỉnh sửa văn bản [${docCodeDisplay}]: ${p.title}`,
+                  ? `Đăng tải ${noun} mới [${docCodeDisplay}]: ${p.title}`
+                  : `Đề xuất chỉnh sửa ${noun} [${docCodeDisplay}]: ${p.title}`,
                 status: p.status,
                 validated_by: p.validated_by,
                 validated_by_name: p.validated_by_name,
@@ -2126,8 +2141,15 @@ module.exports = (app, deps) => {
                 reviewed_at: p.reviewed_at,
                 review_note: p.review_note,
                 created_at: p.created_at,
-                request_reason: p.note || (isNewUpload ? 'Đăng tải văn bản mới chờ Chỉ huy duyệt' : 'Đề xuất chuẩn hóa thông tin văn bản'),
+                request_reason: p.note || (isNewUpload ? `Đăng tải ${noun} mới chờ Chỉ huy duyệt` : `Đề xuất chuẩn hóa thông tin ${noun}`),
                 proposal_data: {
+                  library_media: p.library_media,
+                  library_category_name: p.library_category_name,
+                  current_library_category_name: p.current_library_category_name,
+                  publisher: p.publisher,
+                  current_publisher: p.current_publisher,
+                  publish_year: p.publish_year,
+                  current_publish_year: p.current_publish_year,
                   proposal_id: p.proposal_id,
                   file_id: p.file_id,
                   document_code: p.document_code || p.current_document_code,
@@ -2197,15 +2219,16 @@ module.exports = (app, deps) => {
                   WHERE p.proposal_id = @pid
                 `);
               if (propRes.recordset.length === 0) return res.status(404).json({ error: 'Không tìm thấy' });
+              await enrichLibraryProposals(propRes.recordset);
               const p = propRes.recordset[0];
               return res.json({
                 request_id: p.proposal_id,
                 requester_id: p.requester_id,
                 requester_name: p.requester_name,
                 requester_rank: p.requester_rank,
-                required_permission: 'DOC_EDIT',
+                required_permission: isLibraryId(p.file_id) ? 'LIB_EDIT' : 'DOC_EDIT',
                 http_method: 'PUT',
-                http_path: `/api/documents/${p.file_id}`,
+                http_path: isLibraryId(p.file_id) ? `/api/library/${p.file_id}` : `/api/documents/${p.file_id}`,
                 target_summary: `Đề xuất chỉnh sửa: ${p.document_code || p.file_id} - ${p.title}`,
                 status: p.status,
                 created_at: p.created_at,
@@ -2221,6 +2244,19 @@ module.exports = (app, deps) => {
             if (r.recordset.length === 0) return res.status(404).json({ error: 'Không tìm thấy' });
             res.json(r.recordset[0]);
         } catch (e) { res.status(500).json({ error: e.message }); }
+    });
+
+    // Yêu cầu cấp mã PIN: chỉ Admin hoặc người có quyền "Cấp mã PIN" xử lý (quyền duyệt chung không đủ)
+    const findPinRequest = async (id) => {
+        const r = await (await getPool()).request()
+            .input('rid', sql.VarChar(50), id)
+            .query(`SELECT requester_id FROM APPROVAL_REQUEST
+                    WHERE request_id = @rid AND status = 'PENDING' AND required_permission = 'PERM-USR-08'`);
+        return r.recordset[0] || null;
+    };
+    const denyPinHandling = (res) => res.status(403).json({
+        error: 'Yêu cầu cấp mã PIN chỉ Quản trị viên hoặc người có quyền "Cấp mã PIN" được xử lý.',
+        code: 'PIN_ISSUE_DENIED',
     });
 
     app.post('/api/admin/approval-requests/:id/approve', async (req, res) => {
@@ -2262,6 +2298,17 @@ module.exports = (app, deps) => {
                 return res.status(500).json({ error: 'approveProposalCore chưa được wire' });
             }
 
+            // ─── [PIN] Duyệt = cấp ngay; cấp không được thì yêu cầu vẫn chờ ───
+            const pinReq = await findPinRequest(id);
+            if (pinReq) {
+                if (!(await deps.pinVault.canIssue(req.user))) return denyPinHandling(res);
+                const issued = await deps.pinVault.issue({
+                    actor: req.user, targetUserId: pinReq.requester_id, replaceUnreadable: true,
+                });
+                await log(req, 'APPROVAL_APPROVED', `Duyệt yêu cầu ${id} — cấp PIN (${issued.mode}) cho ${issued.user_id}`);
+                return res.json({ success: true, request_id: id, pin_issued: true, mode: issued.mode, message: issued.message });
+            }
+
             // ─── [STANDARD] Kiểm tra đơn vị người yêu cầu ───
             const checkReq = await pool.request()
                 .input('rid', sql.VarChar(50), id)
@@ -2292,7 +2339,7 @@ module.exports = (app, deps) => {
             if (r.recordset[0].n === 0) return res.status(400).json({ error: 'Yêu cầu không ở trạng thái PENDING' });
             await log(req, 'APPROVAL_APPROVED', `Duyệt yêu cầu ${id}`);
             res.json({ success: true, request_id: id });
-        } catch (e) { res.status(500).json({ error: e.message }); }
+        } catch (e) { res.status(e.status || 500).json({ error: e.message, code: e.status ? e.code : undefined }); }
     });
 
     app.post('/api/admin/approval-requests/:id/reject', async (req, res) => {
@@ -2336,6 +2383,20 @@ module.exports = (app, deps) => {
                 return res.status(500).json({ error: 'rejectProposalCore chưa được wire' });
             }
 
+            // ─── [PIN] ───
+            if (await findPinRequest(id)) {
+                if (!(await deps.pinVault.canIssue(req.user))) return denyPinHandling(res);
+                await pool.request()
+                    .input('rid', sql.VarChar(50), id)
+                    .input('by', sql.VarChar(50), req.user.user_id)
+                    .input('note', sql.NVarChar(500), note.trim())
+                    .query(`UPDATE APPROVAL_REQUEST SET status='REJECTED', reviewed_by=@by,
+                            reviewed_at=GETDATE(), review_note=@note
+                            WHERE request_id=@rid AND status='PENDING'`);
+                await log(req, 'APPROVAL_REJECTED', `Từ chối ${id} — ${note}`);
+                return res.json({ success: true, request_id: id });
+            }
+
             // ─── [STANDARD] ───
             const checkReq = await pool.request()
                 .input('rid', sql.VarChar(50), id)
@@ -2369,15 +2430,28 @@ module.exports = (app, deps) => {
         } catch (e) { res.status(500).json({ error: e.message }); }
     });
 
-    app.post('/api/admin/approval-requests/:id/mark-executed', requireProtectedAdmin, async (req, res) => {
+    // Đánh dấu đã thực thi: Quản trị viên, hoặc ĐÚNG người đã duyệt yêu cầu đó (vd Chỉ huy) —
+    // người đã duyệt chỉ được đánh dấu khi máy chủ đã nhận thao tác chạy lại (trạng thái EXECUTING)
+    app.post('/api/admin/approval-requests/:id/mark-executed', async (req, res) => {
         try {
             const id = req.params.id;
-            if (id.startsWith('PROP-')) return res.json({ success: true });
+            const isAdmin = isProtectedAdmin(req.user);
+            if (isAdmin && id.startsWith('PROP-')) return res.json({ success: true });
             const pool = await getPool();
-            await pool.request()
+            const r = await pool.request()
                 .input('rid', sql.VarChar(50), id)
-                .query(`UPDATE APPROVAL_REQUEST SET status='EXECUTED' 
-                        WHERE request_id=@rid AND status IN ('EXECUTING','APPROVED')`);
+                .input('uid', sql.VarChar(50), req.user?.user_id || null)
+                .query(`UPDATE APPROVAL_REQUEST SET status='EXECUTED'
+                        WHERE request_id=@rid AND ${isAdmin
+                            ? `status IN ('EXECUTING','APPROVED')`
+                            : `status = 'EXECUTING' AND reviewed_by = @uid`};
+                        SELECT @@ROWCOUNT AS n;`);
+            if (!isAdmin && r.recordset[0].n === 0) {
+                return res.status(403).json({
+                    error: 'Chỉ Quản trị viên hoặc người đã duyệt yêu cầu này được đánh dấu đã thực thi',
+                    code: 'NOT_REVIEWER',
+                });
+            }
             res.json({ success: true });
         } catch (e) { res.status(500).json({ error: e.message }); }
     });
@@ -2422,65 +2496,6 @@ module.exports = (app, deps) => {
         } catch (e) { res.status(500).json({ error: e.message }); }
     });
 
-
-    // ═══════════════════════════════════════════════════════════════
-    // [v5.1] ADMIN XEM YÊU CẦU CẤP PIN ĐANG CHỜ
-    // ═══════════════════════════════════════════════════════════════
-    app.get('/api/admin/pin-requests', requireAuth, async (req, res) => {
-    try {
-        if (!(req.user?.roles || []).includes('ROL-01')) {
-        return res.status(403).json({ error: 'Chỉ Quản trị viên tối cao được xem yêu cầu PIN.' });
-        }
-        const pool = await getPool();
-        const r = await pool.request().query(`
-        SELECT l.log_id, l.user_id, u.full_name, u.[rank] AS rank_name,
-                l.file_id, l.[timestamp], l.ip, l.note,
-                CASE WHEN u.pin_hash IS NOT NULL AND LEN(u.pin_hash) > 0 THEN 1 ELSE 0 END AS has_pin
-        FROM ACCESS_LOG l
-        LEFT JOIN [USER] u ON u.user_id = l.user_id
-        WHERE l.[action] = 'PIN_REQUEST'
-            AND l.[timestamp] >= DATEADD(DAY, -7, GETDATE())
-        ORDER BY l.[timestamp] DESC
-        `);
-        res.json({ total: r.recordset.length, items: r.recordset });
-    } catch (e) {
-        console.error('[GET /api/admin/pin-requests]', e);
-        res.status(500).json({ error: e.message });
-    }
-    });
-
-
-            // Thêm API này vào file admin-routes.js hoặc file routes dành cho user
-        app.post('/api/pin/request', requireAuth, async (req, res) => {
-            try {
-                const pool = await getPool();
-                const userId = req.user.user_id;
-                const requestId = 'REQ-PIN-' + Date.now(); // Tạo ID ngẫu nhiên
-
-                // Kiểm tra xem đã có yêu cầu PENDING nào chưa để tránh spam
-                const check = await pool.request()
-                    .input('uid', sql.VarChar(50), userId)
-                    .query(`SELECT 1 FROM APPROVAL_REQUEST WHERE requester_id = @uid AND status = 'PENDING' AND required_permission = 'PERM-USR-08'`);
-                
-                if (check.recordset.length > 0) {
-                    return res.status(400).json({ error: 'Bạn đã gửi yêu cầu rồi. Vui lòng chờ Admin duyệt.' });
-                }
-
-                // Insert vào bảng APPROVAL_REQUEST
-                await pool.request()
-                    .input('rid', sql.VarChar(50), requestId)
-                    .input('uid', sql.VarChar(50), userId)
-                    .input('path', sql.VarChar(500), `/api/admin/users/${userId}/pin/generate`)
-                    .query(`
-                        INSERT INTO APPROVAL_REQUEST (request_id, requester_id, required_permission, http_method, http_path, target_summary, status)
-                        VALUES (@rid, @uid, 'PERM-USR-08', 'POST', @path, N'Yêu cầu cấp mã PIN bảo mật', 'PENDING')
-                    `);
-
-                res.json({ success: true, message: 'Đã gửi yêu cầu cấp PIN' });
-            } catch (e) {
-                res.status(500).json({ error: e.message });
-            }
-        });
 
         // ═══════════════════════════════════════════════════════════
 // LECTURE CATALOGS — Môn học / Lớp học / Giảng đường

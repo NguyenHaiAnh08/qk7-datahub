@@ -6,6 +6,7 @@
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const { sql, getPool } = require('./db');
+const { findBlockedCitations } = require('./ai-guard');
 
 // ❌ ĐÃ XÓA fallback hardcode:
 // const JWT_SECRET = process.env.JWT_SECRET || 'qk7-secret-key-change-in-production-2026';
@@ -229,7 +230,13 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
             history,
             biometric_verified,
           }, AI_CHAT_TIMEOUT_MS);
-          return res.json(aiRes);
+          const blocked = await findBlockedCitations({
+            pool: await getPool(), sql, citations: aiRes.citations, clearance: user_clearance, isBiometricTrustedForDoc,
+          });
+          if (blocked.length === 0) return res.json(aiRes);
+          const detail = blocked.map((b) => `${b.file_id}:${b.reason}`).join(', ');
+          console.warn('[AI chat] Bỏ câu trả lời AI vì trích dẫn không khớp CSDL:', detail);
+          await logAudit(req, 'AI_ANSWER_BLOCKED', `Bỏ câu trả lời AI: ${detail}`, file_id || null);
         } catch (chatErr) {
           if (chatErr.name === 'AbortError') {
             console.error(`[AI chat] Quá thời gian chờ phản hồi LLM (${AI_CHAT_TIMEOUT_MS / 1000}s), từ chối fallback do chậm.`);
@@ -401,18 +408,21 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
         .input('fid', sql.VarChar(100), fileId)
         .query('SELECT security_level_id FROM DOCUMENT WHERE file_id = @fid AND deleted_at IS NULL');
 
-      if (docRes.recordset && docRes.recordset.length > 0) {
-        const secLvl = docRes.recordset[0].security_level_id || 1;
-        if (secLvl > userClearance) {
-          await logAudit(req, 'AI_STUDY_BOOK_DENIED', `Từ chối tạo tài liệu ${fileId}: Không đủ cấp mật`, fileId);
-          return res.status(403).json({ error: 'Không có quyền truy cập văn bản này' });
-        }
-        if (secLvl >= 3) {
-          const bioOk = await checkBiometricVerified(req, false, fileId);
-          if (!bioOk) {
-            await logAudit(req, 'AI_STUDY_BOOK_DENIED', `Từ chối tạo tài liệu ${fileId}: Chưa quét vân tay`, fileId);
-            return res.status(403).json({ error: 'Tài liệu Cấp 3+ yêu cầu xác thực vân tay', require_fingerprint: true });
-          }
+      // Mã không có trong CSDL (hoặc đã xóa) thì không có cấp mật để đối chiếu, nên không chuyển sang AI
+      if (!docRes.recordset || docRes.recordset.length === 0) {
+        await logAudit(req, 'AI_STUDY_BOOK_DENIED', `Từ chối tạo tài liệu ${fileId}: Không có trong CSDL`);
+        return res.status(404).json({ error: 'Không tìm thấy văn bản' });
+      }
+      const secLvl = docRes.recordset[0].security_level_id || 1;
+      if (secLvl > userClearance) {
+        await logAudit(req, 'AI_STUDY_BOOK_DENIED', `Từ chối tạo tài liệu ${fileId}: Không đủ cấp mật`, fileId);
+        return res.status(403).json({ error: 'Không có quyền truy cập văn bản này' });
+      }
+      if (secLvl >= 3) {
+        const bioOk = await checkBiometricVerified(req, false, fileId);
+        if (!bioOk) {
+          await logAudit(req, 'AI_STUDY_BOOK_DENIED', `Từ chối tạo tài liệu ${fileId}: Chưa quét vân tay`, fileId);
+          return res.status(403).json({ error: 'Tài liệu Cấp 3+ yêu cầu xác thực vân tay', require_fingerprint: true });
         }
       }
 

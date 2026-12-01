@@ -1,0 +1,523 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   DualGatewayPortal.css — Kiến trúc Tấm Trượt Hai Cổng Chuẩn Quân Sự QK7
+   • Scope khép kín hoàn toàn trong .dgp-* (không ảnh hưởng CSS toàn cục)
+   • Khóa bố cục 4 hàng Grid cố định + overflow: clip chống dịch chuyển dọc khi trượt
+   • Tuân thủ hệ Triad Quân đội (Xanh Lục Quân, Vàng Kim Quân Hiệu, Lam Chỉ Huy)
+   • Cô lập tương phản chữ sáng trên nền sâu cho cả Light Mode và Dark Mode
+   • Hỗ trợ đầy đủ :focus-visible & @media (prefers-reduced-motion: reduce)
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.dgp-overlay {
+  overflow: hidden;
+  overflow: clip;
+  overflow-anchor: none;
+  box-shadow:
+    inset 1px 0 0 rgba(255, 255, 255, 0.1),
+    inset -1px 0 0 rgba(255, 255, 255, 0.08),
+    0 20px 50px rgba(2, 6, 23, 0.35);
+}
+
+/* ── Hai mặt nền tách bạch đẳng cấp — Khóa 4 hàng Grid cố định tọa độ đáy ── */
+.dgp-face {
+  position: absolute;
+  top: 0;
+  width: 50%;
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  row-gap: 12px;
+  padding: 22px 30px 20px;
+  overflow: hidden;
+  overflow: clip;
+  overflow-anchor: none;
+  user-select: none;
+  isolation: isolate;
+}
+
+.dgp-face.is-inactive {
+  pointer-events: none;
+}
+
+.dgp-face--training {
+  right: 0;
+  background:
+    radial-gradient(115% 75% at 50% -10%, rgba(37, 99, 235, 0.34) 0%, rgba(15, 23, 42, 0) 62%),
+    radial-gradient(70% 55% at 92% 95%, rgba(212, 175, 55, 0.16) 0%, rgba(7, 20, 38, 0) 68%),
+    linear-gradient(160deg, #071426 0%, #0d2240 48%, #071324 100%);
+}
+
+.dgp-face--datahub {
+  left: 0;
+  background:
+    radial-gradient(115% 75% at 50% -10%, rgba(16, 185, 129, 0.28) 0%, rgba(4, 35, 18, 0) 62%),
+    radial-gradient(70% 55% at 8% 95%, rgba(212, 175, 55, 0.15) 0%, rgba(4, 35, 18, 0) 68%),
+    linear-gradient(160deg, #042012 0%, #0a3620 48%, #051c10 100%);
+}
+
+/* Đường chỉ ánh kim mảnh trên đỉnh tấm trượt */
+.dgp-top-beam {
+  position: absolute;
+  top: 0;
+  left: 10%;
+  right: 10%;
+  height: 2px;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.dgp-face--training .dgp-top-beam {
+  background: linear-gradient(90deg, transparent 0%, rgba(212, 175, 55, 0.9) 50%, transparent 100%);
+}
+
+.dgp-face--datahub .dgp-top-beam {
+  background: linear-gradient(90deg, transparent 0%, rgba(52, 211, 153, 0.9) 50%, transparent 100%);
+}
+
+/* Lưới tọa độ bản đồ quân sự mờ dần ra viền */
+.dgp-grid-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 28px 28px;
+  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 42%, #000 18%, transparent 82%);
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 42%, #000 18%, transparent 82%);
+}
+
+/* Hoa văn la bàn quân sự SVG cố định vị trí (không tự trượt lệch sau khi chuyển cổng) */
+.dgp-emblem-bg {
+  position: absolute;
+  width: 320px;
+  height: 320px;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.85;
+}
+
+.dgp-face--training .dgp-emblem-bg {
+  right: -115px;
+  bottom: -115px;
+}
+
+.dgp-face--datahub .dgp-emblem-bg {
+  left: -115px;
+  bottom: -115px;
+}
+
+/* ── Cô lập màu chữ sáng tuyệt đối trên nền tối (cả Light & Dark Mode) ── */
+.dgp-face,
+html:not(.dark) .dgp-face {
+  color: #f8fafc !important;
+}
+
+.dgp-face h2,
+html:not(.dark) .dgp-face h2 {
+  color: #ffffff !important;
+}
+
+.dgp-face .dgp-lead,
+html:not(.dark) .dgp-face .dgp-lead {
+  color: rgba(226, 232, 240, 0.88) !important;
+}
+
+.dgp-face .dgp-muted,
+html:not(.dark) .dgp-face .dgp-muted {
+  color: rgba(203, 213, 225, 0.72) !important;
+}
+
+/* ── Tầng 1: Dải định danh cổng căn giữa gọn gàng ── */
+.dgp-top-strip {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 11px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.dgp-portal-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.dgp-face--training .dgp-portal-tag,
+html:not(.dark) .dgp-face--training .dgp-portal-tag {
+  color: #fde68a !important;
+  border-color: rgba(212, 175, 55, 0.35);
+  background: rgba(212, 175, 55, 0.1);
+}
+
+.dgp-face--datahub .dgp-portal-tag,
+html:not(.dark) .dgp-face--datahub .dgp-portal-tag {
+  color: #a7f3d0 !important;
+  border-color: rgba(52, 211, 153, 0.35);
+  background: rgba(16, 185, 129, 0.12);
+}
+
+.dgp-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.dgp-face--training .dgp-status-dot {
+  background: #fbbf24;
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.22);
+}
+
+.dgp-face--datahub .dgp-status-dot {
+  background: #34d399;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.22);
+}
+
+/* ── Tầng 2: Huy hiệu trung tâm đa lớp & Tiêu đề ── */
+.dgp-hero {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding-top: 4px;
+}
+
+.dgp-crest-wrap {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+
+.dgp-crest-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+  border: 1px dashed rgba(255, 255, 255, 0.22);
+  animation: dgp-ring-breathe 7s ease-in-out infinite;
+}
+
+.dgp-face--training .dgp-crest-ring {
+  border-color: rgba(212, 175, 55, 0.42);
+}
+
+.dgp-face--datahub .dgp-crest-ring {
+  border-color: rgba(52, 211, 153, 0.42);
+}
+
+.dgp-crest-core {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  border-radius: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    0 12px 28px -8px rgba(0, 0, 0, 0.55);
+}
+
+.dgp-face--training .dgp-crest-core {
+  background: linear-gradient(145deg, rgba(30, 58, 138, 0.85) 0%, rgba(15, 23, 42, 0.92) 100%);
+  border: 1px solid rgba(212, 175, 55, 0.55);
+}
+
+.dgp-face--datahub .dgp-crest-core {
+  background: linear-gradient(145deg, rgba(22, 101, 52, 0.88) 0%, rgba(5, 46, 22, 0.95) 100%);
+  border: 1px solid rgba(52, 211, 153, 0.52);
+}
+
+.dgp-title {
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+  margin: 0;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+}
+
+.dgp-accent-rule {
+  width: 48px;
+  height: 2px;
+  border-radius: 9999px;
+  margin: 9px auto;
+}
+
+.dgp-face--training .dgp-accent-rule {
+  background: linear-gradient(90deg, transparent, #e5b94c, transparent);
+}
+
+.dgp-face--datahub .dgp-accent-rule {
+  background: linear-gradient(90deg, transparent, #34d399, transparent);
+}
+
+.dgp-lead {
+  font-size: 12px;
+  line-height: 1.5;
+  max-width: 344px;
+  min-height: 36px;
+  margin: 0;
+}
+
+/* ── Tầng 3: Bảng 3 thẻ năng lực cốt lõi căn giữa đều trong vùng 1fr ── */
+.dgp-features {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  min-height: 0;
+}
+
+.dgp-feature-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  text-align: left;
+  transition: background-color 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.dgp-feature-card:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.dgp-feature-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid transparent;
+}
+
+.dgp-feature-icon--gold {
+  background: rgba(212, 175, 55, 0.16);
+  border-color: rgba(212, 175, 55, 0.34);
+  color: #fcd34d;
+}
+
+.dgp-feature-icon--blue {
+  background: rgba(59, 130, 246, 0.18);
+  border-color: rgba(96, 165, 250, 0.34);
+  color: #93c5fd;
+}
+
+.dgp-feature-icon--emerald {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(52, 211, 153, 0.34);
+  color: #6ee7b7;
+}
+
+.dgp-feature-title,
+html:not(.dark) .dgp-feature-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.28;
+  color: #ffffff !important;
+}
+
+.dgp-feature-desc,
+html:not(.dark) .dgp-feature-desc {
+  font-size: 11px;
+  line-height: 1.35;
+  color: rgba(203, 213, 225, 0.78) !important;
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Tầng 4: Nút chuyển cổng cao cấp & Dải chân — Ghim cố định tuyệt đối ở đáy ── */
+.dgp-bottom {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  flex-shrink: 0;
+}
+
+.dgp-cta {
+  position: relative;
+  width: 100%;
+  height: 46px;
+  flex-shrink: 0;
+  padding: 0 14px;
+  border-radius: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  overflow: hidden;
+  transition: box-shadow 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    filter 200ms ease;
+}
+
+.dgp-cta::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, 0.38) 50%, transparent 100%);
+  transform: skewX(-18deg);
+  transition: left 550ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  pointer-events: none;
+}
+
+.dgp-cta:hover::before {
+  left: 145%;
+}
+
+.dgp-cta:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+
+/* CTA 1: Chuyển sang Quản Lý Đào Tạo — Ánh Vàng Kim Quân Hiệu trên nền Lam Chỉ Huy */
+.dgp-cta--training,
+html:not(.dark) .dgp-cta--training {
+  background: linear-gradient(135deg, #d4a63a 0%, #f1ca63 52%, #c59127 100%) !important;
+  color: #071426 !important;
+  border: 1px solid rgba(254, 240, 138, 0.75) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 12px 28px -8px rgba(212, 175, 55, 0.5),
+    0 4px 12px rgba(0, 0, 0, 0.35) !important;
+}
+
+.dgp-cta--training *,
+html:not(.dark) .dgp-cta--training * {
+  color: #071426 !important;
+}
+
+.dgp-cta--training:hover,
+html:not(.dark) .dgp-cta--training:hover {
+  filter: brightness(1.05);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 16px 34px -8px rgba(241, 202, 99, 0.6),
+    0 6px 16px rgba(0, 0, 0, 0.4) !important;
+}
+
+.dgp-cta--training .dgp-cta-arrow {
+  background: rgba(7, 20, 38, 0.14);
+}
+
+/* CTA 2: Quay lại Trung Tâm Dữ Liệu Số — Lục Bảo Ngọc Sáng trên nền Xanh Lục Quân */
+.dgp-cta--datahub,
+html:not(.dark) .dgp-cta--datahub {
+  background: linear-gradient(135deg, #10b981 0%, #34d399 55%, #059669 100%) !important;
+  color: #032012 !important;
+  border: 1px solid rgba(167, 243, 208, 0.75) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 12px 28px -8px rgba(16, 185, 129, 0.48),
+    0 4px 12px rgba(0, 0, 0, 0.35) !important;
+}
+
+.dgp-cta--datahub *,
+html:not(.dark) .dgp-cta--datahub * {
+  color: #032012 !important;
+}
+
+.dgp-cta--datahub:hover,
+html:not(.dark) .dgp-cta--datahub:hover {
+  filter: brightness(1.05);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    0 16px 34px -8px rgba(52, 211, 153, 0.58),
+    0 6px 16px rgba(0, 0, 0, 0.4) !important;
+}
+
+.dgp-cta--datahub .dgp-cta-arrow {
+  background: rgba(3, 32, 18, 0.14);
+}
+
+.dgp-cta-arrow {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dgp-cta--training:hover .dgp-cta-arrow {
+  transform: translateX(3px);
+}
+
+.dgp-cta--datahub:hover .dgp-cta-arrow {
+  transform: translateX(-3px);
+}
+
+.dgp-foot-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  font-size: 10.5px;
+  font-weight: 500;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+@keyframes dgp-ring-breathe {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.045);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dgp-crest-ring {
+    animation: none;
+  }
+  .dgp-cta::before,
+  .dgp-cta,
+  .dgp-cta-arrow,
+  .dgp-feature-card {
+    transition-duration: 0.001ms !important;
+  }
+}

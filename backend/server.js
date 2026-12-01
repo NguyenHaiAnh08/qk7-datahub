@@ -16,6 +16,7 @@ const helmet = require('helmet');
 const swaggerUi = require('swagger-ui-express');
 const swaggerSpec = require('./swagger');
 const { parseDocumentPdf, extractTextFromDigitalPdf, extractMetadata } = require('./pdf-parser');
+const { scanForForm, buildReview, buildTimeNotice } = require('./src/form-scan');
 // pdf-router.js và pdfWatermarkServer.js là module tiện ích độc lập
 const { getAuthoritativeServerTime, detectOsClockTamper, syncFromDatabase } = require('./src/clock-authority');
 const { sql, getPool, closePool, testConnection } = require('./src/db');
@@ -24,6 +25,10 @@ const { getAutoRequiredPermission } = require('./src/route-permissions');
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const { createSecurityHeadersMiddleware } = require('./src/security-headers');
 const { handleCaPortalRequest, handleDohRequest } = require('./src/ca-portal');
+const {
+  createLibraryRouter, isLibraryId, enrichLibraryProposals, applyLibraryProposal,
+} = require('./src/library-routes');
+const lifecycle = require('./src/document-lifecycle');
 
 require('dotenv').config({
   path: [path.join(__dirname, '..', '..', '.env'), path.join(__dirname, '..', '.env'), path.join(__dirname, '.env')],
@@ -135,6 +140,12 @@ const {
 // ═══════════════════════════════════════════════════════════════
 // SECURITY MIDDLEWARE
 // ═══════════════════════════════════════════════════════════════
+// Đo thời gian và tài nguyên từng bước (log [SLOW], tổng kết định kỳ, bảng đo hiệu năng của Admin).
+// Đặt trước mọi lớp xử lý khác để lớp nào cũng được đo.
+const perfTiming = require('./src/perf-timing');
+const perfTrace = require('./src/perf-trace');
+app.use(perfTiming.middleware());
+perfTiming.startSummary();
 // [FIX CWE-1021 / CWE-79 / FINDINGS #5-#36] Middleware bảo mật tập trung (HSTS, CSP Nonce, Permissions-Policy, COOP, CORP)
 app.use(createSecurityHeadersMiddleware());
 // Nén gzip/deflate cho phản hồi text (JS/CSS/HTML/JSON...): giảm mạnh băng thông khi nhiều người tải cùng lúc.
@@ -156,10 +167,6 @@ if (process.env.COMPRESSION !== 'false') {
     console.warn('[COMPRESSION] ⚠️ Thư viện compression chưa được cài đặt (chạy npm install trong backend/), bỏ qua nén HTTP:', e.message);
   }
 }
-// Đo thời gian API (log [SLOW], tổng kết định kỳ, GET /api/admin/perf)
-const perfTiming = require('./src/perf-timing');
-app.use(perfTiming.middleware());
-perfTiming.startSummary();
 // [FIX CWE-942] Whitelist Origin CORS - Khong dung wildcard cho API van ban quan su
 const defaultCorsOrigins = [
   'http://localhost:5173',
@@ -197,12 +204,12 @@ app.use(cors({
     return callback(null, false);
   },
   credentials: true,
-  exposedHeaders: ['X-Server-Time', 'X-Trace-Id', 'X-Clock-Timestamp', 'Content-Disposition'],
+  exposedHeaders: ['X-Server-Time', 'X-Trace-Id', 'X-Clock-Timestamp', 'Content-Disposition', 'X-Perf-Id'],
 }));
 app.use(express.json({ limit: '2mb' }));
 app.disable('x-powered-by');
 
-app.use((req, res, next) => {
+app.use(function chuanHoaPhanHoi(req, res, next) {
   const origJson = res.json.bind(res);
   res.json = (data) => {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -281,6 +288,17 @@ const adminFpIpLimiter = rateLimit({
   },
 });
 
+// Tên bước trong bảng đo hiệu năng
+Object.entries({
+  'Giới hạn tần suất toàn hệ thống': globalLimiter,
+  'Giới hạn đăng nhập sai': loginLimiter,
+  'Giới hạn thao tác vân tay': fingerprintLimiter,
+  'Giới hạn hỏi đáp Trợ lý AI': aiLimiter,
+  'Giới hạn phân tích tài liệu': parseLimiter,
+  'Giới hạn xác thực 2FA toàn hệ thống': adminFpGlobalLimiter,
+  'Giới hạn xác thực 2FA theo IP': adminFpIpLimiter,
+}).forEach(([name, limiter]) => { limiter.perfName = name; });
+
 app.use('/api', globalLimiter);
 app.use('/api/auth/login', loginLimiter);
 app.use('/api/fingerprint/scan', fingerprintLimiter);
@@ -292,7 +310,7 @@ app.use('/api/auth/fingerprint/verify', fingerprintLimiter);
 // ═══════════════════════════════════════════════════════════════
 // Phát file .gz nén sẵn (do precompress-public.js tạo) khi trình duyệt hỗ trợ gzip: không tốn CPU nén mỗi request.
 // Bỏ qua nếu .gz không tồn tại hoặc cũ hơn file gốc (tránh phát nội dung cũ sau khi build lại).
-app.use((req, res, next) => {
+app.use(function phatTepNenSan(req, res, next) {
   if (req.method !== 'GET' || !/\.(js|mjs|css|svg|json|map|txt|xml)$/i.test(req.path)) return next();
   if (!/\bgzip\b/i.test(req.headers['accept-encoding'] || '')) return next();
   let rel;
@@ -533,6 +551,11 @@ const perms = createPermissionsModule({
   sql, getPool, writeAccessLog, getClientIp,
   getViewGate: () => viewGateRef,
 });
+
+const pinVault = require('./src/pin-vault')({
+  sql, getPool, getUserPermissions: perms.getUserPermissions,
+  secret: process.env.FP_ENC_KEY, protectedAdminId: PROTECTED_ADMIN_USER_ID,
+});
 const {
   getUserPermissions,
   invalidateCache,
@@ -562,7 +585,7 @@ const config = createConfigModule({ sql, getPool });
 const { createPortalModule, normalizePortal, isTrainingOnlyPath, PORTAL_DATAHUB, PORTAL_TRAINING } = require('./src/portal');
 const portalModule = createPortalModule({ sql, getPool });
 const PORTAL_DENIED_MESSAGE = {
-  [PORTAL_TRAINING]: 'Tài khoản của bạn không có quyền vào cổng Quản lý đào tạo (chỉ dành cho Quản trị viên và Chỉ huy).',
+  [PORTAL_TRAINING]: 'Tài khoản của bạn không có quyền vào Hệ thống Quản lý Đào tạo (chỉ dành cho Quản trị viên, Chỉ huy và Nhân viên IT). Vai trò Giảng viên vui lòng đăng nhập tại Trung Tâm Dữ Liệu Số.',
   [PORTAL_DATAHUB]: 'Tài khoản của bạn không có quyền vào cổng này.',
 };
 
@@ -581,6 +604,12 @@ console.log(`[Session] ⏰ Idle timeout: ${SESSION_IDLE_TIMEOUT_MINUTES} phút (
 // ═══════════════════════════════════════════════════════════════
 // ✅ GUEST SESSION (cho Đại biểu tham quan Thư viện số) — P1-2
 // ═══════════════════════════════════════════════════════════════
+// Đại biểu (không đăng nhập) được xem và tải văn bản đến Cấp 2 – Nội bộ. Bài giảng vẫn chỉ Cấp 1
+// (các route bài giảng tự kiểm tra; tệp bài giảng lưu dạng DOC-LEC-… cũng giữ Cấp 1 ở dưới).
+const GUEST_CLEARANCE_LEVEL = 2;
+const guestAwareClearance = (user, fileId) => (
+  user?.is_guest && String(fileId || '').toUpperCase().startsWith('DOC-LEC-') ? 1 : (user?.clearance_level_id || 1)
+);
 const GUEST_SESSION_TTL_MINUTES = parseInt(process.env.GUEST_SESSION_TTL_MINUTES || '120', 10);
 const GUEST_SESSION_MAX_PER_IP = parseInt(process.env.GUEST_SESSION_MAX_PER_IP || '5', 10);
 const guestSessions = new Map();  // guestToken → { expiresAt, ip, createdAt }
@@ -668,11 +697,11 @@ function requireGuestOrAuth(req, res, next) {
     });
   }
 
-  // Gán quyền Guest — CHỈ Cấp 1, KHÔNG download
+  // Gán quyền Guest — đến Cấp 2, KHÔNG download
   req.user = {
     user_id: 'GUEST',
     full_name: 'Đại biểu',
-    clearance_level_id: 1,          // ✅ CHỈ Cấp 1
+    clearance_level_id: GUEST_CLEARANCE_LEVEL,
     roles: ['DELEGATE'],
     permissions: ['DOC_VIEW'],      // ✅ KHÔNG DOC_DOWNLOAD
     is_authenticated: false,
@@ -686,7 +715,7 @@ function requireGuestOrAuth(req, res, next) {
 // ═══════════════════════════════════════════════════════════════
 // AUTH MIDDLEWARE — JWT + Session validation
 // ═══════════════════════════════════════════════════════════════
-app.use('/api', async (req, res, next) => {
+app.use('/api', async function xacThucPhien(req, res, next) {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
   res.removeHeader('ETag');
 
@@ -722,14 +751,14 @@ app.use('/api', async (req, res, next) => {
     }
   }
 
-  // Helper gán người dùng Khách / Đại biểu vãng lai an toàn (chỉ Cấp 1 Công khai)
+  // Helper gán người dùng Khách / Đại biểu vãng lai an toàn (Công khai và Nội bộ)
   const assignGuestUser = () => {
     req.user = {
       user_id: 'GUEST',
       full_name: 'Đại biểu',
-      clearance_level_id: 1,
+      clearance_level_id: GUEST_CLEARANCE_LEVEL,
       roles: ['DELEGATE'],
-      permissions: ['DOC_VIEW', 'DOC_DOWNLOAD', 'LECTURE_VIEW'],
+      permissions: ['DOC_VIEW', 'DOC_DOWNLOAD', 'LECTURE_VIEW', 'LIB_VIEW', 'LIB_DOWNLOAD'],
       is_authenticated: false,
       is_guest: true,
       is_anonymous: true,
@@ -798,6 +827,15 @@ app.use('/api', async (req, res, next) => {
       portal: decoded.portal || PORTAL_DATAHUB, // token cũ (trước khi có cổng) coi là cổng Dữ liệu số
     };
 
+    // Chốt chặn bổ sung: nếu token thuộc cổng Quản lý đào tạo nhưng vai trò không còn được phép → từ chối ngay
+    if (req.user.portal === PORTAL_TRAINING && !(await portalModule.canEnterPortal(req.user.roles, PORTAL_TRAINING))) {
+      return res.status(403).json({
+        error: PORTAL_DENIED_MESSAGE[PORTAL_TRAINING],
+        code: 'PORTAL_FORBIDDEN',
+        portal: PORTAL_TRAINING,
+      });
+    }
+
     // Các API GIÁM SÁT chỉ dùng được với token của cổng Quản lý đào tạo (xem TRAINING_ONLY_PATHS trong src/portal.js)
     if (isTrainingOnlyPath(req.originalUrl) && req.user.portal !== PORTAL_TRAINING) {
       return res.status(403).json({
@@ -856,6 +894,17 @@ async function docViewGate(req, res, code) {
   if (!held.includes(code)) return true;
   return enforceViewGate(req, res, [code]);
 }
+
+// Tài liệu thư viện (file_id 'LIB-…') chỉ thao tác qua /api/library với quyền LIB_*.
+// Chặn đường vòng dùng quyền DOC_* trên /api/documents/:fileId. Đặt TRƯỚC bộ chặn duyệt.
+app.use('/api/documents', (req, res, next) => {
+  let first = req.path.split('/')[1] || '';
+  try { first = decodeURIComponent(first); } catch (_) {}
+  if (isLibraryId(first)) {
+    return res.status(404).json({ error: 'Không tìm thấy tài liệu. Tài liệu thư viện dùng API /api/library.', code: 'USE_LIBRARY_API' });
+  }
+  next();
+});
 
 app.use('/api', approvalInterceptor);
 
@@ -1639,23 +1688,27 @@ app.post('/api/auth/login/admin-fp-verify',
 // ═══════════════════════════════════════════════════════════════
 // [v5.1] XÁC THỰC MÃ PIN 6 SỐ CHO TÀI LIỆU CẤP 4-5
 // ═══════════════════════════════════════════════════════════════
-const pinLimiter = rateLimit({
+// Mỗi thao tác một bộ đếm riêng (5 lượt/phút/người): nhập sai PIN không làm kẹt việc xem lại hay gửi yêu cầu
+const createPinLimiter = (name, action) => rateLimit({
   windowMs: 60 * 1000,
   max: 5,
   keyGenerator: (req) => {
     // Ưu tiên user_id nếu đã xác thực, nếu không thì dùng IP đã chuẩn hóa
     const identifier = req.user?.user_id || ipKeyGenerator(req.ip);
-    return `${identifier}:pin`;
+    return `${identifier}:pin-${name}`;
   },
   standardHeaders: true,
   legacyHeaders: false,
   message: {
-    error: 'Quá nhiều lần nhập mã PIN. Vui lòng thử lại sau 1 phút.',
+    error: `Quá nhiều lần ${action}. Vui lòng thử lại sau 1 phút.`,
     code: 'PIN_RATE_LIMITED',
   },
 });
+const pinVerifyLimiter = createPinLimiter('verify', 'nhập mã PIN');
+const pinRevealLimiter = createPinLimiter('reveal', 'xem lại mã PIN');
+const pinRequestLimiter = createPinLimiter('request', 'gửi yêu cầu cấp mã PIN');
 
-app.post('/api/auth/pin/verify', requireAuth, pinLimiter, async (req, res) => {
+app.post('/api/auth/pin/verify', requireAuth, pinVerifyLimiter, async (req, res) => {
   try {
     const { pin_challenge_token, pin } = req.body;
     if (!pin_challenge_token || pin === undefined || pin === null) {
@@ -1687,7 +1740,7 @@ app.post('/api/auth/pin/verify', requireAuth, pinLimiter, async (req, res) => {
     const pinHash = uRes.recordset[0]?.pin_hash;
     if (!pinHash) {
       return res.status(403).json({
-        error: 'Tài khoản chưa được cấp PIN. Vui lòng liên hệ Quản trị viên.',
+        error: 'Tài khoản chưa được cấp PIN. Vui lòng liên hệ Quản trị viên hoặc Nhân viên IT.',
         code: 'PIN_NOT_SET',
         needs_admin_pin: true,
       });
@@ -1701,6 +1754,10 @@ app.post('/api/auth/pin/verify', requireAuth, pinLimiter, async (req, res) => {
       });
       return res.status(401).json({ error: 'Mã PIN không đúng. Vui lòng kiểm tra lại.', code: 'PIN_INVALID' });
     }
+
+    // PIN cấp theo cơ chế cũ chỉ có hash: nhập đúng một lần là xem lại được về sau (lỗi không chặn mở tài liệu)
+    pinVault.rememberPin(req.user.user_id, pinStr, pinHash)
+      .catch((e) => console.warn('[pin] không lưu được bản mã PIN:', e.message));
 
     // FP + PIN đều OK → cấp final token
     const fpToken = jwt.sign(
@@ -1735,22 +1792,30 @@ app.post('/api/auth/pin/verify', requireAuth, pinLimiter, async (req, res) => {
 // ═══════════════════════════════════════════════════════════════
 // [v5.1] USER GỬI YÊU CẦU CẤP PIN (khi chưa có pin_hash)
 // ═══════════════════════════════════════════════════════════════
-app.post('/api/pin/request', requireAuth, pinLimiter, async (req, res) => {
+app.post('/api/pin/request', requireAuth, pinRequestLimiter, async (req, res) => {
     try {
         const pool = await getPool();
         const userId = req.user.user_id;
-        const requestId = 'REQ-PIN-' + Date.now(); 
+        const requestId = 'REQ-PIN-' + Date.now();
 
         // 1. Kiểm tra xem User này ĐÃ TỪNG có PIN chưa?
         const uRes = await pool.request()
             .input('uid', sql.VarChar(50), userId)
             .query(`SELECT pin_hash FROM [USER] WHERE user_id = @uid`);
-        
-        const hasPin = uRes.recordset[0]?.pin_hash !== null;
-        
-        // 2. PHÂN LOẠI NỘI DUNG (Sửa lại câu chữ theo đúng yêu cầu của bạn)
-        const requestSummary = hasPin 
-            ? 'Yêu cầu cấp lại mã PIN do Quên mã PIN' 
+
+        const hasPin = Boolean(uRes.recordset[0]?.pin_hash);
+
+        // Quên mã mà mã còn xem lại được: tự quét vân tay để xem, không cần gửi yêu cầu
+        if (hasPin && await pinVault.ready() && (await pinVault.readStoredPin(userId)).pin) {
+            return res.status(409).json({
+                error: 'Bạn đã có mã PIN. Bấm nút chuông ở thanh trên cùng và quét vân tay để xem lại. Nếu nghi bị lộ mã, hãy liên hệ Quản trị viên hoặc Nhân viên IT để được cấp mã mới.',
+                code: 'PIN_VIEWABLE',
+            });
+        }
+
+        // 2. PHÂN LOẠI NỘI DUNG
+        const requestSummary = hasPin
+            ? 'Yêu cầu cấp mã PIN mới (mã cũ không xem lại được)'
             : 'Yêu cầu cấp mã PIN lần đầu';
 
         // 3. Chống spam
@@ -1759,7 +1824,7 @@ app.post('/api/pin/request', requireAuth, pinLimiter, async (req, res) => {
             .query(`SELECT 1 FROM APPROVAL_REQUEST WHERE requester_id = @uid AND status = 'PENDING' AND required_permission = 'PERM-USR-08'`);
         
         if (check.recordset.length > 0) {
-            return res.status(400).json({ error: 'Bạn đã gửi yêu cầu rồi. Vui lòng chờ Admin duyệt.' });
+            return res.status(400).json({ error: 'Bạn đã gửi yêu cầu rồi. Vui lòng chờ Quản trị viên hoặc Nhân viên IT xử lý.' });
         }
 
         // 4. Insert vào bảng APPROVAL_REQUEST
@@ -1802,6 +1867,7 @@ app.post('/api/auth/logout', requireAuth, async (req, res) => {
 // Nhịp tim nhẹ: trình duyệt đang mở gọi định kỳ để phiên được tính là "đang dùng"
 // (requireAuth tự cập nhật last_seen_at). Đóng trình duyệt → dừng gọi → hết cửa sổ ACCOUNT_IN_USE_WINDOW_MINUTES.
 app.get('/api/admin/perf', requireAuth, perfTiming.reportHandler);
+app.use('/api/admin/perf', requireAuth, perfTiming.monitorRouter(getPool));
 
 app.get('/api/auth/ping', requireAuth, (req, res) => {
   res.json({ ok: true });
@@ -2030,10 +2096,10 @@ app.post('/api/auth/fingerprint/verify', requireAuth, requirePermission('FP_VERI
         await writeAccessLog({
           userId: req.user.user_id, fileId: file_id, action: 'PIN_REQUEST',
           ip: getClientIp(req),
-          note: `Vân tay OK nhưng chưa có PIN — yêu cầu Admin cấp (Cấp ${security_level_id})`,  // ← MỚI
+          note: `Vân tay OK nhưng chưa có PIN — cần Quản trị viên hoặc Nhân viên IT cấp (Cấp ${security_level_id})`,
         });
         return res.status(403).json({
-          error: 'Tài khoản chưa được cấp mã PIN. Vui lòng gửi yêu cầu đến Quản trị viên (USR-001) để được cấp PIN trước khi mở tài liệu Cấp 4-5.',
+          error: 'Tài khoản chưa được cấp mã PIN. Vui lòng gửi yêu cầu đến Quản trị viên hoặc Nhân viên IT để được cấp PIN trước khi mở tài liệu Cấp 4-5.',
           code: 'PIN_NOT_SET',
           needs_admin_pin: true,
         });
@@ -2168,106 +2234,12 @@ app.post('/api/admin/fingerprint/enroll/:userId', requireAuth, requirePermission
 
 
 // ═══════════════════════════════════════════════════════════════
-// [v5.1] ADMIN TẠO MÃ PIN 6 SỐ (Lưu vào PIN_DELIVERY để User xem 1 lần)
+// MÃ PIN: cấp / đổi (Admin hoặc người có quyền) — chính chủ xem lần đầu, xem lại bằng vân tay
 // ═══════════════════════════════════════════════════════════════
-app.post('/api/admin/users/:userId/pin/generate', requireAuth, async (req, res) => {
-  try {
-    if (!(req.user?.roles || []).includes('ROL-01')) {
-      return res.status(403).json({ error: 'Chỉ Quản trị viên tối cao (ROL-01) được cấp mã PIN.' });
-    }
-
-    const targetUserId = req.params.userId;
-    const pool = await getPool();
-    const uRes = await pool.request()
-      .input('uid', sql.VarChar(50), targetUserId)
-      .query(`SELECT user_id, full_name, clearance_level_id FROM [USER] WHERE user_id = @uid`);
-    if (uRes.recordset.length === 0) {
-      return res.status(404).json({ error: 'Không tìm thấy quân nhân' });
-    }
-    const target = uRes.recordset[0];
-
-    // 1. Tạo mã PIN 6 số ngẫu nhiên
-    const pin = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
-    const hash = await bcrypt.hash(pin, 10);
-
-    // 2. Cập nhật hash vào bảng USER (để verify sau này)
-    await pool.request()
-      .input('uid', sql.VarChar(50), targetUserId)
-      .input('hash', sql.VarChar(255), hash)
-      .query(`UPDATE [USER] SET pin_hash = @hash, updated_at = GETDATE() WHERE user_id = @uid`);
-
-    // 3. Đánh dấu yêu cầu PENDING đã được duyệt
-    await pool.request()
-      .input('uid', sql.VarChar(50), targetUserId)
-      .query(`UPDATE APPROVAL_REQUEST SET status = 'EXECUTED' WHERE requester_id = @uid AND required_permission = 'PERM-USR-08' AND status = 'PENDING'`);
-
-    // 4. Lưu PIN thô vào bảng PIN_DELIVERY (để user xem)
-    await pool.request()
-      .input('uid', sql.VarChar(50), targetUserId)
-      .input('pin', sql.VarChar(10), pin)
-      .query(`
-          INSERT INTO PIN_DELIVERY (user_id, pin_code, expires_at) 
-          VALUES (@uid, @pin, DATEADD(HOUR, 24, GETDATE()))
-      `);
-
-    await writeAccessLog({
-      userId: req.user.user_id, fileId: null, action: 'PIN_GENERATED',
-      ip: getClientIp(req),
-      note: `Cấp PIN mới cho ${targetUserId} (${target.full_name}). Đã gửi vào PIN_DELIVERY.`,
-    });
-
-    res.json({
-      success: true,
-      user_id: targetUserId,
-      full_name: target.full_name,
-      pin, // Trả về cho Admin copy nếu muốn
-    });
-  } catch (err) {
-    console.error('[POST /api/admin/users/:userId/pin/generate]', err);
-    res.status(500).json({ error: err.message });
-  }
+require('./src/pin-routes')(app, {
+  sql, getPool, requireAuth, pinRevealLimiter, pinVault, writeAccessLog, getClientIp,
+  decryptTemplate, requestScan, isAgentOnline,
 });
-
-
-
-// ═══════════════════════════════════════════════════════════════
-// [MỚI] API CHO USER LẤY MÃ PIN (CHỈ XEM 1 LẦN)
-// ═══════════════════════════════════════════════════════════════
-
-// 1. Kiểm tra xem User có PIN chưa xem không (để hiện chấm đỏ)
-app.get('/api/user/check-new-pin', requireAuth, async (req, res) => {
-    try {
-        const pool = await getPool();
-        const r = await pool.request()
-            .input('uid', sql.VarChar(50), req.user.user_id)
-            .query(`SELECT COUNT(*) AS count FROM PIN_DELIVERY WHERE user_id = @uid AND is_read = 0 AND expires_at > GETDATE()`);
-        res.json({ has_new_pin: r.recordset[0].count > 0 });
-    } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-// 2. Lấy PIN thô (Xem xong là xóa luôn khỏi DB)
-app.get('/api/user/my-pin', requireAuth, async (req, res) => {
-    try {
-        const pool = await getPool();
-        const r = await pool.request()
-            .input('uid', sql.VarChar(50), req.user.user_id)
-            .query(`SELECT TOP 1 id, pin_code FROM PIN_DELIVERY WHERE user_id = @uid AND is_read = 0 AND expires_at > GETDATE() ORDER BY created_at DESC`);
-
-        if (r.recordset.length === 0) {
-            return res.status(404).json({ error: 'Không có mã PIN nào đang chờ.' });
-        }
-
-        const pinData = r.recordset[0];
-
-        // XÓA NGAY LẬP TỨC ĐỂ CHỈ XEM ĐƯỢC 1 LẦN
-        await pool.request()
-            .input('id', sql.Int, pinData.id)
-            .query(`DELETE FROM PIN_DELIVERY WHERE id = @id`);
-
-        res.json({ success: true, pin: pinData.pin_code });
-    } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
 
 app.get('/api/admin/fingerprint/enroll-status', requireAuth, requirePermission('FP_ENROLL'), (req, res) => {
   const deviceId = req.query.deviceId || req.headers['x-device-fp'];
@@ -2405,6 +2377,7 @@ app.get('/api/documents', async (req, res) => {
       WHERE d.security_level_id <= @clearance
         AND d.deleted_at IS NULL
         AND d.file_id NOT LIKE 'DOC-LEC-%'
+        AND d.file_id NOT LIKE 'LIB-%'
     `;
     r.input('clearance', sql.Int, req.user.clearance_level_id);
     if (req.query.q) {
@@ -2486,6 +2459,7 @@ app.get('/api/documents/my-unit', requireAuth, requirePermission('DOC_VIEW'), as
         AND d.issuing_unit_id IN (${unitParams})
         AND d.deleted_at IS NULL
         AND d.file_id NOT LIKE 'DOC-LEC-%'
+        AND d.file_id NOT LIKE 'LIB-%'
     `;
     r.input('clearance', sql.Int, req.user.clearance_level_id);
     if (req.query.q) {
@@ -2547,7 +2521,8 @@ app.get('/api/documents/trash', requireAuth, requirePermission('DOC_TRASH_VIEW')
         LEFT JOIN SECURITY_LEVEL sl ON sl.level_id = d.security_level_id
         LEFT JOIN [USER] u ON u.user_id = d.deleted_by
         LEFT JOIN UNIT un ON un.unit_id = d.issuing_unit_id
-        WHERE d.deleted_at IS NOT NULL AND d.security_level_id <= @clearance
+        WHERE ${lifecycle.trashCondition('d')} AND d.security_level_id <= @clearance
+          AND d.file_id NOT LIKE 'LIB-%'
         ORDER BY d.deleted_at DESC
       `);
     res.json({ total: r.recordset.length, items: r.recordset });
@@ -2573,8 +2548,7 @@ app.get('/api/documents/:fileId', async (req, res) => {
     if (r.recordset.length === 0) return res.status(404).json({ error: 'Không tìm thấy tài liệu' });
 
     const doc = r.recordset[0];
-    const clearance = req.user?.clearance_level_id || (req.user?.user_id === 'GUEST' ? 2 : 1);
-    if (doc.security_level_id > clearance) {
+    if (doc.security_level_id > guestAwareClearance(req.user, doc.file_id)) {
       return res.status(403).json({ error: 'Không đủ cấp độ bảo mật để xem tài liệu này' });
     }
 
@@ -2593,7 +2567,10 @@ app.get('/api/documents/:fileId', async (req, res) => {
 // ═══════════════════════════════════════════════════════════════
 // DOCUMENT PARSE / UPLOAD / UPDATE / DELETE / RESTORE / PURGE
 // ═══════════════════════════════════════════════════════════════
-app.post('/api/documents/parse', parseLimiter, requireAuth, requirePermission('DOC_PARSE'), upload.single('file'), validateUploadedPdf, async (req, res) => {
+app.post('/api/documents/parse', parseLimiter, requireAuth, requirePermission('DOC_PARSE'), upload.single('file'), validateUploadedPdf, handleParsePdf);
+
+// Dùng chung cho Văn bản số và Thư viện số (/api/library/parse)
+async function handleParsePdf(req, res) {
   try {
     if (!req.file) return res.status(400).json({ success: false, error: 'Thiếu file PDF' });
 
@@ -2621,8 +2598,21 @@ app.post('/api/documents/parse', parseLimiter, requireAuth, requirePermission('D
     let ocrTotalPages = digitalExtract.pageCount || 1;
     const OCR_SERVICE_URL = process.env.OCR_SERVICE_URL || 'http://127.0.0.1:8002';
     const OCR_TIMEOUT_MS = parseInt(process.env.OCR_SERVICE_TIMEOUT_MS || '60000', 10);
+    // Hạn chung cho cả bước đọc tự động: quá hạn thì trả phần đã đọc được và báo người đăng nhập tay
+    const PARSE_DEADLINE_MS = parseInt(process.env.OCR_PARSE_DEADLINE_MS || '120000', 10);
+    const deadline = Date.now() + PARSE_DEADLINE_MS;
 
-    if (hasTextLayer) {
+    // Trang quét (kể cả tệp có lớp chữ ẩn dưới ảnh): quét theo vùng, người ký lấy từ khối chữ ký.
+    // Trả { result: null } khi trang 1 là văn bản số hoặc dịch vụ không dùng được -> đi tiếp luồng bên dưới.
+    const formScan = await perfTrace.step('Quét vùng điền form', () => scanForForm(buffer, {
+      deps: { sql, getPool }, ocrUrl: OCR_SERVICE_URL, timeoutMs: OCR_TIMEOUT_MS, fileName: req.file.originalname,
+      deadline,
+    }));
+
+    if (formScan.result) {
+      usedEngine = 'paddleocr';
+      source = 'ocr';
+    } else if (hasTextLayer) {
       // File có text layer (> 100 ký tự) -> Sử dụng trực tiếp text số hóa
       preExtractedText = digitalExtract.text;
       usedEngine = 'pdfjs-dist';
@@ -2635,6 +2625,7 @@ app.post('/api/documents/parse', parseLimiter, requireAuth, requirePermission('D
       console.log(`[parse] Phát hiện file scan (ký tự: ${digitalExtract.charCount} <= 100). Gửi sang OCR Microservice (${OCR_SERVICE_URL}, timeout: ${OCR_TIMEOUT_MS}ms)...`);
 
       try {
+        if (formScan.timedOut) throw new Error('quét vùng đã hết thời gian chờ, không gửi quét lại');
         const ocrFormData = new FormData();
         const pdfBlob = new Blob([buffer], { type: 'application/pdf' });
         ocrFormData.append('file', pdfBlob, req.file.originalname || 'scan_document.pdf');
@@ -2679,14 +2670,16 @@ app.post('/api/documents/parse', parseLimiter, requireAuth, requirePermission('D
     // ─────────────────────────────────────────────────────────────
     // 4. Nhận text sạch (từ Digital hoặc OCR), bóc tách Metadata
     // ─────────────────────────────────────────────────────────────
-    let result = await parseDocumentPdf(buffer, { sql, getPool }, {
+    let result = formScan.result || await perfTrace.step('Đọc và trích thông tin văn bản PDF', () => parseDocumentPdf(buffer, { sql, getPool }, {
       preExtractedText,
       source,
       engine: usedEngine,
-    });
+      deadline,
+      noOcr: formScan.timedOut,
+    }), () => ({ 'KB tệp': buffer.length / 1024, 'Nguồn chữ': source, 'Bộ đọc': usedEngine }));
 
     // Nếu là tài liệu scan nhiều trang và trang 1 chưa tìm thấy người ký -> OCR nhanh trang cuối qua :8002
-    if (source === 'ocr' && ocrTotalPages > 1 && !result?.parsed?.signer) {
+    if (!formScan.result && source === 'ocr' && ocrTotalPages > 1 && !result?.parsed?.signer && Date.now() < deadline) {
       try {
         const tailFormData = new FormData();
         tailFormData.append('file', new Blob([buffer], { type: 'application/pdf' }), req.file.originalname || 'scan_tail.pdf');
@@ -2695,17 +2688,17 @@ app.post('/api/documents/parse', parseLimiter, requireAuth, requirePermission('D
         const tailResp = await fetch(`${OCR_SERVICE_URL}/api/ocr/extract`, {
           method: 'POST',
           body: tailFormData,
-          signal: AbortSignal.timeout(Math.min(OCR_TIMEOUT_MS, 25000)),
+          signal: AbortSignal.timeout(Math.max(1, Math.min(OCR_TIMEOUT_MS, 25000, deadline - Date.now()))),
         });
         if (tailResp.ok) {
           const tailData = await tailResp.json();
           if (tailData.success && tailData.combined_text && tailData.combined_text.trim().length > 10) {
             const combinedWithTail = `${preExtractedText}\n\n${tailData.combined_text}`;
-            const mergedResult = await parseDocumentPdf(buffer, { sql, getPool }, {
+            const mergedResult = await perfTrace.step('Trích người ký từ trang cuối', () => parseDocumentPdf(buffer, { sql, getPool }, {
               preExtractedText: combinedWithTail,
               source,
               engine: usedEngine,
-            });
+            }));
             if (mergedResult?.parsed?.signer) {
               result.parsed.signer = mergedResult.parsed.signer;
               if (!result.parsed.signer_position && mergedResult.parsed.signer_position) {
@@ -2792,6 +2785,9 @@ app.post('/api/documents/parse', parseLimiter, requireAuth, requirePermission('D
 
     res.json({
       ...result,
+      // Trường cần người đăng nhập tay ('missing') hoặc đối chiếu lại ('check')
+      review: buildReview(result?.parsed, { fromOcr: source !== 'digital', confidence: formScan.confidence }),
+      notice: buildTimeNotice(result?.parsed, formScan, Date.now() >= deadline),
       original_name: req.file.originalname,
       file_size: req.file.size,
       sha256,
@@ -2809,7 +2805,7 @@ app.post('/api/documents/parse', parseLimiter, requireAuth, requirePermission('D
     console.error('[POST /api/documents/parse]', err);
     res.status(500).json({ success: false, error: err.message });
   }
-});
+}
 
 function buildStoredPath({ docTypeId, documentCode, fallbackId }) {
   const now = new Date();
@@ -3137,9 +3133,18 @@ app.put('/api/documents/:fileId', requireAuth, requirePermission('DOC_EDIT'), up
     const pool = await getPool();
     const exist = await pool.request()
       .input('fid', sql.VarChar(50), fileId)
-      .query(`SELECT stored_path, original_name, sha256, uploaded_by, issuing_unit_id FROM DOCUMENT WHERE file_id = @fid`);
+      .query(`SELECT stored_path, original_name, sha256, uploaded_by, issuing_unit_id, deleted_at, deleted_reason FROM DOCUMENT WHERE file_id = @fid`);
     if (exist.recordset.length === 0) return res.status(404).json({ error: 'Không tìm thấy tài liệu' });
     const oldDoc = exist.recordset[0];
+    // Sửa lúc này sẽ làm người duyệt xét một nội dung khác với bản được lưu, hoặc làm bản đã xóa sống lại
+    if (oldDoc.deleted_at) {
+      return res.status(409).json({
+        error: lifecycle.isPending(oldDoc)
+          ? 'Văn bản đang chờ duyệt, chưa thể chỉnh sửa.'
+          : 'Văn bản đã bị xóa. Hãy khôi phục trước khi chỉnh sửa.',
+        code: 'DOCUMENT_NOT_EDITABLE',
+      });
+    }
 
     const {
       document_code, title, doc_type_id, issued_date, issuing_unit_id,
@@ -3465,13 +3470,14 @@ async function escalateStaleOwnerProposals() {
     return 0;
   }
 }
-setInterval(() => { escalateStaleOwnerProposals(); }, 60 * 60 * 1000);
+// Chỉ chạy theo lịch (và một lần sau khi khởi động), không chạy trong các API đọc danh sách
+setTimeout(() => { escalateStaleOwnerProposals(); }, 15 * 1000);
+setInterval(() => { escalateStaleOwnerProposals(); }, 10 * 60 * 1000);
 
 // Đề xuất đang chờ người đăng (là tôi) xem
 app.get('/api/documents/proposals/awaiting-owner', requireAuth, async (req, res) => {
   try {
     if (!(await ownerFlowReady())) return res.json({ total: 0, items: [], enabled: false });
-    await escalateStaleOwnerProposals();
     const pool = await getPool();
     const r = await pool.request()
       .input('me', sql.VarChar(50), req.user.user_id)
@@ -3492,6 +3498,7 @@ app.get('/api/documents/proposals/awaiting-owner', requireAuth, async (req, res)
         LEFT JOIN UNIT ru ON ru.unit_id = u.unit_id
         WHERE p.status = 'PENDING_OWNER' AND p.owner_id = @me
         ORDER BY p.created_at DESC`);
+    await enrichLibraryProposals(r.recordset);
     res.json({ total: r.recordset.length, items: r.recordset, enabled: true });
   } catch (err) {
     console.error('[GET proposals awaiting-owner]', err);
@@ -3605,7 +3612,6 @@ app.post('/api/documents/proposals/:proposalId/owner-reject', requireAuth, async
 
 app.get('/api/documents/proposals/pending', requireAuth, requirePermission('DOC_VIEW'), async (req, res) => {
   try {
-    await escalateStaleOwnerProposals();
     const pool = await getPool();
     // Danh sách theo BẢNG QUYỀN: Admin thấy hết; Chỉ huy / người được ủy quyền thấy trong phạm vi đơn vị; còn lại chỉ thấy của mình
     const auth = await approvalAuthority.getAuthority(req.user, 'APPROVAL_VALIDATE');
@@ -3662,6 +3668,7 @@ app.get('/api/documents/proposals/pending', requireAuth, requirePermission('DOC_
 
     query += ` ORDER BY p.created_at DESC`;
     const result = await r.query(query);
+    await enrichLibraryProposals(result.recordset);
     res.json({ total: result.recordset.length, items: result.recordset });
   } catch (err) {
     console.error('[GET proposals pending]', err);
@@ -3674,7 +3681,8 @@ async function approveProposalCore({ proposalId, reviewerUser, reviewNote, clien
   const propRes = await pool.request()
     .input('pid', sql.VarChar(50), proposalId)
     .query(`
-      SELECT p.*, d.stored_path AS old_stored_path, d.issuing_unit_id AS doc_unit_id
+      SELECT p.*, d.stored_path AS old_stored_path, d.issuing_unit_id AS doc_unit_id,
+             d.deleted_at AS doc_deleted_at, d.deleted_reason AS doc_deleted_reason
       FROM DOCUMENT_REVISION_PROPOSAL p
       JOIN DOCUMENT d ON d.file_id = p.file_id
       WHERE p.proposal_id = @pid
@@ -3682,6 +3690,11 @@ async function approveProposalCore({ proposalId, reviewerUser, reviewNote, clien
   if (propRes.recordset.length === 0) throw new Error('Không tìm thấy đề xuất');
   const prop = propRes.recordset[0];
   if (prop.status !== 'PENDING') throw new Error(`Đề xuất đã ở trạng thái ${prop.status}`);
+  // Chặn TRƯỚC khi đụng tới tệp: duyệt đề xuất không được làm bản đã xóa sống lại
+  const deletedError = () => Object.assign(
+    new Error('Tài liệu đã bị xóa nên không thể phê duyệt đề xuất này. Hãy bấm Từ chối để đóng đề xuất.'),
+    { status: 409 });
+  if (lifecycle.isDeleted({ deleted_at: prop.doc_deleted_at, deleted_reason: prop.doc_deleted_reason })) throw deletedError();
 
   let finalStoredPath = prop.old_stored_path;
   let finalOriginalName = null;
@@ -3690,7 +3703,18 @@ async function approveProposalCore({ proposalId, reviewerUser, reviewNote, clien
   let finalSha256 = null;
   let replacedFile = false;
 
-  if (prop.new_stored_path) {
+  const isLib = isLibraryId(prop.file_id);
+  if (isLib && prop.new_stored_path) {
+    // Thư viện: tệp đề xuất đã nằm sẵn trong uploads/thu-vien-so với tên duy nhất
+    const abs = safePathJoin(ROOT_DIR, prop.new_stored_path);
+    if (!abs || !fs.existsSync(abs)) throw new Error('Không tìm thấy tệp PDF của đề xuất, chưa thể phê duyệt');
+    finalStoredPath = prop.new_stored_path;
+    finalOriginalName = prop.new_original_name;
+    finalMimeType = prop.new_mime_type;
+    finalFileSize = prop.new_file_size;
+    finalSha256 = prop.new_sha256;
+    replacedFile = true;
+  } else if (prop.new_stored_path) {
     const { getModuleUploadPath: getModPath, MODULES: modConsts } = require('./src/storage-helper');
     const { yyyymmdd, typeSafe, codeSafe } = buildStoredPath({
       docTypeId: prop.doc_type_id, documentCode: prop.document_code, fallbackId: prop.file_id,
@@ -3751,8 +3775,12 @@ async function approveProposalCore({ proposalId, reviewerUser, reviewNote, clien
     reqUpdate.input('size', sql.BigInt, finalFileSize);
     reqUpdate.input('sha', sql.Char(64), finalSha256);
   }
-  sqlUpdate += ` WHERE file_id = @fid`;
-  await reqUpdate.query(sqlUpdate);
+  // Điều kiện lặp lại trong câu lệnh để chặn trường hợp bị xóa ngay trong lúc đang duyệt
+  sqlUpdate += ` WHERE file_id = @fid AND (deleted_at IS NULL OR deleted_reason = 'PENDING_APPROVAL');
+    SELECT @@ROWCOUNT AS n;`;
+  const applied = await reqUpdate.query(sqlUpdate);
+  if (!applied.recordset[0].n) throw deletedError();
+  if (isLib) await applyLibraryProposal(proposalId, prop.file_id);
 
   await pool.request()
     .input('pid', sql.VarChar(50), proposalId)
@@ -3900,7 +3928,7 @@ app.post('/api/documents/proposals/:proposalId/approve', requireAuth, requirePro
     res.json(result);
   } catch (err) {
     console.error('[POST proposals approve]', err);
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 });
 
@@ -3931,22 +3959,20 @@ app.delete('/api/documents/:fileId', requireAuth, requirePermission('DOC_DELETE'
     if (check.recordset.length === 0) return res.status(404).json({ error: 'Không tìm thấy tài liệu' });
     if (check.recordset[0].deleted_at) return res.status(400).json({ error: 'Tài liệu đã được xóa trước đó' });
 
-    await pool.request()
-      .input('fid', sql.VarChar(50), fileId)
-      .input('uid', sql.VarChar(50), req.user.user_id)
-      .input('reason', sql.NVarChar(500), reason || null)
-      .query(`UPDATE DOCUMENT SET deleted_at = GETDATE(), deleted_by = @uid, deleted_reason = @reason, updated_at = GETDATE() WHERE file_id = @fid`);
+    const result = await lifecycle.softDeleteDocument({ pool, sql, fileId, userId: req.user.user_id, reason });
+    if (!result.deleted) return res.status(400).json({ error: 'Tài liệu đã được xóa trước đó' });
 
     await writeAccessLog({
       userId: req.user.user_id, fileId, action: 'DELETE_SOFT',
       ip: getClientIp(req),
-      note: `Xóa mềm: ${check.recordset[0].title}${reason ? ` — Lý do: ${reason}` : ''}`,
+      note: `Xóa mềm: ${check.recordset[0].title}${reason ? ` — Lý do: ${reason}` : ''}`
+        + (result.closed ? ` (đóng ${result.closed} đề xuất đang chờ)` : ''),
     });
 
     // Đồng bộ gỡ khỏi kho Vector
     syncToAI('delete', { file_id: fileId });
 
-    res.json({ success: true, file_id: fileId, soft_deleted: true });
+    res.json({ success: true, file_id: fileId, soft_deleted: true, closed_proposals: result.closed });
   } catch (err) {
     console.error('[DELETE soft]', err);
     res.status(500).json({ error: err.message });
@@ -3959,13 +3985,22 @@ app.post('/api/documents/:fileId/restore', requireAuth, requirePermission('DOC_R
     const pool = await getPool();
     const check = await pool.request()
       .input('fid', sql.VarChar(50), fileId)
-      .query(`SELECT deleted_at, title FROM DOCUMENT WHERE file_id = @fid`);
+      .query(`SELECT deleted_at, deleted_reason, title FROM DOCUMENT WHERE file_id = @fid`);
     if (check.recordset.length === 0) return res.status(404).json({ error: 'Không tìm thấy tài liệu' });
-    if (!check.recordset[0].deleted_at) return res.status(400).json({ error: 'Tài liệu không ở trong thùng rác' });
+    const target = check.recordset[0];
+    if (!target.deleted_at) return res.status(400).json({ error: 'Tài liệu không ở trong thùng rác' });
+    if (lifecycle.isPending(target)) {
+      return res.status(409).json({ error: 'Văn bản đang chờ duyệt, chỉ được đưa vào lưu hành bằng Phê duyệt.', code: 'PENDING_APPROVAL' });
+    }
+    if (target.deleted_reason === lifecycle.REJECTED
+        && !lifecycle.mayRestoreRejected(req.user.user_id, await resolveUserRoles(req.user))) {
+      return res.status(403).json({ error: 'Văn bản đã bị từ chối duyệt, chỉ Chỉ huy / Quản trị viên được khôi phục.', code: 'REJECTED_ITEM' });
+    }
 
     await pool.request()
       .input('fid', sql.VarChar(50), fileId)
-      .query(`UPDATE DOCUMENT SET deleted_at = NULL, deleted_by = NULL, deleted_reason = NULL, updated_at = GETDATE() WHERE file_id = @fid`);
+      .query(`UPDATE DOCUMENT SET deleted_at = NULL, deleted_by = NULL, deleted_reason = NULL, updated_at = GETDATE()
+              WHERE file_id = @fid AND ${lifecycle.trashCondition('DOCUMENT')}`);
 
     await writeAccessLog({
       userId: req.user.user_id, fileId, action: 'DOC_RESTORE',
@@ -3999,10 +4034,13 @@ app.delete('/api/documents/:fileId/purge', requireAuth, requirePermission('DOC_P
     const pool = await getPool();
     const check = await pool.request()
       .input('fid', sql.VarChar(50), fileId)
-      .query(`SELECT stored_path, original_name, title, deleted_at FROM DOCUMENT WHERE file_id = @fid`);
+      .query(`SELECT stored_path, original_name, title, deleted_at, deleted_reason FROM DOCUMENT WHERE file_id = @fid`);
     if (check.recordset.length === 0) return res.status(404).json({ error: 'Không tìm thấy tài liệu' });
     const doc = check.recordset[0];
     if (!doc.deleted_at) return res.status(400).json({ error: 'Tài liệu chưa xóa mềm. Xóa mềm trước khi purge.' });
+    if (lifecycle.isPending(doc)) {
+      return res.status(409).json({ error: 'Văn bản đang chờ duyệt, không thể xóa vĩnh viễn. Hãy Từ chối trước.', code: 'PENDING_APPROVAL' });
+    }
 
     if (validateStoredPath(doc.stored_path)) {
       const abs = safePathJoin(ROOT_DIR, doc.stored_path);
@@ -4071,7 +4109,7 @@ app.get('/api/files/:fileId/view', async (req, res) => {
     req.user = {
       user_id: 'GUEST',
       full_name: 'Đại biểu',
-      clearance_level_id: 1, // Đại biểu chỉ được duy nhất là công khai (Cấp 1)
+      clearance_level_id: GUEST_CLEARANCE_LEVEL,
       roles: ['DELEGATE'],
       permissions: ['DOC_VIEW', 'DOC_DOWNLOAD'],
       is_authenticated: false,
@@ -4080,7 +4118,6 @@ app.get('/api/files/:fileId/view', async (req, res) => {
   }
 
   // Tầng 2: quyền xem/tải bị khóa bảo vệ → cần duyệt cho đúng tài liệu này
-  if (!(await docViewGate(req, res, isDownload ? 'DOC_DOWNLOAD' : 'DOC_VIEW'))) return;
 
   try {
     const pool = await getPool();
@@ -4131,6 +4168,10 @@ app.get('/api/files/:fileId/view', async (req, res) => {
     }
     const doc = result.recordset[0];
     const canonicalFileId = doc.file_id || fileId;
+    const isLibDoc = isLibraryId(canonicalFileId);
+    // Thư viện mở cho mọi người. Văn bản: quyền xem/tải đang bị khóa bảo vệ → cần duyệt cho đúng tài liệu này.
+    // Xét theo tài liệu THỰC SỰ tìm được (không theo chuỗi người dùng gửi lên).
+    if (!isLibDoc && !(await docViewGate(req, res, isDownload ? 'DOC_DOWNLOAD' : 'DOC_VIEW'))) return;
 
     if (doc.deleted_at) {
       const isPendingApproval = (doc.deleted_reason === 'PENDING_APPROVAL');
@@ -4143,7 +4184,7 @@ app.get('/api/files/:fileId/view', async (req, res) => {
         (req.user?.roles || []).includes('ROL-02') ||
         (req.user?.role_names || []).some((r) => String(r).toLowerCase().includes('chỉ huy') || String(r).toLowerCase().includes('admin'));
       const isOwner = (doc.uploaded_by && doc.uploaded_by === req.user.user_id);
-      const canViewTrash = (req.user.permissions || []).includes('DOC_TRASH_VIEW')
+      const canViewTrash = (req.user.permissions || []).includes(isLibDoc ? 'LIB_TRASH_VIEW' : 'DOC_TRASH_VIEW')
                           || (req.user.roles || []).includes('ROL-01');
       if (!canViewTrash && !(isPendingApproval && (isApprover || isOwner))) {
         await writeAccessLog({ userId: req.user.user_id, fileId: canonicalFileId, action: 'DENIED', ip, note: 'Tài liệu đã xóa hoặc chưa được duyệt' });
@@ -4151,7 +4192,7 @@ app.get('/api/files/:fileId/view', async (req, res) => {
       }
     }
 
-    if (doc.security_level_id > req.user.clearance_level_id) {
+    if (doc.security_level_id > guestAwareClearance(req.user, canonicalFileId)) {
       await writeAccessLog({
         userId: req.user.user_id,
         fileId: canonicalFileId,
@@ -4435,14 +4476,9 @@ app.post('/api/access-logs/archive-run', requireAuth, requirePermission('AUDIT_V
 // ═══════════════════════════════════════════════════════════════
 app.post('/api/security/screenshot-alert', async (req, res) => {
   try {
-    let userId = req.user?.user_id || 'GUEST';
-    const authHeader = req.headers['authorization'];
-    if (authHeader && authHeader.startsWith('Bearer ') && userId === 'GUEST') {
-      try {
-        const decoded = jwt.verify(authHeader.split(' ')[1], JWT_SECRET);
-        if (decoded?.user_id) userId = decoded.user_id;
-      } catch (_) {}
-    }
+    // Chỉ tính vi phạm cho phiên đăng nhập ĐÃ ĐƯỢC XÁC THỰC: token cũ / đã thu hồi gửi kèm
+    // chế độ khách không được dùng để làm khóa tài khoản người khác
+    const userId = req.user?.is_authenticated ? req.user.user_id : 'GUEST';
 
     let body = req.body;
     if (typeof body === 'string') {
@@ -4510,6 +4546,8 @@ app.post('/api/security/screenshot-alert', async (req, res) => {
         // 🚨 CƠ CHẾ ĐẾM SỐ LẦN VI PHẠM & KHÓA TÀI KHOẢN KHI QUÁ 3 LẦN
     let violationCount = 1;
     let isLocked = false;
+    // Quản trị tối cao: vẫn ghi nhật ký nhưng KHÔNG tự khóa (tránh mất quyền quản trị toàn hệ thống)
+    const lockExempt = userId === PROTECTED_ADMIN_USER_ID;
 
     if (userId && userId !== 'GUEST') {
       try {
@@ -4531,7 +4569,7 @@ app.post('/api/security/screenshot-alert', async (req, res) => {
           .query(`SELECT status FROM [USER] WHERE user_id = @uid`);
         const currentStatus = userRes.recordset[0]?.status;
 
-        if (violationCount > 3 || currentStatus === 'locked') {
+        if (!lockExempt && (violationCount > 3 || currentStatus === 'locked')) {
           isLocked = true;
           await pool.request()
             .input('uid', sql.VarChar(50), userId)
@@ -4565,8 +4603,9 @@ app.post('/api/security/screenshot-alert', async (req, res) => {
         ? 'Tài khoản đã bị khóa do vi phạm chụp màn hình quá 3 lần. Vui lòng liên hệ Quản trị viên.'
         : 'Security alert successfully recorded in ACCESS_LOG',
       document: docInfo,
-      violation_count: violationCount,
+      violation_count: lockExempt ? Math.min(violationCount, 3) : violationCount,
       is_locked: isLocked,
+      lock_exempt: lockExempt,
     });
   } catch (err) {
     console.error('[screenshot-alert]', err.message);
@@ -4607,7 +4646,7 @@ app.get('/api/security/violation-status', async (req, res) => {
 
     res.json({
       ok: true,
-      violation_count: totalCount,
+      violation_count: userId === PROTECTED_ADMIN_USER_ID ? Math.min(totalCount, 3) : totalCount,
       is_locked: isLocked,
     });
   } catch (err) {
@@ -4616,7 +4655,8 @@ app.get('/api/security/violation-status', async (req, res) => {
   }
 });
 
-app.get('/api/security/alerts/recent', requireAuth, async (req, res) => {
+// Chứa họ tên, tên văn bản, IP của người khác → chỉ người có quyền xem nhật ký
+app.get('/api/security/alerts/recent', requireAuth, requirePermission('AUDIT_VIEW'), async (req, res) => {
   try {
     const pool = await getPool();
     const result = await pool.request()
@@ -4648,6 +4688,7 @@ require('./src/admin-routes')(app, {
   sessionIdleTimeoutMinutes: SESSION_IDLE_TIMEOUT_MINUTES,
   approveProposalCore,
   rejectProposalCore,
+  pinVault,
 });
 
 app.use('/api/ai', requireAuth, aiLimiter, require('./src/ai-routes')({
@@ -4659,6 +4700,12 @@ app.use('/api/ai', requireAuth, aiLimiter, require('./src/ai-routes')({
 
 // Gắn lecture-extended-routes TRƯỚC lecture-routes để route tĩnh /schedules/monitor
 // không bị route động /schedules/:id chặn (Route Shadowing).
+app.use('/api/library', createLibraryRouter({
+  upload, validateUploadedPdf, validateStoredPath, safePathJoin, rootDir: ROOT_DIR,
+  requireAuth, requirePermission, getUserPermissions, resolveUserRoles,
+  writeAccessLog, getClientIp, isPermissionLocked, ownerFlowReady, syncToAI, unitExists,
+  parseHandler: handleParsePdf, parseLimiter,
+}));
 app.use('/api/lectures', require('./src/lecture-extended-routes')({
   requireAuth, requirePermission, writeAccessLog, getClientIp,
 }));

@@ -1,5 +1,20 @@
 import { http } from './http';
 
+export interface CommandLibrary {
+  total: number;
+  new_30d: number;
+  total_bytes: number;
+  /** null khi CSDL chưa có cột tương ứng */
+  total_pages: number | null;
+  total_views: number | null;
+  pending_uploads: number;
+  pending_edits: number;
+  trashed: number;
+  by_category: Array<{ category_id: string; name: string; n: number }>;
+  reading: { readers_7d: number; in_progress: number; completed: number } | null;
+  most_read: Array<{ file_id: string; title: string; n: number }>;
+}
+
 export interface CommandOverview {
   generated_at: string;
   scope: { restricted: boolean; root_unit: string | null };
@@ -23,6 +38,8 @@ export interface CommandOverview {
     screenshot_attempts_24h: number;
     sensitive_views_24h: number;
   };
+  /** null: Thư viện số chưa khởi tạo hoặc truy vấn lỗi. Không có ở backend bản cũ. */
+  library?: CommandLibrary | null;
   /** Tên các khối số liệu truy vấn lỗi ở backend (khối đó hiển thị rỗng) */
   degraded: string[];
 }

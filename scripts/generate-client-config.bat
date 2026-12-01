@@ -5,19 +5,19 @@ cd /d "%~dp0.."
 
 call "%~dp0load-env.bat"
 if errorlevel 1 (
-    pause
+    if /i not "%QK7_NON_INTERACTIVE%"=="1" pause
     exit /b 1
 )
 
 if not defined SERVER_IP (
     echo [LOI] Khong doc duoc SERVER_IP tu .env
-    pause
+    if /i not "%QK7_NON_INTERACTIVE%"=="1" pause
     exit /b 1
 )
 
 if not defined FINGERPRINT_BRIDGE_TOKEN (
     echo [LOI] Khong doc duoc FINGERPRINT_BRIDGE_TOKEN tu .env
-    pause
+    if /i not "%QK7_NON_INTERACTIVE%"=="1" pause
     exit /b 1
 )
 

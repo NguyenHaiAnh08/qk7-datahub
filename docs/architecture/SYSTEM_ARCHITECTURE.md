@@ -2,7 +2,7 @@
 
 > **Bảo mật:** Cấp Trường Quân sự Quân khu 7  
 > **Phiên bản kiến trúc:** v3.8-ENTERPRISE (Dual-Platform Desktop & iPadOS, React 18 + TS SPA, Express 5 Gateway, AI RAG & ZKTeco Biometric Engine)  
-> **Ngày cập nhật:** 21/10/2026  
+> **Ngày cập nhật:** 29/11/2026  
 
 ---
 
@@ -38,6 +38,13 @@
 29. [Chuẩn Hóa Phân Cấp & Thứ Tự Danh Mục Đơn Vị Ban Hành Quân Sự (Military Issuing Unit Hierarchy & Priority Order Engine)](#29-chuẩn-hóa-phân-cấp--thứ-tự-danh-mục-đơn-vị-ban-hành-quân-sự-military-issuing-unit-hierarchy--priority-order-engine)
 30. [Kiến Trúc Quy Trình Số Hóa Chia Đôi Màn Hình & Trình Xem Trước Cục Bộ (Split-Pane Digitization & Local Preview Engine)](#30-kiến-trúc-quy-trình-số-hóa-chia-đôi-màn-hình--trình-xem-trước-cục-bộ-split-pane-digitization--local-preview-engine)
 31. [Kiến Trúc Phân Cấp Phê Duyệt Chỉ Huy & Bảng Giám Sát Tiến Độ Phòng Ban Nhà Trường](#31-kiến-trúc-phân-cấp-phê-duyệt-chỉ-huy--bảng-giám-sát-tiến-độ-phòng-ban-nhà-trường)
+32. [Kiến Trúc Phân Hệ Bài Giảng Số & Gói Học Liệu Tương Tác SCORM / HTML5](#32-kiến-trúc-phân-hệ-bài-giảng-số--gói-học-liệu-tương-tác-scorm--html5-digital-lecture--scormhtml5-engine)
+33. [Kiến Trúc Hệ Thống Thiết Kế UI/UX Chuẩn Kỹ Sư & Khối Thiết Kế QK7](#33-kiến-trúc-hệ-thống-thiết-kế-uiux-chuẩn-kỹ-sư--khối-thiết-kế-qk7)
+34. [Kiến Trúc Phân Hệ Giảng Đường, Thừa Kế Đơn Vị Con & Phân Tách PDF Bài Giảng (v1.8.1 - v1.8.2)](#34-kiến-trúc-phân-hệ-giảng-đường-thừa-kế-đơn-vị-con--phân-tách-pdf-bài-giảng-v181---v182)
+35. [Kiến Trúc Vòng Đọc Tài Liệu Tương Phản Cao & Quản Trị Mặt Bằng Giảng Đường Toàn Diện (v1.8.3)](#35-kiến-trúc-vòng-đọc-tài-liệu-tương-phản-cao--quản-trị-mặt-bằng-giảng-đường-toàn-diện-v183)
+36. [Kiến Trúc Bảng Đo Hiệu Năng Từng Bước (v1.8.13)](#36-kiến-trúc-bảng-đo-hiệu-năng-từng-bước-v1813)
+37. [Kiến Trúc Phân Hệ Thư Viện Số, Phòng Đọc 3D & Tương Tác Độc Giả (v1.8.21 – v1.8.27)](#37-kiến-trúc-phân-hệ-thư-viện-số-phòng-đọc-3d--tương-tác-độc-giả-v1821--v1827)
+38. [Kiến Trúc Mã PIN Xem Lại Bằng Vân Tay (v1.8.26)](#38-kiến-trúc-mã-pin-xem-lại-bằng-vân-tay-v1826)
 
 ---
 
@@ -289,8 +296,8 @@ qk7-datahub/
 
 | Cấp Độ ID | Mã Ký Hiệu | Tên Mức Độ Bảo Mật | Phạm Vi Tiếp Cận & Quyền Hạn | Ràng Buộc Sinh Trắc Học |
 | :---: | :---: | :--- | :--- | :---: |
-| **Cấp 1** | `CONGKHAI` | **Công Khai** | Mọi quân nhân, khách tra cứu; chỉ xem văn bản công khai. | Không yêu cầu |
-| **Cấp 2** | `NOIBO` | **Lưu Hành Nội Bộ** | Cán bộ, nhân viên; văn bản điều hành nội bộ thông thường. | Không yêu cầu |
+| **Cấp 1** | `CONGKHAI` | **Công Khai** | Mọi quân nhân và Đại biểu (không đăng nhập). | Không yêu cầu |
+| **Cấp 2** | `NOIBO` | **Lưu Hành Nội Bộ** | Cán bộ, nhân viên và Đại biểu (xem, tải văn bản); văn bản điều hành nội bộ thông thường. | Không yêu cầu |
 | **Cấp 3** | `MAT` | **Mật** | Sĩ quan, trợ lý tác chiến; tài liệu nghiệp vụ, huấn luyện. | **Bắt buộc quét vân tay ZK9500** |
 | **Cấp 4** | `TOIMAT` | **Tối Mật** | Chỉ huy đơn vị, trưởng phòng; kế hoạch tác chiến quân sự. | **Bắt buộc quét vân tay ZK9500** |
 | **Cấp 5** | `TUYETMAT` | **Tuyệt Mật** | Bộ Tư Lệnh, Tham mưu trưởng, Quản trị viên tối cao. | **Bắt buộc quét vân tay ZK9500** |
@@ -1246,7 +1253,10 @@ Nhằm hỗ trợ thủ trưởng và cán bộ tác chiến tra cứu nhanh đi
   * Mã tệp (`file_id`), Số hiệu công văn (`document_code`), Trích yếu (`title`), Cấp mật (`security_name`), Đơn vị ban hành (`unit_name`), Loại phím tắt và Thời gian vi phạm.
 * **Mở rộng cột `ACCESS_LOG.note`:** CSDL SQL Server nâng cấp cột `note` lên `NVARCHAR(1000)` (thay vì 255), đảm bảo lưu đầy đủ trích yếu dài và toàn bộ metadata văn bản.
 * **Hiển thị trực quan tại SOC:** Component `SecurityAuditLog.tsx` nhận diện hành vi `SCREENSHOT_ATTEMPT`, render thẻ cảnh báo chuyên biệt màu đỏ tươi, hiển thị chính xác văn bản bị tác động thay vì báo `N/A`.
-* **Tùy chọn Dev Switch:** Menu người dùng cung cấp công tắc *"Dev: Cho phép chụp ảnh"* (`qk7_dev_allow_screenshot`) để kỹ sư phần mềm chụp ảnh màn hình trong quá trình lập trình/kiểm thử mà không bị lá chắn chặn.
+* **Không qua cơ chế duyệt:** `/api/security/screenshot-alert` nằm trong danh sách ngoại lệ của `approval-workflow.js`, nên cảnh báo của mọi vai trò đều được ghi kể cả khi bật `STRICT_APPROVAL`. Máy chủ chỉ gán vi phạm cho phiên đăng nhập đã xác thực.
+* **Tự khóa tài khoản:** lần vi phạm thứ 4 trong 24 giờ → khóa tài khoản, thu hồi phiên, ghi `ACCOUNT_LOCKED`; Quản trị viên mở khóa. Riêng tài khoản Quản trị tối cao (`PROTECTED_ADMIN_USER_ID`) chỉ ghi nhật ký, không tự khóa.
+* **Xem cảnh báo gần đây:** `GET /api/security/alerts/recent` yêu cầu quyền `AUDIT_VIEW`.
+* **Công tắc kiểm thử:** *"Cho phép chụp màn hình (kiểm thử)"* trong menu người dùng, chỉ Quản trị viên được máy chủ xác nhận mới thấy và dùng được.
 
 ---
 
@@ -1588,23 +1598,29 @@ Tại `backend/src/lecture-package-helper.js`, gói ZIP SCORM/HTML5 bắt buộc
 
 ---
 
-## 33. Kiến Trúc Bộ Điều Phối Thiết Kế UI/UX Bản Sắc Quân Đội (QK7 Multi-Engine Design Orchestrator)
+## 33. Kiến Trúc Hệ Thống Thiết Kế UI/UX Chuẩn Kỹ Sư & Khối Thiết Kế QK7
 
-### 33.1. Nguyên Lý Điều Phối Đa Kỹ Năng (7-Skill Integrated Engine)
-Để giải quyết triệt để tình trạng giao diện AI-slop (gradient tím hồng lòe loẹt, icon bóng bẩy vô nghĩa, hiệu ứng hoạt họa sáo rỗng), hệ thống thiết lập bộ điều phối thiết kế chuyên sâu tại `.agents/skills/qk7-design-orchestrator/` kết hợp cùng 6 kỹ năng con theo quy trình 6 bước tại workflow [`thiet-ke-ux-ui.md`](file:///d:/QK7_DataHub/qk7-datahub/.agents/workflows/thiet-ke-ux-ui.md):
-1. **`design-md`:** Trích xuất Design Tokens, bảng màu Quân đội và quy chuẩn typography.
-2. **`ui-ux-pro-max` + `design-taste-frontend`:** Định hình phong cách, phân lớp chiều sâu (layered surfaces), nhãn nhỏ sắc nét, viền `border-white/10`.
-3. **`huashu-design`:** Đề xuất concept trực quan trước khi viết code.
-4. **`daub-ui` & `sketchbook-ui`:** Tham chiếu component bản vẽ kỹ thuật quân sự, hand-drawn wireframes và thư viện component phi AI-slop.
-5. **`unslop`:** Kiểm tra 9 tầng diệt gradient cầu vồng, card bo tròn quá mức và copy vô cảm.
-6. **Linter & Audit:** Chạy `node .agents/skills/design-taste-frontend/scripts/lint.mjs` bảo đảm 100% tiêu chí thô ráp, uy nghiêm, trang trọng của Nhà trường Quân đội.
+### 33.1. Bộ Tài liệu Thiết kế Chuẩn Hóa (`docs/design/`)
+Nhằm loại bỏ triệt để phong cách giao diện rập khuôn kiểu AI (lạm dụng kính mờ, glow neon, gradient cầu vồng, thẻ lặp khung vô nghĩa), toàn bộ đặc tả UX/UI được tổ chức thành hệ thống 5 tài liệu kỹ thuật đồng bộ với mã nguồn thực tế (`frontend/src/App.tsx`, `tailwind.config.js`, `index.css`):
+1. **[`docs/design/README.md`](../design/README.md):** Cổng tài liệu, phân vai Khối Thiết kế và quy trình kỹ thuật 5 giai đoạn.
+2. **[`docs/design/DESIGN.md`](../design/DESIGN.md):** Đặc tả thiết kế lõi (Operate/Read mode, bảng màu Triad Quân đội & 5 cấp độ mật, typography, Dual-Platform PC/iPad Air M4, phân tầng bề mặt, danh mục component thực tế).
+3. **[`docs/design/TOKENS.md`](../design/TOKENS.md):** Đối chiếu Design Tokens (Ant Design v6 `ConfigProvider` + Tailwind CSS v3 + CSS custom properties) và danh sách nợ kỹ thuật CSS.
+4. **[`docs/design/COMPONENTS_AND_PATTERNS.md`](../design/COMPONENTS_AND_PATTERNS.md):** Mẫu tương tác nghiệp vụ chuẩn (bảng mật độ cao, luồng 2FA ZKTeco Portal, form, trạng thái, UX copywriting tiếng Việt) và quy chế chuyển hóa từ `uiverse-galaxy`.
+5. **[`docs/design/REVIEW_CHECKLIST.md`](../design/REVIEW_CHECKLIST.md):** Bảng kiểm duyệt chất lượng trước bàn giao (10 tiêu chí chống AI-slop, PC/iPad/Zoom, Light/Dark WCAG AA, Build & Bảo mật 3 tầng).
 
-### 33.2. Bảng Triad Màu Quân Sự Chuẩn Mực
-- **Primary (Xanh Lục Quân):** `#166534` (Light) • `#10b981` (Dark) — Tượng trưng màu áo người lính Quân khu 7.
-- **Secondary (Vàng Kim Quân Hiệu & Đồng Cổ):** `#d97706` (Light) • `#fbbf24` (Dark) — Uy nghiêm, chuẩn mực.
-- **Accent/Alert (Đỏ Quân Kỳ):** `#b91c1c` (Light) • `#f87171` (Dark) — Cảnh báo cấp mật tối cao.
-- **Primary (Xanh Lục Quân):** `#166534` (Light) / `#10b981` (Dark) — Màu bản sắc chuẩn hóa toàn hệ thống Trung tâm Dữ liệu số Trường Quân sự Quân khu 7.
-- **Typography:** `Be Vietnam Pro` (văn bản hành chính) + `JetBrains Mono` (`font-mono tabular-nums` cho số liệu tọa độ, quân số, mật mã).
+### 33.2. Nhân sự Khối Thiết kế trong Công ty Ảo (`.agents/skills/`)
+- **`impeccable`:** Phê bình thiết kế (`critique`), kiểm toán kỹ thuật (`audit`), tinh chỉnh (`polish`) theo chuẩn `Operate/Read` mode.
+- **`baoyu-design`:** Định hướng bố cục trực quan, vẽ sơ đồ SVG và khung màn hình.
+- **`uiverse-galaxy`:** Chuyên viên vi thành phần UI quản lý kho `3,802` thành phần thủ công từ `uiverse-io/galaxy` (MIT License) chạy 100% offline kèm công cụ `search-galaxy.mjs`, sàng lọc và chuyển hóa sang token QK7.
+- **`daub-ui` & `ui-ux-pro-max`:** Tham chiếu bố cục và hệ thống thành phần mở rộng.
+- **`humanizer` & `gentle-ai`:** Chuẩn hóa câu chữ giao diện tiếng Việt hành chính-quân sự tự nhiên, ít tải nhận thức.
+- **`senior-frontend`:** Hiện thực hóa React 18 + TypeScript + Ant Design v6 + Tailwind CSS v3 và kiểm chuẩn build.
+
+### 33.3. Bảng Triad Màu Quân Sự & Typography Chuẩn Mực
+- **Primary (Xanh Lục Quân):** `#166534` (Light) • `#10b981` (Dark) — Màu bản sắc chuẩn hóa toàn hệ thống Trung tâm Dữ liệu số Trường Quân sự Quân khu 7.
+- **Secondary (Vàng Kim Quân Hiệu & Đồng Cổ):** `#d97706` (Light) • `#fbbf24` (Dark) • `#d4af37` (Accent) — Điểm nhấn điều hướng iPad, chờ duyệt, Cấp 3 Mật.
+- **Accent/Alert (Đỏ Quân Kỳ):** `#b91c1c` (Light) • `#f87171` (Dark) — Cảnh báo an ninh SOC, xóa vĩnh viễn, Cấp 5 Tuyệt Mật.
+- **Typography:** Thống nhất toàn hệ thống `Be Vietnam Pro` thân thiện tiếng Việt (`tabular-nums lining-nums`, tắt số `0` chấm giữa cho KPI, mã đơn vị, mã quân nhân, IP, timestamp, SHA-256; đã loại bỏ hoàn toàn `JetBrains Mono`).
 
 ---
 
@@ -1658,5 +1674,80 @@ Tại `backend/src/lecture-package-helper.js`, gói ZIP SCORM/HTML5 bắt buộc
 - **Chống Replay Attack:** Bổ sung `jti: crypto.randomUUID()` vào JWT payload của mọi phiên đăng nhập và vé 2FA vân tay.
 - **Cô lập quyền hạn Đại biểu:** Tự động gán `can_teach = false` và `peer_unit = false` trong `lecture-routes.js`, đảm bảo khách tham quan chỉ được xem nội dung Cấp 1 Công khai.
 
+---
 
+## 36. Kiến Trúc Bảng Đo Hiệu Năng Từng Bước (v1.8.13)
 
+```text
+Trình duyệt                               Gateway Express (:8000)
+perfRecorder.ts                           perf-timing.js (đứng đầu chuỗi xử lý)
+  thao tác → bước máy con                   └─ perf-trace.js: mỗi request một dấu vết
+  fetch ──── X-Perf-Id ◄───────────────────      lớp xử lý · SQL · dịch vụ ngoài · tệp · băm · bcrypt
+PerfMonitorPopup (chỉ ROL-01)             perf-system.js: lấy mẫu CPU/RAM/pool, đo ổ đĩa, CSDL, dịch vụ
+  ── GET /api/admin/perf/* ───────────────► requireAuth + kiểm tra ROL-01
+```
+
+- Số liệu chỉ nằm trong bộ nhớ: máy chủ giữ 600 tác vụ và 500 bước nền gần nhất; trình duyệt giữ 300 tác vụ.
+- CPU và bộ nhớ của một bước là mức thay đổi của **cả tiến trình** trong lúc bước chạy; khi nhiều request chạy cùng lúc thì lẫn phần của nhau. Trên Windows, thời gian CPU có độ mịn khoảng 15 ms.
+- Chi phí đo trên máy phát triển (6000 request thử): thêm khoảng 0,1–0,25 ms mỗi request và khoảng 40–50 MB bộ nhớ.
+- Dịch vụ AI, OCR và agent vân tay chỉ được đo từ phía Gateway (thời gian gọi, trạng thái kết nối), chưa đo từng bước bên trong.
+
+## 37. Kiến Trúc Phân Hệ Thư Viện Số, Phòng Đọc 3D & Tương Tác Độc Giả (v1.8.21 – v1.8.27)
+
+> **Tài liệu chuyên sâu:** Xem đầy đủ sơ đồ ERD, bảng phân quyền, cơ chế Phòng đọc 3D, `HeartBurstButton` và KPI quản trị tại [`docs/architecture/THU_VIEN_SO.md`](./THU_VIEN_SO.md).
+
+```text
+DOCUMENT (file_id 'LIB-…', luôn Cấp 1)  ── 1:1 ──  LIBRARY_ITEM (thể loại, NXB, năm, page_count, cover_path, view_count)  ── n:1 ──  LIBRARY_CATEGORY
+   ├─ LIBRARY_READING  (user_id × file_id: trang đang đọc, trang xa nhất, đã xong)
+   ├─ LIBRARY_FAVORITE (user_id × file_id: sách yêu thích cá nhân)
+   ├─ LIBRARY_BOOKMARK (user_id × file_id × page_number: kẹp trang kèm ghi chú ≤ 300 ký tự)
+   └─ DOCUMENT_REVISION_PROPOSAL  ── 1:1 ──  LIBRARY_PROPOSAL
+Tệp: backend/uploads/thu-vien-so/YYYY/MM/   |   Xem/tải: /api/files/:fileId/view   |   CRUD & Tương tác: /api/library
+```
+
+| Phương thức và đường dẫn | Quyền | Ghi chú |
+| --- | --- | --- |
+| `GET /api/library` | Mở cho mọi người | `q`, `category`, `unit`, `include_children`, `year`, `favorite_only=1`, `sort` (`newest` \| `most_viewed` \| `most_favorited` \| `title_asc` dùng `COLLATE Vietnamese_100_CI_AS`), `page`, `page_size` (mặc định **`30`**, tối đa `100`). Trả kèm `view_count`, `favorite_count`, `is_favorited`, `bookmark_count` |
+| `GET /api/library/:id/cover` | Mở cho mọi người | Ảnh bìa JPEG (tối đa `540×765px` cho sách mới); bản chờ duyệt, thùng rác cần quyền |
+| `GET /api/library/proposals/:proposalId/cover` | Người gửi, người đăng, người duyệt | Bìa của đề xuất |
+| `GET /api/library/stats` | Mở cho mọi người | Số liệu bảng thống kê (`total_views`, `by_category`, `by_unit`, `by_year`, `standardized`); kèm `my_reading`, `my_favorites` khi đã đăng nhập |
+| `GET /api/library/reading` | Đăng nhập (chặn `GUEST`) | Lịch sử đọc của chính `req.user.user_id` |
+| `GET`, `PUT`, `DELETE /api/library/:id/reading` | Đăng nhập (chặn `GUEST`) | `PUT`: `{ page, total_pages, completed }`; miễn bộ chặn duyệt |
+| `GET /api/library/favorites` | Đăng nhập (chặn `GUEST`) | Danh sách sách đã yêu thích của chính mình |
+| `POST /api/library/:id/view` | Công khai / Đăng nhập | Tăng `view_count` có chống cộng dồn **30 phút / người / sách** trong bộ nhớ |
+| `POST /api/library/:id/favorite` | Đăng nhập (chặn `GUEST`) | Bật/tắt yêu thích theo `req.user.user_id`, trả `{ is_favorited, favorite_count }` |
+| `GET`, `PUT`, `DELETE /api/library/:id/bookmarks[/:pageNumber]` | Đăng nhập (chặn `GUEST`) | Đọc, thêm/sửa ghi chú (`≤ 300` ký tự) và xóa kẹp trang theo số trang |
+| `GET /api/library/:id` | Mở cho mọi người | Bản chờ duyệt chỉ người đăng, chỉ huy, quản trị thấy |
+| `POST /api/library` | `LIB_UPLOAD` | multipart: `file`, `title`, `category_id`, tùy chọn `cover` (ảnh), `cover_auto`, `document_code`, `author`, `publisher`, `publish_year`, `issuing_unit_id`, `summary`, `note`, `force_upload` |
+| `PUT /api/library/:id` | `LIB_EDIT` | Lưu thẳng hoặc tạo đề xuất; trường không gửi được giữ nguyên |
+| `DELETE /api/library/:id` | `LIB_DELETE` | Xóa mềm, đóng đề xuất đang chờ |
+| `GET /api/library/trash` | `LIB_TRASH_VIEW` | Không gồm bản chờ duyệt |
+| `POST /api/library/:id/restore` | `LIB_RESTORE` | Bản bị từ chối: chỉ chỉ huy, quản trị |
+| `DELETE /api/library/:id/purge` | `LIB_PURGE` | `{ "confirm": "<id>" }` |
+| `DELETE /api/library/trash` | `LIB_PURGE` | `{ "confirm": "DON-SACH-THUNG-RAC" }` |
+| `POST /api/library/parse` | `LIB_PARSE` | Dùng chung bộ đọc PDF của văn bản, không lưu |
+| `GET /api/library/categories` | Mở cho mọi người | Kèm số tài liệu |
+| `POST`, `PUT`, `DELETE /api/library/categories[/:id]` | `LIB_CATEGORY_MANAGE` | Thể loại đang dùng không xóa được |
+
+- **Lưu trữ & Vòng đời:** `DOCUMENT.signer` chứa **tác giả**; vòng đời (chờ duyệt, từ chối, xóa, khôi phục) theo [`document-lifecycle.js`](../../backend/src/document-lifecycle.js) dùng chung với Văn bản số; duyệt đề xuất qua `/api/documents/proposals/*` (`APPROVAL_VALIDATE`); tài liệu thư viện được nạp vào kho AI như văn bản.
+- **Số trang & Ảnh bìa:** `LIBRARY_ITEM.page_count / cover_path / cover_custom` (đề xuất lưu ở `LIBRARY_PROPOSAL`), ảnh bìa xuất mới nâng lên `540×765px` ([`library-media.js`](../../backend/src/library-media.js)), nằm cạnh PDF trong `uploads/thu-vien-so`; API chỉ trả `cover_version`, không trả đường dẫn. Frontend tự dựng **Bìa cứng Quân sự QK7** (`LibraryCover.tsx`) khi thiếu bìa hoặc ảnh gốc `< 90px`.
+- **Giao diện Sảnh Kệ Sách & Tủ Sách Cá Nhân (`LibraryPage`, `LibraryShelfGrid`, `LibraryReadingPage`):**
+  - Lưới Desktop cố định **5 cuốn/hàng × 30 cuốn/trang** (cuốn 31 sang Trang 2), luôn mở sẵn biểu đồ phân bổ dưới 4 KPI (`LibraryOverview`), **Tem `MỚI`** tự ẩn sau đúng **7 ngày** (`NEW_BOOK_DAYS = 7`), đồng bộ live qua sự kiện `LIBRARY_ENGAGEMENT_EVENT`.
+  - Thanh cuộn ngang được thay bằng cặp nút tròn `‹` / `›`: dải *Tiếp tục đọc* hiển thị chính xác **3 cuốn/khung** (`useHorizontalPager`); dải lọc thể loại **ghim cố định `Tất cả` & `♥ Yêu thích`** bên trái và phân trang gọn **5 nút thể loại/trang** (3 trên Tablet, 2 trên Mobile) để không bị che khuất.
+  - Màn hình `/library/reading` chuẩn hóa tên gọi **Tủ sách cá nhân** với 4 tab (`Đang đọc | Đã đọc xong | Yêu thích | Tất cả đã đọc`).
+  - Tích hợp nút yêu thích **HeartBurstButton** (Lucian UX/UI Prompt #022 — MIT License, CSS khép kín `.u022`, hệ màu QK7) đồng bộ tại 4 vị trí (`inline`, `pill`, `reader`, `icon`).
+- **Phòng Đọc Sách 3D & Tập Trung (`LibraryBookReader`, `LibraryFlipbookStage`, `LibraryBookReader.css`):**
+  - Tách bạch 3 chế độ: **Mở đôi 2 trang 3D** (`page-flip@2.0.7`, MIT, offline, CSS định vị tĩnh tuân thủ CSP Nonce, chống nhấp nháy thanh cuộn), **1 trang đơn lá giấy trượt mượt** (`.lbr-single-stage`, tự bật cho PDF 1 trang hoặc khổ ngang `aspect > 1.12`), và **Cuộn dọc** (`PdfPagesViewer` cô lập `scrollInitPage`).
+  - Gộp **Toàn màn hình + Chế độ tập trung** thành 1 nút duy nhất (`F`, vào thẳng tức thì, nút thoát tròn `X` ở lề ngoài góc trên phải), loại bỏ hoàn toàn tiếng lật giấy, dùng **con lăn chuột zoom trực tiếp `75%–200%`** kèm Lazy LRU Bitmap Cache (`≤ 18` trang), cô lập 3 chủ đề `Sáng / Sepia / Tối` (`0` rò rỉ `dark:`) và đủ 4 ngăn kéo offline (`Mục lục`, `Lưới trang`, `Tìm kiếm tiếng Việt`, `Kẹp trang` có ghim vàng trên Scrubber).
+- **Tổng Quan Hệ Thống Quản Trị (`AdminDashboardPage`):** Bổ sung **Khung 3: Tổng Quan Thư Viện Số** (nhận diện màu Vàng Kim `amber`, 4 thẻ KPI + 2 biểu đồ cân đối *Phân Bố Sách Theo Thể Loại Thư Viện* và *Top Cuốn Sách Được Đọc Nhiều Nhất* tối đa 7 cuốn).
+- **Bảo mật & Tương thích ngược:** Không phân cấp mật (Cấp 1 Công khai), chặn trùng tệp Cấp 2+ (`409 CLASSIFIED_DUPLICATE`). Nếu chưa chạy `add_library_engagement.cjs`, hàm `engagementReady()` tự suy thoái an toàn; chưa có `LIBRARY_READING` trả `503 READING_NOT_INITIALIZED`; chưa chạy `create_library_module.cjs` trả `503 LIBRARY_NOT_INITIALIZED` mà không ảnh hưởng các phân hệ khác.
+
+---
+
+## 38. Kiến Trúc Mã PIN Xem Lại Bằng Vân Tay (v1.8.26)
+- **Mã nguồn:** [`pin-vault.js`](../../backend/src/pin-vault.js) (lưu, cấp, đổi), [`pin-routes.js`](../../backend/src/pin-routes.js) (API).
+- **Lưu trữ:** `USER.pin_hash` (bcrypt) dùng để kiểm tra; `USER.pin_enc` (AES-256-GCM, khóa `scrypt(FP_ENC_KEY, 'qk7-pin-salt')`, AAD = `user_id`) dùng để xem lại. `PIN_DELIVERY.pin_code` chỉ ghi loại thông báo `NEW` / `ROTATE` / `REVIEW`.
+- **Nguyên tắc:** mã PIN chỉ trả cho chính chủ: lượt xem đầu của người mới được cấp, hoặc sau khi máy chủ xác minh vân tay. Người cấp không nhận mã.
+- **Quên / nghi lộ (v1.8.31):** quên mã → người dùng tự quét vân tay ở nút chuông (`POST /api/pin/request` trả `409 PIN_VIEWABLE`). Nghi lộ → Quản trị viên hoặc người có quyền `USER_PIN_GENERATE` bấm "Đổi PIN mới". Yêu cầu chỉ nhận khi chưa có PIN hoặc PIN cũ không xem lại được; duyệt yêu cầu PIN cũ sẽ cấp mã mới.
+- **Giới hạn tần suất:** `pin-verify`, `pin-reveal`, `pin-request` đếm riêng, mỗi loại 5 lượt/phút/người.
+- **Lưu ý bảo mật:** vì PIN xem lại được bằng vân tay, người có phiên đăng nhập và vân tay của chính chủ sẽ lấy được PIN; hai yếu tố "vân tay + PIN" của tài liệu Cấp 4-5 không còn độc lập hoàn toàn.

@@ -33,7 +33,7 @@ export const ClassroomsPage: React.FC = () => {
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Giám sát chung toàn hệ thống: tài liệu, bài giảng, giảng đường và an ninh — Trường Quân Sự Quân Khu 7
+                Giám sát chung toàn hệ thống: tài liệu, thư viện số, bài giảng, giảng đường và an ninh — Trường Quân Sự Quân Khu 7
               </p>
             </div>
           </div>

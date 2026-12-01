@@ -1295,5 +1295,6 @@ function createLibraryRouter(deps) {
 
 module.exports = {
   createLibraryRouter, isLibraryId, libraryReady, enrichLibraryProposals, applyLibraryProposal,
+  readingReady, mediaReady, engagementReady,
   EMPTY_TRASH_CONFIRM,
 };

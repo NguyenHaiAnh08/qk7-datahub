@@ -4,6 +4,13 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.36-giam-sat-them-thu-vien-so] — 2026-12-01
+- **Trang Giám sát** thêm mục "Thư viện số": số tài liệu (và mới trong 30 ngày), người đọc 7 ngày, lượt đang đọc / đã đọc xong, hàng chờ duyệt, phân bổ theo thể loại, 5 tài liệu nhiều người đọc nhất, tổng số trang, dung lượng, thùng rác.
+- **API:** `/api/command/overview` trả thêm trường `library` (`backend/src/command-library.js`); các trường cũ giữ nguyên. Quyền vẫn là `COMMAND_VIEW`, không trả danh sách người đọc.
+- **Phạm vi:** kho sách tính toàn trường; người đọc theo đơn vị người đọc; hàng chờ và thùng rác theo đơn vị ban hành.
+- Lượt xem chỉ hiện khi CSDL đã chạy `backend/migrations/add_library_engagement.sql`.
+- Cần build giao diện và khởi động lại backend. Không đổi cấu trúc CSDL.
+
 ## [v1.8.35-va-kho-ai-sai-cap-mat] — 2026-11-30
 - **Lỗi:** khi kho trống, dịch vụ AI tự quét `uploads` và đoán cấp mật theo tên tệp (mặc định 2). Văn bản cấp 3 vào kho với cấp 2, người cấp 2 tra ra được.
 - **Dịch vụ AI:** bỏ tự quét (`auto_index_uploads`); `boxchat/reindex_all.py` (tự gán cấp theo tên tệp) ngừng dùng; `/ai/ingest` và `/ai/sync-all` gỡ bản đang ghi cấp thấp hơn trước khi bóc tách lại.

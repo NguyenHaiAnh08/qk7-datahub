@@ -4,6 +4,18 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.40-fix-sca-and-trivy-security-pipeline] — 2026-12-01
+
+### 1. Khắc Phục Toàn Bộ Lỗi Bảo Mật SCA & Trivy Trên GitHub Actions
+- **Vá lỗ hổng Frontend ([`frontend/package-lock.json`](../frontend/package-lock.json)):**
+  - Chạy `npm audit fix` nâng cấp `react-router` / `react-router-dom` khắc phục triệt để 2 lỗ hổng mức độ **HIGH** (`GHSA-2rq8-3rm6-2w8f`, `GHSA-qhgm-jj2j-75wj`); `npm audit --audit-level=high` đạt **0 lỗi**.
+- **Nâng cấp thư viện AI/OCR ([`ocr-service/requirements.txt`](../ocr-service/requirements.txt)):**
+  - Cập nhật `transformers==4.57.1` $\rightarrow$ `transformers>=5.10.0` loại bỏ 3 lỗ hổng HIGH đã có bản vá (`CVE-2026-4372`, `CVE-2026-5241`, `CVE-2026-9856`).
+- **Tối ưu cấu hình Trivy SCA ([`.github/workflows/security.yml`](../.github/workflows/security.yml)):**
+  - Bổ sung `ignore-unfixed: true` tại bước `Run Trivy SCA Scanner` để bỏ qua CVE chưa có bản vá trên upstream (`CVE-2026-80047`), xác nhận `trivy fs` và `trivy config` đều đạt **0 lỗ hổng HIGH/CRITICAL** (exit code `0`).
+
+---
+
 ## [v1.8.39-passkey-scan-button-ui] — 2026-12-01
 
 ### 1. Nâng Cấp Trải Nghiệm Quét Vân Tay Xem Mã PIN (`PasskeyScanButton`)

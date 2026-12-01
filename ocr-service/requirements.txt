@@ -21,7 +21,7 @@ numpy>=2.1.0,<2.4.0
 # LƯU Ý: Cài đặt PyTorch tương thích Python 3.13 trước:
 #   - GPU (CUDA 12.6): pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu126
 #   - CPU only:       pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
-transformers==4.57.1
+transformers>=5.10.0
 accelerate==1.11.0
 qwen_vl_utils==0.0.14
 einops>=0.8.0

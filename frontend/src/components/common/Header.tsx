@@ -17,6 +17,7 @@ import {
   Menu,
   Trash2,
   Activity,
+  FileSearch,
   Shield,
   Bell,
   Bot,
@@ -481,6 +482,20 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <Activity className="w-3.5 h-3.5 text-cyan-500 mr-2" />
             <span>Phiên đang hoạt động</span>
+          </Link>
+        )}
+
+        {hasPermission('AI_SYNC') && (
+          <Link
+            to={ROUTE_PATHS.ADMIN_OCR}
+            onClick={() => {
+              setUserPopoverOpen(false);
+              setDropdownOpen(false);
+            }}
+            className="flex items-center px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition"
+          >
+            <FileSearch className="w-3.5 h-3.5 text-emerald-500 mr-2" />
+            <span>Tiến độ đọc văn bản</span>
           </Link>
         )}
 

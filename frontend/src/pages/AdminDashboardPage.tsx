@@ -54,6 +54,7 @@ import {
 
 import { TrashPage } from './TrashPage';
 import { SessionsPage } from './SessionsPage';
+import { OcrProgressPage } from './OcrProgressPage';
 import { useAuth } from '../hooks/useAuth';
 import { useDeviceMode } from '../contexts/DeviceModeContext';
 import { Header } from '../components/common/Header';
@@ -876,6 +877,7 @@ const pinPendingCount = useMemo(
       case 'logs':
       case 'sessions':
       case 'trash':
+      case 'ocr-progress':
         break;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -3119,6 +3121,7 @@ const pinPendingCount = useMemo(
 
           {activeTab === 'logs' && (<SecurityAuditLog showToast={showToast} />)}
           {activeTab === 'sessions' && <SessionsPage embedded />}
+          {activeTab === 'ocr-progress' && <OcrProgressPage embedded />}
           {activeTab === 'trash' && <TrashPage embedded />}
           {activeTab === 'approvals' && (
             <ApprovalQueuePage />

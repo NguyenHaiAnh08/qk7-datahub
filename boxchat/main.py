@@ -147,6 +147,20 @@ class IngestRequest(BaseModel):
     security_level_id: int = Field(1, ge=1, le=5)
 
 
+class PageText(BaseModel):
+    page: int = Field(..., ge=1)
+    text: str = ""
+
+
+class IngestPagesRequest(BaseModel):
+    """Chữ đã quét đủ 100% và lưu ở SQL Server; kho AI chỉ là chỉ mục dựng lại được từ đó."""
+    file_id: str
+    document_code: str
+    title: str
+    security_level_id: int = Field(1, ge=1, le=5)
+    pages: List[PageText]
+
+
 class SyncAllItem(BaseModel):
     file_id: str
     document_code: Optional[str] = ""
@@ -157,6 +171,8 @@ class SyncAllItem(BaseModel):
 
 class SyncAllRequest(BaseModel):
     documents: List[SyncAllItem]
+    # False: danh sách chỉ là một phần kho (phần còn lại nạp qua /ai/ingest-pages), không được xóa mục ngoài danh sách
+    prune: bool = True
 
 
 # ─── Endpoints ───
@@ -224,6 +240,39 @@ async def ingest_document(req: IngestRequest):
         raise HTTPException(status_code=500, detail=f"Lỗi bóc tách tài liệu: {str(e)}")
 
 
+@app.post("/ai/ingest-pages")
+async def ingest_pages(req: IngestPagesRequest):
+    """
+    Nạp chữ từng trang đã quét đủ (lấy từ SQL Server) vào kho Vector. Một lần gọi gồm mọi trang của tài liệu:
+    chunk cũ của tài liệu bị thay hết. Lỗi thì trả mã lỗi để backend thử lại.
+    """
+    try:
+        vector_store.delete_if_level_below(req.file_id, req.security_level_id)
+        chunks = await run_in_threadpool(
+            pdf_processor.chunks_from_pages,
+            file_id=req.file_id,
+            document_code=req.document_code or req.file_id,
+            title=req.title,
+            security_level_id=req.security_level_id,
+            pages=[p.model_dump() for p in req.pages],
+        )
+        if chunks:
+            stored = await run_in_threadpool(vector_store.add_chunks, chunks)
+        else:
+            # Tài liệu không có chữ: gỡ chunk cũ để không còn nội dung sai trong kho
+            vector_store.delete_file(req.file_id)
+            stored = 0
+        return {
+            "success": True,
+            "file_id": req.file_id,
+            "pages_received": len(req.pages),
+            "chunks_created": len(chunks),
+            "chunks_stored": stored,
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Lỗi nạp chữ đã quét: {str(e)}")
+
+
 @app.post("/ai/sync-all")
 async def sync_all_documents(req: SyncAllRequest):
     """
@@ -234,10 +283,12 @@ async def sync_all_documents(req: SyncAllRequest):
     failed_items = []
     total_new_chunks = 0
 
-    active_file_ids = set(doc.file_id for doc in req.documents)
-    stale_file_ids = set(c.get("file_id") for c in vector_store.chunks_cache if c.get("file_id") and c.get("file_id") not in active_file_ids)
-    for stale_id in stale_file_ids:
-        vector_store.delete_file(stale_id)
+    # Danh sách rỗng (thường do lỗi truy vấn phía backend) thì không dọn, kẻo xóa sạch kho
+    if req.prune and req.documents:
+        active_file_ids = set(doc.file_id for doc in req.documents)
+        stale_file_ids = set(c.get("file_id") for c in vector_store.chunks_cache if c.get("file_id") and c.get("file_id") not in active_file_ids)
+        for stale_id in stale_file_ids:
+            vector_store.delete_file(stale_id)
 
     # Gỡ hết mục đang ghi cấp thấp trước, vì bóc tách cả kho kéo dài nhiều phút
     for doc in req.documents:

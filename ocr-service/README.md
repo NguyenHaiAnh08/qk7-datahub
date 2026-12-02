@@ -83,6 +83,13 @@ Quét nhanh để điền form đăng tải: đọc phần đầu trang 1 và kh
 
 **Response:** `mode = "text"` nếu trang 1 là văn bản số (không quét); `mode = "ocr"` kèm `head_text`, `head_confidence`, `sign_text`, `sign_confidence`, `sign_page`, `sign_method` và `sign_candidates` (các trang cần dò, đúng thứ tự: `first_page`, rồi từ trên xuống các trang mang nhãn `text_layer` / `red_seal` / `two_columns` / `last_page`, cuối cùng là `scan`).
 
+### `POST /api/ocr/pages`
+Đọc một nhóm trang cho việc đọc ngầm toàn văn (`backend/src/ocr-queue.js`). Trang văn bản số lấy thẳng lớp chữ, trang quét thì OCR.
+
+**Form Data:** `file`, `pages` (JSON, ví dụ `"[3,4,5]"`), `dpi` (mặc định `150`), `budget_seconds` (quá mức này thì dừng sau trang đang đọc, `0` = không hạn).
+
+**Response:** `{ success, total_pages, results: [{ page, text, source: "text"|"ocr", confidence, seconds }] }`, chỉ gồm trang đã đọc xong.
+
 Backend (`backend/src/form-scan.js`) gọi với `skip_sign=true` để lấy phần đầu trước, rồi dò theo `sign_candidates` và dừng ở trang đầu tiên có dấu hiệu khối chữ ký kèm dòng họ tên. Cả bước đọc tự động giới hạn `OCR_PARSE_DEADLINE_MS` (mặc định `120000`); quá hạn thì trả phần đã đọc và báo người đăng nhập tay.
 
 Tỉ lệ phần đầu trang: `OCR_FORM_HEAD_RATIO` (mặc định `0.36`). Cách chọn trang và vùng chữ ký nằm ở `form_scan.py`.

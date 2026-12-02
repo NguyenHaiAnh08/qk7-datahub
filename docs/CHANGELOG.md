@@ -4,6 +4,26 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.41-doc-ngam-toan-van-vao-sql] — 2026-12-02
+
+### 1. Đọc toàn văn chạy ngầm, lưu SQL Server rồi mới sang kho AI
+- **Hàng đợi ([`ocr-queue.js`](../backend/src/ocr-queue.js)):** sau khi đăng tải, mỗi Văn bản số có một việc trong `OCR_JOB`; từng trang đọc xong ghi ngay vào `DOCUMENT_PAGE` (văn bản số lấy lớp chữ, trang quét thì OCR). Đủ 100% trang mới chuyển sang kho AI; tài liệu chưa đọc đủ thì AI chưa có. Mọi cấp mật (kể cả 4-5) đều đọc.
+- **Xếp theo lượt:** mỗi tài liệu tối đa 5 phút đọc thật mỗi lượt (không tính lúc nhường người đang điền form), chưa xong thì xuống cuối hàng và làm tiếp từ trang dở. Lượt đầu cho mốc số trang quét; từ lượt sau, đọc được ít hơn 1/4 mốc thì gắn cờ đỏ và xuống hàng thấp (hàng thấp chỉ làm khi hàng thường rỗng hoặc đã chờ quá 6 giờ). Đã đọc quá 3 giờ mà vẫn chưa xong, cờ đỏ từ 3 lần: ghi nhật ký `OCR_CAN_QUAN_TRI`, đặt cờ `needs_admin` (tạm thời, chưa có hộp thông báo).
+- **Trang admin "Tiến độ đọc văn bản" (`/admin/ocr`, quyền `AI_SYNC`, API `GET /api/ai/ocr-progress`):** phần trăm toàn hệ thống và từng văn bản (N/tổng trang, trạng thái, cờ đỏ, đã sang kho AI); lọc theo trạng thái, tìm theo số hiệu; tự làm mới 15 giây. Menu ở danh sách người dùng góc phải.
+- **Nút "Kiểm tra lại" từng văn bản (`POST /api/ai/ocr-progress/:fileId/recheck`):** đối chiếu số trang đã lưu trong `DOCUMENT_PAGE`; việc bị ngắt (ghi đang chạy nhưng 10 phút không động đậy), báo lỗi hoặc thiếu trang thì xếp lại và đọc tiếp từ trang cuối đã lưu (đọc lại nguyên trang đó và ghi đè, rồi sang trang kế), đọc từ tệp gốc đã lưu trên ổ đĩa, không đọc lại trang đã có chữ. Văn bản đã đủ trang thì không làm gì. Trang admin hiện nhãn "Nghi bị ngắt giữa chừng". Nút **"Kiểm tra lại tất cả văn bản có vấn đề"** (`POST /api/ai/ocr-progress/recheck-all`) làm việc đó một lần cho mọi văn bản bị ngắt, báo lỗi hoặc thiếu trang (không đụng văn bản chưa có việc và văn bản đang đọc bình thường). Trang tiến độ đọc toàn văn cũng nằm thành mục "Tiến độ đọc văn bản" (quyền AI_SYNC) trong menu bên của trang quản trị; đường dẫn riêng /admin/ocr vẫn dùng được.
+- **Form đăng văn bản ([`DocumentUploadModal.tsx`](../frontend/src/components/document-desk/DocumentUploadModal.tsx)):** đổi sang tệp khác thì xóa sạch các ô của tệp trước (kể cả độ mật, ghi chú) rồi mới điền kết quả đọc mới; kết quả đọc của tệp cũ về muộn bị bỏ, không đè lên tệp mới.
+- **Tiến độ:** mỗi trang xong ghi một dòng log `[OCR ngầm] tên-tệp: 10/20 trang, 12.4s`; view `V_OCR_TIENDO` hiện đã đọc N/tổng, số lượt, cờ đỏ, tổng giây đọc, đã chuyển AI hay chưa.
+- **Nhường người dùng:** khi có yêu cầu quét điền form (`/api/documents/parse`), đọc ngầm đứng yên.
+- **Dịch vụ OCR ([`main.py`](../ocr-service/main.py)):** thêm `POST /api/ocr/pages` (đọc nhóm trang, có `budget_seconds`).
+- **Kho AI ([`boxchat/main.py`](../boxchat/main.py), [`pdf_processor.py`](../boxchat/core/pdf_processor.py)):** thêm `POST /ai/ingest-pages` nhận chữ từng trang từ SQL; `/ai/sync-all` có thêm `prune` và không dọn kho khi danh sách rỗng.
+- **Nối vào luồng cũ ([`server.js`](../backend/server.js), [`ai-routes.js`](../backend/src/ai-routes.js)):** đăng tải, sửa/thay tệp, duyệt, khôi phục và đồng bộ toàn bộ đều đi qua hàng đợi với Văn bản số. Chưa tạo bảng thì tự tắt và giữ nguyên luồng cũ; Thư viện số vẫn dùng luồng cũ.
+- **Cần làm tay:** chạy [`reports/BUOC3_HANG_DOI_OCR_2026-11-30.sql`](../reports/BUOC3_HANG_DOI_OCR_2026-11-30.sql) (tạo `OCR_JOB`, `DOCUMENT_PAGE`, `V_OCR_TIENDO`), khởi động lại backend, OCR và kho AI. Muốn đọc bù tài liệu cũ: gọi đồng bộ toàn bộ (`POST /api/ai/sync-all`).
+- **Biến môi trường (tùy chọn):** `OCR_BG_SLICE_MS` (300000), `OCR_BG_FLOOR_DIVISOR` (4), `OCR_BG_ADMIN_AFTER_MS` (10800000), `OCR_BG_ADMIN_FLAGS` (3), `OCR_BG_LOW_AGING_HOURS` (6), `OCR_BG_DPI` (150).
+- **Kiểm thử:** hàng đợi thử bằng CSDL/OCR/kho AI giả (xếp lượt, cờ đỏ, báo quản trị, chờ duyệt, nhường người dùng, đủ 100% mới sang AI): tất cả đạt; `/api/ocr/pages` thử thật trên OCR tạm; chưa thử trên CSDL và kho AI thật.
+
+### 2. Bớt log
+- Bỏ các dòng `[parse]`, `[catalog]`, `[findUnits]`, `[signer-ocr]`, `[full-ocr]`, `[approval] Loaded...`; giữ log thời gian (`[form-scan]`, `[SLOW]`, `[OCR ngầm]`), cảnh báo và lỗi.
+
 ## [v1.8.40-fix-sca-and-trivy-security-pipeline] — 2026-12-01
 
 ### 1. Khắc Phục Toàn Bộ Lỗi Bảo Mật SCA & Trivy Trên GitHub Actions

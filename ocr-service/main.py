@@ -1177,6 +1177,97 @@ async def extract_ocr(
 
 
 # ═══════════════════════════════════════════════════════════════
+# POST /api/ocr/pages — Đọc một nhóm trang (backend đọc ngầm toàn văn theo lượt)
+# ═══════════════════════════════════════════════════════════════
+class OcrPagesItem(BaseModel):
+    page: int                          # đánh số từ 1
+    text: str = ""
+    source: str = "ocr"                # "text": lấy thẳng lớp chữ | "ocr": đã đọc từ ảnh
+    confidence: float = 0.0
+    seconds: float = 0.0
+
+
+class OcrPagesResponse(BaseModel):
+    success: bool
+    total_pages: int = 0
+    results: List[OcrPagesItem] = []   # chỉ gồm trang đã đọc xong, theo thứ tự yêu cầu
+    elapsed_seconds: float = 0.0
+    error: Optional[str] = None
+
+
+def _ocr_one_page(pil_img) -> Tuple[str, float]:
+    """Đọc một ảnh trang bằng engine đang dùng (CPU thì PaddleOCR)."""
+    engine = _ensure_engine()
+    if not engine:
+        raise RuntimeError("Không có OCR engine nào khả dụng")
+    use_monkey = engine == "monkey" and not (
+        _monkey_device == "cpu" and os.environ.get("MONKEY_FORCE_CPU_OCR") != "1"
+    )
+    if use_monkey:
+        raw_md, conf = _ocr_with_monkey(pil_img)
+        return _markdown_to_plain(raw_md), conf
+    if engine != "paddleocr" and not _load_paddle(set_active=False):
+        raise RuntimeError("Không khởi tạo được PaddleOCR")
+    return _ocr_with_paddle(pil_img)
+
+
+@app.post("/api/ocr/pages", response_model=OcrPagesResponse)
+async def extract_pages_with_budget(
+    file: UploadFile = File(...),
+    pages: str = Form(default="[1]"),
+    dpi: int = Form(default=DEFAULT_DPI),
+    budget_seconds: float = Form(default=0.0),
+):
+    """
+    Đọc lần lượt các trang yêu cầu. Trang văn bản số lấy thẳng lớp chữ (gần như không tốn thời gian);
+    trang quét (kể cả tệp có lớp chữ ẩn dưới ảnh) thì OCR. Đã quá `budget_seconds` (0 = không hạn)
+    thì dừng sau trang đang đọc, trả những trang đã xong. Luôn đọc xong ít nhất một trang.
+    """
+    t0 = time.time()
+    dpi = max(72, min(dpi, MAX_DPI))
+    content = await file.read()
+    if not content:
+        raise HTTPException(status_code=400, detail="Tệp tải lên rỗng")
+
+    def _work() -> Tuple[int, List[OcrPagesItem]]:
+        doc = pymupdf.open(stream=content, filetype="pdf")
+        try:
+            total = len(doc)
+            wanted = _parse_pages_param(pages, total)
+            out: List[OcrPagesItem] = []
+            for number in wanted:
+                if out and budget_seconds > 0 and time.time() - t0 >= budget_seconds:
+                    break
+                started = time.time()
+                page = doc[number - 1]
+                if not form_scan.page_is_scan(page):
+                    out.append(OcrPagesItem(
+                        page=number, text=page.get_text("text", sort=True).strip(), source="text",
+                        seconds=round(time.time() - started, 2),
+                    ))
+                    continue
+                img = _render_page_to_image(doc, number - 1, dpi)
+                text, conf = _ocr_one_page(img)
+                del img
+                out.append(OcrPagesItem(
+                    page=number, text=text, source="ocr", confidence=round(float(conf), 3),
+                    seconds=round(time.time() - started, 2),
+                ))
+            return total, out
+        finally:
+            doc.close()
+            gc.collect()
+
+    try:
+        total, results = await run_in_threadpool(_work)
+        return OcrPagesResponse(success=True, total_pages=total, results=results,
+                                elapsed_seconds=round(time.time() - t0, 2))
+    except Exception as e:
+        logger.error(f"[POST /api/ocr/pages] Lỗi: {e}")
+        return OcrPagesResponse(success=False, elapsed_seconds=round(time.time() - t0, 2), error=str(e))
+
+
+# ═══════════════════════════════════════════════════════════════
 # GET /api/ocr/engines — Danh sách engine khả dụng
 # ═══════════════════════════════════════════════════════════════
 class OcrFormResponse(BaseModel):

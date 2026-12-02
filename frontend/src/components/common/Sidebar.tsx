@@ -23,6 +23,7 @@ import {
   GraduationCap,
   Building2,
   Landmark,
+  FileSearch,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../../hooks/useAuth';
@@ -81,6 +82,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
     items: [
       { id: 'approvals', label: 'Phê duyệt yêu cầu', icon: Bell, permission: 'APPROVAL_VALIDATE' },
       { id: 'doctypes',  label: 'Loại văn bản',      icon: FileText, permission: 'DOCTYPE_VIEW' },
+      { id: 'ocr-progress', label: 'Tiến độ đọc văn bản', icon: FileSearch, permission: 'AI_SYNC' },
     ],
   },
   {

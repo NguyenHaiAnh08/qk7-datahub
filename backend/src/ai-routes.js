@@ -11,7 +11,7 @@ const { findBlockedCitations } = require('./ai-guard');
 // ❌ ĐÃ XÓA fallback hardcode:
 // const JWT_SECRET = process.env.JWT_SECRET || 'qk7-secret-key-change-in-production-2026';
 
-module.exports = function createAIRoutes({ requirePermission, writeAccessLog, getClientIp, JWT_SECRET: passedSecret }) {
+module.exports = function createAIRoutes({ requirePermission, writeAccessLog, getClientIp, JWT_SECRET: passedSecret, ocrQueue }) {
   // ✅ BẮT BUỘC truyền secret, fail-fast nếu thiếu
   if (!passedSecret || typeof passedSecret !== 'string' || passedSecret.length < 32) {
     throw new Error(
@@ -453,7 +453,7 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
         SELECT file_id, document_code, title, stored_path, security_level_id
         FROM DOCUMENT WHERE deleted_at IS NULL
       `);
-      const docs = r.recordset.map((d) => ({
+      let docs = r.recordset.map((d) => ({
         file_id: d.file_id,
         document_code: d.document_code || d.file_id,
         title: d.title,
@@ -461,8 +461,16 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
         security_level_id: d.security_level_id,
       }));
 
-      const aiRes = await callAI('/ai/sync-all', 'POST', { documents: docs }, AI_SYNC_TIMEOUT_MS);
-      res.json(aiRes);
+      // Văn bản số: xếp việc đọc ngầm cho tài liệu chưa đọc, chuyển lại những tài liệu đã đọc đủ từ SQL.
+      // Phần còn lại (Thư viện số...) vẫn nạp theo cách cũ, và không được dọn các mục của hàng đợi.
+      let queue = null;
+      if (ocrQueue && ocrQueue.isEnabled()) {
+        queue = await ocrQueue.backfill();
+        docs = docs.filter((d) => !String(d.stored_path || '').replace(/\\/g, '/').startsWith('uploads/van-ban-so/'));
+      }
+
+      const aiRes = await callAI('/ai/sync-all', 'POST', { documents: docs, prune: !queue }, AI_SYNC_TIMEOUT_MS);
+      res.json(queue ? { ...aiRes, ocr_queue: queue } : aiRes);
     } catch (err) {
       console.error('[sync-all]', err);
       const status = err.name === 'AbortError' ? 504 : 503;
@@ -472,6 +480,93 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
           : 'Không đồng bộ được',
         detail: err.message,
       });
+    }
+  });
+
+  // ─── 4b. TIẾN ĐỘ ĐỌC TOÀN VĂN NGẦM (admin xem % toàn hệ thống) ───
+  router.get('/ocr-progress', requirePermission('AI_SYNC'), async (req, res) => {
+    try {
+      if (!ocrQueue || !ocrQueue.isEnabled()) {
+        return res.json({ enabled: false, summary: null, items: [] });
+      }
+      const { getPool } = require('./db');
+      const pool = await getPool();
+      const r = await pool.request().query(`
+        SELECT d.file_id, d.document_code, d.title, d.original_name, d.security_level_id,
+               ISNULL(j.status, 'none') AS status, j.priority, j.done_pages, j.total_pages,
+               j.slices, j.red_flags, j.busy_seconds, j.needs_admin, j.ai_synced_at,
+               j.last_error, j.updated_at,
+               CASE WHEN j.status = 'running' AND (j.locked_at IS NULL OR j.locked_at < DATEADD(MINUTE, -10, SYSDATETIME()))
+                    THEN 1 ELSE 0 END AS interrupted,
+               (SELECT COUNT(*) FROM DOCUMENT_PAGE p WHERE p.file_id = d.file_id) AS saved_pages
+        FROM DOCUMENT d
+        OUTER APPLY (SELECT TOP 1 * FROM OCR_JOB x WHERE x.file_id = d.file_id ORDER BY x.job_id DESC) j
+        WHERE d.deleted_at IS NULL AND d.stored_path LIKE 'uploads/van-ban-so/%'
+        ORDER BY CASE WHEN j.status IN ('running') THEN 0 WHEN j.status = 'queued' THEN 1
+                      WHEN j.status = 'failed' THEN 2 WHEN j.status IS NULL THEN 3 ELSE 4 END,
+                 j.updated_at DESC
+      `);
+      const items = r.recordset.map((d) => {
+        const total = d.total_pages;
+        const done = d.done_pages || 0;
+        const percent = d.status === 'done' ? 100 : (total ? Math.min(100, Math.floor((done * 100) / total)) : 0);
+        return { ...d, done_pages: done, percent };
+      });
+      const count = (s) => items.filter((i) => i.status === s).length;
+      const pagesTotal = items.reduce((a, i) => a + (i.total_pages || 0), 0);
+      const pagesDone = items.reduce((a, i) => a + (i.status === 'done' ? (i.total_pages || 0) : i.done_pages), 0);
+      res.json({
+        enabled: true,
+        summary: {
+          documents: items.length,
+          done: count('done'),
+          running: count('running'),
+          queued: count('queued'),
+          failed: count('failed'),
+          not_queued: count('none'),
+          needs_admin: items.filter((i) => i.needs_admin).length,
+          pages_total: pagesTotal,
+          pages_done: pagesDone,
+          percent: pagesTotal ? Math.floor((pagesDone * 100) / pagesTotal) : 0,
+        },
+        items,
+      });
+    } catch (err) {
+      console.error('[ocr-progress]', err.message);
+      res.status(500).json({ error: 'Không đọc được tiến độ' });
+    }
+  });
+
+  // Kiểm tra lại tất cả tài liệu bị ngắt / lỗi / thiếu trang
+  router.post('/ocr-progress/recheck-all', requirePermission('AI_SYNC'), async (req, res) => {
+    try {
+      if (!ocrQueue || !ocrQueue.isEnabled()) {
+        return res.status(409).json({ error: 'Hàng đợi đọc ngầm chưa bật' });
+      }
+      const result = await ocrQueue.recheckAll();
+      if (!result.ok) return res.status(400).json({ error: result.error });
+      await logAudit(req, 'AI_SYNC', `Kiểm tra lại đọc toàn văn hàng loạt: ${result.checked} tài liệu, xếp lại ${result.requeued}, lỗi ${result.errors}`);
+      res.json(result);
+    } catch (err) {
+      console.error('[ocr-recheck-all]', err.message);
+      res.status(500).json({ error: 'Không kiểm tra lại được' });
+    }
+  });
+
+  // Kiểm tra lại một tài liệu: bị ngắt/thiếu trang thì xếp lại, đọc tiếp từ trang thiếu đầu tiên
+  router.post('/ocr-progress/:fileId/recheck', requirePermission('AI_SYNC'), async (req, res) => {
+    try {
+      if (!ocrQueue || !ocrQueue.isEnabled()) {
+        return res.status(409).json({ error: 'Hàng đợi đọc ngầm chưa bật' });
+      }
+      const fileId = String(req.params.fileId || '').slice(0, 50);
+      const report = await ocrQueue.recheck(fileId);
+      if (!report.ok) return res.status(400).json({ error: report.error });
+      await logAudit(req, 'AI_SYNC', `Kiểm tra lại đọc toàn văn ${fileId}: ${report.action}, đã có ${report.continuous_pages} trang liên tục`);
+      res.json(report);
+    } catch (err) {
+      console.error('[ocr-recheck]', err.message);
+      res.status(500).json({ error: 'Không kiểm tra lại được' });
     }
   });
 

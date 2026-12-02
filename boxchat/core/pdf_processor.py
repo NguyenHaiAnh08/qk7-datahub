@@ -81,35 +81,19 @@ class PDFProcessor:
                 print(f"[OCR_INGEST] ⚠️ OCR không thành công cho file_id={file_id}: {payload.get('error')}")
                 return []
 
-            ocr_chunks: List[Dict[str, Any]] = []
-            current_section_title = ""
-            c_counter = 0
-
-            for page_res in payload.get("results", []):
-                page_num = int(page_res.get("page") or 1)
-                clean_text = self._clean_text(page_res.get("text") or "")
-                if not clean_text or len(clean_text) < 20:
-                    continue
-                sub_texts = self._split_text_to_chunks(clean_text, chunk_size, chunk_overlap, max_chunk_size)
-                for ct in sub_texts:
-                    ct = ct.strip()
-                    if len(ct) < 20:
-                        continue
-                    if self._is_heading(ct):
-                        current_section_title = self._extract_section_title(ct)
-                    c_counter += 1
-                    ocr_chunks.append({
-                        "chunk_id": f"{file_id}_p{page_num}_c{c_counter}",
-                        "file_id": file_id,
-                        "document_code": document_code,
-                        "title": title,
-                        "section_title": current_section_title,
-                        "security_level_id": int(security_level_id),
-                        "page": page_num,
-                        "bbox": [0, 0, 0, 0],
-                        "text": ct,
-                        "ocr_extracted": True,
-                    })
+            ocr_chunks = self.chunks_from_pages(
+                file_id=file_id,
+                document_code=document_code,
+                title=title,
+                security_level_id=security_level_id,
+                pages=[
+                    {"page": int(p.get("page") or 1), "text": p.get("text") or ""}
+                    for p in payload.get("results", [])
+                ],
+                chunk_size=chunk_size,
+                chunk_overlap=chunk_overlap,
+                max_chunk_size=max_chunk_size,
+            )
 
             if ocr_chunks:
                 print(
@@ -120,6 +104,50 @@ class PDFProcessor:
         except Exception as e:
             print(f"[OCR_INGEST] ⚠️ Không thể gọi OCR Service ({self.ocr_service_url}) cho file_id={file_id}: {e}")
             return []
+
+    def chunks_from_pages(
+        self,
+        file_id: str,
+        document_code: str,
+        title: str,
+        security_level_id: int,
+        pages: List[Dict[str, Any]],
+        chunk_size: int = 900,
+        chunk_overlap: int = 80,
+        max_chunk_size: int = 1200,
+    ) -> List[Dict[str, Any]]:
+        """
+        Chia chữ từng trang (đã quét và lưu ở SQL Server) thành chunk, giữ đúng số trang [p.X].
+        pages: [{"page": 1, "text": "..."}]
+        """
+        chunks: List[Dict[str, Any]] = []
+        current_section_title = ""
+        c_counter = 0
+        for page_res in sorted(pages, key=lambda p: int(p.get("page") or 1)):
+            page_num = int(page_res.get("page") or 1)
+            clean_text = self._clean_text(page_res.get("text") or "")
+            if not clean_text or len(clean_text) < 20:
+                continue
+            for ct in self._split_text_to_chunks(clean_text, chunk_size, chunk_overlap, max_chunk_size):
+                ct = ct.strip()
+                if len(ct) < 20:
+                    continue
+                if self._is_heading(ct):
+                    current_section_title = self._extract_section_title(ct)
+                c_counter += 1
+                chunks.append({
+                    "chunk_id": f"{file_id}_p{page_num}_c{c_counter}",
+                    "file_id": file_id,
+                    "document_code": document_code,
+                    "title": title,
+                    "section_title": current_section_title,
+                    "security_level_id": int(security_level_id),
+                    "page": page_num,
+                    "bbox": [0, 0, 0, 0],
+                    "text": ct,
+                    "ocr_extracted": True,
+                })
+        return chunks
 
     def resolve_file_path(self, stored_path: str) -> str:
         """

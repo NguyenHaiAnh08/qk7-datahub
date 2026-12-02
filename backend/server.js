@@ -17,6 +17,7 @@ const swaggerUi = require('swagger-ui-express');
 const swaggerSpec = require('./swagger');
 const { parseDocumentPdf, extractTextFromDigitalPdf, extractMetadata } = require('./pdf-parser');
 const { scanForForm, buildReview, buildTimeNotice } = require('./src/form-scan');
+const ocrQueue = require('./src/ocr-queue');
 // pdf-router.js và pdfWatermarkServer.js là module tiện ích độc lập
 const { getAuthoritativeServerTime, detectOsClockTamper, syncFromDatabase } = require('./src/clock-authority');
 const { sql, getPool, closePool, testConnection } = require('./src/db');
@@ -2570,7 +2571,17 @@ app.get('/api/documents/:fileId', async (req, res) => {
 app.post('/api/documents/parse', parseLimiter, requireAuth, requirePermission('DOC_PARSE'), upload.single('file'), validateUploadedPdf, handleParsePdf);
 
 // Dùng chung cho Văn bản số và Thư viện số (/api/library/parse)
+// Trong lúc có người chờ quét điền form, việc đọc ngầm toàn văn đứng yên để nhường máy.
 async function handleParsePdf(req, res) {
+  const release = ocrQueue.holdForeground();
+  try {
+    return await parsePdfRequest(req, res);
+  } finally {
+    release();
+  }
+}
+
+async function parsePdfRequest(req, res) {
   try {
     if (!req.file) return res.status(400).json({ success: false, error: 'Thiếu file PDF' });
 
@@ -3055,6 +3066,7 @@ app.post('/api/documents/upload', requireAuth, requirePermission('DOC_UPLOAD'), 
 
       // ✅ Ghi DB thành công → không cần dọn file
       absPathToCleanup = null;
+      ocrQueue.enqueue(fileId);
 
       return res.json({
         success: true,
@@ -3100,14 +3112,16 @@ app.post('/api/documents/upload', requireAuth, requirePermission('DOC_UPLOAD'), 
     // ✅ Ghi DB thành công → không cần dọn file
     absPathToCleanup = null;
 
-    // Đồng bộ sang Boxchat Vector Store (fire-and-forget, có timeout)
-    syncToAI('ingest', {
-      file_id: fileId,
-      document_code: cleanDocumentCode || fileId,
-      title: title.trim(),
-      stored_path: relPath,
-      security_level_id: requestedLevel,
-    });
+    // Đọc toàn văn ngầm rồi lưu SQL, đủ 100% trang mới sang kho AI. Hàng đợi chưa bật thì nạp kho AI như trước.
+    if (!(await ocrQueue.enqueue(fileId))) {
+      syncToAI('ingest', {
+        file_id: fileId,
+        document_code: cleanDocumentCode || fileId,
+        title: title.trim(),
+        stored_path: relPath,
+        security_level_id: requestedLevel,
+      });
+    }
 
     res.json({ success: true, file_id: fileId, stored_path: relPath, sha256 });
   } catch (err) {
@@ -3401,14 +3415,16 @@ app.put('/api/documents/:fileId', requireAuth, requirePermission('DOC_EDIT'), up
       note: replacedFile ? `Sửa metadata + thay file: ${originalName}` : `Sửa metadata: ${title.trim()}`,
     });
 
-    // Cập nhật lại vector store trong Boxchat
-    syncToAI('ingest', {
-      file_id: fileId,
-      document_code: document_code || fileId,
-      title: title.trim(),
-      stored_path: storedPath,
-      security_level_id: parseInt(security_level_id, 10),
-    });
+    // Cập nhật lại vector store trong Boxchat (thay tệp thì đọc lại toàn văn)
+    if (!(await ocrQueue.onDocumentChanged(fileId, { replaced: replacedFile }))) {
+      syncToAI('ingest', {
+        file_id: fileId,
+        document_code: document_code || fileId,
+        title: title.trim(),
+        stored_path: storedPath,
+        security_level_id: parseInt(security_level_id, 10),
+      });
+    }
 
     res.json({ success: true, file_id: fileId, replaced_file: replacedFile, stored_path: storedPath });
   } catch (err) {
@@ -3681,7 +3697,7 @@ async function approveProposalCore({ proposalId, reviewerUser, reviewNote, clien
   const propRes = await pool.request()
     .input('pid', sql.VarChar(50), proposalId)
     .query(`
-      SELECT p.*, d.stored_path AS old_stored_path, d.issuing_unit_id AS doc_unit_id,
+      SELECT p.*, d.stored_path AS old_stored_path, d.sha256 AS old_sha256, d.issuing_unit_id AS doc_unit_id,
              d.deleted_at AS doc_deleted_at, d.deleted_reason AS doc_deleted_reason
       FROM DOCUMENT_REVISION_PROPOSAL p
       JOIN DOCUMENT d ON d.file_id = p.file_id
@@ -3800,13 +3816,17 @@ async function approveProposalCore({ proposalId, reviewerUser, reviewNote, clien
   });
 
   try {
-    syncToAI('ingest', {
-      file_id: prop.file_id,
-      document_code: prop.document_code || prop.file_id,
-      title: prop.title,
-      stored_path: finalStoredPath,
-      security_level_id: prop.security_level_id,
-    });
+    // Văn bản mới được duyệt thì nội dung không đổi (chỉ đổi đường dẫn): không đọc lại, chỉ chuyển sang kho AI
+    const contentChanged = replacedFile && Boolean(prop.new_sha256) && prop.new_sha256 !== prop.old_sha256;
+    if (!(await ocrQueue.onDocumentChanged(prop.file_id, { replaced: contentChanged }))) {
+      syncToAI('ingest', {
+        file_id: prop.file_id,
+        document_code: prop.document_code || prop.file_id,
+        title: prop.title,
+        stored_path: finalStoredPath,
+        security_level_id: prop.security_level_id,
+      });
+    }
   } catch (_) {}
 
   return { success: true, message: 'Đã phê duyệt và áp dụng đề xuất chỉnh sửa văn bản thành công', file_id: prop.file_id };
@@ -4011,8 +4031,9 @@ app.post('/api/documents/:fileId/restore', requireAuth, requirePermission('DOC_R
     pool.request()
       .input('fid', sql.VarChar(50), fileId)
       .query(`SELECT file_id, document_code, title, stored_path, security_level_id FROM DOCUMENT WHERE file_id = @fid`)
-      .then((r) => {
-        if (r.recordset && r.recordset[0]) syncToAI('ingest', r.recordset[0]);
+      .then(async (r) => {
+        if (!r.recordset || !r.recordset[0]) return;
+        if (!(await ocrQueue.onDocumentChanged(fileId))) syncToAI('ingest', r.recordset[0]);
       })
       .catch((err) => console.warn('[restore AI notice]:', err.message));
 
@@ -4696,6 +4717,7 @@ app.use('/api/ai', requireAuth, aiLimiter, require('./src/ai-routes')({
   writeAccessLog,
   getClientIp,
   JWT_SECRET,
+  ocrQueue,
 }));
 
 // Gắn lecture-extended-routes TRƯỚC lecture-routes để route tĩnh /schedules/monitor
@@ -4852,6 +4874,11 @@ async function start() {
   const displayHost = SERVER_DOMAIN || 'localhost';
 
   server.listen(PORT, () => {
+    ocrQueue.init({
+      sql, getPool, writeAccessLog,
+      ocrUrl: process.env.OCR_SERVICE_URL || 'http://127.0.0.1:8002',
+      aiUrl: process.env.AI_SERVICE_URL || 'http://127.0.0.1:8001',
+    });
     console.log('');
     console.log('  ╔══════════════════════════════════════════════════════════╗');
     console.log('  ║  QK7 Paperless Gateway v4.1 — RBAC + Session             ║');

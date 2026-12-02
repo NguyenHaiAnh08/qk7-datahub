@@ -131,6 +131,8 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
     );
   };
   const parsedFileRef = useRef<File | null>(null);
+  // Số thứ tự lần đọc: kết quả của tệp cũ về muộn thì bỏ, không đè lên tệp mới
+  const parseSeqRef = useRef(0);
   const [duplicateInfo, setDuplicateInfo] = useState<CheckDuplicateResult | null>(null);
   const [allowOverride, setAllowOverride] = useState(false);
   const [proposalReason, setProposalReason] = useState('Đề xuất chuẩn hóa thông tin văn bản');
@@ -427,6 +429,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
   useEffect(() => {
     if (!selectedFile) {
       parsedFileRef.current = null;
+      parseSeqRef.current += 1;
       setParseResult(null);
       setParseError('');
       setDuplicateInfo(null);
@@ -436,6 +439,18 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
     if (isEdit) return;
     if (parsedFileRef.current === selectedFile) return;
     parsedFileRef.current = selectedFile;
+    const seq = ++parseSeqRef.current;
+    const isCurrent = () => parseSeqRef.current === seq;
+
+    // Đổi sang tệp khác thì xóa sạch các ô của tệp trước, để dữ liệu mới điền vào (ô nào không đọc được sẽ để trống)
+    setCode('');
+    setTitle('');
+    setTypeId('');
+    setUnitId('');
+    setSecurityLevel('');
+    setSigner('');
+    setIssueDate('');
+    setSummary('');
 
     setParsing(true);
     setParseStatus('classifying');
@@ -471,6 +486,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
 
     Promise.race([documentService.parseDocument(selectedFile), hardLimit])
       .then((parseRes) => {
+        if (!isCurrent()) return;
         if (parseRes.notice) toast.warning(parseRes.notice.message);
         setParseStatus('extracting');
         if (parseRes.success && parseRes.parsed) {
@@ -499,6 +515,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
         }
       })
       .catch((err) => {
+        if (!isCurrent()) return;
         if (import.meta.env.DEV) console.warn('[parse PDF] Lỗi phân tích văn bản');
         setParseError(err?.message || 'Không thể đọc PDF. Vui lòng nhập tay.');
         setParseStatus('error');
@@ -507,7 +524,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
         clearTimeout(stageTimer);
         clearTimeout(timeoutTimer);
         clearTimeout(hardTimer);
-        setParsing(false);
+        if (isCurrent()) setParsing(false);
       });
   }, [selectedFile, isEdit, types, units]);
 

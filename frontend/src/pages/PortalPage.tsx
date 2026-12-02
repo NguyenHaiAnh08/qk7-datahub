@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search,
@@ -34,17 +35,25 @@ const ITEMS_PER_PAGE = 30;
 
 export const PortalPage: React.FC = () => {
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
 
   // Metadata
   const [meta, setMeta] = useState<MetaData>({ types: [], units: [], levels: [] });
 
-  // Filters
+  // Filters (hỗ trợ mở trực tiếp từ Tổng Quan Hệ Thống qua URL query ?dept=&unit=&type=&lv=)
+  const initialDeptParam = searchParams.get('dept') || '';
+  const initialUnitParam = searchParams.get('unit') || (initialDeptParam ? 'TQS-QK7' : '');
+  const initialLevelRaw = searchParams.get('lv');
+  const initialLevelNum = initialLevelRaw ? Number(initialLevelRaw) : NaN;
+
   const [searchQuery, setSearchQuery] = useState('');
   const debouncedSearch = useDebounce(searchQuery, 500);
-  const [selectedType, setSelectedType] = useState('');
-  const [selectedUnit, setSelectedUnit] = useState('');
-  const [selectedDepartment, setSelectedDepartment] = useState('');
-  const [selectedLevel, setSelectedLevel] = useState<number | ''>('');
+  const [selectedType, setSelectedType] = useState(searchParams.get('type') || '');
+  const [selectedUnit, setSelectedUnit] = useState(initialUnitParam);
+  const [selectedDepartment, setSelectedDepartment] = useState(initialDeptParam);
+  const [selectedLevel, setSelectedLevel] = useState<number | ''>(
+    !isNaN(initialLevelNum) && initialLevelNum >= 1 && initialLevelNum <= 5 ? initialLevelNum : ''
+  );
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
 
@@ -112,8 +121,15 @@ export const PortalPage: React.FC = () => {
       .getMeta()
       .then((res) => {
         setMeta(res);
+        if (initialDeptParam) {
+          const school = findSchoolUnit(res.units || []);
+          if (school?.unit_id) {
+            setSelectedUnit((prev) => (prev === 'TQS-QK7' || !prev ? school.unit_id : prev));
+          }
+        }
       })
       .catch((err) => console.error('[loadMeta]', err));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
   // Danh mục các phòng ban / đơn vị trực thuộc Trường Quân sự Quân khu 7

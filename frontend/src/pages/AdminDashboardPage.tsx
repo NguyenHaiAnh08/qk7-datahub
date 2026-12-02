@@ -39,17 +39,14 @@ import {
   AlertCircle,
   Lock,
   GraduationCap,
-  BookOpen,
-  CheckCircle2,
-  Clock,
   ChevronDown,
   ChevronUp,
   Database,
   Fingerprint,
   Sparkles,
   ArrowUpDown,
+  ArrowUpRight,
   Library,
-  Eye,
 } from 'lucide-react';
 
 import { TrashPage } from './TrashPage';
@@ -63,8 +60,6 @@ import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { PaginationBar } from '../components/common/PaginationBar';
 import { usePageTransition } from '../components/common/PageTransitionStage';
 import { TacticalEmptyState } from '../components/common/TacticalEmptyState';
-import { StatCard } from '../components/dashboard/StatCard';
-import { DistributionChart } from '../components/dashboard/DistributionChart';
 import { UnitTreeTable, getUnitCategory } from '../components/dashboard/UnitTreeTable';
 import { SecurityAuditLog } from '../components/dashboard/SecurityAuditLog';
 import { UserTable } from '../components/users/UserTable';
@@ -79,20 +74,29 @@ import { ProtectedPermissionsConfigPage } from './ProtectedPermissionsConfigPage
 import { isApprovalRequired } from '../utils/approvalUtils';
 import { useApprovalContext } from '../contexts/ApprovalContext';
 import { PERMISSION_GROUP_CODES, getPermissionGroup, orderPermissionGroups } from '../constants/permissionGroups';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Tooltip } from 'antd';
+import { LibraryOverview } from '../components/library/LibraryOverview';
+import { SchoolOverviewSection } from '../components/portal/SchoolOverviewSection';
+import { LectureOverviewSection } from '../components/lectures/LectureOverviewSection';
+import { ROUTE_PATHS } from '../routes/routePaths';
 
 import { dashboardApi } from '../services/dashboardApi';
+import { documentsApi } from '../services/documentsApi';
 import { permissionService } from '../services/permissionService';
 import { usersApi } from '../services/usersApi';
 import { lectureService } from '../services/lectureService';
 import { libraryService } from '../services/libraryService';
+import { getMainIssuingUnits, getSchoolDepartmentsTree } from '../utils/unitTree';
 import { reviewStageOf } from '../types/lecture';
+import type { Lecture, Subject } from '../types/lecture';
 import type { LibraryItem, LibraryStats } from '../types/library';
 import { formatFileSize } from '../utils/formatFileSize';
 import {
   User,
   AdminStats,
+  DocumentItem,
+  MetaData,
   Role,
   Permission,
   Unit,
@@ -279,6 +283,7 @@ export const AdminDashboardPage: React.FC = () => {
   const { deviceMode, orientation, screenWidth } = useDeviceMode();
   const { user, isAdmin, hasPermission } = useAuth();
   const { count: approvalCount } = useApprovalContext();
+  const navigate = useNavigate();
 
   // ⭐ URL ↔ activeTab sync
   const [searchParams, setSearchParams] = useSearchParams();
@@ -337,6 +342,10 @@ export const AdminDashboardPage: React.FC = () => {
     : (sidebarCollapsed ? 'w-[76px]' : 'w-[260px]');
 
   const [stats, setStats] = useState<AdminStats | null>(null);
+  const [adminDocs, setAdminDocs] = useState<DocumentItem[]>([]);
+  const [adminMeta, setAdminMeta] = useState<MetaData>({ types: [], units: [], levels: [] });
+  const [adminLectures, setAdminLectures] = useState<Lecture[]>([]);
+  const [adminSubjects, setAdminSubjects] = useState<Subject[]>([]);
   const [lectureStats, setLectureStats] = useState<{
     total: number;
     published: number;
@@ -353,8 +362,18 @@ export const AdminDashboardPage: React.FC = () => {
     readinessRate: number;
   } | null>(null);
   const [loadingLectureStats, setLoadingLectureStats] = useState(false);
+
+  const adminTqsDepartments = useMemo(
+    () => getSchoolDepartmentsTree(adminMeta.units),
+    [adminMeta.units]
+  );
+  const adminMainUnits = useMemo(
+    () => getMainIssuingUnits(adminMeta.units),
+    [adminMeta.units]
+  );
   const [libraryStats, setLibraryStats] = useState<LibraryStats | null>(null);
   const [libraryTopRead, setLibraryTopRead] = useState<LibraryItem[]>([]);
+  const [libraryTopFavorited, setLibraryTopFavorited] = useState<LibraryItem[]>([]);
   const [loadingLibraryStats, setLoadingLibraryStats] = useState(false);
   const [isDataSectionExpanded, setIsDataSectionExpanded] = useState(true);
   const [isLectureSectionExpanded, setIsLectureSectionExpanded] = useState(true);
@@ -613,8 +632,22 @@ const pinPendingCount = useMemo(
   // === LOADERS ===
   const loadStats = async () => {
     try {
-      const data = await dashboardApi.getStats();
-      setStats(data);
+      const [statsRes, docsRes, metaRes] = await Promise.allSettled([
+        dashboardApi.getStats(),
+        documentsApi.getDocuments({}),
+        dashboardApi.getMeta(),
+      ]);
+      if (statsRes.status === 'fulfilled') {
+        setStats(statsRes.value);
+      } else {
+        throw statsRes.reason;
+      }
+      if (docsRes.status === 'fulfilled') {
+        setAdminDocs(docsRes.value?.items || []);
+      }
+      if (metaRes.status === 'fulfilled') {
+        setAdminMeta(metaRes.value || { types: [], units: [], levels: [] });
+      }
     } catch (err: any) {
       showToast('Lỗi tải thống kê: ' + err.message, 'error');
     }
@@ -646,10 +679,13 @@ const pinPendingCount = useMemo(
       const liveStudentsCount = liveItems.reduce((acc: number, curr: any) => acc + (curr.student_count || 0), 0);
       const liveVenueName = liveItems.length > 0 ? (liveItems[0].venue_name || liveItems[0].class_name) : undefined;
 
-      const subjectsCount = subjectsRes.status === 'fulfilled' ? (subjectsRes.value || []).length : 0;
+      const loadedSubjects = subjectsRes.status === 'fulfilled' ? (subjectsRes.value || []) : [];
+      const subjectsCount = loadedSubjects.length;
       const classesCount = classesRes.status === 'fulfilled' ? (classesRes.value || []).length : 0;
       const venuesCount = venuesRes.status === 'fulfilled' ? (venuesRes.value || []).length : 0;
 
+      setAdminLectures(active);
+      setAdminSubjects(loadedSubjects);
       setLectureStats({
         total,
         published,
@@ -667,6 +703,8 @@ const pinPendingCount = useMemo(
       });
     } catch (err: any) {
       console.warn('Không thể nạp thống kê bài giảng số:', err);
+      setAdminLectures([]);
+      setAdminSubjects([]);
       setLectureStats({
         total: 0,
         published: 0,
@@ -689,19 +727,25 @@ const pinPendingCount = useMemo(
   const loadLibraryStats = async () => {
     setLoadingLibraryStats(true);
     try {
-      const [statsRes, topRes] = await Promise.allSettled([
+      const [statsRes, topViewedRes, topFavRes] = await Promise.allSettled([
         libraryService.stats(),
-        libraryService.list({ sort: 'most_viewed', page: 1, page_size: 7 }),
+        libraryService.list({ sort: 'most_viewed', page: 1, page_size: 5 }),
+        libraryService.list({ sort: 'most_favorited', page: 1, page_size: 5 }),
       ]);
       if (statsRes.status === 'fulfilled') {
         setLibraryStats(statsRes.value);
       } else {
         throw statsRes.reason;
       }
-      if (topRes.status === 'fulfilled') {
-        setLibraryTopRead((topRes.value.items || []).filter((it) => (it.view_count ?? 0) > 0).slice(0, 7));
+      if (topViewedRes.status === 'fulfilled') {
+        setLibraryTopRead(topViewedRes.value.items || []);
       } else {
         setLibraryTopRead([]);
+      }
+      if (topFavRes.status === 'fulfilled') {
+        setLibraryTopFavorited(topFavRes.value.items || []);
+      } else {
+        setLibraryTopFavorited([]);
       }
     } catch (err: any) {
       console.warn('Không thể nạp thống kê thư viện số:', err);
@@ -709,9 +753,11 @@ const pinPendingCount = useMemo(
         total: 0,
         total_bytes: 0,
         total_views: 0,
+        books_viewed: 0,
         new_30_days: 0,
         standardized: 0,
         latest_at: null,
+        community: null,
         by_category: [],
         by_unit: [],
         by_year: [],
@@ -719,6 +765,7 @@ const pinPendingCount = useMemo(
         my_favorites: null,
       });
       setLibraryTopRead([]);
+      setLibraryTopFavorited([]);
     } finally {
       setLoadingLibraryStats(false);
     }
@@ -1278,49 +1325,109 @@ const pinPendingCount = useMemo(
                 {/* Nội dung Khung Văn bản số */}
                 {isDataSectionExpanded ? (
                   <div className="space-y-4 animate-in fade-in duration-200">
-                    <div className={
-                      isIPadLandscape
-                        ? 'grid grid-cols-4 gap-3'
-                        : isIPadPortrait
-                          ? 'grid grid-cols-2 gap-3'
-                          : 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4'
-                    }>
-                      <StatCard label="Quân nhân & Người dùng" loading={!stats} value={stats?.users ?? "—"}      icon={<Users className="w-6 h-6" />}      color="blue"    subtext="Đã kích hoạt trên hệ thống" refreshKey={overviewRefreshKey} />
-                      <StatCard label="Văn bản & Tài liệu" loading={!stats} value={stats?.documents ?? "—"}  icon={<FileCheck className="w-6 h-6" />}  color="emerald" subtext="Lưu trữ trong kho số"       delay={0.05} refreshKey={overviewRefreshKey} />
-                      <StatCard label="Tổng dung lượng tệp" loading={!stats} value={stats ? formatFileSize(stats.totalSize) : "—"} icon={<HardDrive className="w-6 h-6" />} color="amber" subtext="Ổ đĩa dữ liệu an toàn"      delay={0.1}  refreshKey={overviewRefreshKey} />
-                      <StatCard label="Truy cập nhật ký 24h" loading={!stats} value={stats?.logs24h ?? "—"}    icon={<History className="w-6 h-6" />}    color="red"     subtext="Bản ghi kiểm toán an ninh" delay={0.15} refreshKey={overviewRefreshKey} />
+                    {/* Dải chỉ số vận hành hệ thống toàn trường (Quân nhân • Lưu trữ • Nhật ký 24h) */}
+                    <div className="p-3 sm:p-3.5 rounded-xl bg-gradient-to-r from-slate-50 via-slate-50/80 to-emerald-50/40 dark:from-slate-950/80 dark:via-slate-900/60 dark:to-emerald-950/20 border border-slate-200/80 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+                      <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (visibleTabs.some((t) => t.id === 'users')) {
+                              handleTabChange('users');
+                            }
+                          }}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 hover:border-emerald-500/40 transition-colors cursor-pointer tabular-nums"
+                          title="Mở danh sách Quản lý Quân nhân"
+                        >
+                          <Users className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
+                          <span className="text-slate-500 dark:text-slate-400">Quân nhân:</span>
+                          <b className="font-bold text-slate-900 dark:text-white">{stats?.users ?? '—'}</b>
+                        </button>
+
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 tabular-nums">
+                          <FileCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                          <span className="text-slate-500 dark:text-slate-400">Kho số:</span>
+                          <b className="font-bold text-slate-900 dark:text-white">{stats?.documents ?? adminDocs.length} Văn bản</b>
+                        </span>
+
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 tabular-nums">
+                          <HardDrive className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                          <span className="text-slate-500 dark:text-slate-400">Dung lượng:</span>
+                          <b className="font-bold text-slate-900 dark:text-white">
+                            {stats ? formatFileSize(stats.totalSize) : '—'}
+                          </b>
+                        </span>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (visibleTabs.some((t) => t.id === 'logs')) {
+                              handleTabChange('logs');
+                            }
+                          }}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 hover:border-rose-500/40 transition-colors cursor-pointer tabular-nums"
+                          title="Mở Nhật ký kiểm toán an ninh"
+                        >
+                          <History className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
+                          <span className="text-slate-500 dark:text-slate-400">Nhật ký 24h:</span>
+                          <b className="font-bold text-rose-700 dark:text-rose-400">{stats?.logs24h ?? '—'}</b>
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => navigate(ROUTE_PATHS.PORTAL)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/15 transition-colors cursor-pointer shrink-0"
+                      >
+                        Mở Kho Văn Bản Số
+                        <ArrowUpRight className="w-3.5 h-3.5" />
+                      </button>
                     </div>
 
-                    <div className={
-                      isIPadLandscape
-                        ? 'grid grid-cols-2 gap-4'
-                        : isIPadPortrait
-                          ? 'grid grid-cols-1 gap-4'
-                          : 'grid grid-cols-1 xl:grid-cols-2 gap-4'
-                    }>
-                      <DistributionChart
-                        title="Phân Bố Tài Liệu Theo Mức Bảo Mật"
-                        icon={<Shield className="w-4 h-4 text-amber-500 dark:text-amber-400" />}
-                        barColor="amber"
-                        items={(stats?.byLevel || []).map((x) => ({ id: x.lv, label: x.lvName, count: x.n }))}
-                        refreshKey={overviewRefreshKey}
-                      />
-                      <DistributionChart
-                        title="Phân Bố Tài Liệu Theo Thể Loại Văn Bản"
-                        icon={<FileText className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />}
-                        barColor="emerald"
-                        items={(stats?.byType || []).map((t) => ({ id: t.id, label: t.name, count: t.n }))}
-                        refreshKey={overviewRefreshKey}
-                      />
-                    </div>
+                    {/* Khối KPI Editorial + Bảng thi đua Bullet Đơn vị + Donut Cơ cấu + Biểu đồ vùng 6 tháng */}
+                    <SchoolOverviewSection
+                      mode="dashboard"
+                      documents={adminDocs}
+                      meta={adminMeta}
+                      tqsDepartments={adminTqsDepartments}
+                      mainUnits={adminMainUnits}
+                      selectedUnit=""
+                      selectedDepartment=""
+                      selectedType=""
+                      selectedLevel=""
+                      userClearanceLevel={user?.clearance_level_id || 5}
+                      user={user}
+                      refreshKey={overviewRefreshKey}
+                      onSelectDepartment={(unitId, isDeptOfTqs) =>
+                        navigate(
+                          isDeptOfTqs
+                            ? `${ROUTE_PATHS.PORTAL}?dept=${encodeURIComponent(unitId)}`
+                            : `${ROUTE_PATHS.PORTAL}?unit=${encodeURIComponent(unitId)}`
+                        )
+                      }
+                      onSelectType={(typeId) =>
+                        navigate(
+                          typeId
+                            ? `${ROUTE_PATHS.PORTAL}?type=${encodeURIComponent(typeId)}`
+                            : ROUTE_PATHS.PORTAL
+                        )
+                      }
+                      onSelectLevel={(lv) =>
+                        navigate(
+                          lv !== ''
+                            ? `${ROUTE_PATHS.PORTAL}?lv=${encodeURIComponent(String(lv))}`
+                            : ROUTE_PATHS.PORTAL
+                        )
+                      }
+                      onResetFilters={() => navigate(ROUTE_PATHS.PORTAL)}
+                    />
                   </div>
                 ) : (
-                  <div className="py-2 px-3 rounded-xl bg-slate-50 dark:bg-slate-950/40 border border-slate-100 dark:border-white/[0.04] text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between flex-wrap gap-2">
-                    <span className="font-medium">
-                      Quân nhân: <b className="text-slate-800 dark:text-slate-200">{stats?.users ?? '—'}</b> • 
-                      Văn bản: <b className="text-slate-800 dark:text-slate-200">{stats?.documents ?? '—'}</b> • 
-                      Dung lượng: <b className="text-slate-800 dark:text-slate-200">{stats ? formatFileSize(stats.totalSize) : '—'}</b> • 
-                      Nhật ký 24h: <b className="text-slate-800 dark:text-slate-200">{stats?.logs24h ?? '—'}</b>
+                  <div className="py-2.5 px-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/40 border border-slate-100 dark:border-white/[0.04] text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between flex-wrap gap-2">
+                    <span className="font-medium tabular-nums">
+                      Quân nhân: <b className="text-slate-800 dark:text-slate-200">{stats?.users ?? '—'}</b> •{' '}
+                      Văn bản: <b className="text-emerald-700 dark:text-emerald-400">{stats?.documents ?? '—'}</b> •{' '}
+                      Dung lượng: <b className="text-slate-800 dark:text-slate-200">{stats ? formatFileSize(stats.totalSize) : '—'}</b> •{' '}
+                      Nhật ký 24h: <b className="text-rose-700 dark:text-rose-400">{stats?.logs24h ?? '—'}</b>
                     </span>
                     <button
                       type="button"
@@ -1340,7 +1447,7 @@ const pinPendingCount = useMemo(
                 {/* Header Khung Bài giảng số */}
                 <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800/80 mb-4">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="p-2 rounded-xl bg-blue-500/10 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 border border-blue-500/20 shrink-0">
+                    <div className="p-2 rounded-xl bg-sky-500/10 dark:bg-sky-500/20 text-sky-700 dark:text-sky-400 border border-sky-500/20 shrink-0">
                       <GraduationCap className="w-5 h-5" />
                     </div>
                     <div className="min-w-0">
@@ -1348,12 +1455,12 @@ const pinPendingCount = useMemo(
                         <h3 className="text-base font-bold text-slate-900 dark:text-white truncate">
                           Tổng Quan Bài Giảng Số
                         </h3>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-500/20 dark:text-blue-300 border border-blue-300 dark:border-blue-500/30">
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 dark:bg-sky-500/20 dark:text-sky-300 border border-sky-300 dark:border-sky-500/30">
                           Học Viện Số
                         </span>
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                        Quản trị bài giảng điện tử, quy trình duyệt 2 tầng quân sự và sẵn sàng giảng dạy
+                        Quản trị bài giảng điện tử, quy trình duyệt 2 tầng quân sự và đối chiếu theo môn học
                       </p>
                     </div>
                   </div>
@@ -1382,9 +1489,9 @@ const pinPendingCount = useMemo(
 
                 {/* Nội dung Khung Bài giảng số */}
                 {isLectureSectionExpanded ? (
-                  <div className="space-y-3.5 sm:space-y-4 animate-in fade-in duration-200">
+                  <div className="space-y-4 animate-in fade-in duration-200">
                     {/* TẦNG 1: TACTICAL LIVE STATUS BAR (Nhịp đập Giảng đường & Tác chiến Số) */}
-                    <div className="p-3 sm:p-3.5 rounded-xl bg-gradient-to-r from-slate-50 via-slate-50/80 to-blue-50/40 dark:from-slate-950/80 dark:via-slate-900/60 dark:to-blue-950/20 border border-slate-200/80 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div className="p-3 sm:p-3.5 rounded-xl bg-gradient-to-r from-slate-50 via-slate-50/80 to-sky-50/40 dark:from-slate-950/80 dark:via-slate-900/60 dark:to-sky-950/20 border border-slate-200/80 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-xs">
                       {/* Chip 1: Trực chiến Giảng đường (Radar Pulse) */}
                       <div className="flex items-center gap-2.5 min-w-0">
                         {lectureStats && lectureStats.liveSchedulesCount > 0 ? (
@@ -1408,137 +1515,146 @@ const pinPendingCount = useMemo(
                         </span>
                       </div>
 
-                      {/* Các chỉ số mini tác chiến bên phải */}
-                      <div className="flex items-center gap-3.5 flex-wrap text-[11px] shrink-0 text-slate-500 dark:text-slate-400">
-                        {/* Mini Gauge: Tỷ lệ sẵn sàng */}
+                      {/* Các chỉ số tác chiến & danh mục học viện bên phải */}
+                      <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap text-[11.5px] shrink-0 text-slate-600 dark:text-slate-300 tabular-nums">
                         <div className="flex items-center gap-2">
-                          <span className="font-semibold text-slate-700 dark:text-slate-300">Sẵn sàng huấn luyện:</span>
+                          <span className="font-semibold text-slate-700 dark:text-slate-300">Sẵn sàng:</span>
                           <div className="flex items-center gap-1.5">
                             <div className="w-16 h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
                               <div
-                                className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500"
+                                className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-teal-500 transition-all duration-500"
                                 style={{ width: `${lectureStats?.readinessRate ?? 0}%` }}
                               />
                             </div>
-                            <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">{lectureStats?.readinessRate ?? 0}%</span>
+                            <span className="font-bold text-emerald-700 dark:text-emerald-400">
+                              {lectureStats?.readinessRate ?? 0}%
+                            </span>
                           </div>
                         </div>
 
-                        <span className="hidden md:inline text-slate-300 dark:text-slate-700">|</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (visibleTabs.some((t) => t.id === 'lec-subjects')) {
+                              handleTabChange('lec-subjects');
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 hover:border-sky-500/40 transition-colors cursor-pointer"
+                          title="Mở danh mục Môn học Quân sự"
+                        >
+                          <Award className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                          <span>Môn học:</span>
+                          <b className="text-slate-900 dark:text-white">{lectureStats?.subjectsCount ?? 0}</b>
+                        </button>
 
-                        {/* Chip Giáo án Cấp Mật */}
-                        <div className="flex items-center gap-1.5" title="Giáo án tác chiến Cấp 3 (Mật) & Cấp 4 (Tối Mật) yêu cầu 2FA vân tay">
-                          <ShieldCheck className="w-3.5 h-3.5 text-amber-500" />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (visibleTabs.some((t) => t.id === 'lec-classes')) {
+                              handleTabChange('lec-classes');
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 hover:border-sky-500/40 transition-colors cursor-pointer"
+                          title="Mở danh mục Lớp học & Giảng đường"
+                        >
+                          <Users className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                          <span>Lớp / Phòng:</span>
+                          <b className="text-slate-900 dark:text-white">
+                            {lectureStats ? `${lectureStats.classesCount}/${lectureStats.venuesCount}` : '—'}
+                          </b>
+                        </button>
+
+                        <span
+                          className="inline-flex items-center gap-1"
+                          title="Giáo án Cấp 3 (Mật) yêu cầu xác thực vân tay 2FA"
+                        >
+                          <ShieldCheck className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                           <span>Giáo án Mật:</span>
-                          <b className="font-mono text-slate-800 dark:text-slate-200">{lectureStats?.secretCount ?? 0} bài (2FA)</b>
-                        </div>
+                          <b className="text-slate-900 dark:text-white">{lectureStats?.secretCount ?? 0} bài</b>
+                        </span>
 
-                        <span className="hidden md:inline text-slate-300 dark:text-slate-700">|</span>
+                        <span
+                          className="inline-flex items-center gap-1"
+                          title="Gói bài giảng điện tử chuẩn SCORM đa phương tiện tương tác"
+                        >
+                          <Sparkles className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                          <span>SCORM:</span>
+                          <b className="text-slate-900 dark:text-white">{lectureStats?.scormCount ?? 0}</b>
+                        </span>
 
-                        {/* Chip SCORM Tương tác */}
-                        <div className="flex items-center gap-1.5" title="Gói bài giảng điện tử chuẩn SCORM đa phương tiện tương tác">
-                          <Sparkles className="w-3.5 h-3.5 text-blue-500" />
-                          <span>Gói SCORM:</span>
-                          <b className="font-mono text-slate-800 dark:text-slate-200">{lectureStats?.scormCount ?? 0} tương tác</b>
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => navigate(ROUTE_PATHS.LECTURES_COMPOSE)}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold text-sky-700 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-500/15 transition-colors cursor-pointer"
+                        >
+                          Mở Bài Giảng Số
+                          <ArrowUpRight className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                     </div>
 
-                    {/* TẦNG 2: LƯỚI 6 THẺ KPI TÁC CHIẾN (Bố cục 3 thẻ trên, 3 thẻ dưới) */}
-                    <div className={
-                      isIPadLandscape
-                        ? 'grid grid-cols-3 gap-3 sm:gap-3.5'
-                        : isIPadPortrait
-                          ? 'grid grid-cols-2 sm:grid-cols-3 gap-3'
-                          : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4'
-                    }>
-                      <StatCard
-                        label="Tổng số bài giảng"
-                        loading={loadingLectureStats || !lectureStats}
-                        value={lectureStats?.total ?? "—"}
-                        icon={<BookOpen className="w-5 h-5" />}
-                        color="blue"
-                        subtext="Toàn bộ phân hệ quản lý"
-                        delay={0.0}
+                    {/* TẦNG 2: KHỐI KPI EDITORIAL + LUỒNG DUYỆT 2 TẦNG + DONUT 3 GÓC NHÌN + CỘT NHÓM MÔN HỌC */}
+                    {loadingLectureStats && adminLectures.length === 0 ? (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+                        {[0, 1, 2, 3].map((idx) => (
+                          <div
+                            key={idx}
+                            className="h-36 rounded-2xl bg-slate-100/80 dark:bg-slate-800/40 animate-pulse border border-slate-200/70 dark:border-slate-800"
+                          />
+                        ))}
+                      </div>
+                    ) : (
+                      <LectureOverviewSection
+                        mode="dashboard"
+                        hideChartsToggle
+                        lectures={adminLectures}
+                        subjects={adminSubjects}
+                        statusFilter=""
+                        subjectFilter=""
                         refreshKey={overviewRefreshKey}
+                        onSelectStatus={(st) =>
+                          navigate(
+                            st
+                              ? `${ROUTE_PATHS.LECTURES_COMPOSE}?status=${encodeURIComponent(st)}`
+                              : ROUTE_PATHS.LECTURES_COMPOSE
+                          )
+                        }
+                        onSelectSubject={(subjId) =>
+                          navigate(
+                            subjId
+                              ? `${ROUTE_PATHS.LECTURES_COMPOSE}?subject=${encodeURIComponent(subjId)}`
+                              : ROUTE_PATHS.LECTURES_COMPOSE
+                          )
+                        }
+                        onResetFilters={() => navigate(ROUTE_PATHS.LECTURES_COMPOSE)}
                       />
-                      <StatCard
-                        label="Sẵn sàng giảng dạy"
-                        loading={loadingLectureStats || !lectureStats}
-                        value={lectureStats?.published ?? "—"}
-                        icon={<CheckCircle2 className="w-5 h-5" />}
-                        color="emerald"
-                        subtext="Đã xuất bản (Published)"
-                        delay={0.05}
-                        refreshKey={overviewRefreshKey}
-                      />
-                      <StatCard
-                        label="Đang chờ duyệt 2 tầng"
-                        loading={loadingLectureStats || !lectureStats}
-                        value={lectureStats?.pending ?? "—"}
-                        icon={<Clock className="w-5 h-5" />}
-                        color="amber"
-                        subtext="Cấp Khoa & BGH phê duyệt"
-                        delay={0.1}
-                        refreshKey={overviewRefreshKey}
-                      />
-                      <StatCard
-                        label="Bản nháp / Cần sửa"
-                        loading={loadingLectureStats || !lectureStats}
-                        value={lectureStats?.draft ?? "—"}
-                        icon={<FileText className="w-5 h-5" />}
-                        color="purple"
-                        subtext="Đang biên soạn & hoàn thiện"
-                        delay={0.15}
-                        refreshKey={overviewRefreshKey}
-                      />
-                      <StatCard
-                        label="Môn học Quân sự"
-                        loading={loadingLectureStats || !lectureStats}
-                        value={lectureStats?.subjectsCount ?? "—"}
-                        icon={<Award className="w-5 h-5" />}
-                        color="cyan"
-                        subtext="Chương trình đào tạo"
-                        delay={0.2}
-                        refreshKey={overviewRefreshKey}
-                      />
-                      <StatCard
-                        label="Lớp & Giảng đường"
-                        loading={loadingLectureStats || !lectureStats}
-                        value={lectureStats ? `${lectureStats.classesCount} / ${lectureStats.venuesCount}` : "—"}
-                        icon={<Users className="w-5 h-5" />}
-                        color="indigo"
-                        subtext="Lớp đào tạo / Phòng học"
-                        delay={0.25}
-                        refreshKey={overviewRefreshKey}
-                      />
-                    </div>
+                    )}
                   </div>
                 ) : (
                   <div className="py-2.5 px-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/40 border border-slate-100 dark:border-white/[0.04] text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between flex-wrap gap-2.5">
-                    <div className="flex items-center gap-2 flex-wrap font-medium">
+                    <div className="flex items-center gap-2 flex-wrap font-medium tabular-nums">
                       <span>
-                        Tổng số: <b className="text-slate-800 dark:text-slate-200 font-mono">{lectureStats?.total ?? '—'}</b>
+                        Tổng số: <b className="text-slate-800 dark:text-slate-200">{lectureStats?.total ?? '—'}</b>
                       </span>
                       <span>•</span>
                       <span>
-                        Sẵn sàng: <b className="text-emerald-700 dark:text-emerald-400 font-mono">{lectureStats?.published ?? '—'} ({lectureStats?.readinessRate ?? 0}%)</b>
+                        Sẵn sàng: <b className="text-emerald-700 dark:text-emerald-400">{lectureStats?.published ?? '—'} ({lectureStats?.readinessRate ?? 0}%)</b>
                       </span>
                       <span>•</span>
                       <span>
-                        Chờ duyệt: <b className="text-amber-700 dark:text-amber-400 font-mono">{lectureStats?.pending ?? '—'}</b>
+                        Chờ duyệt: <b className="text-amber-700 dark:text-amber-400">{lectureStats?.pending ?? '—'}</b>
                       </span>
                       <span>•</span>
                       <span>
-                        Bản nháp: <b className="text-purple-700 dark:text-purple-400 font-mono">{lectureStats?.draft ?? '—'}</b>
+                        Bản nháp: <b className="text-slate-700 dark:text-slate-300">{lectureStats?.draft ?? '—'}</b>
                       </span>
                       <span>•</span>
                       <span>
-                        Môn học: <b className="text-cyan-700 dark:text-cyan-400 font-mono">{lectureStats?.subjectsCount ?? '—'}</b>
+                        Môn học: <b className="text-teal-700 dark:text-teal-400">{lectureStats?.subjectsCount ?? '—'}</b>
                       </span>
                       <span>•</span>
                       <span>
-                        Lớp/Phòng: <b className="text-indigo-700 dark:text-indigo-400 font-mono">{lectureStats?.classesCount ?? '—'}/{lectureStats?.venuesCount ?? '—'}</b>
+                        Lớp/Phòng: <b className="text-sky-700 dark:text-sky-400">{lectureStats?.classesCount ?? '—'}/{lectureStats?.venuesCount ?? '—'}</b>
                       </span>
                       {lectureStats && lectureStats.liveSchedulesCount > 0 && (
                         <>
@@ -1567,17 +1683,6 @@ const pinPendingCount = useMemo(
               {(() => {
                 const libTotal = libraryStats?.total ?? 0;
                 const libStdRate = libTotal > 0 ? Math.round(((libraryStats?.standardized ?? 0) / libTotal) * 100) : 0;
-                const libUnitCount = (libraryStats?.by_unit || []).filter((u) => u.unit_id && u.count > 0).length;
-                const libCategoryItems = (libraryStats?.by_category || []).map((c) => ({
-                  id: c.category_id,
-                  label: c.name,
-                  count: c.count,
-                }));
-                const libTopReadItems = libraryTopRead.map((book) => ({
-                  id: book.file_id,
-                  label: book.title,
-                  count: book.view_count ?? 0,
-                }));
 
                 return (
                   <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs transition-all duration-300">
@@ -1597,7 +1702,7 @@ const pinPendingCount = useMemo(
                             </span>
                           </div>
                           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                            Giáo trình, sách chuyên khảo, lượt mở đọc trực tuyến và tỷ lệ chuẩn hóa biên mục
+                            Giáo trình, sách chuyên khảo, cơ cấu thể loại và bảng xếp hạng tài liệu nổi bật
                           </p>
                         </div>
                       </div>
@@ -1625,94 +1730,40 @@ const pinPendingCount = useMemo(
                     </div>
 
                     {isLibrarySectionExpanded ? (
-                      <div className="space-y-4 animate-in fade-in duration-200">
-                        <div
-                          className={
-                            isIPadLandscape
-                              ? 'grid grid-cols-4 gap-3'
-                              : isIPadPortrait
-                                ? 'grid grid-cols-2 gap-3'
-                                : 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4'
+                      <div className="animate-in fade-in duration-200">
+                        <LibraryOverview
+                          mode="dashboard"
+                          stats={libraryStats}
+                          topViewed={libraryTopRead}
+                          topFavorited={libraryTopFavorited}
+                          rankingLoading={loadingLibraryStats}
+                          isGuest={!user || user.user_id === 'GUEST'}
+                          touch={deviceMode === 'ipad'}
+                          showCharts
+                          refreshKey={overviewRefreshKey}
+                          onSelectCategory={(catId) =>
+                            navigate(
+                              catId
+                                ? `${ROUTE_PATHS.LIBRARY}?category=${encodeURIComponent(catId)}`
+                                : ROUTE_PATHS.LIBRARY
+                            )
                           }
-                        >
-                          <StatCard
-                            label="Tổng tài liệu thư viện"
-                            loading={loadingLibraryStats || !libraryStats}
-                            value={libraryStats?.total ?? '—'}
-                            icon={<BookOpen className="w-6 h-6" />}
-                            color="emerald"
-                            subtext={
-                              libraryStats?.new_30_days
-                                ? `+${libraryStats.new_30_days} sách mới bổ sung gần đây`
-                                : 'Toàn bộ sách & giáo trình công khai'
-                            }
-                            delay={0.0}
-                            refreshKey={overviewRefreshKey}
-                          />
-                          <StatCard
-                            label="Tổng lượt mở đọc"
-                            loading={loadingLibraryStats || !libraryStats}
-                            value={libraryStats?.total_views ?? 0}
-                            icon={<Eye className="w-6 h-6" />}
-                            color="blue"
-                            subtext="Khai thác trực tuyến trên Phòng đọc 3D"
-                            delay={0.05}
-                            refreshKey={overviewRefreshKey}
-                          />
-                          <StatCard
-                            label="Dung lượng kho sách"
-                            loading={loadingLibraryStats || !libraryStats}
-                            value={libraryStats ? formatFileSize(libraryStats.total_bytes) : '—'}
-                            icon={<HardDrive className="w-6 h-6" />}
-                            color="amber"
-                            subtext={`${libUnitCount} đơn vị tham gia đóng góp`}
-                            delay={0.1}
-                            refreshKey={overviewRefreshKey}
-                          />
-                          <StatCard
-                            label="Chuẩn hóa biên mục"
-                            loading={loadingLibraryStats || !libraryStats}
-                            value={libraryStats ? `${libStdRate}%` : '—'}
-                            icon={<CheckCircle2 className="w-6 h-6" />}
-                            color="cyan"
-                            subtext={`${libraryStats?.standardized ?? 0}/${libTotal} đủ tác giả, đơn vị, năm`}
-                            delay={0.15}
-                            refreshKey={overviewRefreshKey}
-                          />
-                        </div>
-
-                        <div
-                          className={
-                            isIPadLandscape
-                              ? 'grid grid-cols-2 gap-4'
-                              : isIPadPortrait
-                                ? 'grid grid-cols-1 gap-4'
-                                : 'grid grid-cols-1 xl:grid-cols-2 gap-4'
+                          onSelectBook={(book) =>
+                            navigate(`${ROUTE_PATHS.LIBRARY}?book=${encodeURIComponent(book.file_id)}`)
                           }
-                        >
-                          <DistributionChart
-                            title="Phân Bố Sách Theo Thể Loại Thư Viện"
-                            icon={<Library className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />}
-                            barColor="emerald"
-                            items={libCategoryItems}
-                            refreshKey={overviewRefreshKey}
-                          />
-                          <DistributionChart
-                            title="Top Cuốn Sách Được Đọc Nhiều Nhất"
-                            icon={<Eye className="w-4 h-4 text-amber-500 dark:text-amber-400" />}
-                            barColor="amber"
-                            items={libTopReadItems}
-                            emptyMessage="Chưa có lượt mở đọc tài liệu thư viện"
-                            refreshKey={overviewRefreshKey}
-                          />
-                        </div>
+                          onSortBy={(nextSort) =>
+                            navigate(`${ROUTE_PATHS.LIBRARY}?sort=${encodeURIComponent(nextSort)}`)
+                          }
+                          onReset={() => navigate(ROUTE_PATHS.LIBRARY)}
+                          onOpenHistory={() => navigate(ROUTE_PATHS.LIBRARY_READING)}
+                        />
                       </div>
                     ) : (
                       <div className="py-2.5 px-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/40 border border-slate-100 dark:border-white/[0.04] text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between flex-wrap gap-2">
                         <span className="font-medium tabular-nums">
                           Tài liệu: <b className="text-slate-800 dark:text-slate-200">{libraryStats?.total ?? '—'}</b> •{' '}
-                          Lượt đọc: <b className="text-blue-700 dark:text-blue-400">{libraryStats?.total_views ?? 0}</b> •{' '}
-                          Dung lượng: <b className="text-slate-800 dark:text-slate-200">{libraryStats ? formatFileSize(libraryStats.total_bytes) : '—'}</b> •{' '}
+                          Lượt đọc: <b className="text-amber-700 dark:text-amber-400">{libraryStats?.total_views ?? 0}</b> •{' '}
+                          Độc giả: <b className="text-sky-700 dark:text-sky-400">{libraryStats?.community?.active_readers ?? 0}</b> •{' '}
                           Chuẩn hóa: <b className="text-emerald-700 dark:text-emerald-400">{libStdRate}%</b>
                         </span>
                         <button

@@ -2,12 +2,11 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search, RotateCw, Eraser, Calendar, Building,
-  LayoutGrid, List, BarChart2, ChevronDown, Shield, FileText, Clock,
+  LayoutGrid, List, BarChart2, ChevronDown, Clock,
 } from 'lucide-react';
 import { Header } from '../components/common/Header';
 import { toast } from '../components/common/Toast';
 import { UnitOverviewStrip } from '../components/portal/UnitOverviewStrip';
-import { DistributionChart } from '../components/dashboard/DistributionChart';
 import { PortalDocumentList } from '../components/portal/PortalDocumentList';
 import { DocumentTable } from '../components/document-desk/DocumentTable';
 import { DocumentPreviewModal } from '../components/document-desk/DocumentPreviewModal';
@@ -408,67 +407,6 @@ export const MyUnitPage: React.FC = () => {
     return baseName;
   }, [currentUnit?.name, user?.unit_name, parentUnit]);
 
-  // Dữ liệu văn bản dùng tính toán thống kê (ưu tiên toàn bộ văn bản trong phạm vi lọc đơn vị hiện tại)
-  const targetDocs = scopedAllUnitDocuments;
-
-  // Phân bố theo Mức Bảo Mật (5 cấp độ chuẩn theo quy chuẩn quân sự)
-  const levelDistribution = useMemo(() => {
-    const defaultLevels = [
-      { id: 1, label: 'Công khai' },
-      { id: 2, label: 'Nội bộ' },
-      { id: 3, label: 'Mật' },
-      { id: 4, label: 'Tối mật' },
-      { id: 5, label: 'Tuyệt mật' },
-    ];
-    const sourceLevels =
-      meta.levels.length > 0
-        ? meta.levels.map((l) => ({ id: l.level_id, label: l.name }))
-        : defaultLevels;
-
-    return sourceLevels.map((lvl) => {
-      const count = targetDocs.filter(
-        (d) => (d.security_level_id || 1) === lvl.id
-      ).length;
-      return {
-        id: lvl.id,
-        label: lvl.label,
-        count,
-      };
-    });
-  }, [meta.levels, targetDocs]);
-
-  // Phân bố theo Thể Loại Văn Bản
-  const typeDistribution = useMemo(() => {
-    const defaultTypes = [
-      { id: 'BC', label: 'Báo cáo' },
-      { id: 'KH', label: 'Kế hoạch' },
-      { id: 'QD', label: 'Quyết định' },
-      { id: 'CT', label: 'Chỉ thị' },
-      { id: 'CV', label: 'Công văn' },
-      { id: 'TB', label: 'Thông báo' },
-      { id: 'BB', label: 'Biên bản' },
-    ];
-    const sourceTypes =
-      meta.types.length > 0
-        ? meta.types.map((t) => ({ id: t.type_id, label: t.name }))
-        : defaultTypes;
-
-    return sourceTypes.map((t) => {
-      const count = targetDocs.filter(
-        (d) =>
-          d.doc_type_id === t.id ||
-          d.type_id === t.id ||
-          (d.doc_type_name && d.doc_type_name.toLowerCase() === t.label.toLowerCase()) ||
-          (d.type_name && d.type_name.toLowerCase() === t.label.toLowerCase())
-      ).length;
-      return {
-        id: t.id,
-        label: t.label,
-        count,
-      };
-    });
-  }, [meta.types, targetDocs]);
-
   return (
     <div className="min-h-screen bg-slate-200 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans transition-colors duration-200">
       <Header
@@ -558,51 +496,32 @@ export const MyUnitPage: React.FC = () => {
               <UnitOverviewStrip
                 documents={filteredDocuments}
                 allUnitDocuments={scopedAllUnitDocuments}
+                unscopedUnitDocuments={allUnitDocuments.length > 0 ? allUnitDocuments : documents}
+                meta={meta}
+                unitName={unitHeadingTitle}
                 userClearanceLevel={userClearance}
                 userLevelName={userLevelName}
                 userName={user?.full_name}
                 selectedLevel={selectedLevel}
-                onSelectLevel={(lv) => setSelectedLevel(lv)}
+                onSelectLevel={(lv) => {
+                  setSelectedLevel(lv);
+                  setCurrentPage(1);
+                }}
+                selectedType={selectedType}
+                onSelectType={(tId) => {
+                  setSelectedType(tId);
+                  setCurrentPage(1);
+                }}
+                unitOptions={unitFilterOptions}
+                selectedUnitScope={unitScopeFilter}
+                onSelectUnitScope={(uid) => {
+                  setUnitScopeFilter(uid);
+                  setCurrentPage(1);
+                }}
                 onResetFilters={handleResetFilters}
                 onCardClickToast={(msg) => toast.info(msg, { title: 'THÔNG BÁO ĐƠN VỊ' })}
                 refreshKey={refreshKey}
               />
-
-              {/* 2 Biểu Đồ Phân Bố: Mức Bảo Mật & Thể Loại Văn Bản */}
-              <div className="grid grid-cols-1 xl:grid-cols-2 gap-3.5">
-                <DistributionChart
-                  title="Phân Bố Tài Liệu Theo Mức Bảo Mật"
-                  icon={<Shield className="w-4 h-4 text-amber-500" />}
-                  barColor="amber"
-                  selectedId={selectedLevel !== '' ? Number(selectedLevel) : undefined}
-                  onItemClick={(item) => {
-                    const lvId = Number(item.id);
-                    if (selectedLevel === lvId) {
-                      setSelectedLevel('');
-                    } else {
-                      setSelectedLevel(lvId);
-                    }
-                  }}
-                  items={levelDistribution}
-                  refreshKey={refreshKey}
-                />
-                <DistributionChart
-                  title="Phân Bố Tài Liệu Theo Thể Loại Văn Bản"
-                  icon={<FileText className="w-4 h-4 text-emerald-500" />}
-                  barColor="emerald"
-                  selectedId={selectedType || undefined}
-                  onItemClick={(item) => {
-                    const tId = String(item.id);
-                    if (selectedType === tId) {
-                      setSelectedType('');
-                    } else {
-                      setSelectedType(tId);
-                    }
-                  }}
-                  items={typeDistribution}
-                  refreshKey={refreshKey}
-                />
-              </div>
             </motion.div>
           )}
         </AnimatePresence>

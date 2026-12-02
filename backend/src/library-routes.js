@@ -254,6 +254,7 @@ function createLibraryRouter(deps) {
       userId: authed ? req.user.user_id : null,
       isAdmin,
       isCommander: all.has('ROL-02'),
+      isIT: all.has('ROL-06'),
     };
   }
 
@@ -760,20 +761,149 @@ function createLibraryRouter(deps) {
       SELECT d.issuing_unit_id AS unit_id, COUNT(*) AS count ${ACTIVE_FROM} GROUP BY d.issuing_unit_id;
       SELECT li.publish_year AS year, COUNT(*) AS count ${ACTIVE_FROM} GROUP BY li.publish_year ORDER BY li.publish_year DESC;`);
     const [totals, categories, units, years] = r.recordsets;
+    const hasReading = await readingReady();
+    const hasEngagement = await engagementReady();
+    const canInspectReaders = actor.authed && (actor.isAdmin || actor.isCommander || actor.isIT);
     let mine = null;
-    if (actor.authed && (await readingReady())) {
-      const m = await pool.request().input('uid', sql.VarChar(50), actor.userId).query(`
-        SELECT ISNULL(SUM(CASE WHEN rd.completed = 0 THEN 1 ELSE 0 END), 0) AS reading,
-               ISNULL(SUM(CASE WHEN rd.completed = 1 THEN 1 ELSE 0 END), 0) AS completed
+    const community = {
+      total_active_users: 0,
+      active_readers: 0,
+      active_readers_7d: 0,
+      reading_sessions: 0,
+      completed_sessions: 0,
+      avg_progress_pct: 0,
+      total_pages_read: 0,
+      total_favorites: 0,
+      total_bookmarks: 0,
+    };
+    const uCountRes = await pool.request().query(`
+      SELECT COUNT(*) AS total_active_users
+      FROM [USER]
+      WHERE status = 'ACTIVE' AND user_id <> 'GUEST'`);
+    community.total_active_users = Number(uCountRes.recordset[0]?.total_active_users) || 0;
+
+    let dailyActivity7d = [];
+    if (hasReading) {
+      const cr = await pool.request().query(`
+        SELECT
+          COUNT(DISTINCT rd.user_id) AS active_readers,
+          COUNT(DISTINCT CASE WHEN rd.last_read_at >= DATEADD(DAY, -7, GETDATE()) THEN rd.user_id END) AS active_readers_7d,
+          COUNT(*) AS reading_sessions,
+          ISNULL(SUM(CASE WHEN rd.completed = 1 THEN 1 ELSE 0 END), 0) AS completed_sessions,
+          ISNULL(CAST(ROUND(AVG(CASE WHEN rd.total_pages > 0 THEN CAST(rd.max_page AS FLOAT) * 100.0 / rd.total_pages ELSE 0 END), 0) AS INT), 0) AS avg_progress_pct,
+          ISNULL(SUM(ISNULL(rd.max_page, 0)), 0) AS total_pages_read
         FROM LIBRARY_READING rd JOIN DOCUMENT d ON d.file_id = rd.file_id
-        WHERE rd.user_id = @uid AND d.deleted_at IS NULL AND d.security_level_id = ${PUBLIC_LEVEL}`);
-      mine = m.recordset[0];
+        WHERE d.deleted_at IS NULL AND d.security_level_id = ${PUBLIC_LEVEL};
+        SELECT CONVERT(varchar(10), rd.last_read_at, 23) AS day,
+               COUNT(*) AS sessions,
+               COUNT(DISTINCT rd.user_id) AS readers
+        FROM LIBRARY_READING rd JOIN DOCUMENT d ON d.file_id = rd.file_id
+        WHERE d.deleted_at IS NULL AND d.security_level_id = ${PUBLIC_LEVEL}
+          AND rd.last_read_at >= DATEADD(DAY, -6, CAST(GETDATE() AS DATE))
+        GROUP BY CONVERT(varchar(10), rd.last_read_at, 23)
+        ORDER BY day ASC;`);
+      const row = cr.recordsets[0]?.[0] || {};
+      community.active_readers = Number(row.active_readers) || 0;
+      community.active_readers_7d = Number(row.active_readers_7d) || 0;
+      community.reading_sessions = Number(row.reading_sessions) || 0;
+      community.completed_sessions = Number(row.completed_sessions) || 0;
+      community.avg_progress_pct = Math.min(100, Math.max(0, Number(row.avg_progress_pct) || 0));
+      community.total_pages_read = Number(row.total_pages_read) || 0;
+
+      // Điền đủ 7 ngày liên tiếp (kể cả ngày không có phiên đọc) để vẽ biểu đồ xu hướng rõ trục ngày
+      const byDay = new Map((cr.recordsets[1] || []).map((d) => [d.day, d]));
+      const today = new Date();
+      dailyActivity7d = Array.from({ length: 7 }, (_, i) => {
+        const dt = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (6 - i));
+        const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+        const hit = byDay.get(key);
+        return {
+          day: key,
+          sessions: Number(hit?.sessions) || 0,
+          readers: Number(hit?.readers) || 0,
+        };
+      });
+
+      if (actor.authed) {
+        const m = await pool.request().input('uid', sql.VarChar(50), actor.userId).query(`
+          SELECT ISNULL(SUM(CASE WHEN rd.completed = 0 THEN 1 ELSE 0 END), 0) AS reading,
+                 ISNULL(SUM(CASE WHEN rd.completed = 1 THEN 1 ELSE 0 END), 0) AS completed
+          FROM LIBRARY_READING rd JOIN DOCUMENT d ON d.file_id = rd.file_id
+          WHERE rd.user_id = @uid AND d.deleted_at IS NULL AND d.security_level_id = ${PUBLIC_LEVEL}`);
+        mine = m.recordset[0];
+      }
     }
     let totalViews = 0;
+    let booksViewed = 0;
     let myFavorites = null;
-    if (await engagementReady()) {
-      const ev = await pool.request().query(`SELECT ISNULL(SUM(ISNULL(li.view_count, 0)), 0) AS total_views ${ACTIVE_FROM}`);
-      totalViews = Number(ev.recordset[0]?.total_views) || 0;
+    let categoryCoverage = [];
+    if (hasEngagement) {
+      const ev = await pool.request().query(`
+        SELECT
+          ISNULL(SUM(ISNULL(li.view_count, 0)), 0) AS total_views,
+          ISNULL(SUM(CASE WHEN ISNULL(li.view_count, 0) > 0 THEN 1 ELSE 0 END), 0) AS books_viewed
+        ${ACTIVE_FROM};
+        SELECT COUNT(*) AS total_favorites
+        FROM LIBRARY_FAVORITE f JOIN DOCUMENT d ON d.file_id = f.file_id
+        WHERE d.deleted_at IS NULL AND d.security_level_id = ${PUBLIC_LEVEL};
+        SELECT COUNT(*) AS total_bookmarks
+        FROM LIBRARY_BOOKMARK b JOIN DOCUMENT d ON d.file_id = b.file_id
+        WHERE d.deleted_at IS NULL AND d.security_level_id = ${PUBLIC_LEVEL};
+        SELECT c.category_id, c.name,
+               COUNT(x.file_id) AS total_books,
+               ISNULL(SUM(CASE WHEN x.view_count > 0 THEN 1 ELSE 0 END), 0) AS viewed_books,
+               ISNULL(SUM(x.view_count), 0) AS total_views
+        FROM LIBRARY_CATEGORY c
+        LEFT JOIN (
+          SELECT li.category_id, d.file_id, ISNULL(li.view_count, 0) AS view_count
+          ${ACTIVE_FROM}
+        ) x ON x.category_id = c.category_id
+        WHERE c.active = 1 OR x.file_id IS NOT NULL
+        GROUP BY c.category_id, c.name, c.sort_order
+        ORDER BY ISNULL(SUM(x.view_count), 0) DESC, COUNT(x.file_id) DESC, c.sort_order;`);
+      totalViews = Number(ev.recordsets[0]?.[0]?.total_views) || 0;
+      booksViewed = Number(ev.recordsets[0]?.[0]?.books_viewed) || 0;
+      community.total_favorites = Number(ev.recordsets[1]?.[0]?.total_favorites) || 0;
+      community.total_bookmarks = Number(ev.recordsets[2]?.[0]?.total_bookmarks) || 0;
+      categoryCoverage = (ev.recordsets[3] || []).map((row) => ({
+        category_id: row.category_id,
+        name: row.name,
+        total_books: Number(row.total_books) || 0,
+        viewed_books: Number(row.viewed_books) || 0,
+        total_views: Number(row.total_views) || 0,
+      }));
+
+      if (hasReading) {
+        const au = await pool.request().query(`
+          SELECT COUNT(DISTINCT u.user_id) AS active_readers
+          FROM (
+            SELECT rd.user_id FROM LIBRARY_READING rd JOIN DOCUMENT d ON d.file_id = rd.file_id
+              WHERE d.deleted_at IS NULL AND d.security_level_id = ${PUBLIC_LEVEL}
+            UNION
+            SELECT f.user_id FROM LIBRARY_FAVORITE f JOIN DOCUMENT d ON d.file_id = f.file_id
+              WHERE d.deleted_at IS NULL AND d.security_level_id = ${PUBLIC_LEVEL}
+            UNION
+            SELECT b.user_id FROM LIBRARY_BOOKMARK b JOIN DOCUMENT d ON d.file_id = b.file_id
+              WHERE d.deleted_at IS NULL AND d.security_level_id = ${PUBLIC_LEVEL}
+          ) u;
+          SELECT COUNT(DISTINCT u7.user_id) AS active_readers_7d
+          FROM (
+            SELECT rd.user_id FROM LIBRARY_READING rd JOIN DOCUMENT d ON d.file_id = rd.file_id
+              WHERE d.deleted_at IS NULL AND d.security_level_id = ${PUBLIC_LEVEL}
+                AND rd.last_read_at >= DATEADD(DAY, -7, GETDATE())
+            UNION
+            SELECT f.user_id FROM LIBRARY_FAVORITE f JOIN DOCUMENT d ON d.file_id = f.file_id
+              WHERE d.deleted_at IS NULL AND d.security_level_id = ${PUBLIC_LEVEL}
+                AND f.created_at >= DATEADD(DAY, -7, GETDATE())
+            UNION
+            SELECT b.user_id FROM LIBRARY_BOOKMARK b JOIN DOCUMENT d ON d.file_id = b.file_id
+              WHERE d.deleted_at IS NULL AND d.security_level_id = ${PUBLIC_LEVEL}
+                AND b.updated_at >= DATEADD(DAY, -7, GETDATE())
+          ) u7;`);
+        community.active_readers = Number(au.recordsets[0]?.[0]?.active_readers) || community.active_readers;
+        community.active_readers_7d = Number(au.recordsets[1]?.[0]?.active_readers_7d) || community.active_readers_7d;
+      }
+
       if (actor.authed) {
         const mf = await pool.request().input('uid', sql.VarChar(50), actor.userId).query(`
           SELECT COUNT(*) AS n FROM LIBRARY_FAVORITE f JOIN DOCUMENT d ON d.file_id = f.file_id
@@ -781,9 +911,71 @@ function createLibraryRouter(deps) {
         myFavorites = Number(mf.recordset[0]?.n) || 0;
       }
     }
+
+    // Chi tiết danh sách độc giả: CHỈ trả khi server xác thực quyền Admin / Chỉ huy / IT (chống lộ PII cho user thường)
+    let adminAnalytics = null;
+    if (canInspectReaders && hasReading) {
+      const favSub = hasEngagement
+        ? `(SELECT COUNT(*) FROM LIBRARY_FAVORITE f JOIN DOCUMENT d ON d.file_id = f.file_id
+            WHERE f.user_id = u.user_id AND d.deleted_at IS NULL AND d.security_level_id = ${PUBLIC_LEVEL})`
+        : '0';
+      const bmSub = hasEngagement
+        ? `(SELECT COUNT(*) FROM LIBRARY_BOOKMARK b JOIN DOCUMENT d ON d.file_id = b.file_id
+            WHERE b.user_id = u.user_id AND d.deleted_at IS NULL AND d.security_level_id = ${PUBLIC_LEVEL})`
+        : '0';
+      const whereEngaged = hasEngagement
+        ? `EXISTS (SELECT 1 FROM LIBRARY_READING rd JOIN DOCUMENT d ON d.file_id = rd.file_id WHERE rd.user_id = u.user_id AND d.deleted_at IS NULL AND d.security_level_id = ${PUBLIC_LEVEL})
+           OR EXISTS (SELECT 1 FROM LIBRARY_FAVORITE f JOIN DOCUMENT d ON d.file_id = f.file_id WHERE f.user_id = u.user_id AND d.deleted_at IS NULL AND d.security_level_id = ${PUBLIC_LEVEL})
+           OR EXISTS (SELECT 1 FROM LIBRARY_BOOKMARK b JOIN DOCUMENT d ON d.file_id = b.file_id WHERE b.user_id = u.user_id AND d.deleted_at IS NULL AND d.security_level_id = ${PUBLIC_LEVEL})`
+        : `EXISTS (SELECT 1 FROM LIBRARY_READING rd JOIN DOCUMENT d ON d.file_id = rd.file_id WHERE rd.user_id = u.user_id AND d.deleted_at IS NULL AND d.security_level_id = ${PUBLIC_LEVEL})`;
+
+      const rdList = await pool.request().query(`
+        SELECT TOP 50
+          u.user_id, u.full_name, u.rank, u.position, un.name AS unit_name,
+          (SELECT COUNT(*) FROM LIBRARY_READING rd JOIN DOCUMENT d ON d.file_id = rd.file_id
+            WHERE rd.user_id = u.user_id AND d.deleted_at IS NULL AND d.security_level_id = ${PUBLIC_LEVEL}) AS books_opened,
+          (SELECT ISNULL(SUM(CASE WHEN rd.completed = 1 THEN 1 ELSE 0 END), 0)
+            FROM LIBRARY_READING rd JOIN DOCUMENT d ON d.file_id = rd.file_id
+            WHERE rd.user_id = u.user_id AND d.deleted_at IS NULL AND d.security_level_id = ${PUBLIC_LEVEL}) AS books_completed,
+          (SELECT ISNULL(CAST(ROUND(AVG(CASE WHEN rd.total_pages > 0 THEN CAST(rd.max_page AS FLOAT) * 100.0 / rd.total_pages ELSE 0 END), 0) AS INT), 0)
+            FROM LIBRARY_READING rd JOIN DOCUMENT d ON d.file_id = rd.file_id
+            WHERE rd.user_id = u.user_id AND d.deleted_at IS NULL AND d.security_level_id = ${PUBLIC_LEVEL}) AS avg_progress_pct,
+          (SELECT ISNULL(SUM(ISNULL(rd.max_page, 0)), 0)
+            FROM LIBRARY_READING rd JOIN DOCUMENT d ON d.file_id = rd.file_id
+            WHERE rd.user_id = u.user_id AND d.deleted_at IS NULL AND d.security_level_id = ${PUBLIC_LEVEL}) AS pages_read,
+          ${favSub} AS favorites_count,
+          ${bmSub} AS bookmarks_count,
+          (SELECT MAX(rd.last_read_at) FROM LIBRARY_READING rd JOIN DOCUMENT d ON d.file_id = rd.file_id
+            WHERE rd.user_id = u.user_id AND d.deleted_at IS NULL AND d.security_level_id = ${PUBLIC_LEVEL}) AS last_read_at
+        FROM [USER] u
+        LEFT JOIN UNIT un ON un.unit_id = u.unit_id
+        WHERE ${whereEngaged}
+        ORDER BY pages_read DESC, books_opened DESC, last_read_at DESC`);
+      adminAnalytics = {
+        readers: (rdList.recordset || []).map((item) => ({
+          user_id: item.user_id,
+          full_name: item.full_name || item.user_id,
+          rank: item.rank || null,
+          position: item.position || null,
+          unit_name: item.unit_name || null,
+          books_opened: Number(item.books_opened) || 0,
+          books_completed: Number(item.books_completed) || 0,
+          avg_progress_pct: Math.min(100, Math.max(0, Number(item.avg_progress_pct) || 0)),
+          pages_read: Number(item.pages_read) || 0,
+          favorites_count: Number(item.favorites_count) || 0,
+          bookmarks_count: Number(item.bookmarks_count) || 0,
+          last_read_at: item.last_read_at || null,
+        })),
+      };
+    }
+
     res.json({
       ...totals[0], total_bytes: Number(totals[0].total_bytes) || 0,
-      total_views: totalViews, my_favorites: myFavorites,
+      total_views: totalViews, books_viewed: booksViewed, my_favorites: myFavorites,
+      community,
+      category_coverage: categoryCoverage,
+      daily_activity_7d: dailyActivity7d,
+      admin_analytics: adminAnalytics,
       by_category: categories, by_unit: units, by_year: years, my_reading: mine,
     });
   }));

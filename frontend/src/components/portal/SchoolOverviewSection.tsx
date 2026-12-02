@@ -329,6 +329,13 @@ export const SchoolOverviewSection: React.FC<SchoolOverviewSectionProps> = ({
     });
     const total6m = buckets.reduce((s, b) => s + b.value, 0);
     const peak = buckets.reduce((best, cur) => (cur.value > best.value ? cur : best), buckets[0]);
+    const avgRounded = Math.round(total6m / 6);
+    const avgLabel =
+      total6m === 0
+        ? '0'
+        : total6m % 6 === 0
+          ? String(avgRounded)
+          : `~${avgRounded}`;
     return {
       points: buckets.map((b) => ({
         key: b.key,
@@ -338,7 +345,7 @@ export const SchoolOverviewSection: React.FC<SchoolOverviewSectionProps> = ({
       })),
       total6m,
       peak,
-      avgPerMonth: (total6m / 6).toFixed(1),
+      avgPerMonth: avgLabel,
     };
   }, [documents]);
 
@@ -596,7 +603,7 @@ export const SchoolOverviewSection: React.FC<SchoolOverviewSectionProps> = ({
               segments={[
                 {
                   id: 'ok',
-                  label: `Đạt chuẩn (≥${TARGET_DOCS_PER_UNIT} Văn bản)`,
+                  label: `Đạt chuẩn (Từ ${TARGET_DOCS_PER_UNIT} Văn bản trở lên)`,
                   count: onTrackUnitsCount,
                   barClass: 'bg-emerald-600 dark:bg-emerald-500',
                   dotClass: 'bg-emerald-600 dark:bg-emerald-400',
@@ -624,8 +631,8 @@ export const SchoolOverviewSection: React.FC<SchoolOverviewSectionProps> = ({
             {/* Thước đo trục ngang + mốc Chỉ tiêu 3 Văn bản cho Bullet Chart */}
             <div className="relative px-3 pt-1 pb-0.5 text-[10.5px] font-semibold text-slate-400 dark:text-slate-500 tabular-nums select-none">
               <div className="flex items-center justify-between">
-                <span>0 Văn bản</span>
-                <span>{bulletScaleMax} Văn bản</span>
+                <span>Mốc 0</span>
+                <span>Thang tối đa: {bulletScaleMax} Văn bản</span>
               </div>
               <span
                 style={{ left: `${targetLinePct}%` }}
@@ -892,8 +899,16 @@ export const SchoolOverviewSection: React.FC<SchoolOverviewSectionProps> = ({
           <div className="lg:col-span-4 grid grid-cols-3 lg:grid-cols-1 gap-2.5">
             <div className="rounded-xl border border-slate-100 dark:border-white/[0.06] bg-slate-50/80 dark:bg-white/[0.025] px-3.5 py-2.5 flex items-center justify-between gap-2">
               <span className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">Tháng cao điểm</span>
-              <span className="text-xs sm:text-sm font-extrabold text-teal-700 dark:text-teal-300 tabular-nums whitespace-nowrap">
-                {monthlyTrend.peak.label} · {monthlyTrend.peak.value} Văn bản
+              <span
+                className={`text-xs sm:text-sm font-extrabold tabular-nums whitespace-nowrap ${
+                  monthlyTrend.total6m > 0
+                    ? 'text-teal-700 dark:text-teal-300'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                {monthlyTrend.total6m > 0
+                  ? `${monthlyTrend.peak.label} · ${monthlyTrend.peak.value} Văn bản`
+                  : 'Chưa phát sinh'}
               </span>
             </div>
             <div className="rounded-xl border border-slate-100 dark:border-white/[0.06] bg-slate-50/80 dark:bg-white/[0.025] px-3.5 py-2.5 flex items-center justify-between gap-2">

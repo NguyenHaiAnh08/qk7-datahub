@@ -262,6 +262,13 @@ export const UnitOverviewStrip: React.FC<UnitOverviewStripProps> = ({
     });
     const total6m = buckets.reduce((s, b) => s + b.value, 0);
     const peak = buckets.reduce((best, cur) => (cur.value > best.value ? cur : best), buckets[0]);
+    const avgRounded = Math.round(total6m / 6);
+    const avgLabel =
+      total6m === 0
+        ? '0'
+        : total6m % 6 === 0
+          ? String(avgRounded)
+          : `~${avgRounded}`;
     return {
       points: buckets.map((b) => ({
         key: b.key,
@@ -271,7 +278,7 @@ export const UnitOverviewStrip: React.FC<UnitOverviewStripProps> = ({
       })),
       total6m,
       peak,
-      avgPerMonth: (total6m / 6).toFixed(1),
+      avgPerMonth: avgLabel,
     };
   }, [sourceDocs]);
 
@@ -709,8 +716,16 @@ export const UnitOverviewStrip: React.FC<UnitOverviewStripProps> = ({
             <div className="grid grid-cols-3 gap-2 pt-1">
               <div className="rounded-xl border border-slate-100 dark:border-white/[0.06] bg-slate-50/80 dark:bg-white/[0.025] px-3 py-2">
                 <span className="block text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">Cao điểm</span>
-                <span className="text-xs font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums whitespace-nowrap">
-                  {monthlyTrend.peak.label} · {monthlyTrend.peak.value} Văn bản
+                <span
+                  className={`text-xs font-extrabold tabular-nums whitespace-nowrap ${
+                    monthlyTrend.total6m > 0
+                      ? 'text-emerald-700 dark:text-emerald-400'
+                      : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  {monthlyTrend.total6m > 0
+                    ? `${monthlyTrend.peak.label} · ${monthlyTrend.peak.value} Văn bản`
+                    : 'Chưa phát sinh'}
                 </span>
               </div>
               <div className="rounded-xl border border-slate-100 dark:border-white/[0.06] bg-slate-50/80 dark:bg-white/[0.025] px-3 py-2">
@@ -818,8 +833,16 @@ export const UnitOverviewStrip: React.FC<UnitOverviewStripProps> = ({
             <div className="lg:col-span-4 grid grid-cols-3 lg:grid-cols-1 gap-2.5">
               <div className="rounded-xl border border-slate-100 dark:border-white/[0.06] bg-slate-50/80 dark:bg-white/[0.025] px-3.5 py-2.5 flex items-center justify-between gap-2">
                 <span className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">Tháng cao điểm</span>
-                <span className="text-xs sm:text-sm font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums whitespace-nowrap">
-                  {monthlyTrend.peak.label} · {monthlyTrend.peak.value} Văn bản
+                <span
+                  className={`text-xs sm:text-sm font-extrabold tabular-nums whitespace-nowrap ${
+                    monthlyTrend.total6m > 0
+                      ? 'text-emerald-700 dark:text-emerald-400'
+                      : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  {monthlyTrend.total6m > 0
+                    ? `${monthlyTrend.peak.label} · ${monthlyTrend.peak.value} Văn bản`
+                    : 'Chưa phát sinh'}
                 </span>
               </div>
               <div className="rounded-xl border border-slate-100 dark:border-white/[0.06] bg-slate-50/80 dark:bg-white/[0.025] px-3.5 py-2.5 flex items-center justify-between gap-2">

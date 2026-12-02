@@ -4,6 +4,15 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.42-editorial-trend-empty-and-avg-polish] — 2026-12-02
+
+### 1. Tinh Chỉnh Hiển Thị Xu Hướng 6 Tháng Khi Chưa Có Dữ Liệu
+- **[`SchoolOverviewSection.tsx`](../frontend/src/components/portal/SchoolOverviewSection.tsx) & [`UnitOverviewStrip.tsx`](../frontend/src/components/portal/UnitOverviewStrip.tsx):**
+  - Hiển thị nhãn trạng thái trung tính `"Chưa phát sinh"` ở mục *Tháng cao điểm* khi tổng phát sinh 6 tháng bằng `0`, tránh hiển thị mốc tháng kèm `0 Văn bản`.
+  - Làm tròn chỉ số trung bình tháng `avgPerMonth` gọn gàng (`0`, số nguyên hoặc `~N` khi có phần dư).
+
+---
+
 ## [v1.8.41-doc-ngam-toan-van-vao-sql] — 2026-12-02
 
 ### 1. Đọc toàn văn chạy ngầm, lưu SQL Server rồi mới sang kho AI
@@ -23,6 +32,8 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ### 2. Bớt log
 - Bỏ các dòng `[parse]`, `[catalog]`, `[findUnits]`, `[signer-ocr]`, `[full-ocr]`, `[approval] Loaded...`; giữ log thời gian (`[form-scan]`, `[SLOW]`, `[OCR ngầm]`), cảnh báo và lỗi.
+
+---
 ## [v1.8.41-editorial-kpi-and-library-analytics-ui] — 2026-12-02
 
 ### 1. Chuẩn Hóa Hệ Thống Thống Kê Editorial KPI & Phân Tích Thư Viện Số

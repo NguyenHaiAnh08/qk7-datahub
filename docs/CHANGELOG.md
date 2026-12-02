@@ -23,6 +23,19 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ### 2. Bớt log
 - Bỏ các dòng `[parse]`, `[catalog]`, `[findUnits]`, `[signer-ocr]`, `[full-ocr]`, `[approval] Loaded...`; giữ log thời gian (`[form-scan]`, `[SLOW]`, `[OCR ngầm]`), cảnh báo và lỗi.
+## [v1.8.41-editorial-kpi-and-library-analytics-ui] — 2026-12-02
+
+### 1. Chuẩn Hóa Hệ Thống Thống Kê Editorial KPI & Phân Tích Thư Viện Số
+- **Bộ thành phần Editorial KPI dùng chung ([`EditorialKpiPrimitives.tsx`](../frontend/src/components/common/EditorialKpiPrimitives.tsx)):**
+  - Đồng bộ hóa phong cách hiển thị số liệu, thẻ chỉ số, biểu đồ phân bổ và bảng xếp hạng trên toàn bộ các màn hình tổng quan và giám sát.
+- **Mở rộng phân tích Thư viện số ([`backend/src/library-routes.js`](../backend/src/library-routes.js), [`LibraryAnalyticsModal.tsx`](../frontend/src/components/library/LibraryAnalyticsModal.tsx), [`LibraryOverview.tsx`](../frontend/src/components/library/LibraryOverview.tsx), [`frontend/src/types/library.ts`](../frontend/src/types/library.ts), [`docs/architecture/THU_VIEN_SO.md`](architecture/THU_VIEN_SO.md)):**
+  - Bổ sung dữ liệu và modal phân tích chi tiết thư viện số; đồng bộ cùng `LibraryPage.tsx`.
+- **Nâng cấp đồng bộ các màn hình Tổng quan & Giám sát:**
+  - Tổng quan Chỉ huy & Giám sát: [`LibraryMonitorSection.tsx`](../frontend/src/components/command/LibraryMonitorSection.tsx), [`SystemOverviewPanel.tsx`](../frontend/src/components/command/SystemOverviewPanel.tsx), [`overviewParts.tsx`](../frontend/src/components/command/overviewParts.tsx).
+  - Tổng quan Đào tạo & Bài giảng: [`LectureOverviewSection.tsx`](../frontend/src/components/lectures/LectureOverviewSection.tsx), [`LiveMonitorPanel.tsx`](../frontend/src/components/lectures/LiveMonitorPanel.tsx), [`LecturesPage.tsx`](../frontend/src/pages/LecturesPage.tsx).
+  - Cổng thông tin, Đơn vị & Quản trị: [`SchoolOverviewSection.tsx`](../frontend/src/components/portal/SchoolOverviewSection.tsx), [`UnitOverviewStrip.tsx`](../frontend/src/components/portal/UnitOverviewStrip.tsx), [`PortalPage.tsx`](../frontend/src/pages/PortalPage.tsx), [`MyUnitPage.tsx`](../frontend/src/pages/MyUnitPage.tsx), [`AdminDashboardPage.tsx`](../frontend/src/pages/AdminDashboardPage.tsx).
+
+---
 
 ## [v1.8.40-fix-sca-and-trivy-security-pipeline] — 2026-12-01
 

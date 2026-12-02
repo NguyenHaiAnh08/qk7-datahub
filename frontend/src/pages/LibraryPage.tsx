@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, Input, Select, TreeSelect } from 'antd';
 import { BookOpenCheck, Clock, LayoutGrid, Library, List, Plus, RotateCw, Search, Tags, Trash2 } from 'lucide-react';
 import { Header } from '../components/common/Header';
@@ -14,7 +14,6 @@ import { LibraryBookDetailModal } from '../components/library/LibraryBookDetailM
 import { LibraryBookReader } from '../components/library/LibraryBookReader';
 import { LibraryFormModal } from '../components/library/LibraryFormModal';
 import { LibraryCategoryModal } from '../components/library/LibraryCategoryModal';
-import { LibraryOverview } from '../components/library/LibraryOverview';
 import { READING_SAVED_EVENT } from '../hooks/useLibraryReading';
 import { ROUTE_PATHS } from '../routes/routePaths';
 import { libraryService, LIBRARY_ENGAGEMENT_EVENT, type LibraryEngagementDetail } from '../services/libraryService';
@@ -32,6 +31,7 @@ import type { LibraryCategory, LibraryItem, LibraryReadingItem, LibrarySaveRespo
 
 const PAGE_SIZE = 30;
 const DISPLAY_MODE_KEY = 'qk7_lib_display_mode';
+const VALID_LIBRARY_SORTS: ReadonlyArray<LibrarySort> = ['newest', 'most_viewed', 'most_favorited', 'title_asc'];
 const isLibraryProposal = (p: { file_id?: string }) => /^LIB-/i.test(p.file_id || '');
 
 type View = 'items' | 'trash';
@@ -63,12 +63,16 @@ export const LibraryPage: React.FC = () => {
   const [meta, setMeta] = useState<MetaData>({ types: [], units: [], levels: [] });
   const [categories, setCategories] = useState<LibraryCategory[]>([]);
 
+  const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState('');
   const q = useDebounce(search, 400);
-  const [category, setCategory] = useState<string>();
+  const [category, setCategory] = useState<string | undefined>(() => searchParams.get('category') || undefined);
   const [unit, setUnit] = useState<string>();
   const [year, setYear] = useState<number>();
-  const [sort, setSort] = useState<LibrarySort>('newest');
+  const [sort, setSort] = useState<LibrarySort>(() => {
+    const raw = searchParams.get('sort') as LibrarySort | null;
+    return raw && VALID_LIBRARY_SORTS.includes(raw) ? raw : 'newest';
+  });
   const [favoriteOnly, setFavoriteOnly] = useState<boolean>(false);
   const [stats, setStats] = useState<LibraryStats | null>(null);
   const [readingList, setReadingList] = useState<LibraryReadingItem[]>([]);
@@ -265,6 +269,29 @@ export const LibraryPage: React.FC = () => {
     loadItems();
   }, [loadItems, user?.user_id]);
 
+  // Hỗ trợ mở thẳng chi tiết sách khi điều hướng từ Tổng quan quản trị (?book=LIB-...)
+  useEffect(() => {
+    const targetBookId = searchParams.get('book');
+    if (!targetBookId) return;
+    let cancelled = false;
+    libraryService
+      .get(targetBookId)
+      .then((book) => {
+        if (!cancelled && book) setDetailBook(book);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) {
+          const next = new URLSearchParams(searchParams);
+          next.delete('book');
+          setSearchParams(next, { replace: true });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [searchParams, setSearchParams]);
+
   const refresh = async () => {
     await Promise.all([loadItems(), loadCategories(), loadProposals(), loadStats(), loadReading()]);
   };
@@ -278,6 +305,7 @@ export const LibraryPage: React.FC = () => {
     setSort('newest');
     setFavoriteOnly(false);
     setPage(1);
+    if (searchParams.toString()) setSearchParams({}, { replace: true });
   };
 
   const handleToggleFavorite = async (item: LibraryItem) => {
@@ -383,23 +411,6 @@ export const LibraryPage: React.FC = () => {
             )}
           </div>
         </div>
-
-        {view === 'items' && (
-          <LibraryOverview
-            stats={stats}
-            units={meta.units}
-            isGuest={isGuest}
-            showCharts
-            selectedUnit={unit}
-            selectedCategory={category}
-            selectedYear={year}
-            onSelectUnit={(v) => { setUnit(v); setPage(1); }}
-            onSelectCategory={(v) => { setCategory(v); setPage(1); }}
-            onSelectYear={(v) => { setYear(v); setPage(1); }}
-            onReset={clearFilters}
-            onOpenHistory={() => navigate(ROUTE_PATHS.LIBRARY_READING)}
-          />
-        )}
 
         {view === 'items' && !isGuest && readingList.length > 0 && (
           <LibraryContinueStrip

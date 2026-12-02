@@ -18,6 +18,7 @@ import { ConfirmDialog } from '../common/ConfirmDialog';
 import { TacticalEmptyState } from '../common/TacticalEmptyState';
 import { PaginationBar } from '../common/PaginationBar';
 import { SegmentedTabs } from '../common/SegmentedTabs';
+import { ClusteredColumnChart, EditorialKpiCard, SegmentedStackedBar } from '../common/EditorialKpiPrimitives';
 import { usePageTransition } from '../common/PageTransitionStage';
 import { useAuth } from '../../hooks/useAuth';
 
@@ -457,102 +458,200 @@ export const LiveMonitorPanel: React.FC<Props> = ({
   return (
     <div className="space-y-4">
       {/* ═════════════════════════════════════════════════════════════ */}
-      {/* 1. TOP OPERATIONAL KPI BAR (4 KPI METRICS CHUẨN)            */}
+      {/* 1. TOP OPERATIONAL KPI BAR (4 KPI METRICS CHUẨN EDITORIAL QK7) */}
       {/* ═════════════════════════════════════════════════════════════ */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {/* KPI 1: Tổng phòng học */}
-        <div className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-white/[0.08] p-3.5 shadow-xs flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-sky-500/10 border border-sky-500/30 flex items-center justify-center shrink-0 text-sky-600 dark:text-sky-400">
-            <School className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <div className="text-[11px] font-black text-slate-800 dark:text-slate-200 uppercase tracking-wider truncate">
-              Tổng phòng học
-            </div>
-            <div className="text-xl font-black text-slate-950 dark:text-white font-mono mt-0.5">
-              {kpis.total_rooms}
-              <span className="text-xs font-bold text-slate-700 dark:text-slate-300 ml-1">phòng</span>
-            </div>
-          </div>
-        </div>
+      <div className="space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          {/* KPI 1: Tổng phòng học */}
+          <EditorialKpiCard
+            tone="sky"
+            label="Tổng phòng học"
+            icon={<School className="w-[18px] h-[18px]" />}
+            badge={
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums bg-sky-50 text-sky-800 ring-1 ring-sky-600/20 dark:bg-sky-500/15 dark:text-sky-300">
+                {buildings.length} khu giảng đường
+              </span>
+            }
+            gauge={{
+              label: 'Tỷ lệ sẵn sàng phục vụ',
+              rightLabel: `${kpis.total_rooms > 0 ? Math.round((kpis.available / kpis.total_rooms) * 100) : 0}%`,
+              percent: kpis.total_rooms > 0 ? Math.round((kpis.available / kpis.total_rooms) * 100) : 0,
+              tone: 'emerald',
+            }}
+            footerLeft="Toàn bộ phòng học trong hệ thống"
+          >
+            <span>{kpis.total_rooms.toLocaleString('vi-VN')}</span>
+            <span className="text-xs font-semibold text-sky-700 dark:text-sky-400">phòng</span>
+          </EditorialKpiCard>
 
-        {/* KPI 2: Đang giảng dạy */}
-        <div className={`rounded-2xl border-2 p-3.5 shadow-xs flex items-center gap-3 relative overflow-hidden ${
-          kpis.in_session > 0
-            ? 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-500 dark:border-rose-500 shadow-rose-500/10'
-            : 'bg-white dark:bg-[#111827] border-slate-200 dark:border-white/[0.08]'
-        }`}>
-          <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 relative ${
-            kpis.in_session > 0
-              ? 'bg-rose-500/15 border border-rose-500/50 text-rose-600 dark:text-rose-400'
-              : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
-          }`}>
-            <Radio className="w-5 h-5 animate-pulse" />
-            {kpis.in_session > 0 && (
-              <>
-                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping" />
-                <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-rose-600" />
-              </>
-            )}
-          </div>
-          <div className="min-w-0">
-            <div className={`text-[11px] font-black uppercase tracking-wider truncate ${
-              kpis.in_session > 0 ? 'text-rose-700 dark:text-rose-400' : 'text-slate-800 dark:text-slate-200'
-            }`}>
-              Đang giảng dạy
-            </div>
-            <div className={`text-xl font-black font-mono mt-0.5 ${
-              kpis.in_session > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-950 dark:text-white'
-            }`}>
+          {/* KPI 2: Đang giảng dạy */}
+          <EditorialKpiCard
+            tone={kpis.in_session > 0 ? 'rose' : 'slate'}
+            label="Đang giảng dạy"
+            icon={<Radio className={`w-[18px] h-[18px] ${kpis.in_session > 0 ? 'motion-safe:animate-pulse' : ''}`} />}
+            badge={
+              <span
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold ring-1 ${
+                  kpis.in_session > 0
+                    ? 'bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/15 dark:text-rose-300'
+                    : 'bg-slate-100 text-slate-600 ring-slate-300/60 dark:bg-white/[0.06] dark:text-slate-300'
+                }`}
+              >
+                {kpis.in_session > 0 ? 'Đang trực tuyến' : 'Chưa có ca mở'}
+              </span>
+            }
+            gauge={{
+              label: 'Tỷ lệ khai thác mặt bằng',
+              rightLabel: `${kpis.total_rooms > 0 ? Math.round((kpis.in_session / kpis.total_rooms) * 100) : 0}%`,
+              percent: kpis.total_rooms > 0 ? Math.round((kpis.in_session / kpis.total_rooms) * 100) : 0,
+              tone: kpis.in_session > 0 ? 'rose' : 'slate',
+            }}
+            footerLeft="Đồng bộ tự động mỗi 10 giây"
+          >
+            <span className={kpis.in_session > 0 ? 'text-rose-700 dark:text-rose-400' : ''}>
               {kpis.in_session}
-              <span className={`text-xs font-bold ml-1 ${kpis.in_session > 0 ? 'text-rose-700 dark:text-rose-300' : 'text-slate-700 dark:text-slate-300'}`}>ca học</span>
-            </div>
-          </div>
-        </div>
+            </span>
+            <span className={`text-xs font-semibold ${kpis.in_session > 0 ? 'text-rose-700 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'}`}>
+              ca học
+            </span>
+          </EditorialKpiCard>
 
-        {/* KPI 3: Phòng trống */}
-        <div className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-white/[0.08] p-3.5 shadow-xs flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/40 flex items-center justify-center shrink-0 text-emerald-600 dark:text-emerald-400">
-            <CheckCircle2 className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <div className="text-[11px] font-black text-slate-800 dark:text-slate-200 uppercase tracking-wider truncate">
-              Phòng trống
-            </div>
-            <div className="text-xl font-black text-slate-950 dark:text-white font-mono mt-0.5">
-              {kpis.available}
-              <span className="text-xs font-bold text-slate-700 dark:text-slate-300 ml-1">sẵn sàng</span>
-            </div>
-          </div>
-        </div>
+          {/* KPI 3: Phòng trống */}
+          <EditorialKpiCard
+            tone="emerald"
+            label="Phòng trống sẵn sàng"
+            icon={<CheckCircle2 className="w-[18px] h-[18px]" />}
+            badge={
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20 dark:bg-emerald-500/15 dark:text-emerald-300">
+                Sẵn sàng mở ca
+              </span>
+            }
+            gauge={{
+              label: 'Phòng trống / Tổng phòng',
+              rightLabel: `${kpis.available}/${kpis.total_rooms}`,
+              percent: kpis.total_rooms > 0 ? Math.round((kpis.available / kpis.total_rooms) * 100) : 0,
+            }}
+            footerLeft="Có thể điều phối lịch giảng ngay"
+          >
+            <span>{kpis.available.toLocaleString('vi-VN')}</span>
+            <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">phòng</span>
+          </EditorialKpiCard>
 
-        {/* KPI 4: Bảo trì / Cảnh báo */}
-        <div className={`rounded-2xl border p-3.5 shadow-xs flex items-center gap-3 ${
-          kpis.alert > 0
-            ? 'bg-rose-50/50 dark:bg-rose-950/20 border-rose-400 dark:border-rose-800/60'
-            : 'bg-white dark:bg-[#111827] border-slate-200 dark:border-white/[0.08]'
-        }`}>
-          <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
-            kpis.alert > 0
-              ? 'bg-rose-500/15 border-rose-500/40 text-rose-600 dark:text-rose-400 animate-pulse'
-              : 'bg-slate-500/10 border-slate-500/30 text-slate-600 dark:text-slate-400'
-          }`}>
-            {kpis.alert > 0 ? <AlertTriangle className="w-5 h-5" /> : <Wrench className="w-5 h-5" />}
-          </div>
-          <div className="min-w-0">
-            <div className="text-[11px] font-black text-slate-800 dark:text-slate-200 uppercase tracking-wider truncate">
-              Bảo trì / Cảnh báo
-            </div>
-            <div className="text-xl font-black text-slate-950 dark:text-white font-mono mt-0.5">
+          {/* KPI 4: Bảo trì / Cảnh báo */}
+          <EditorialKpiCard
+            tone={kpis.alert > 0 ? 'rose' : kpis.maintenance > 0 ? 'amber' : 'slate'}
+            label="Bảo trì / Cảnh báo"
+            icon={kpis.alert > 0 ? <AlertTriangle className="w-[18px] h-[18px]" /> : <Wrench className="w-[18px] h-[18px]" />}
+            badge={
+              <span
+                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold ring-1 ${
+                  kpis.alert > 0
+                    ? 'bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/15 dark:text-rose-300'
+                    : 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/15 dark:text-emerald-300'
+                }`}
+              >
+                {kpis.alert > 0 ? `${kpis.alert} cảnh báo quá giờ` : 'Bình thường'}
+              </span>
+            }
+            gauge={{
+              label: 'Tỷ lệ phòng đang bảo trì',
+              rightLabel: `${kpis.maintenance}/${kpis.total_rooms}`,
+              percent: kpis.total_rooms > 0 ? Math.round((kpis.maintenance / kpis.total_rooms) * 100) : 0,
+              tone: kpis.alert > 0 ? 'rose' : 'amber',
+            }}
+            footerLeft={kpis.alert > 0 ? 'Cần kiểm tra ca dạy vượt thời lượng' : 'Không ghi nhận sự cố giảng đường'}
+          >
+            <span className={kpis.alert > 0 ? 'text-rose-700 dark:text-rose-400' : ''}>
               {kpis.maintenance}
-              {kpis.alert > 0 && (
-                <span className="text-xs font-black text-rose-600 dark:text-rose-400 ml-1">
-                  ({kpis.alert} cảnh báo)
+            </span>
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              {kpis.alert > 0 ? `(+${kpis.alert} cảnh báo)` : 'bảo trì'}
+            </span>
+          </EditorialKpiCard>
+        </div>
+
+        {/* Thanh phân bổ trạng thái mặt bằng giảng đường theo thời gian thực */}
+        <SegmentedStackedBar
+          title="Trạng thái mặt bằng giảng đường:"
+          unitLabel="phòng"
+          segments={[
+            {
+              id: 'busy',
+              label: 'Đang giảng dạy',
+              count: kpis.in_session,
+              barClass: 'bg-rose-600 dark:bg-rose-500',
+              dotClass: 'bg-rose-600 dark:bg-rose-400',
+              textClass: 'text-rose-700 dark:text-rose-400',
+            },
+            {
+              id: 'avail',
+              label: 'Phòng trống sẵn sàng',
+              count: kpis.available,
+              barClass: 'bg-emerald-600 dark:bg-emerald-500',
+              dotClass: 'bg-emerald-600 dark:bg-emerald-400',
+              textClass: 'text-emerald-700 dark:text-emerald-400',
+            },
+            {
+              id: 'maint',
+              label: 'Đang bảo trì',
+              count: kpis.maintenance,
+              barClass: 'bg-amber-500 dark:bg-amber-400',
+              dotClass: 'bg-amber-500 dark:bg-amber-400',
+              textClass: 'text-amber-700 dark:text-amber-400',
+            },
+          ]}
+        />
+
+        {/* Biểu đồ cột nhóm đối chiếu quy mô & phòng trống theo từng Khu giảng đường */}
+        {buildings.length > 0 && (
+          <div className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-white/[0.08] p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="w-8 h-8 rounded-xl bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 ring-1 ring-sky-600/20 dark:ring-sky-400/25 flex items-center justify-center shrink-0">
+                  <Building2 className="w-4 h-4" />
                 </span>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                    Đối chiếu sức chứa & phòng sẵn sàng theo khu giảng đường
+                  </h3>
+                  <p className="text-[11.5px] text-slate-500 dark:text-slate-400 truncate">
+                    Bấm vào cột khu giảng đường bất kỳ để mở nhanh sơ đồ phòng chi tiết bên dưới
+                  </p>
+                </div>
+              </div>
+              {selectedBuilding && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedBuilding(null)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 hover:bg-emerald-100 ring-1 ring-emerald-600/20 dark:bg-emerald-500/15 dark:text-emerald-300 cursor-pointer"
+                >
+                  Đang xem khu {selectedBuilding} <X className="w-3 h-3" />
+                </button>
               )}
             </div>
+
+            <ClusteredColumnChart
+              groups={buildings.map((b) => ({
+                id: b.building_code,
+                label: b.building_name || b.building_code,
+                valueA: b.total_rooms,
+                valueB: Math.max(0, b.total_rooms - b.in_session_count - b.maintenance_count),
+              }))}
+              seriesA={{
+                label: 'Tổng số phòng',
+                barClass: 'bg-sky-500/85 dark:bg-sky-400/80',
+                dotClass: 'bg-sky-500 dark:bg-sky-400',
+              }}
+              seriesB={{
+                label: 'Phòng trống sẵn sàng',
+                barClass: 'bg-emerald-600 dark:bg-emerald-500',
+                dotClass: 'bg-emerald-600 dark:bg-emerald-400',
+              }}
+              selectedId={selectedBuilding}
+              onSelect={(code) => setSelectedBuilding(selectedBuilding === code ? null : code)}
+            />
           </div>
-        </div>
+        )}
       </div>
 
       {/* ═════════════════════════════════════════════════════════════ */}

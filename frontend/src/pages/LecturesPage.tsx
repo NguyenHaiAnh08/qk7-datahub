@@ -6,12 +6,12 @@ import {
   BookOpen, Radio, Clock, CheckCircle2, FileText, X,
   Shield, AlertTriangle, Layers, HelpCircle, Sparkles
 } from 'lucide-react';
-import { motion } from 'framer-motion';
 import { Header } from '../components/common/Header';
 import { useAuth } from '../hooks/useAuth';
 import { toast } from '../components/common/Toast';
 import { lectureService } from '../services/lectureService';
 import { LectureCard } from '../components/lectures/LectureCard';
+import { LectureOverviewSection } from '../components/lectures/LectureOverviewSection';
 import { CreateLectureModal } from '../components/lectures/CreateLectureModal';
 import { StartSessionModal } from '../components/lectures/StartSessionModal';
 import { TeachingHistoryPanel } from '../components/lectures/TeachingHistoryPanel';
@@ -21,7 +21,6 @@ import { LiveSessionRoom } from '../components/lectures/LiveSessionRoom';
 import { RejectReasonModal } from '../components/lectures/RejectReasonModal';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { TacticalEmptyState } from '../components/common/TacticalEmptyState';
-import { RollingNumber } from '../components/common/RollingNumber';
 import { PaginationBar } from '../components/common/PaginationBar';
 import { SegmentedTabs } from '../components/common/SegmentedTabs';
 import { usePageTransition } from '../components/common/PageTransitionStage';
@@ -55,76 +54,23 @@ const PAGE_META: Record<LecturesPageMode, { title: string; subtitle: string; bad
 };
 
 // ── Cụm KPI Telemetry Cards chuẩn Quân Đội (Đồng bộ hiệu ứng Rolling cơ học Tổng Quan) ──
-const TacticalKpiCard: React.FC<{
-  label: string;
-  sublabel: string;
-  value: number;
-  icon: any;
-  tone: 'emerald' | 'amber' | 'blue' | 'slate';
-  delay?: number;
-  refreshKey?: number | string;
-}> = ({ label, sublabel, value, icon: Icon, tone, delay = 0, refreshKey }) => {
-  const toneCfg = {
-    emerald: {
-      border: 'border-l-emerald-600 dark:border-l-emerald-500',
-      bgIcon: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400',
-      text: 'text-slate-900 dark:text-white',
-    },
-    amber: {
-      border: 'border-l-amber-500',
-      bgIcon: 'bg-amber-500/15 text-amber-700 dark:text-amber-400',
-      text: 'text-slate-900 dark:text-white',
-    },
-    blue: {
-      border: 'border-l-blue-500',
-      bgIcon: 'bg-sky-500/15 text-sky-700 dark:text-sky-400',
-      text: 'text-slate-900 dark:text-white',
-    },
-    slate: {
-      border: 'border-l-slate-400 dark:border-l-slate-500',
-      bgIcon: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400',
-      text: 'text-slate-900 dark:text-white',
-    },
-  }[tone];
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 12, scale: 0.98 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ type: 'spring', stiffness: 360, damping: 26, delay }}
-      className={`group relative bg-white dark:bg-[#111827] p-4 rounded-xl border border-slate-200 dark:border-white/[0.08] border-l-4 ${toneCfg.border} transition-colors duration-150 hover:border-slate-300 dark:hover:border-white/20 min-w-0 flex flex-col justify-between shadow-2xs hover:shadow-xs`}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">
-          {label}
-        </span>
-        <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 shadow-2xs ${toneCfg.bgIcon} group-hover:scale-105 transition-transform`}>
-          <Icon className="w-4 h-4" />
-        </div>
-      </div>
-      <div className="flex items-baseline justify-between mt-2.5">
-        <div className={`text-2xl sm:text-3xl font-extrabold font-mono tabular-nums tracking-tight ${toneCfg.text}`}>
-          <RollingNumber value={value} refreshKey={refreshKey} />
-        </div>
-        <span className="text-[11px] text-slate-400 dark:text-slate-500 font-medium truncate">
-          {sublabel}
-        </span>
-      </div>
-    </motion.div>
-  );
-};
-
 export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'list' }) => {
   const { user, hasPermission, isAdmin } = useAuth();
 
   // Đường dẫn cũ /lectures?tab=history → chuyển sang trang Lịch sử giảng dạy riêng
   const [searchParams] = useSearchParams();
+  const initialStatusParam = (searchParams.get('status') || '').toUpperCase();
+  const validInitialStatus: LectureStatus | '' = (
+    ['DRAFT', 'PENDING_FACULTY', 'PENDING_TRAINING', 'PUBLISHED', 'REJECTED'] as const
+  ).includes(initialStatusParam as any)
+    ? (initialStatusParam as LectureStatus)
+    : '';
   const [kpiRefreshKey, setKpiRefreshKey] = useState(0);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<LectureStatus | ''>('');
-  const [subjectFilter, setSubjectFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState<LectureStatus | ''>(validInitialStatus);
+  const [subjectFilter, setSubjectFilter] = useState(searchParams.get('subject') || '');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 30;
@@ -578,47 +524,22 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
             </div>
           )}
 
-          {/* Cụm KPI Telemetry Cards tích hợp RollingNumber cuộn số cơ học như Tổng Quan */}
+          {/* Khối KPI & Biểu đồ tổng quan Bài giảng số */}
           {mode === 'compose' && (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-            <TacticalKpiCard
-              label="Tổng số bài giảng"
-              sublabel="Toàn bộ phân hệ"
-              value={stats.total}
-              icon={BookOpen}
-              tone="blue"
-              delay={0}
+            <LectureOverviewSection
+              lectures={allLectures}
+              subjects={subjects}
+              statusFilter={statusFilter}
+              subjectFilter={subjectFilter}
+              onSelectStatus={setStatusFilter}
+              onSelectSubject={setSubjectFilter}
+              onResetFilters={() => {
+                setStatusFilter('');
+                setSubjectFilter('');
+                setSearchQuery('');
+              }}
               refreshKey={kpiRefreshKey}
             />
-            <TacticalKpiCard
-              label="Sẵn sàng giảng dạy"
-              sublabel="Đã xuất bản (Published)"
-              value={stats.published}
-              icon={CheckCircle2}
-              tone="emerald"
-              delay={0.05}
-              refreshKey={kpiRefreshKey}
-            />
-            <TacticalKpiCard
-              label="Đang chờ duyệt 2 tầng"
-              sublabel="Cấp Khoa & BGH"
-              value={stats.pending}
-              icon={Clock}
-              tone="amber"
-              delay={0.1}
-              refreshKey={kpiRefreshKey}
-            />
-            <TacticalKpiCard
-              label="Bản nháp / Cần sửa"
-              sublabel="Cần hoàn thiện"
-              value={stats.draft}
-              icon={FileText}
-              tone="slate"
-              delay={0.15}
-              refreshKey={kpiRefreshKey}
-            />
-          </div>
-
           )}
 
           {/* ── TAB 1: DANH SÁCH BÀI GIẢNG ── */}

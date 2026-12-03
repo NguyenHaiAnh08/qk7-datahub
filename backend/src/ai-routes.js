@@ -439,7 +439,8 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
       res.json(r);
     } catch (err) {
       const status = err.status || (err.name === 'AbortError' ? 504 : 503);
-      res.status(status).json({ error: 'Trợ lý AI hiện không khả dụng', detail: err.message });
+      console.error('[study-book]', err.message); // chi tiết chỉ ghi nhật ký máy chủ, không trả cho người dùng
+      res.status(status).json({ error: 'Trợ lý AI hiện không khả dụng' });
     }
   });
 
@@ -479,7 +480,6 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
         error: err.name === 'AbortError'
           ? `Quá thời gian chờ đồng bộ kho Vector AI (${Math.round(AI_SYNC_TIMEOUT_MS / 1000)}s)`
           : 'Không đồng bộ được',
-        detail: err.message,
       });
     }
   });

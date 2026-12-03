@@ -4,13 +4,13 @@
 > Đây là tra cứu nhanh "tệp nào, endpoint nào, quyền gì, đụng bảng nào", không thay cho việc đọc mã.
 > Cột "Quyền/lớp gác" lấy từ các hàm `require…`/`…Limiter` ghi cạnh route. Route không có lớp gác riêng vẫn có thể được bảo vệ bởi lớp chung ở `server.js` (xem mục 3).
 
-Số tệp: 53 · Số route trích được: 225 · Dòng có route nhưng viết dạng lạ, không trích được: 1
+Số tệp: 54 · Số route trích được: 225 · Dòng có route nhưng viết dạng lạ, không trích được: 1
 
 ## 1. Danh sách tệp
 
 | Tệp | Dòng | Route | Mô tả (từ chú thích đầu tệp) |
 |---|---:|---:|---|
-| `server.js` | 4957 | 50 | QK7 DataHub Gateway v4.1 Permission-Based RBAC + Session Management + Soft Delete |
+| `server.js` | 4960 | 50 | QK7 DataHub Gateway v4.1 Permission-Based RBAC + Session Management + Soft Delete |
 | `pdf-parser.js` | 1383 |  | _(chưa có mô tả)_ |
 | `src/admin-2fa-ticket.js` | 214 |  | Opaque server-side ticket cho Admin 2FA Login (chống forge JWT) Thiết kế: |
 | `src/admin-routes.js` | 2905 | 82 | _(chưa có mô tả)_ |
@@ -29,6 +29,7 @@ Số tệp: 53 · Số route trích được: 225 · Dòng có route nhưng vi�
 | `src/doc-code.js` | 28 |  | Nhận diện số hiệu văn bản trong câu hỏi AI (khớp với boxchat/core/agent_tutor.py) Bỏ dấu tiếng Việt (Đ thành D) và chữ hoa/thường: "ND" và "NĐ" coi như nhau. |
 | `src/document-lifecycle.js` | 65 |  | Quy tắc vòng đời của một dòng DOCUMENT — dùng chung cho Văn bản số và Thư viện số. "Chờ duyệt" và "đã xóa" cùng đặt deleted_at; chỉ phân biệt bằng deleted_reason: |
 | `src/duplicate-docs.js` | 172 |  | Báo cáo "Tài liệu trùng" (CHỈ ĐỌC — không xóa, không sửa tệp hay dữ liệu). Gom theo NỘI DUNG tệp (SHA-256 của tệp thật trên đĩa; tệp đã mất thì dùng SHA-256 lưu trong... |
+| `src/error-mask.js` | 59 |  | Che thông tin lỗi nội bộ trước khi trả cho người dùng Vấn đề: nhiều route viết res.status(500).json({ error: e.message }). Thông báo gốc của lỗi hệ thống |
 | `src/fingerprint-ws.js` | 324 |  | _(chưa có mô tả)_ |
 | `src/form-scan.js` | 181 |  | Điền form đăng tải từ bản quét theo vùng. Dịch vụ OCR đọc phần đầu trang 1 rồi từng trang cần dò chữ ký (POST /api/ocr/form). |
 | `src/lecture-content-check.js` | 62 |  | Kiểm tra bài giảng đã có học liệu ĐẦY ĐỦ VÀ ĐÚNG trước khi gửi duyệt, để người đăng thay tệp ngay. |
@@ -70,56 +71,56 @@ Số tệp: 53 · Số route trích được: 225 · Dòng có route nhưng vi�
 
 | Method | Đường dẫn | Dòng | Dài | Quyền/lớp gác | Bảng đụng tới |
 |---|---|---:|---:|---|---|
-| GET | `/api-docs.json` | 361 | 4 |  |  |
-| GET | `/favicon.ico` | 365 | 32 |  |  |
-| GET | `/` | 397 | 241 |  | ACCESS_LOG, DOCUMENT |
-| POST | `/api/guest/session` | 638 | 748 | `guestSessionLimiter` | IP_BLOCKLIST, LOGIN_ATTEMPT, ROLE, SECURITY_LEVEL, UNIT, USER, USER_FINGERPRINT, USER_ROLE |
-| POST | `/api/auth/login` | 1386 | 2 |  |  |
-| POST | `/login` | 1388 | 1 |  |  |
-| GET | `/login` | 1389 | 5 |  |  |
-| POST | `/api/auth/login/admin-fp-verify` | 1394 | 318 | `adminFpGlobalLimiter` `adminFpIpLimiter` | ROLE, SECURITY_LEVEL, UNIT, USER, USER_FINGERPRINT, USER_ROLE |
-| POST | `/api/auth/pin/verify` | 1712 | 84 | `requireAuth` `pinVerifyLimiter` | USER |
-| POST | `/api/pin/request` | 1796 | 55 | `requireAuth` `pinRequestLimiter` | APPROVAL_REQUEST, USER |
-| POST | `/api/auth/logout` | 1851 | 19 | `requireAuth` |  |
-| GET | `/api/admin/perf` | 1870 | 3 | `requireAuth` |  |
-| GET | `/api/auth/ping` | 1873 | 4 | `requireAuth` |  |
-| GET | `/api/auth/me` | 1877 | 40 | `requireAuth` | ROLE, SECURITY_LEVEL, UNIT, USER, USER_FINGERPRINT, USER_ROLE |
-| POST | `/api/auth/fingerprint/verify` | 1917 | 246 | `requireAuth` `requirePermission('FP_VERIFY')` | DIGITAL_LECTURE, DOCUMENT, USER, USER_FINGERPRINT |
-| GET | `/api/fingerprint/agents-online` | 2163 | 5 |  |  |
-| GET | `/api/fingerprint/device-id` | 2168 | 13 |  |  |
-| POST | `/api/admin/fingerprint/enroll/:userId` | 2181 | 64 | `requireAuth` `requirePermission('FP_ENROLL')` | USER |
-| GET | `/api/admin/fingerprint/enroll-status` | 2245 | 5 | `requireAuth` `requirePermission('FP_ENROLL')` |  |
-| GET | `/api/admin/fingerprint/agents` | 2250 | 4 | `requireAuth` `requirePermission('FP_AGENTS_VIEW')` |  |
-| GET | `/api/admin/fingerprint/status/:userId` | 2254 | 21 | `requireAuth` `requirePermission('FP_ENROLL')` | USER_FINGERPRINT |
-| GET | `/health` | 2275 | 22 |  |  |
-| GET | `/api/health` | 2297 | 15 |  |  |
-| GET | `/api/test-http-error/:code` | 2312 | 6 |  |  |
-| GET | `/api/meta` | 2318 | 44 |  | DOCUMENT_TYPE, MILITARY_POSITION, MILITARY_RANK, SECURITY_LEVEL, UNIT |
-| GET | `/api/documents` | 2362 | 66 |  | DOCUMENT, DOCUMENT_TYPE, SECURITY_LEVEL, UNIT |
-| GET | `/api/documents/my-unit` | 2428 | 82 | `requireAuth` `requirePermission('DOC_VIEW')` | DOCUMENT, DOCUMENT_TYPE, SECURITY_LEVEL, UNIT |
-| GET | `/api/documents/duplicates` | 2510 | 2 | `requireAuth` |  |
-| GET | `/api/documents/trash` | 2512 | 23 | `requireAuth` `requirePermission('DOC_TRASH_VIEW')` | DOCUMENT, SECURITY_LEVEL, UNIT, USER |
-| GET | `/api/documents/:fileId` | 2535 | 36 |  | DOCUMENT, DOCUMENT_TYPE, SECURITY_LEVEL, UNIT |
-| POST | `/api/documents/parse` | 2571 | 279 | `parseLimiter` `requireAuth` `requirePermission('DOC_PARSE')` `upload` `validateUploadedPdf` | DOCUMENT, SECURITY_LEVEL, USER |
-| POST | `/api/documents/upload` | 2850 | 294 | `upload` `requireAuth` `requirePermission('DOC_UPLOAD')` `validateUploadedPdf` | DOCUMENT, DOCUMENT_REVISION_PROPOSAL |
-| PUT | `/api/documents/:fileId` | 3144 | 350 | `requireAuth` `requirePermission('DOC_EDIT')` `upload` `validateUploadedPdf` | DOCUMENT, DOCUMENT_REVISION_PROPOSAL, UNIT, USER |
-| GET | `/api/documents/proposals/awaiting-owner` | 3494 | 32 | `requireAuth` | DOCUMENT, DOCUMENT_REVISION_PROPOSAL, UNIT, USER |
-| POST | `/api/documents/proposals/:proposalId/withdraw` | 3526 | 53 | `requireAuth` | DOCUMENT_REVISION_PROPOSAL |
-| POST | `/api/documents/proposals/:proposalId/owner-forward` | 3579 | 24 | `requireAuth` | DOCUMENT_REVISION_PROPOSAL |
-| POST | `/api/documents/proposals/:proposalId/owner-reject` | 3603 | 26 | `requireAuth` | DOCUMENT_REVISION_PROPOSAL |
-| GET | `/api/documents/proposals/pending` | 3629 | 310 | `requireAuth` `requirePermission('DOC_VIEW')` | DOCUMENT, DOCUMENT_REVISION_PROPOSAL, SECURITY_LEVEL, UNIT, USER |
-| POST | `/api/documents/proposals/:proposalId/approve` | 3939 | 16 | `requireAuth` `requireProposalApprover` |  |
-| POST | `/api/documents/proposals/:proposalId/reject` | 3955 | 16 | `requireAuth` `requireProposalApprover` |  |
-| DELETE | `/api/documents/:fileId` | 3971 | 31 | `requireAuth` `requirePermission('DOC_DELETE')` | DOCUMENT |
-| POST | `/api/documents/:fileId/restore` | 4002 | 45 | `requireAuth` `requirePermission('DOC_RESTORE')` | DOCUMENT |
-| DELETE | `/api/documents/:fileId/purge` | 4047 | 46 | `requireAuth` `requirePermission('DOC_PURGE')` | DOCUMENT |
-| GET | `/api/files/:fileId/view` | 4093 | 285 |  | DOCUMENT, USER |
-| GET | `/api/access-logs` | 4378 | 96 | `requireAuth` `requirePermission('AUDIT_VIEW')` | ACCESS_LOG, ACCESS_LOG_ARCHIVE, DOCUMENT, SECURITY_LEVEL, UNIT, USER |
-| GET | `/api/access-logs/stats` | 4474 | 9 | `requireAuth` `requirePermission('AUDIT_VIEW')` |  |
-| POST | `/api/access-logs/archive-run` | 4483 | 15 | `requireAuth` `requirePermission('AUDIT_VIEW')` |  |
-| POST | `/api/security/screenshot-alert` | 4498 | 139 |  | ACCESS_LOG, DOCUMENT, SECURITY_LEVEL, UNIT, USER |
-| GET | `/api/security/violation-status` | 4637 | 43 |  | ACCESS_LOG, USER |
-| GET | `/api/security/alerts/recent` | 4680 | 278 | `requireAuth` `requirePermission('AUDIT_VIEW')` | ACCESS_LOG, DOCUMENT, USER |
+| GET | `/api-docs.json` | 363 | 4 |  |  |
+| GET | `/favicon.ico` | 367 | 32 |  |  |
+| GET | `/` | 399 | 241 |  | ACCESS_LOG, DOCUMENT |
+| POST | `/api/guest/session` | 640 | 748 | `guestSessionLimiter` | IP_BLOCKLIST, LOGIN_ATTEMPT, ROLE, SECURITY_LEVEL, UNIT, USER, USER_FINGERPRINT, USER_ROLE |
+| POST | `/api/auth/login` | 1388 | 2 |  |  |
+| POST | `/login` | 1390 | 1 |  |  |
+| GET | `/login` | 1391 | 5 |  |  |
+| POST | `/api/auth/login/admin-fp-verify` | 1396 | 318 | `adminFpGlobalLimiter` `adminFpIpLimiter` | ROLE, SECURITY_LEVEL, UNIT, USER, USER_FINGERPRINT, USER_ROLE |
+| POST | `/api/auth/pin/verify` | 1714 | 84 | `requireAuth` `pinVerifyLimiter` | USER |
+| POST | `/api/pin/request` | 1798 | 55 | `requireAuth` `pinRequestLimiter` | APPROVAL_REQUEST, USER |
+| POST | `/api/auth/logout` | 1853 | 19 | `requireAuth` |  |
+| GET | `/api/admin/perf` | 1872 | 3 | `requireAuth` |  |
+| GET | `/api/auth/ping` | 1875 | 4 | `requireAuth` |  |
+| GET | `/api/auth/me` | 1879 | 40 | `requireAuth` | ROLE, SECURITY_LEVEL, UNIT, USER, USER_FINGERPRINT, USER_ROLE |
+| POST | `/api/auth/fingerprint/verify` | 1919 | 246 | `requireAuth` `requirePermission('FP_VERIFY')` | DIGITAL_LECTURE, DOCUMENT, USER, USER_FINGERPRINT |
+| GET | `/api/fingerprint/agents-online` | 2165 | 5 |  |  |
+| GET | `/api/fingerprint/device-id` | 2170 | 13 |  |  |
+| POST | `/api/admin/fingerprint/enroll/:userId` | 2183 | 64 | `requireAuth` `requirePermission('FP_ENROLL')` | USER |
+| GET | `/api/admin/fingerprint/enroll-status` | 2247 | 5 | `requireAuth` `requirePermission('FP_ENROLL')` |  |
+| GET | `/api/admin/fingerprint/agents` | 2252 | 4 | `requireAuth` `requirePermission('FP_AGENTS_VIEW')` |  |
+| GET | `/api/admin/fingerprint/status/:userId` | 2256 | 21 | `requireAuth` `requirePermission('FP_ENROLL')` | USER_FINGERPRINT |
+| GET | `/health` | 2277 | 22 |  |  |
+| GET | `/api/health` | 2299 | 15 |  |  |
+| GET | `/api/test-http-error/:code` | 2314 | 6 |  |  |
+| GET | `/api/meta` | 2320 | 44 |  | DOCUMENT_TYPE, MILITARY_POSITION, MILITARY_RANK, SECURITY_LEVEL, UNIT |
+| GET | `/api/documents` | 2364 | 66 |  | DOCUMENT, DOCUMENT_TYPE, SECURITY_LEVEL, UNIT |
+| GET | `/api/documents/my-unit` | 2430 | 82 | `requireAuth` `requirePermission('DOC_VIEW')` | DOCUMENT, DOCUMENT_TYPE, SECURITY_LEVEL, UNIT |
+| GET | `/api/documents/duplicates` | 2512 | 2 | `requireAuth` |  |
+| GET | `/api/documents/trash` | 2514 | 23 | `requireAuth` `requirePermission('DOC_TRASH_VIEW')` | DOCUMENT, SECURITY_LEVEL, UNIT, USER |
+| GET | `/api/documents/:fileId` | 2537 | 36 |  | DOCUMENT, DOCUMENT_TYPE, SECURITY_LEVEL, UNIT |
+| POST | `/api/documents/parse` | 2573 | 279 | `parseLimiter` `requireAuth` `requirePermission('DOC_PARSE')` `upload` `validateUploadedPdf` | DOCUMENT, SECURITY_LEVEL, USER |
+| POST | `/api/documents/upload` | 2852 | 294 | `upload` `requireAuth` `requirePermission('DOC_UPLOAD')` `validateUploadedPdf` | DOCUMENT, DOCUMENT_REVISION_PROPOSAL |
+| PUT | `/api/documents/:fileId` | 3146 | 350 | `requireAuth` `requirePermission('DOC_EDIT')` `upload` `validateUploadedPdf` | DOCUMENT, DOCUMENT_REVISION_PROPOSAL, UNIT, USER |
+| GET | `/api/documents/proposals/awaiting-owner` | 3496 | 32 | `requireAuth` | DOCUMENT, DOCUMENT_REVISION_PROPOSAL, UNIT, USER |
+| POST | `/api/documents/proposals/:proposalId/withdraw` | 3528 | 53 | `requireAuth` | DOCUMENT_REVISION_PROPOSAL |
+| POST | `/api/documents/proposals/:proposalId/owner-forward` | 3581 | 24 | `requireAuth` | DOCUMENT_REVISION_PROPOSAL |
+| POST | `/api/documents/proposals/:proposalId/owner-reject` | 3605 | 26 | `requireAuth` | DOCUMENT_REVISION_PROPOSAL |
+| GET | `/api/documents/proposals/pending` | 3631 | 310 | `requireAuth` `requirePermission('DOC_VIEW')` | DOCUMENT, DOCUMENT_REVISION_PROPOSAL, SECURITY_LEVEL, UNIT, USER |
+| POST | `/api/documents/proposals/:proposalId/approve` | 3941 | 16 | `requireAuth` `requireProposalApprover` |  |
+| POST | `/api/documents/proposals/:proposalId/reject` | 3957 | 16 | `requireAuth` `requireProposalApprover` |  |
+| DELETE | `/api/documents/:fileId` | 3973 | 31 | `requireAuth` `requirePermission('DOC_DELETE')` | DOCUMENT |
+| POST | `/api/documents/:fileId/restore` | 4004 | 45 | `requireAuth` `requirePermission('DOC_RESTORE')` | DOCUMENT |
+| DELETE | `/api/documents/:fileId/purge` | 4049 | 46 | `requireAuth` `requirePermission('DOC_PURGE')` | DOCUMENT |
+| GET | `/api/files/:fileId/view` | 4095 | 285 |  | DOCUMENT, USER |
+| GET | `/api/access-logs` | 4380 | 96 | `requireAuth` `requirePermission('AUDIT_VIEW')` | ACCESS_LOG, ACCESS_LOG_ARCHIVE, DOCUMENT, SECURITY_LEVEL, UNIT, USER |
+| GET | `/api/access-logs/stats` | 4476 | 9 | `requireAuth` `requirePermission('AUDIT_VIEW')` |  |
+| POST | `/api/access-logs/archive-run` | 4485 | 15 | `requireAuth` `requirePermission('AUDIT_VIEW')` |  |
+| POST | `/api/security/screenshot-alert` | 4500 | 139 |  | ACCESS_LOG, DOCUMENT, SECURITY_LEVEL, UNIT, USER |
+| GET | `/api/security/violation-status` | 4639 | 43 |  | ACCESS_LOG, USER |
+| GET | `/api/security/alerts/recent` | 4682 | 279 | `requireAuth` `requirePermission('AUDIT_VIEW')` | ACCESS_LOG, DOCUMENT, USER |
 
 ### `src/admin-routes.js`
 
@@ -214,8 +215,8 @@ Số tệp: 53 · Số route trích được: 225 · Dòng có route nhưng vi�
 |---|---|---:|---:|---|---|
 | GET | `/api/ai/health` | 140 | 18 |  |  |
 | POST | `/api/ai/chat` | 158 | 245 | `requirePermission('AI_QUERY')` | DOCUMENT, USER |
-| GET | `/api/ai/study-book/:fileId` | 403 | 44 | `requirePermission('AI_STUDY_BOOK')` | DOCUMENT |
-| POST | `/api/ai/sync-all` | 447 | 41 | `requirePermission('AI_SYNC')` | DOCUMENT |
+| GET | `/api/ai/study-book/:fileId` | 403 | 45 | `requirePermission('AI_STUDY_BOOK')` | DOCUMENT |
+| POST | `/api/ai/sync-all` | 448 | 40 | `requirePermission('AI_SYNC')` | DOCUMENT |
 | GET | `/api/ai/ocr-progress` | 488 | 54 | `requirePermission('AI_SYNC')` | DOCUMENT, DOCUMENT_PAGE, OCR_JOB |
 | POST | `/api/ai/ocr-progress/recheck-all` | 542 | 16 | `requirePermission('AI_SYNC')` |  |
 | POST | `/api/ai/ocr-progress/:fileId/recheck` | 558 | 17 | `requirePermission('AI_SYNC')` |  |
@@ -343,18 +344,18 @@ Số tệp: 53 · Số route trích được: 225 · Dòng có route nhưng vi�
 
 ## 3. Lớp gác chung (áp cho mọi route, nằm ở `server.js`)
 
-- `server.js:213` · `/api` · hàm `chuanHoaPhanHoi`
-- `server.js:303` · `/api` · globalLimiter
-- `server.js:304` · `/api/auth/login` · loginLimiter
-- `server.js:305` · `/api/fingerprint/scan` · fingerprintLimiter
-- `server.js:306` · `/api/fingerprint/enroll` · fingerprintLimiter
-- `server.js:307` · `/api/auth/fingerprint/verify` · fingerprintLimiter
-- `server.js:314` · `/api` · hàm `phatTepNenSan`
-- `server.js:719` · `/api` · async function xacThucPhien(req, res, next
-- `server.js:910` · `/api` · approvalInterceptor
-- `server.js:1871` · `/api/admin/perf` · requireAuth, perfTiming.monitorRouter(getPool
-- `server.js:4715` · `/api/ai` · requireAuth, aiLimiter, require('./src/ai-routes'
-- `server.js:4748` · `/api/command` · requireAuth, require('./src/command-routes'
+- `server.js:214` · `/api` · hàm `chuanHoaPhanHoi`
+- `server.js:305` · `/api` · globalLimiter
+- `server.js:306` · `/api/auth/login` · loginLimiter
+- `server.js:307` · `/api/fingerprint/scan` · fingerprintLimiter
+- `server.js:308` · `/api/fingerprint/enroll` · fingerprintLimiter
+- `server.js:309` · `/api/auth/fingerprint/verify` · fingerprintLimiter
+- `server.js:316` · `/api` · hàm `phatTepNenSan`
+- `server.js:721` · `/api` · async function xacThucPhien(req, res, next
+- `server.js:912` · `/api` · approvalInterceptor
+- `server.js:1873` · `/api/admin/perf` · requireAuth, perfTiming.monitorRouter(getPool
+- `server.js:4717` · `/api/ai` · requireAuth, aiLimiter, require('./src/ai-routes'
+- `server.js:4750` · `/api/command` · requireAuth, require('./src/command-routes'
 
 ## 4. Cách đọc nhanh
 

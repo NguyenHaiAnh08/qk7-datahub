@@ -30,6 +30,7 @@ const {
   createLibraryRouter, isLibraryId, enrichLibraryProposals, applyLibraryProposal,
 } = require('./src/library-routes');
 const lifecycle = require('./src/document-lifecycle');
+const { maskErrorBody, publicMessageForHandler } = require('./src/error-mask');
 
 require('dotenv').config({
   path: [path.join(__dirname, '..', '..', '.env'), path.join(__dirname, '..', '.env'), path.join(__dirname, '.env')],
@@ -214,7 +215,8 @@ app.use(function chuanHoaPhanHoi(req, res, next) {
   const origJson = res.json.bind(res);
   res.json = (data) => {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    return origJson(data);
+    // Phản hồi 5xx: che thông báo lỗi nội bộ (tên bảng, đường dẫn...), chi tiết thật ghi nhật ký kèm mã sự cố
+    return origJson(maskErrorBody(req, res.statusCode, data));
   };
   const origSend = res.send.bind(res);
   res.send = (data) => {
@@ -4768,9 +4770,10 @@ app.use((err, req, res, next) => {
   if (err) {
     console.error('[Global error]', err);
     const status = err.status || err.statusCode || 500;
+    // 5xx được che tiếp ở res.json (maskErrorBody); 4xx chỉ dùng message khi thư viện đánh dấu an toàn
     return res.status(status).json({
-      error: err.message || 'Lỗi máy chủ nội bộ',
-      code: err.code || (status === 500 ? 'INTERNAL_SERVER_ERROR' : 'REQUEST_ERROR'),
+      error: publicMessageForHandler(err, status),
+      code: status >= 500 ? 'INTERNAL_SERVER_ERROR' : (typeof err.code === 'string' && /^[A-Z_]{3,40}$/.test(err.code) ? err.code : 'REQUEST_ERROR'),
     });
   }
   next();

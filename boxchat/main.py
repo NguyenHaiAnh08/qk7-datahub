@@ -15,6 +15,8 @@ if sys.platform.startswith('win'):
         pass
 
 import time
+import secrets
+import traceback
 from typing import List, Dict, Any, Optional
 from contextlib import asynccontextmanager
 
@@ -81,6 +83,14 @@ async def lifespan(app: FastAPI):
 
     yield
     print("[boxchat] Dừng microservice.")
+
+
+def _log_internal_error(where: str, exc: BaseException) -> str:
+    """Ghi chi tiết lỗi vào nhật ký máy chủ, trả mã sự cố để báo cho người dùng (không lộ nội dung lỗi ra ngoài)."""
+    error_id = "ERR-" + secrets.token_hex(4).upper()
+    print(f"[LỖI {error_id}] {where}: {type(exc).__name__}: {exc}")
+    traceback.print_exc()
+    return error_id
 
 
 app = FastAPI(
@@ -235,9 +245,11 @@ async def ingest_document(req: IngestRequest):
             "chunks_stored": added_count
         }
     except FileNotFoundError as fnf:
-        raise HTTPException(status_code=404, detail=str(fnf))
+        error_id = _log_internal_error("ingest: không thấy tệp", fnf)
+        raise HTTPException(status_code=404, detail=f"Không tìm thấy tệp của tài liệu (mã sự cố {error_id})")
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Lỗi bóc tách tài liệu: {str(e)}")
+        error_id = _log_internal_error("ingest: bóc tách tài liệu", e)
+        raise HTTPException(status_code=500, detail=f"Lỗi bóc tách tài liệu (mã sự cố {error_id})")
 
 
 @app.post("/ai/ingest-pages")
@@ -272,7 +284,8 @@ async def ingest_pages(req: IngestPagesRequest):
             "chunks_stored": stored,
         }
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Lỗi nạp chữ đã quét: {str(e)}")
+        error_id = _log_internal_error("ingest-pages: nạp chữ đã quét", e)
+        raise HTTPException(status_code=500, detail=f"Lỗi nạp chữ đã quét (mã sự cố {error_id})")
 
 
 @app.post("/ai/sync-all")
@@ -311,7 +324,8 @@ async def sync_all_documents(req: SyncAllRequest):
                 total_new_chunks += added
                 success_count += 1
         except Exception as e:
-            failed_items.append({"file_id": doc.file_id, "error": str(e)})
+            error_id = _log_internal_error(f"sync-all: {doc.file_id}", e)
+            failed_items.append({"file_id": doc.file_id, "error": f"Không nạp được (mã sự cố {error_id})"})
 
     return {
         "success": True,

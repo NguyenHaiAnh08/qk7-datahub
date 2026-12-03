@@ -19,6 +19,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { collapseRepeats } = require('./text-clean');
 
 const intEnv = (name, fallback) => {
   const n = parseInt(process.env[name] || '', 10);
@@ -37,6 +38,8 @@ const AI_PUSH_TIMEOUT_MS = intEnv('OCR_BG_AI_TIMEOUT_MS', 180000);
 const SWEEP_EVERY_MS = intEnv('OCR_BG_SWEEP_MS', 5 * 60 * 1000);
 const MAX_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 30000;
+// Mới bật máy chủ: chờ web, SQL và dịch vụ OCR khởi động xong rồi mới đọc ngầm, để không tranh tài nguyên với người đăng nhập
+const START_DELAY_MS = intEnv('OCR_BG_START_DELAY_MS', 2 * 60 * 1000);
 const FOREGROUND_POLL_MS = 2000;
 const DPI = String(process.env.OCR_BG_DPI || '150');
 const DOC_PREFIX = 'uploads/van-ban-so/';
@@ -48,6 +51,7 @@ let running = false;
 let timer = null;
 let sweepTimer = null;
 let foreground = 0;   // số yêu cầu quét điền form đang chờ
+let ocrWasDown = false;
 const pushing = new Set();
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -92,10 +96,12 @@ async function init(options) {
       .query(`/*OCRQ:reset*/ UPDATE OCR_JOB SET status = 'queued', locked_by = NULL, updated_at = SYSDATETIME()
               WHERE status = 'running'
                 AND (locked_by LIKE @worker OR locked_at IS NULL OR locked_at < DATEADD(MINUTE, -15, SYSDATETIME()))`);
-    schedule(0);
+    if (START_DELAY_MS > 0) console.log(`[OCR ngầm] Chờ ${Math.round(START_DELAY_MS / 1000)}s cho hệ thống khởi động xong rồi mới đọc ngầm.`);
+    schedule(START_DELAY_MS);
     sweepTimer = setInterval(() => sweepAI().catch(() => {}), SWEEP_EVERY_MS);
     if (sweepTimer.unref) sweepTimer.unref();
-    sweepAI().catch(() => {});
+    const firstSweep = setTimeout(() => sweepAI().catch(() => {}), START_DELAY_MS);
+    if (firstSweep.unref) firstSweep.unref();
   } catch (err) {
     enabled = false;
     console.warn('[OCR ngầm] Không khởi động được:', err.message);
@@ -322,6 +328,8 @@ async function tick() {
     for (;;) {
       if (!enabled) return;
       if (foreground > 0) { schedule(FOREGROUND_POLL_MS); return; }
+      // Dịch vụ OCR chưa lên thì không nhận việc: không tốn lượt thử, chờ rồi hỏi lại
+      if (!(await ocrReady())) { schedule(RETRY_DELAY_MS); return; }
       const job = await takeJob();
       if (!job) return;
       activeJobId = job.job_id;
@@ -334,6 +342,18 @@ async function tick() {
     schedule(15000);
   } finally {
     running = false;
+  }
+}
+
+async function ocrReady() {
+  try {
+    const resp = await fetch(`${deps.ocrUrl}/health`, { signal: AbortSignal.timeout(5000) });
+    if (!resp.ok) throw new Error(`mã ${resp.status}`);
+    if (ocrWasDown) { ocrWasDown = false; console.log('[OCR ngầm] Dịch vụ OCR đã sẵn sàng, đọc ngầm tiếp.'); }
+    return true;
+  } catch (err) {
+    if (!ocrWasDown) { ocrWasDown = true; console.warn(`[OCR ngầm] Dịch vụ OCR chưa sẵn sàng (${err.message}), chờ rồi hỏi lại; chưa tính lượt lỗi.`); }
+    return false;
   }
 }
 
@@ -566,6 +586,15 @@ async function pushToAI(fileId) {
       .input('f', sql.VarChar(50), fileId)
       .query(`/*OCRQ:pushpages*/ SELECT page_no, content FROM DOCUMENT_PAGE WHERE file_id = @f ORDER BY page_no`)).recordset;
 
+    // Gập chuỗi từ lặp vô nghĩa do OCR bị vòng lặp; chỉ bản gửi kho AI, SQL giữ nguyên.
+    let collapsedRuns = 0;
+    const cleanPages = pages.map((p) => {
+      const r = collapseRepeats(p.content);
+      collapsedRuns += r.collapsed;
+      return { page: p.page_no, text: r.text };
+    });
+    if (collapsedRuns) console.log(`[OCR ngầm] ${fileId}: gập ${collapsedRuns} chuỗi từ lặp vô nghĩa trước khi chuyển sang kho AI`);
+
     const t0 = Date.now();
     const resp = await fetch(`${deps.aiUrl}/ai/ingest-pages`, {
       method: 'POST',
@@ -575,7 +604,7 @@ async function pushToAI(fileId) {
         document_code: row.document_code || fileId,
         title: row.title,
         security_level_id: row.security_level_id,
-        pages: pages.map((p) => ({ page: p.page_no, text: p.content })),
+        pages: cleanPages,
       }),
       signal: AbortSignal.timeout(AI_PUSH_TIMEOUT_MS),
     });

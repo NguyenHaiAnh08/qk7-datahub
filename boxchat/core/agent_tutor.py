@@ -7,6 +7,7 @@ Chống bịa đặt 100%, tuân thủ nghiêm ngặt cấp độ mật và bắ
 import os
 import re
 import json
+import unicodedata
 import time
 import requests
 from typing import List, Dict, Any, Optional, Tuple, Set
@@ -20,6 +21,25 @@ SECURITY_LEVEL_NAMES = {
 }
 
 NO_DATA_FALLBACK_MESSAGE = "Báo cáo đồng chí, nội dung này không có trong các văn bản thuộc phạm vi cấp quyền hiện tại."
+
+
+_DOC_CODE_RE = re.compile(r'\d[\d.]*(?:[/\-_][\w.]+)+')
+
+
+def fold_text(text: str) -> str:
+    """Bỏ dấu tiếng Việt (Đ thành D) và chữ hoa/thường để so số hiệu: ND và NĐ coi như nhau."""
+    s = unicodedata.normalize("NFD", str(text or "")).replace("đ", "d").replace("Đ", "D")
+    return "".join(ch for ch in s if unicodedata.category(ch) != "Mn").lower()
+
+
+def find_doc_codes(query: str) -> List[str]:
+    """Số hiệu văn bản trong câu hỏi (880/KH, 39-KH/ĐU, 42/2022/NĐ-CP). Chuỗi chỉ có số như ngày 15/12/2026 hay 10/20 không tính."""
+    found = []
+    for m in _DOC_CODE_RE.findall(query or ""):
+        m = m.rstrip(".")
+        if any(ch.isalpha() for ch in m):
+            found.append(m)
+    return found
 
 
 class AgentTutor:
@@ -277,17 +297,17 @@ class AgentTutor:
         )
 
         # NHẬN DIỆN SỐ HIỆU VĂN BẢN TRONG CÂU HỎI (Vd: 880/KH, 39-KH/ĐU, 145/KH-TQS)
-        doc_code_matches = re.findall(r'(\d+[\/\-_][\w\/\-_]+)', query)
+        doc_code_matches = find_doc_codes(query)
         if doc_code_matches:
             target_doc_code = doc_code_matches[0]
             doc_chunk_found = False
             for c in authorized_chunks:
-                c_code = (c.get("document_code") or "").lower()
-                c_title = (c.get("title") or "").lower()
-                c_fid = (c.get("file_id") or "").lower()
-                c_text = (c.get("text") or "").lower()
+                c_code = fold_text(c.get("document_code"))
+                c_title = fold_text(c.get("title"))
+                c_fid = fold_text(c.get("file_id"))
+                c_text = fold_text(c.get("text"))
                 for cm in doc_code_matches:
-                    cm_lower = cm.lower()
+                    cm_lower = fold_text(cm)
                     if cm_lower in c_code or cm_lower in c_title or cm_lower in c_fid or cm_lower in c_text:
                         doc_chunk_found = True
                         break
@@ -300,12 +320,12 @@ class AgentTutor:
                 effective_all_chunks = all_chunks if all_chunks is not None else getattr(self, "chunks_cache", None)
                 if effective_all_chunks:
                     for c in effective_all_chunks:
-                        c_code = (c.get("document_code") or "").lower()
-                        c_title = (c.get("title") or "").lower()
-                        c_fid = (c.get("file_id") or "").lower()
-                        c_text = (c.get("text") or "").lower()
+                        c_code = fold_text(c.get("document_code"))
+                        c_title = fold_text(c.get("title"))
+                        c_fid = fold_text(c.get("file_id"))
+                        c_text = fold_text(c.get("text"))
                         for cm in doc_code_matches:
-                            cm_lower = cm.lower()
+                            cm_lower = fold_text(cm)
                             if cm_lower in c_code or cm_lower in c_title or cm_lower in c_fid or cm_lower in c_text:
                                 matching_all.append(c)
                                 break
@@ -397,11 +417,11 @@ class AgentTutor:
 
         if code_matches and raw_valid:
             for chunk in raw_valid:
-                chunk_code = (chunk.get("document_code") or "").lower()
-                chunk_title = (chunk.get("title") or "").lower()
-                chunk_fid = (chunk.get("file_id") or "").lower()
+                chunk_code = fold_text(chunk.get("document_code"))
+                chunk_title = fold_text(chunk.get("title"))
+                chunk_fid = fold_text(chunk.get("file_id"))
                 for cm in code_matches:
-                    cm_lower = cm.lower()
+                    cm_lower = fold_text(cm)
                     if cm_lower in chunk_code or cm_lower in chunk_title or cm_lower in chunk_fid:
                         target_file_id = chunk.get("file_id")
                         break

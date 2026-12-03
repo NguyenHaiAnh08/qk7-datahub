@@ -7,6 +7,7 @@ const express = require('express');
 const jwt = require('jsonwebtoken');
 const { sql, getPool } = require('./db');
 const { findBlockedCitations } = require('./ai-guard');
+const { foldText, findDocCodes } = require('./doc-code');
 
 // ❌ ĐÃ XÓA fallback hardcode:
 // const JWT_SECRET = process.env.JWT_SECRET || 'qk7-secret-key-change-in-production-2026';
@@ -282,27 +283,27 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
       const items = r.recordset || [];
 
       // Nhận diện số hiệu văn bản trong câu hỏi (Regex)
-      const docCodeMatches = query.match(/(\d+[\/\-_][\w\/\-_]+)/);
-      if (docCodeMatches) {
-        const targetDocCode = docCodeMatches[0].toLowerCase();
+      const docCodeMatches = findDocCodes(query);
+      if (docCodeMatches.length) {
+        const targetDocCode = foldText(docCodeMatches[0]);
         const hasDocMatch = items.some((d) => {
-          const cCode = (d.document_code || '').toLowerCase();
-          const cTitle = (d.title || '').toLowerCase();
-          const cFid = (d.file_id || '').toLowerCase();
+          const cCode = foldText(d.document_code);
+          const cTitle = foldText(d.title);
+          const cFid = foldText(d.file_id);
           return cCode.includes(targetDocCode) || cTitle.includes(targetDocCode) || cFid.includes(targetDocCode);
         });
 
         if (!hasDocMatch) {
-          const checkDocRes = await pool.request()
-            .input('targetCode', sql.NVarChar(100), `%${docCodeMatches[0]}%`)
-            .query(`
-              SELECT TOP 1 file_id, document_code, title, summary, security_level_id
+          // So khớp bỏ dấu ở phía mã nguồn (ND = NĐ), nên lấy danh sách gọn rồi lọc, không dựa vào collation của SQL
+          const checkDocRes = await pool.request().query(`
+              SELECT TOP 2000 file_id, document_code, title, summary, security_level_id
               FROM DOCUMENT
               WHERE deleted_at IS NULL
-                AND (document_code LIKE @targetCode OR file_id LIKE @targetCode)
+              ORDER BY created_at DESC
             `);
 
-          const foundDoc = checkDocRes.recordset && checkDocRes.recordset[0];
+          const foundDoc = (checkDocRes.recordset || []).find((d) =>
+            foldText(d.document_code).includes(targetDocCode) || foldText(d.file_id).includes(targetDocCode));
           if (foundDoc && foundDoc.security_level_id <= user_clearance) {
             items.push(foundDoc);
           } else {

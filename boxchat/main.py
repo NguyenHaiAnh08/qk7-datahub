@@ -257,7 +257,9 @@ async def ingest_pages(req: IngestPagesRequest):
             pages=[p.model_dump() for p in req.pages],
         )
         if chunks:
-            stored = await run_in_threadpool(vector_store.add_chunks, chunks)
+            # Tài liệu dài nạp theo mẻ có nghỉ, tránh chiếm hết CPU của máy dùng chung (INGEST_PAUSE_S, 0 = không nghỉ)
+            pause = float(os.getenv("INGEST_PAUSE_S", "1.0") or 0)
+            stored = await run_in_threadpool(vector_store.add_chunks, chunks, pause)
         else:
             # Tài liệu không có chữ: gỡ chunk cũ để không còn nội dung sai trong kho
             vector_store.delete_file(req.file_id)

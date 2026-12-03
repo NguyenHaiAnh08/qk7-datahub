@@ -11,6 +11,7 @@ import json
 import math
 import re
 import uuid
+import time
 import hashlib
 from typing import List, Dict, Any, Optional, Set
 from collections import Counter
@@ -272,9 +273,10 @@ class HybridVectorStore:
         )
         return self.delete_file(file_id) if outdated else 0
 
-    def add_chunks(self, chunks: List[Dict[str, Any]]) -> int:
+    def add_chunks(self, chunks: List[Dict[str, Any]], pause_s: float = 0.0) -> int:
         """
         Nạp mảng chunks vào kho vector và metadata store.
+        - pause_s > 0: nghỉ giữa các mẻ tạo vector để máy dùng chung không bị nghẽn khi nạp tài liệu dài.
         - Xóa toàn bộ các chunk cũ có cùng file_id trong chunks_cache và trong Qdrant qk7_documents_v2.
         - Gọi Ollama /api/embed theo batch để lấy vector 1024 chiều và upsert vào Qdrant kèm payload.
         - Nếu Ollama /api/embed không phản hồi, vẫn lưu chunks_cache (Graceful Degradation).
@@ -339,6 +341,8 @@ class HybridVectorStore:
                         self.qdrant_client.upsert(collection_name=self.COLLECTION_NAME, points=points)
                     except Exception as e:
                         print(f"[VectorStore] Qdrant upsert notice: {e}")
+                if pause_s > 0 and i + batch_size < len(normalized_chunks):
+                    time.sleep(pause_s)
 
         # 5. Lưu vào chunks_cache (đảm bảo BM25 hoạt động dù Ollama offline)
         self.chunks_cache.extend(normalized_chunks)

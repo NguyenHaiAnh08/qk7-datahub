@@ -4,6 +4,18 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.43-che-thong-tin-loi-noi-bo] — 2026-12-03
+
+### 1. Che Thông Tin Lỗi Nội Bộ Trước Khi Trả Cho Người Dùng
+- **Vấn đề:** 155 route trả `res.status(500).json({ error: e.message })`; thông báo gốc của SQL Server, hệ thống tệp, JWT có thể lộ tên bảng, tên cột, đường dẫn máy chủ. Trình xử lý lỗi chung (`server.js`) cũng trả `err.message` cho mọi mã lỗi.
+- **[`backend/src/error-mask.js`](../backend/src/error-mask.js) (mới):** che ở lớp phản hồi chung (`res.json`) cho mọi phản hồi 5xx. 500: thay `error` bằng câu chung kèm mã sự cố `ERR-XXXXXXXX`, xóa `detail/details/stack/sqlMessage/reason`. 502/503/504 (AI/OCR không phản hồi): giữ câu thân thiện, chỉ xóa trường chi tiết. Chi tiết thật ghi vào nhật ký máy chủ kèm cùng mã. Phản hồi 4xx nghiệp vụ không đổi.
+- **[`server.js`](../backend/server.js):** gắn lớp che; trình xử lý lỗi chung chỉ dùng `err.message` khi thư viện đánh dấu an toàn (`err.expose`) ở 4xx.
+- **[`ai-routes.js`](../backend/src/ai-routes.js):** bỏ `detail: err.message` ở `study-book` và `sync-all` (ghi nhật ký thay vì trả cho người dùng).
+- **[`boxchat/main.py`](../boxchat/main.py):** `ingest`, `ingest-pages`, `sync-all` không còn trả nội dung ngoại lệ; ghi nhật ký kèm mã sự cố.
+- **Chưa đổi:** `ocr-service` vẫn trả `error=str(e)` cho backend (hiển thị cho quản trị viên ở trang tiến độ đọc văn bản); rủi ro thực sự của dịch vụ này là cổng mở không xác thực, xem báo cáo bảo mật.
+
+---
+
 ## [v1.8.42-editorial-trend-empty-and-avg-polish] — 2026-12-02
 
 ### 1. Tinh Chỉnh Hiển Thị Xu Hướng 6 Tháng Khi Chưa Có Dữ Liệu

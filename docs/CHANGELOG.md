@@ -4,6 +4,16 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.44-theme-init-flash-prevention-and-design-docs] — 2026-12-03
+
+### 1. Chống Nháy Theme Khi Tải Trang & Đồng Bộ Tài Liệu Thiết Kế
+- **Khởi tạo chủ đề tức thì ([`frontend/index.html`](../frontend/index.html), [`frontend/public/theme-init.js`](../frontend/public/theme-init.js), [`ThemeContext.tsx`](../frontend/src/contexts/ThemeContext.tsx), [`backend/public/index.html`](../backend/public/index.html), [`backend/public/theme-init.js`](../backend/public/theme-init.js)):**
+  - Tối ưu hóa script `theme-init.js` và `ThemeContext` để đồng bộ trạng thái Light/Dark ngay trước khi React mount, loại bỏ hiện tượng nháy sáng/tối khi tải lại trang.
+- **Cập nhật tài liệu Design System (`docs/design/*`):**
+  - Đồng bộ [`DESIGN.md`](design/DESIGN.md), [`TOKENS.md`](design/TOKENS.md), [`COMPONENTS_AND_PATTERNS.md`](design/COMPONENTS_AND_PATTERNS.md) và [`REVIEW_CHECKLIST.md`](design/REVIEW_CHECKLIST.md).
+
+---
+
 ## [v1.8.43-standard-approval-modal-toast-and-command-overview-polish] — 2026-12-03
 
 ### 1. Chuẩn Hóa Hộp Thoại Phê Duyệt, Thông Báo Toast & Tổng Quan Chỉ Huy

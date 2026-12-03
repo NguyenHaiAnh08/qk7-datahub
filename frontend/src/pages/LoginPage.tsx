@@ -87,9 +87,10 @@ export const LoginPage: React.FC = () => {
     toast.success(
       `Chào mừng đồng chí ${loggedInUser.full_name || loggedInUser.user_id} đã đăng nhập thành công vào ${portalName}.`,
       {
-        title: 'XÁC THỰC THÀNH CÔNG',
+        id: 'auth-login-welcome',
+        title: 'Đăng nhập thành công',
         badge: loggedInUser.clearance_name || `CẤP ${loggedInUser.clearance_level_id || 1}`,
-        duration: 2000,
+        duration: 2400,
       }
     );
 
@@ -207,7 +208,7 @@ export const LoginPage: React.FC = () => {
       {/* Support Modal Dữ Liệu Số */}
       <AnimatePresence>
         {showSupportModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200">
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
@@ -251,7 +252,7 @@ export const LoginPage: React.FC = () => {
       {/* Support Modal Đào Tạo & Huấn Luyện */}
       <AnimatePresence>
         {showTrainingSupportModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200">
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}

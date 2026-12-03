@@ -96,7 +96,7 @@ const BuildingFormModal: React.FC<BuildingModalProps> = ({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/25 dark:bg-slate-950/75 backdrop-blur-xs animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md animate-in fade-in duration-150 transition-colors">
       <div
         className="fixed inset-0"
         onClick={() => !saving && onClose()}

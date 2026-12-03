@@ -136,7 +136,6 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess, onToast, isSpli
     if (target) {
       setUsername(target.id);
       setPassword('123456789');
-      if (onToast) onToast(`Đã chọn tài khoản: ${target.label}`, 'info');
     }
   };
 
@@ -180,14 +179,14 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess, onToast, isSpli
       // Nếu login bình thường, lấy thông tin user
       const loggedInUser = res?.user || (await authService.getMe());
 
-      saveUserSession(loggedInUser); 
+      saveUserSession(loggedInUser);
 
-      if (onToast) {
-        onToast(`Xin chào ${loggedInUser.full_name} (${loggedInUser.clearance_name || 'Đã xác thực'})`, 'success');
-      }
       if (onSuccess) {
         onSuccess(loggedInUser);
       } else {
+        if (onToast) {
+          onToast(`Xin chào ${loggedInUser.full_name} (${loggedInUser.clearance_name || 'Đã xác thực'})`, 'success');
+        }
         if (isUserAdmin(loggedInUser)) {
           navigate(ROUTE_PATHS.ADMIN, { replace: true });
         } else {
@@ -281,11 +280,10 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess, onToast, isSpli
       
       saveUserSession(me);
 
-      if (onToast) onToast('Xác thực vân tay Quản trị viên thành công!', 'success');
-      
       if (onSuccess) {
         onSuccess(me);
       } else {
+        if (onToast) onToast('Xác thực vân tay Quản trị viên thành công!', 'success');
         if (isUserAdmin(me)) {
           navigate(ROUTE_PATHS.ADMIN, { replace: true });
         } else {

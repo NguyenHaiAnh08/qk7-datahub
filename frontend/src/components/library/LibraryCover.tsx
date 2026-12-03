@@ -77,7 +77,7 @@ export const LibraryCover: React.FC<LibraryCoverProps> = ({
         <div
           role="img"
           aria-label={alt}
-          className={`${frame} relative flex flex-col justify-between bg-gradient-to-br ${palette.bg} text-white p-3 select-none`}
+          className={`${frame} relative flex flex-col justify-between bg-gradient-to-br ${palette.bg} qk7-avatar-white !text-white p-3 select-none`}
         >
           {/* Khung viền chỉ vàng mảnh kiểu bìa giáo trình quân sự */}
           <div className={`pointer-events-none absolute inset-2 rounded-[3px] border ${palette.border}`} />

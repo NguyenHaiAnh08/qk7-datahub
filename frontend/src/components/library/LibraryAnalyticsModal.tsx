@@ -113,7 +113,7 @@ export const LibraryAnalyticsModal: React.FC<LibraryAnalyticsModalProps> = ({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[1050] flex items-center justify-center p-3 sm:p-5 bg-slate-950/60 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[1050] flex items-center justify-center p-3 sm:p-5 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200"
       role="dialog"
       aria-modal="true"
       aria-labelledby="lib-analytics-title"

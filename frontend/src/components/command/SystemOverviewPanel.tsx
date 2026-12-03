@@ -1,6 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
+  ArrowUpRight,
   Building2,
   CameraOff,
   CheckCircle2,
@@ -20,6 +22,7 @@ import {
   UserX,
 } from 'lucide-react';
 import { RollingNumber } from '../common/RollingNumber';
+import { toast } from '../common/Toast';
 import {
   EditorialDonutChart,
   EditorialKpiCard,
@@ -35,8 +38,47 @@ import { commandService, CommandOverview } from '../../services/commandService';
 import { ROUTE_PATHS } from '../../routes/routePaths';
 import { useAuth } from '../../hooks/useAuth';
 
-const REFRESH_MS = 60_000;
+const REFRESH_MS = 8_000;
 const COLLAPSE_KEY = 'qk7_overview_collapsed';
+
+const buildOverviewSignature = (res: CommandOverview): string =>
+  JSON.stringify([
+    res.documents?.total,
+    res.documents?.new_7d,
+    res.documents?.new_30d,
+    res.approvals?.pending_requests,
+    res.approvals?.pending_proposals,
+    res.teaching?.ongoing_now,
+    res.teaching?.hanging,
+    res.teaching?.completed_today,
+    res.rooms?.in_session,
+    res.rooms?.maintenance,
+    res.security?.failed_logins_24h,
+    res.security?.screenshot_attempts_24h,
+    res.security?.sensitive_views_24h,
+    res.security?.unresolved_failed_logins_24h,
+    res.security?.unresolved_screenshot_attempts_24h,
+    res.security?.last_ack_at,
+    res.library?.total,
+    res.library?.total_views,
+    res.library?.pending_uploads,
+    res.library?.pending_edits,
+  ]);
+
+const formatAlertSourceLabel = (action: string, note?: string | null): string => {
+  if (action === 'SCREENSHOT_ATTEMPT') return 'Chụp màn hình';
+  if (action === 'LOGIN_FAIL_FP') return 'Đăng nhập lỗi · Hệ Thống Quản Lý Đào Tạo (2FA)';
+  const lower = (note || '').toLowerCase();
+  if (lower.includes('hệ thống quản lý đào tạo') || lower.includes('quản lý đào tạo') || lower.includes('đào tạo')) {
+    return 'Đăng nhập lỗi · Hệ Thống Quản Lý Đào Tạo';
+  }
+  return 'Đăng nhập lỗi · Trung Tâm Dữ Liệu Số';
+};
+
+const formatAlertNoteText = (note?: string | null): string =>
+  (note || '')
+    .replace(/^\s*\[(Hệ Thống Quản Lý Đào Tạo|Trung Tâm Dữ Liệu Số)\]\s*/i, '')
+    .trim();
 
 const LECTURE_STATUS_LABEL: Record<string, string> = {
   DRAFT: 'Bản nháp',
@@ -82,25 +124,49 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({ refres
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   const [collapsed, setCollapsed] = useState<boolean>(readCollapsed);
+  const [ackingAlerts, setAckingAlerts] = useState(false);
+  const [showAlertDetails, setShowAlertDetails] = useState(false);
+  const criticalNotifiedRef = useRef(false);
+  const lastSigRef = useRef<string>('');
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (opts?: { silent?: boolean; forceTick?: boolean }) => {
+    const silent = Boolean(opts?.silent);
+    const forceTick = Boolean(opts?.forceTick);
+    if (!silent) setLoading(true);
     try {
       const res = await commandService.getOverview();
+      const nextSig = buildOverviewSignature(res);
+      const changed = nextSig !== lastSigRef.current;
+      lastSigRef.current = nextSig;
       setData(res);
       setError(null);
-      setTick((t) => t + 1);
+      if (forceTick || changed) {
+        setTick((t) => t + 1);
+      }
     } catch (e: any) {
-      setError(e?.message || 'Không tải được số liệu tổng quan');
+      if (!silent) {
+        setError(e?.message || 'Không tải được số liệu tổng quan');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    load();
-    const id = window.setInterval(load, REFRESH_MS);
-    return () => window.clearInterval(id);
+    load({ forceTick: true });
+    const id = window.setInterval(() => {
+      if (!document.hidden) load({ silent: true });
+    }, REFRESH_MS);
+    const onFocusOrVisible = () => {
+      if (!document.hidden) load({ silent: true });
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
   }, [load, refreshSignal]);
 
   const toggle = () => {
@@ -167,10 +233,50 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({ refres
 
   const t = data?.teaching;
   const sec = data?.security;
-  const securityRisks24h = (sec?.failed_logins_24h ?? 0) + (sec?.screenshot_attempts_24h ?? 0);
+  const totalFailed24h = sec?.failed_logins_24h ?? 0;
+  const totalScreenshots24h = sec?.screenshot_attempts_24h ?? 0;
+  const totalViews24h = sec?.sensitive_views_24h ?? 0;
+  const securityRisks24h = totalFailed24h + totalScreenshots24h;
+  const unresolvedFailed24h = sec?.unresolved_failed_logins_24h ?? totalFailed24h;
+  const unresolvedScreenshots24h = sec?.unresolved_screenshot_attempts_24h ?? totalScreenshots24h;
+  const unresolvedRisks24h = unresolvedFailed24h + unresolvedScreenshots24h;
+  const acknowledgedRisks24h = Math.max(0, securityRisks24h - unresolvedRisks24h);
+  const canAuditSecurity = hasPermission('AUDIT_VIEW');
+
   const approvalFlowPct = pendingTotal === 0 ? 100 : Math.max(0, Math.round((docTotal / (docTotal + pendingTotal)) * 100));
-  const securityHealthPct = securityRisks24h === 0 ? 100 : Math.max(15, 100 - securityRisks24h * 15);
+  // Mỗi sự cố chưa rà soát trừ 10%, hạ sàn về 0%: 0 sự cố = 100% (xanh), 1-2 = 90-80% (vàng), >=3 = <=70% (đỏ), <=40% = trầm trọng
+  const securityHealthPct = unresolvedRisks24h === 0 ? 100 : Math.max(0, 100 - unresolvedRisks24h * 10);
+  const securityTone: 'emerald' | 'amber' | 'rose' =
+    unresolvedRisks24h === 0 ? 'emerald' : unresolvedRisks24h <= 2 ? 'amber' : 'rose';
+  const isCriticalSecurity = unresolvedRisks24h > 0 && securityHealthPct <= 40;
   const initialLoading = loading && !data;
+
+  useEffect(() => {
+    if (isCriticalSecurity && !criticalNotifiedRef.current) {
+      criticalNotifiedRef.current = true;
+      toast.securityAlert(
+        `Cảnh báo an ninh mức trầm trọng (${securityHealthPct}%): phát hiện ${unresolvedRisks24h} sự kiện chưa rà soát trong ngày. Vui lòng kiểm tra Nhật ký và Phiên online ngay.`,
+        { title: 'CẢNH BÁO AN NINH TRẦM TRỌNG', badge: 'SOC-CRITICAL', duration: 7000 }
+      );
+    } else if (!isCriticalSecurity) {
+      criticalNotifiedRef.current = false;
+    }
+  }, [isCriticalSecurity, securityHealthPct, unresolvedRisks24h]);
+
+  const handleAckSecurityAlerts = async () => {
+    if (ackingAlerts) return;
+    setAckingAlerts(true);
+    try {
+      const res = await commandService.ackSecurityAlerts();
+      toast.success(res.message || 'Đã xác nhận rà soát cảnh báo an ninh 24h.');
+      setShowAlertDetails(false);
+      await load({ forceTick: true });
+    } catch (err: any) {
+      toast.error(err?.message || 'Không thể xác nhận rà soát cảnh báo.');
+    } finally {
+      setAckingAlerts(false);
+    }
+  };
 
   const scopeText = data?.scope.restricted
     ? `${user?.unit_name || data.scope.root_unit || 'Đơn vị của bạn'} và các đơn vị trực thuộc`
@@ -201,7 +307,7 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({ refres
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={load}
+            onClick={() => load({ forceTick: true })}
             disabled={loading}
             className="inline-flex items-center gap-2 px-3 min-h-[44px] sm:min-h-[36px] rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/[0.04] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.08] disabled:opacity-60 transition-colors cursor-pointer"
           >
@@ -228,7 +334,7 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({ refres
               className="rounded-xl border border-rose-300 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-500/10 text-rose-800 dark:text-rose-300 px-4 py-3 text-sm flex items-center justify-between gap-3"
             >
               <span>{error}</span>
-              <button type="button" onClick={load} className="font-semibold underline min-h-[44px] sm:min-h-0 cursor-pointer">
+              <button type="button" onClick={() => load({ forceTick: true })} className="font-semibold underline min-h-[44px] sm:min-h-0 cursor-pointer">
                 Thử lại
               </button>
             </div>
@@ -410,11 +516,15 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({ refres
                 title="An toàn an ninh 24 giờ"
                 valuePct={securityHealthPct}
                 targetPct={100}
-                tone={securityRisks24h === 0 ? 'emerald' : 'rose'}
+                tone={securityTone}
                 sublabel={
-                  securityRisks24h === 0
-                    ? 'Không ghi nhận đăng nhập lỗi hay chụp màn hình'
-                    : `Phát hiện ${securityRisks24h} sự kiện cần rà soát`
+                  isCriticalSecurity
+                    ? `Nguy hiểm trầm trọng: ${unresolvedRisks24h} sự kiện chưa rà soát`
+                    : unresolvedRisks24h > 0
+                      ? `Phát hiện ${unresolvedRisks24h} sự kiện chưa rà soát trong 24 giờ`
+                      : securityRisks24h > 0
+                        ? `Đã rà soát ${securityRisks24h}/${securityRisks24h} cảnh báo trong 24 giờ`
+                        : 'Không ghi nhận đăng nhập lỗi hay chụp màn hình'
                 }
                 refreshKey={tick}
               />
@@ -535,7 +645,64 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({ refres
             />
           )}
 
-          {/* ── KHỐI 3: HUẤN LUYỆN & AN NINH 24 GIỜ QUA ── */}
+          {/* ── KHỐI CẢNH BÁO TRẦM TRỌNG KHI AN TOÀN AN NINH <= 40% (>= 6 SỰ CỐ CHƯA RÀ SOÁT) ── */}
+          {isCriticalSecurity && (
+            <div
+              role="alert"
+              className="rounded-2xl border-2 border-rose-500/50 dark:border-rose-500/60 bg-rose-50/90 dark:bg-rose-950/35 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5"
+            >
+              <div className="flex items-start gap-3 min-w-0">
+                <span className="w-9 h-9 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0">
+                  <ShieldAlert className="w-5 h-5" />
+                </span>
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h4 className="text-sm font-extrabold text-rose-900 dark:text-rose-200">
+                      Báo động an ninh mức trầm trọng ({securityHealthPct}%)
+                    </h4>
+                    <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-rose-600 text-white tabular-nums">
+                      {unresolvedRisks24h} sự kiện chưa rà soát trong 24 giờ
+                    </span>
+                  </div>
+                  <p className="text-xs text-rose-800 dark:text-rose-300 leading-relaxed">
+                    Khuyến nghị xử lý ngay: 1) Kiểm tra Nhật ký xác định tài khoản &amp; IP vi phạm, 2) Ngắt Phiên online đáng ngờ, 3) Khóa tạm tài khoản tái phạm rồi bấm Xác nhận đã rà soát.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap shrink-0">
+                {canAuditSecurity && (
+                  <Link
+                    to={`${ROUTE_PATHS.ADMIN}?tab=logs`}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-rose-300 dark:border-rose-500/40 text-xs font-bold text-rose-800 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-950/60 transition-colors"
+                  >
+                    1. Mở Nhật ký
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </Link>
+                )}
+                {hasPermission('SESSION_VIEW') && (
+                  <Link
+                    to={`${ROUTE_PATHS.ADMIN}?tab=sessions`}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-rose-300 dark:border-rose-500/40 text-xs font-bold text-rose-800 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-950/60 transition-colors"
+                  >
+                    2. Ngắt Phiên online
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </Link>
+                )}
+                {hasPermission('USER_VIEW') && (
+                  <Link
+                    to={`${ROUTE_PATHS.ADMIN}?tab=users`}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-rose-300 dark:border-rose-500/40 text-xs font-bold text-rose-800 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-950/60 transition-colors"
+                  >
+                    3. Khóa tài khoản
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </Link>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* ── KHỐI 3: HUẤN LUYỆN & AN NINH TRONG NGÀY ── */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Trái: Bài giảng số & ca dạy */}
             <div className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-white/[0.08] p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-3.5">
@@ -621,18 +788,20 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({ refres
               </div>
             </div>
 
-            {/* Phải: An ninh trong 24 giờ qua */}
+            {/* Phải: An ninh trong 24 giờ qua (Vừa Chart tỷ trọng + Vừa 3 KPI + Quy trình rà soát SOC) */}
             <div className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-white/[0.08] p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-3.5">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2.5">
                   <span
                     className={`w-7 h-7 rounded-lg ring-1 flex items-center justify-center shrink-0 ${
-                      securityRisks24h > 0
+                      securityTone === 'rose'
                         ? 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 ring-rose-600/20'
-                        : 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 ring-emerald-600/20'
+                        : securityTone === 'amber'
+                          ? 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 ring-amber-600/20'
+                          : 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 ring-emerald-600/20'
                     }`}
                   >
-                    {securityRisks24h > 0 ? <ShieldAlert className="w-4 h-4" /> : <ShieldCheck className="w-4 h-4" />}
+                    {unresolvedRisks24h > 0 ? <ShieldAlert className="w-4 h-4" /> : <ShieldCheck className="w-4 h-4" />}
                   </span>
                   <div>
                     <h3 className="text-sm sm:text-[15px] font-bold text-slate-900 dark:text-white">
@@ -640,21 +809,72 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({ refres
                     </h3>
                   </div>
                 </div>
-                <span
-                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ring-1 ${
-                    securityRisks24h > 0
-                      ? 'bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/15 dark:text-rose-300'
-                      : 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/15 dark:text-emerald-300'
-                  }`}
-                >
-                  {securityRisks24h > 0 ? `${securityRisks24h} cảnh báo cần lưu ý` : 'An toàn — không ghi nhận nguy cơ'}
-                </span>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span
+                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ring-1 ${
+                      securityTone === 'rose'
+                        ? 'bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/15 dark:text-rose-300'
+                        : securityTone === 'amber'
+                          ? 'bg-amber-50 text-amber-800 ring-amber-600/20 dark:bg-amber-500/15 dark:text-amber-300'
+                          : 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/15 dark:text-emerald-300'
+                    }`}
+                  >
+                    {unresolvedRisks24h > 0
+                      ? `${unresolvedRisks24h} cảnh báo chưa rà soát`
+                      : securityRisks24h > 0
+                        ? `Đã rà soát ${acknowledgedRisks24h}/${securityRisks24h} cảnh báo`
+                        : 'An toàn — không ghi nhận nguy cơ'}
+                  </span>
+                  {canAuditSecurity && (
+                    <Link
+                      to={`${ROUTE_PATHS.ADMIN}?tab=logs`}
+                      className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline whitespace-nowrap"
+                    >
+                      Nhật ký
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                    </Link>
+                  )}
+                </div>
               </div>
 
+              {/* Thanh tỷ trọng sự kiện an ninh 24h (đối xứng với Cơ cấu bài giảng bên cột trái) */}
+              <SegmentedStackedBar
+                title="Phân tầng sự kiện 24h:"
+                unitLabel="lượt"
+                emptyLabel="Chưa phát sinh sự kiện bảo mật trong 24 giờ"
+                segments={[
+                  {
+                    id: 'shot',
+                    label: 'Chặn chụp màn hình',
+                    count: totalScreenshots24h,
+                    barClass: 'bg-rose-600 dark:bg-rose-500',
+                    dotClass: 'bg-rose-600 dark:bg-rose-400',
+                    textClass: 'text-rose-700 dark:text-rose-400',
+                  },
+                  {
+                    id: 'fail',
+                    label: 'Đăng nhập lỗi',
+                    count: totalFailed24h,
+                    barClass: 'bg-orange-500 dark:bg-orange-400',
+                    dotClass: 'bg-orange-500 dark:bg-orange-400',
+                    textClass: 'text-orange-700 dark:text-orange-400',
+                  },
+                  {
+                    id: 'views',
+                    label: 'Xem mật (2FA)',
+                    count: totalViews24h,
+                    barClass: 'bg-amber-500 dark:bg-amber-400',
+                    dotClass: 'bg-amber-500 dark:bg-amber-400',
+                    textClass: 'text-amber-700 dark:text-amber-400',
+                  },
+                ]}
+              />
+
+              {/* 3 Thẻ KPI 24h */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <div
-                  className={`rounded-xl border p-3.5 ${
-                    (sec?.failed_logins_24h ?? 0) > 0
+                  className={`rounded-xl border p-3 ${
+                    unresolvedFailed24h > 0
                       ? 'border-rose-300 dark:border-rose-500/40 bg-rose-50/60 dark:bg-rose-500/10'
                       : 'border-slate-100 dark:border-white/[0.06] bg-slate-50/75 dark:bg-white/[0.025]'
                   }`}
@@ -663,56 +883,169 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({ refres
                     <span>Đăng nhập thất bại</span>
                     <UserX
                       className={`w-4 h-4 shrink-0 ${
-                        (sec?.failed_logins_24h ?? 0) > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400'
+                        unresolvedFailed24h > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400'
                       }`}
                     />
                   </div>
                   <div
-                    className={`mt-2 text-2xl font-extrabold tabular-nums ${
-                      (sec?.failed_logins_24h ?? 0) > 0 ? 'text-rose-700 dark:text-rose-400' : 'text-slate-900 dark:text-white'
+                    className={`mt-1.5 text-xl font-extrabold tabular-nums ${
+                      unresolvedFailed24h > 0 ? 'text-rose-700 dark:text-rose-400' : 'text-slate-900 dark:text-white'
                     }`}
                   >
-                    {sec?.failed_logins_24h ?? 0}
+                    <RollingNumber value={totalFailed24h} refreshKey={tick} />
                   </div>
-                  <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Lượt sai thông tin</div>
+                  <div className="mt-0.5 text-[11px]">
+                    {totalFailed24h > 0 && unresolvedFailed24h === 0 ? (
+                      <span className="font-semibold text-emerald-700 dark:text-emerald-400">Đã rà soát</span>
+                    ) : (
+                      <span className="text-slate-500 dark:text-slate-400">Lượt sai thông tin</span>
+                    )}
+                  </div>
                 </div>
 
                 <div
-                  className={`rounded-xl border p-3.5 ${
-                    (sec?.screenshot_attempts_24h ?? 0) > 0
+                  className={`rounded-xl border p-3 ${
+                    unresolvedScreenshots24h > 0
                       ? 'border-rose-300 dark:border-rose-500/40 bg-rose-50/60 dark:bg-rose-500/10'
-                      : 'border-slate-100 dark:border-white/[0.06] bg-slate-50/75 dark:bg-white/[0.025]'
+                      : totalScreenshots24h > 0
+                        ? 'border-emerald-200/80 dark:border-emerald-500/30 bg-emerald-50/40 dark:bg-emerald-500/10'
+                        : 'border-slate-100 dark:border-white/[0.06] bg-slate-50/75 dark:bg-white/[0.025]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                     <span>Cố chụp màn hình</span>
                     <CameraOff
                       className={`w-4 h-4 shrink-0 ${
-                        (sec?.screenshot_attempts_24h ?? 0) > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400'
+                        unresolvedScreenshots24h > 0
+                          ? 'text-rose-600 dark:text-rose-400'
+                          : totalScreenshots24h > 0
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-slate-400'
                       }`}
                     />
                   </div>
                   <div
-                    className={`mt-2 text-2xl font-extrabold tabular-nums ${
-                      (sec?.screenshot_attempts_24h ?? 0) > 0 ? 'text-rose-700 dark:text-rose-400' : 'text-slate-900 dark:text-white'
+                    className={`mt-1.5 text-xl font-extrabold tabular-nums ${
+                      unresolvedScreenshots24h > 0
+                        ? 'text-rose-700 dark:text-rose-400'
+                        : totalScreenshots24h > 0
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : 'text-slate-900 dark:text-white'
                     }`}
                   >
-                    {sec?.screenshot_attempts_24h ?? 0}
+                    <RollingNumber value={totalScreenshots24h} refreshKey={tick} />
                   </div>
-                  <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Lá chắn đã chặn</div>
+                  <div className="mt-0.5 text-[11px]">
+                    {totalScreenshots24h > 0 && unresolvedScreenshots24h === 0 ? (
+                      <span className="text-slate-500 dark:text-slate-400">
+                        Lá chắn đã chặn ·{' '}
+                        <span className="font-semibold text-emerald-700 dark:text-emerald-400">Đã rà soát</span>
+                      </span>
+                    ) : (
+                      <span className="text-slate-500 dark:text-slate-400">Lá chắn đã chặn</span>
+                    )}
+                  </div>
                 </div>
 
-                <div className="rounded-xl border border-slate-100 dark:border-white/[0.06] bg-slate-50/75 dark:bg-white/[0.025] p-3.5">
+                <div className="rounded-xl border border-slate-100 dark:border-white/[0.06] bg-slate-50/75 dark:bg-white/[0.025] p-3">
                   <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                     <span>Xem mật (Cấp 3–5)</span>
                     <Eye className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
                   </div>
-                  <div className="mt-2 text-2xl font-extrabold tabular-nums text-amber-700 dark:text-amber-400">
-                    {sec?.sensitive_views_24h ?? 0}
+                  <div className="mt-1.5 text-xl font-extrabold tabular-nums text-amber-700 dark:text-amber-400">
+                    <RollingNumber value={totalViews24h} refreshKey={tick} />
                   </div>
-                  <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Đã xác thực vân tay</div>
+                  <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">Đã xác thực vân tay</div>
                 </div>
               </div>
+
+              {/* Thanh hành động rà soát cảnh báo SOC dành cho Admin / Kiểm toán (AUDIT_VIEW) */}
+              {canAuditSecurity && securityRisks24h > 0 && (
+                <div className="rounded-xl border border-slate-200/80 dark:border-white/[0.08] bg-slate-50/70 dark:bg-white/[0.02] p-3 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => setShowAlertDetails((v) => !v)}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-emerald-700 dark:hover:text-emerald-400 cursor-pointer"
+                    >
+                      <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showAlertDetails ? 'rotate-180' : ''}`} />
+                      <span>
+                        {showAlertDetails
+                          ? 'Ẩn chi tiết cảnh báo 24h'
+                          : `Xem ${sec?.recent_alerts?.length || securityRisks24h} cảnh báo gần nhất để rà soát`}
+                      </span>
+                    </button>
+
+                    {unresolvedRisks24h > 0 ? (
+                      <button
+                        type="button"
+                        onClick={handleAckSecurityAlerts}
+                        disabled={ackingAlerts}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 disabled:opacity-60 text-white text-xs font-bold transition-colors cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>
+                          {ackingAlerts ? 'Đang ghi nhận...' : 'Xác nhận đã rà soát'}
+                        </span>
+                      </button>
+                    ) : (
+                      <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                        Đã rà soát lúc{' '}
+                        {sec?.last_ack_at
+                          ? new Date(sec.last_ack_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+                          : ''}
+                        {sec?.last_ack_by ? ` · ${sec.last_ack_by}` : ''}
+                      </span>
+                    )}
+                  </div>
+
+                  {showAlertDetails && sec?.recent_alerts && sec.recent_alerts.length > 0 && (
+                    <div className="space-y-1.5 pt-2 border-t border-slate-200/70 dark:border-white/[0.06] max-h-[180px] overflow-y-auto pr-1">
+                      {sec.recent_alerts.map((al) => (
+                        <div
+                          key={al.log_id}
+                          className="flex items-center justify-between gap-2 text-[11.5px] px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#111827] border border-slate-200/70 dark:border-white/[0.06]"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span
+                                className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                  al.acknowledged
+                                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                                    : 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
+                                }`}
+                              >
+                                {formatAlertSourceLabel(al.action, al.note)}
+                              </span>
+                              <span className="font-semibold text-slate-800 dark:text-slate-100 truncate">
+                                {al.user_name}
+                              </span>
+                              {al.unit_name && (
+                                <span className="text-slate-400 dark:text-slate-500 truncate">
+                                  · {al.unit_name}
+                                </span>
+                              )}
+                            </div>
+                            {formatAlertNoteText(al.note) && (
+                              <div className="mt-0.5 text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
+                                {formatAlertNoteText(al.note)}
+                              </div>
+                            )}
+                          </div>
+                          <span className="text-[10.5px] text-slate-500 dark:text-slate-400 tabular-nums shrink-0 whitespace-nowrap">
+                            {new Date(al.timestamp).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                            {al.acknowledged && (
+                              <span className="ml-1 font-semibold text-emerald-700 dark:text-emerald-400">
+                                · Đã rà soát
+                              </span>
+                            )}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>

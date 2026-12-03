@@ -133,6 +133,7 @@ export function checkUserCanAccessAdmin(
     'AUDIT_VIEW',
     'SESSION_VIEW',
     'DOC_TRASH_VIEW',
+    'LIB_CATEGORY_MANAGE',
   ];
 
   return adminCategoryPermissions.some((perm) => hasPermission(perm));
@@ -723,7 +724,7 @@ export const Header: React.FC<HeaderProps> = ({
                 className="flex items-center gap-1.5 sm:gap-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700/80 text-slate-800 dark:text-slate-200 px-2 sm:px-2.5 py-1 rounded-xl border border-slate-200 dark:border-slate-700 transition cursor-pointer shrink-0"
               >
                 <div
-                  className="relative w-6 h-6 rounded-lg bg-gradient-to-tr from-[#14532d] via-[#166534] to-[#15803d] border border-amber-400/40 flex items-center justify-center shrink-0 shadow-xs"
+                  className="relative w-6 h-6 rounded-lg bg-emerald-700 bg-gradient-to-tr from-[#14532d] via-[#166534] to-[#15803d] qk7-avatar-white border border-amber-400/40 flex items-center justify-center shrink-0 shadow-xs"
                 >
                   <span
                     className={`!text-white font-black leading-none select-none drop-shadow-[0_1px_1px_rgba(0,0,0,0.5)] ${
@@ -907,7 +908,7 @@ export const Header: React.FC<HeaderProps> = ({
                 className="flex items-center space-x-1.5 sm:space-x-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700/80 text-slate-800 dark:text-slate-200 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 transition cursor-pointer shrink-0"
               >
                 <div
-                  className="relative w-7 h-7 rounded-lg bg-gradient-to-tr from-[#14532d] via-[#166534] to-[#15803d] border border-amber-400/40 flex items-center justify-center shrink-0 shadow-xs"
+                  className="relative w-7 h-7 rounded-lg bg-emerald-700 bg-gradient-to-tr from-[#14532d] via-[#166534] to-[#15803d] qk7-avatar-white border border-amber-400/40 flex items-center justify-center shrink-0 shadow-xs"
                 >
                   <span
                     className={`!text-white font-black leading-none select-none drop-shadow-[0_1px_1px_rgba(0,0,0,0.5)] ${

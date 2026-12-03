@@ -279,7 +279,7 @@ html:not(.dark) h2.text-white,
 html:not(.dark) h3.text-white,
 html:not(.dark) h4.text-white,
 html:not(.dark) td.text-white,
-html:not(.dark) div.text-white:not([class*="bg-emerald"]):not([class*="bg-amber"]):not([class*="bg-blue"]):not([class*="bg-rose"]) {
+html:not(.dark) div.text-white:not([class*="bg-emerald"]):not([class*="bg-amber"]):not([class*="bg-blue"]):not([class*="bg-rose"]):not([class*="bg-teal"]):not([class*="bg-cyan"]):not([class*="bg-sky"]):not([class*="bg-red"]):not([class*="bg-green"]):not([class*="bg-orange"]):not([class*="bg-[#"]):not([class*="from-[#"]):not([class*="from-emerald"]):not([class*="from-teal"]):not([class*="from-red"]):not([class*="from-amber"]):not([class*="from-sky"]):not([class*="from-blue"]):not(.qk7-avatar-white) {
   color: #0f172a;
 }
 
@@ -321,7 +321,8 @@ html:not(.dark) tbody tr:hover {
 .bg-amber-600, .bg-amber-500,
 .bg-blue-600, .bg-blue-500,
 .bg-rose-600, .bg-rose-500,
-.gold-gradient-btn, .emerald-gradient-btn, .military-btn-primary {
+.gold-gradient-btn, .emerald-gradient-btn, .military-btn-primary,
+.qk7-avatar-white, .qk7-avatar-white * {
   color: #ffffff !important;
 }
 
@@ -2250,16 +2251,32 @@ html.dark .u032-progress-track,
 }
 
 /* ══════════════════════════════════════════════════════════════════════
-   AI Chat Drawer Component · Slide-Over Drawer & Backdrop
+   Unified Modal / Drawer Backdrops (Light: trắng mờ | Dark: tối mờ)
    ══════════════════════════════════════════════════════════════════════ */
+html:not(.dark) .ant-modal-mask,
+html:not(.dark) .ant-drawer-mask,
+html:not(.dark) .ai-drawer-backdrop {
+  background-color: rgba(255, 255, 255, 0.8) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+html.dark .ant-modal-mask,
+html.dark .ant-drawer-mask,
+html.dark .ai-drawer-backdrop {
+  background-color: rgba(2, 6, 23, 0.75) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
 .ai-drawer-backdrop {
   position: fixed;
   inset: 0;
-  background-color: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background-color: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   z-index: 50;
-  transition: opacity 0.3s ease;
+  transition: opacity 0.3s ease, background-color 0.2s ease;
 }
 
 .ai-drawer-panel {

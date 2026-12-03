@@ -83,7 +83,7 @@ export const LibraryBookDetailModal: React.FC<LibraryBookDetailModalProps> = ({
 
   const modalContent = (
     <div
-      className="fixed inset-0 z-[1200] flex items-center justify-center p-3 sm:p-5 bg-slate-950/60 backdrop-blur-[2px] animate-[lbrFadeBackdrop_180ms_ease-out]"
+      className="fixed inset-0 z-[1200] flex items-center justify-center p-3 sm:p-5 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md animate-[lbrFadeBackdrop_180ms_ease-out] transition-colors duration-200"
       role="dialog"
       aria-modal="true"
       aria-labelledby="lib-book-detail-title"

@@ -770,7 +770,7 @@ export const LiveSessionRoom: React.FC<Props> = ({ open, session, lecture, onEnd
 
       {/* ── MODAL CHIẾN THUẬT: XÁC NHẬN KẾT THÚC CA GIẢNG DẠY (Dignified Military UX/UI) ── */}
       {confirmOpen && (
-        <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md animate-in fade-in duration-200 transition-colors">
           <div className="w-full max-w-lg bg-white dark:bg-[#111827] rounded-3xl border border-slate-200 dark:border-white/[0.1] shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
             {/* Modal Header với logo Học viện / Sư phạm Quân sự */}
             <div className="p-6 pb-4 border-b border-slate-100 dark:border-white/[0.06] flex items-start gap-4">

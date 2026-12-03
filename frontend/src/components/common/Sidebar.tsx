@@ -24,6 +24,8 @@ import {
   Building2,
   Landmark,
   FileSearch,
+  Clock,
+  Tags,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../../hooks/useAuth';
@@ -95,24 +97,14 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
       { id: 'lec-buildings',  label: 'Khu giảng đường', icon: Landmark, permission: 'CLASSROOM_VIEW' },
     ],
   },
-  /*
-  // [KIẾN TRÚC MỞ RỘNG TƯƠNG LAI]
-  // Theo chuẩn quy hoạch khi kích hoạt phân hệ Học liệu số & Thư viện số:
-  {
-    id: 'learning_materials',
-    title: 'Học liệu số',
-    items: [
-      // { id: 'mat-catalog', label: 'Danh mục học liệu', icon: FolderKanban, permission: 'MATERIAL_VIEW' },
-    ],
-  },
   {
     id: 'digital_library',
     title: 'Thư viện số',
     items: [
-      // { id: 'lib-catalog', label: 'Sách & Ấn phẩm', icon: Library, permission: 'LIBRARY_VIEW' },
+      { id: 'lib-proposals',  label: 'Đề xuất chờ duyệt', icon: Clock, permission: 'APPROVAL_VALIDATE' },
+      { id: 'lib-categories', label: 'Thể loại',          icon: Tags,  permission: 'LIB_CATEGORY_MANAGE' },
     ],
   },
-  */
   {
     id: 'system_security',
     title: 'Hệ thống & Bảo mật',
@@ -372,6 +364,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       if (collapsed) {
                         const isDigitalData = group.id === 'digital_data';
                         const isLectures = group.id === 'lecture_catalogs';
+                        const isLibraryGroup = group.id === 'digital_library';
                         const isSystemSec = group.id === 'system_security';
 
                         return (
@@ -401,8 +394,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                                           ? 'text-emerald-700 dark:text-emerald-400'
                                           : isLectures
                                           ? 'text-sky-600 dark:text-sky-400'
+                                          : isLibraryGroup
+                                          ? 'text-teal-700 dark:text-teal-400'
                                           : isSystemSec
-                                          ? 'text-indigo-600 dark:text-indigo-400'
+                                          ? 'text-amber-700 dark:text-amber-400'
                                           : 'text-slate-500 dark:text-slate-400'
                                       }`}
                                     >
@@ -412,8 +407,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                                             ? 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.8)]'
                                             : isLectures
                                             ? 'bg-sky-500 shadow-[0_0_6px_rgba(14,165,233,0.8)]'
+                                            : isLibraryGroup
+                                            ? 'bg-teal-500 shadow-[0_0_6px_rgba(20,184,166,0.8)]'
                                             : isSystemSec
-                                            ? 'bg-indigo-500 shadow-[0_0_6px_rgba(99,102,241,0.8)]'
+                                            ? 'bg-amber-500 shadow-[0_0_6px_rgba(245,158,11,0.8)]'
                                             : 'bg-slate-400'
                                         }`}
                                       />

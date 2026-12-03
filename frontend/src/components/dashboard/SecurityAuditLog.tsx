@@ -1164,13 +1164,13 @@ export const SecurityAuditLog: React.FC<SecurityAuditLogProps> = ({ showToast })
                         <div className="flex items-center gap-2 whitespace-nowrap">
                           {/* Avatar Circle */}
                           <div
-                            className={`w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 ${
+                            className={`w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 qk7-avatar-white !text-white shadow-2xs ${
                               isAlert
-                                ? 'bg-rose-100 text-rose-700 border border-rose-300 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-500/40'
-                                : 'bg-emerald-100 text-emerald-800 border border-emerald-200 dark:bg-gradient-to-tr dark:from-emerald-950 dark:to-emerald-900 dark:border-emerald-500/30 dark:text-emerald-200'
+                                ? 'bg-rose-600 border border-rose-500/40'
+                                : 'bg-emerald-700 bg-gradient-to-tr from-[#14532d] to-emerald-700 border border-emerald-500/30'
                             }`}
                           >
-                            {getInitials(l.full_name)}
+                            <span className="!text-white select-none">{getInitials(l.full_name)}</span>
                           </div>
                           {/* Name */}
                           <span className={`font-semibold text-xs ${isAlert ? 'text-rose-950 dark:text-rose-200' : 'text-slate-900 dark:text-slate-200'}`}>
@@ -1298,7 +1298,7 @@ export const SecurityAuditLog: React.FC<SecurityAuditLogProps> = ({ showToast })
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setSelectedLog(null)}
-              className="fixed inset-0 bg-black/60 dark:bg-black/75 backdrop-blur-sm"
+              className="fixed inset-0 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200"
             />
 
             {/* Modal Card */}
@@ -1369,8 +1369,8 @@ export const SecurityAuditLog: React.FC<SecurityAuditLogProps> = ({ showToast })
                   <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 dark:bg-slate-950/50 dark:border-slate-800/80">
                     <span className="text-slate-500 text-[11px] block">Quân nhân thực hiện</span>
                     <div className="flex items-center gap-2 mt-1">
-                      <div className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 dark:bg-emerald-900/80 dark:border-emerald-500/30 dark:text-emerald-200 flex items-center justify-center text-[10px] font-bold">
-                        {getInitials(selectedLog.full_name)}
+                      <div className="w-6 h-6 rounded-full bg-emerald-700 bg-gradient-to-tr from-[#14532d] to-emerald-700 border border-emerald-500/30 qk7-avatar-white !text-white flex items-center justify-center text-[10px] font-bold shrink-0">
+                        <span className="!text-white select-none">{getInitials(selectedLog.full_name)}</span>
                       </div>
                       <span className="font-semibold text-slate-900 dark:text-slate-200">{selectedLog.full_name || 'Hệ thống'}</span>
                       {selectedLog.user_id && (

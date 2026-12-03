@@ -1978,6 +1978,139 @@ module.exports = (app, deps) => {
         next();
     };
 
+    // Bổ sung ngữ cảnh mục tiêu (văn bản, người dùng, vai trò, đơn vị, tên quyền) cho yêu cầu tiêu chuẩn;
+    // tuân thủ kiểm soát độ mật 3 tầng (chỉ trả chi tiết văn bản khi security_level_id <= clearance của người xem).
+    const enrichStandardApprovalTargets = async (pool, items, viewer) => {
+        if (!Array.isArray(items) || items.length === 0) return items;
+        try {
+            const viewerClearance = isProtectedAdmin(viewer) ? 5 : Number(viewer?.clearance_level_id || 1);
+            const docIds = new Set();
+            const userIds = new Set();
+            const roleIds = new Set();
+            const unitIds = new Set();
+            const permKeys = new Set();
+
+            const parseTarget = (ar) => {
+                const pathOnly = String(ar.http_path || '').split('?')[0].replace(/\/+$/, '');
+                const docMatch = pathOnly.match(/^\/api\/(?:documents|library)\/([^/]+)(?:\/(?:restore|purge))?$/i);
+                if (docMatch && !['upload', 'parse', 'trash', 'categories', 'proposals', 'my-unit'].includes(docMatch[1].toLowerCase())) {
+                    return { kind: 'document', id: docMatch[1] };
+                }
+                const userMatch = pathOnly.match(/^\/api\/(?:admin\/)?users\/([^/]+)(?:\/(?:roles|permissions|unlock|pin))?$/i);
+                if (userMatch) return { kind: 'user', id: userMatch[1] };
+                if (ar.required_permission === 'PERM-USR-08' || ar.required_permission === 'PIN_GENERATE' || pathOnly.includes('/pin')) {
+                    if (ar.requester_id) return { kind: 'user', id: ar.requester_id };
+                }
+                const roleMatch = pathOnly.match(/^\/api\/admin\/roles\/([^/]+)(?:\/permissions)?$/i);
+                if (roleMatch) return { kind: 'role', id: roleMatch[1] };
+                const unitMatch = pathOnly.match(/^\/api\/admin\/units\/([^/]+)$/i);
+                if (unitMatch) return { kind: 'unit', id: unitMatch[1] };
+                return null;
+            };
+
+            const parsedByItem = items.map((ar) => {
+                if (ar.required_permission) permKeys.add(String(ar.required_permission));
+                const t = parseTarget(ar);
+                if (t?.kind === 'document') docIds.add(t.id);
+                else if (t?.kind === 'user') userIds.add(t.id);
+                else if (t?.kind === 'role') roleIds.add(t.id);
+                else if (t?.kind === 'unit') unitIds.add(t.id);
+                return t;
+            });
+
+            const queryByIds = async (idSet, prefix, sqlBuilder) => {
+                const arr = Array.from(idSet);
+                if (arr.length === 0) return [];
+                const qReq = pool.request();
+                const params = arr.map((v, i) => {
+                    qReq.input(`${prefix}${i}`, sql.NVarChar(100), v);
+                    return `@${prefix}${i}`;
+                });
+                const res = await qReq.query(sqlBuilder(params.join(', ')));
+                return res.recordset || [];
+            };
+
+            const [docRows, userRows, roleRows, unitRows, permRows] = await Promise.all([
+                queryByIds(docIds, 'doc_', (inClause) => `
+                    SELECT d.file_id, d.document_code, d.title, d.signer, d.issued_date,
+                           d.security_level_id, d.deleted_reason,
+                           un.name AS issuing_unit_name, sl.name AS security_level_name
+                    FROM DOCUMENT d
+                    LEFT JOIN UNIT un ON un.unit_id = d.issuing_unit_id
+                    LEFT JOIN SECURITY_LEVEL sl ON sl.level_id = d.security_level_id
+                    WHERE d.file_id IN (${inClause})`),
+                queryByIds(userIds, 'usr_', (inClause) => `
+                    SELECT u.user_id, u.full_name, u.[rank], u.position, un.name AS unit_name
+                    FROM [USER] u
+                    LEFT JOIN UNIT un ON un.unit_id = u.unit_id
+                    WHERE u.user_id IN (${inClause})`),
+                queryByIds(roleIds, 'rol_', (inClause) => `SELECT role_id, name FROM [ROLE] WHERE role_id IN (${inClause})`),
+                queryByIds(unitIds, 'unt_', (inClause) => `SELECT unit_id, name FROM UNIT WHERE unit_id IN (${inClause})`),
+                queryByIds(permKeys, 'prm_', (inClause) => `SELECT permission_id, code, name FROM [PERMISSION] WHERE permission_id IN (${inClause}) OR code IN (${inClause})`),
+            ]);
+
+            const docMap = new Map(docRows.map((d) => [d.file_id, d]));
+            const userMap = new Map(userRows.map((u) => [u.user_id, u]));
+            const roleMap = new Map(roleRows.map((r) => [r.role_id, r]));
+            const unitMap = new Map(unitRows.map((un) => [un.unit_id, un]));
+            const permMap = new Map();
+            for (const p of permRows) {
+                if (p.permission_id) permMap.set(p.permission_id, p);
+                if (p.code) permMap.set(p.code, p);
+            }
+
+            return items.map((ar, idx) => {
+                const target = parsedByItem[idx];
+                const permInfo = permMap.get(ar.required_permission);
+                let target_meta;
+                if (target?.kind === 'document') {
+                    const doc = docMap.get(target.id);
+                    if (doc) {
+                        const secLevel = Number(doc.security_level_id || 1);
+                        target_meta = secLevel > viewerClearance
+                            ? { kind: 'document', id: doc.file_id, redacted: true, security_level_id: secLevel }
+                            : {
+                                kind: 'document',
+                                id: doc.file_id,
+                                document_code: doc.document_code,
+                                title: doc.title,
+                                signer: doc.signer,
+                                issued_date: doc.issued_date,
+                                security_level_id: secLevel,
+                                security_level_name: doc.security_level_name,
+                                issuing_unit_name: doc.issuing_unit_name,
+                              };
+                    }
+                } else if (target?.kind === 'user') {
+                    const u = userMap.get(target.id);
+                    if (u) {
+                        target_meta = {
+                            kind: 'user',
+                            id: u.user_id,
+                            title: u.full_name,
+                            subtitle: [u.rank, u.position, u.unit_name].filter(Boolean).join(' · ') || undefined,
+                        };
+                    }
+                } else if (target?.kind === 'role') {
+                    const rl = roleMap.get(target.id);
+                    if (rl) target_meta = { kind: 'role', id: rl.role_id, title: rl.name };
+                } else if (target?.kind === 'unit') {
+                    const un = unitMap.get(target.id);
+                    if (un) target_meta = { kind: 'unit', id: un.unit_id, title: un.name };
+                }
+
+                return {
+                    ...ar,
+                    ...(permInfo ? { required_permission_name: permInfo.name, required_permission_code: permInfo.code } : {}),
+                    ...(target_meta ? { target_meta } : {}),
+                };
+            });
+        } catch (err) {
+            console.warn('[enrichStandardApprovalTargets] Bỏ qua lỗi làm giàu ngữ cảnh:', err.message);
+            return items;
+        }
+    };
+
     app.get('/api/admin/approval-requests', async (req, res) => {
         try {
             const status = (req.query.status || 'PENDING').toUpperCase();
@@ -2029,12 +2162,16 @@ module.exports = (app, deps) => {
             }
             query += ` ORDER BY ar.created_at DESC`;
             const r = await request.query(query);
-            const standardItems = (r.recordset || []).map((ar) => ({
-                ...ar,
-                requester_position: ar.requester_position,
-                requester_unit_id: ar.requester_unit_id,
-                requester_unit_name: ar.requester_unit_name,
-            }));
+            const standardItems = await enrichStandardApprovalTargets(
+                pool,
+                (r.recordset || []).map((ar) => ({
+                    ...ar,
+                    requester_position: ar.requester_position,
+                    requester_unit_id: ar.requester_unit_id,
+                    requester_unit_name: ar.requester_unit_name,
+                })),
+                req.user
+            );
 
             // 2. Lấy thêm đề xuất sửa đổi văn bản từ DOCUMENT_REVISION_PROPOSAL
             const propRequest = pool.request();

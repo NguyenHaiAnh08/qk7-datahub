@@ -25,7 +25,7 @@ const show = (v: unknown, isDate = false): string => {
   return String(v);
 };
 
-export const OwnerReviewSection: React.FC<{ onChanged?: () => void; onCount?: (n: number) => void }> = ({ onChanged, onCount }) => {
+export const OwnerReviewSection: React.FC<{ onChanged?: () => void; onCount?: (n: number) => void; filePrefix?: string }> = ({ onChanged, onCount, filePrefix }) => {
   const [items, setItems] = useState<OwnerReviewProposal[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<OwnerReviewProposal | null>(null);
@@ -34,13 +34,17 @@ export const OwnerReviewSection: React.FC<{ onChanged?: () => void; onCount?: (n
   const load = useCallback(async () => {
     try {
       const res = await approvalService.awaitingOwner();
-      setItems(res.items || []);
-      onCount?.((res.items || []).length);
+      const raw = res.items || [];
+      const filtered = filePrefix
+        ? raw.filter((p) => String(p.file_id || '').toUpperCase().startsWith(filePrefix.toUpperCase()))
+        : raw;
+      setItems(filtered);
+      onCount?.(filtered.length);
     } catch {
       setItems([]);
       onCount?.(0);
     }
-  }, [onCount]);
+  }, [onCount, filePrefix]);
 
   useEffect(() => {
     load();

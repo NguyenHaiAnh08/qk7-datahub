@@ -109,7 +109,7 @@ export const NetworkStatusProvider: React.FC<{ children: React.ReactNode }> = ({
 
       {/* Lớp Phủ Tinh Tế & Hoạt Ảnh Sóng Radar Khi Mất Kết Nối Mạng */}
       {!isOnline && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-md animate-in fade-in duration-300">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md animate-in fade-in duration-300 transition-colors">
           <div className="w-full max-w-md p-6 sm:p-7 rounded-2xl bg-white/95 dark:bg-slate-900/95 border border-rose-500/50 shadow-2xl text-center space-y-5 select-none">
             {/* Vòng Tròn Radar Quét Mạng Tác Chiến */}
             <div className="relative w-28 h-28 mx-auto flex items-center justify-center">

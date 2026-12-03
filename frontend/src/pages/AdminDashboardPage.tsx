@@ -78,6 +78,7 @@ import { PERMISSION_GROUP_CODES, getPermissionGroup, orderPermissionGroups } fro
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Tooltip } from 'antd';
 import { LibraryOverview } from '../components/library/LibraryOverview';
+import { LibraryProposalsAdminPanel, LibraryCategoriesAdminPanel } from '../components/library/LibraryAdminPanels';
 import { SchoolOverviewSection } from '../components/portal/SchoolOverviewSection';
 import { LectureOverviewSection } from '../components/lectures/LectureOverviewSection';
 import { ROUTE_PATHS } from '../routes/routePaths';
@@ -380,6 +381,27 @@ export const AdminDashboardPage: React.FC = () => {
   const [isLectureSectionExpanded, setIsLectureSectionExpanded] = useState(true);
   const [isLibrarySectionExpanded, setIsLibrarySectionExpanded] = useState(true);
   const [overviewRefreshKey, setOverviewRefreshKey] = useState(0);
+  const [libProposalCount, setLibProposalCount] = useState(0);
+
+  useEffect(() => {
+    if (!hasPermission('APPROVAL_VALIDATE')) {
+      setLibProposalCount(0);
+      return;
+    }
+    let cancelled = false;
+    documentsApi
+      .getPendingProposals()
+      .then((res) => {
+        if (!cancelled) {
+          const count = (res?.items || []).filter((p: any) => /^LIB-/i.test(p.file_id || '')).length;
+          setLibProposalCount(count);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [hasPermission, approvalCount]);
 
   const tabStripRef = React.useRef<HTMLDivElement>(null);
 
@@ -1164,7 +1186,7 @@ const pinPendingCount = useMemo(
               }}
               collapsed={sidebarCollapsed}
               onToggleCollapse={toggleSidebarCollapsed}
-              counts={{ approvals: approvalCount }}
+              counts={{ approvals: approvalCount, 'lib-proposals': libProposalCount }}
             />
           </aside>
         )}
@@ -1186,6 +1208,7 @@ const pinPendingCount = useMemo(
               }}
               onClose={() => setSidebarOpen(false)}
               collapsed={false}
+              counts={{ approvals: approvalCount, 'lib-proposals': libProposalCount }}
             />
           </Drawer>
         )}
@@ -1211,7 +1234,11 @@ const pinPendingCount = useMemo(
                 {visibleTabs.map((tab) => {
                   const Icon = tab.icon;
                   const isActive = activeTab === tab.id;
-                  const isSectionStart = tab.id === 'approvals' || tab.id === 'lec-subjects' || tab.id === 'protection_config';
+                  const isSectionStart =
+                    tab.id === 'approvals' ||
+                    tab.id === 'lec-subjects' ||
+                    tab.id === 'lib-proposals' ||
+                    tab.id === 'protection_config';
                   return (
                     <React.Fragment key={tab.id}>
                       {isSectionStart && (
@@ -1231,6 +1258,11 @@ const pinPendingCount = useMemo(
                         {tab.id === 'approvals' && approvalCount > 0 && (
                           <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold">
                             {approvalCount > 99 ? '99+' : approvalCount}
+                          </span>
+                        )}
+                        {tab.id === 'lib-proposals' && libProposalCount > 0 && (
+                          <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold">
+                            {libProposalCount > 99 ? '99+' : libProposalCount}
                           </span>
                         )}
                       </button>
@@ -3185,6 +3217,9 @@ const pinPendingCount = useMemo(
           {activeTab === 'lec-classes'    && <LectureCatalogsPage catalogType="classes" />}
           {activeTab === 'lec-classrooms' && <LectureCatalogsPage catalogType="classrooms" />}
           {activeTab === 'lec-buildings'  && <LectureBuildingsPage />}
+
+          {activeTab === 'lib-proposals'  && <LibraryProposalsAdminPanel onCountChange={setLibProposalCount} />}
+          {activeTab === 'lib-categories' && <LibraryCategoriesAdminPanel />}
         </main>
       </div>
 
@@ -3256,7 +3291,7 @@ const pinPendingCount = useMemo(
       {createPortal(
         <AnimatePresence>
           {genericModal.open && (
-            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200">
               <motion.div
                 initial={{ opacity: 0, scale: 0.95, y: 10 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}

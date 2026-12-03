@@ -168,7 +168,7 @@ export const LectureViewerModal: React.FC<Props> = ({ open, lecture, onClose }) 
   const iframeSrc = isPdf ? pdfBlobUrl : buildLaunchUrl();
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md animate-fade-in transition-colors">
       <div className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/[0.08] rounded-2xl shadow-2xl flex flex-col overflow-hidden transition-all duration-200 ${
         fullscreen ? 'w-full h-full rounded-none' : 'w-full max-w-5xl h-[88vh]'
       }`}>

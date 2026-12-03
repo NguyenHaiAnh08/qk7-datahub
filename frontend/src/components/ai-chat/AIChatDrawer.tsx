@@ -378,7 +378,7 @@ export const AIChatDrawer: React.FC = () => {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.22 }}
               onClick={handleCloseChat}
-              className="fixed inset-0 bg-black/50 backdrop-blur-xs cursor-pointer"
+              className="fixed inset-0 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md cursor-pointer transition-colors duration-200"
               aria-label="Đóng khung chat trợ lý AI"
             />
 
@@ -399,8 +399,8 @@ export const AIChatDrawer: React.FC = () => {
               {/* HEADER KHUNG CHAT SANG TRỌNG & TƯƠI SÁNG Ở LIGHT MODE */}
               <div className="px-5 py-3.5 flex items-center justify-between border-b border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#0f172a] shrink-0 shadow-2xs">
                 <div className="flex items-center space-x-3 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#14532d] via-[#166534] to-[#15803d] border border-amber-400/40 flex items-center justify-center text-white shadow-xs shrink-0">
-                    <Bot className="w-5 h-5 stroke-[2.2]" />
+                  <div className="w-9 h-9 rounded-xl bg-emerald-700 bg-gradient-to-tr from-[#14532d] via-[#166534] to-[#15803d] border border-amber-400/40 flex items-center justify-center qk7-avatar-white !text-white shadow-xs shrink-0">
+                    <Bot className="w-5 h-5 stroke-[2.2] !text-white" />
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center space-x-2">

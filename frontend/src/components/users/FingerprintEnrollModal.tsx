@@ -339,7 +339,7 @@ export const FingerprintEnrollModal: React.FC<FingerprintEnrollModalProps> = ({
     <AnimatePresence>
       <div
         key="fingerprint-enroll-modal-overlay"
-        className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-slate-900/30 dark:bg-black/50 backdrop-blur-md transition-all duration-300"
+        className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-all duration-300"
         onClick={handleCancel}
       >
         <motion.div

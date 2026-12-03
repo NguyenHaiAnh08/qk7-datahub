@@ -807,7 +807,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
     <AnimatePresence>
       <div
         key="split-pane-digitization-modal"
-        className="fixed inset-0 z-50 flex h-screen w-screen bg-slate-950/70 dark:bg-black/80 backdrop-blur-sm overflow-hidden select-none transition-colors"
+        className="fixed inset-0 z-50 flex h-screen w-screen bg-white/80 dark:bg-slate-950/75 backdrop-blur-md overflow-hidden select-none transition-colors duration-200"
       >
         <motion.div
           initial={{ opacity: 0, scale: 0.99 }}
@@ -1316,7 +1316,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
       {showConfirmModal && (
         <div
           key="confirm-modal"
-          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm"
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200"
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.95, y: 8 }}

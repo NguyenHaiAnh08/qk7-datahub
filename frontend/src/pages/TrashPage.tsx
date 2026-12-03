@@ -811,7 +811,7 @@ export const TrashPage: React.FC<TrashPageProps> = ({ embedded = false }) => {
     <AnimatePresence>
       {purgeModal.open && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200"
           onClick={() => setPurgeModal({ open: false, doc: null, mode: 'single' })}
         >
           <motion.div
@@ -927,7 +927,7 @@ export const TrashPage: React.FC<TrashPageProps> = ({ embedded = false }) => {
     <AnimatePresence>
       {restoreBatchModal.open && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200"
           onClick={() => setRestoreBatchModal({ open: false, mode: 'all' })}
         >
           <motion.div

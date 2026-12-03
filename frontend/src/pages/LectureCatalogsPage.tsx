@@ -704,7 +704,7 @@ export const LectureCatalogsPage: React.FC<Props> = ({ catalogType }) => {
         createPortal(
           <AnimatePresence>
             {modalOpen && (
-              <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-md overflow-y-auto">
+              <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md overflow-y-auto transition-colors duration-200">
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 12 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}

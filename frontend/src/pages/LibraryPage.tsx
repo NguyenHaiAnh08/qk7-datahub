@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, Input, Select, TreeSelect } from 'antd';
-import { BookOpenCheck, Clock, LayoutGrid, Library, List, Plus, RotateCw, Search, Tags, Trash2 } from 'lucide-react';
+import { BookOpenCheck, Clock, LayoutGrid, Library, List, Plus, RotateCw, Search, Trash2 } from 'lucide-react';
 import { Header } from '../components/common/Header';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { PaginationBar } from '../components/common/PaginationBar';
@@ -13,7 +13,6 @@ import { LibraryShelfGrid, LibraryContinueStrip, LibraryCategoryShelf } from '..
 import { LibraryBookDetailModal } from '../components/library/LibraryBookDetailModal';
 import { LibraryBookReader } from '../components/library/LibraryBookReader';
 import { LibraryFormModal } from '../components/library/LibraryFormModal';
-import { LibraryCategoryModal } from '../components/library/LibraryCategoryModal';
 import { READING_SAVED_EVENT } from '../hooks/useLibraryReading';
 import { ROUTE_PATHS } from '../routes/routePaths';
 import { libraryService, LIBRARY_ENGAGEMENT_EVENT, type LibraryEngagementDetail } from '../services/libraryService';
@@ -88,7 +87,6 @@ export const LibraryPage: React.FC = () => {
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<LibraryItem | null>(null);
-  const [categoryOpen, setCategoryOpen] = useState(false);
   const [detailBook, setDetailBook] = useState<LibraryItem | null>(null);
   const [readerState, setReaderState] = useState<{ item: LibraryItem; initialPage?: number } | null>(null);
   const [confirm, setConfirm] = useState<Confirm>(null);
@@ -401,9 +399,6 @@ export const LibraryPage: React.FC = () => {
                 {pendingCount > 0 && <span className="px-1.5 rounded-full bg-amber-600 text-white text-xs font-bold tabular-nums">{pendingCount}</span>}
               </Button>
             )}
-            {can('LIB_CATEGORY_MANAGE') && (
-              <Button className={toolbarButton} icon={<Tags className="w-4 h-4" />} onClick={() => setCategoryOpen(true)}>Thể loại</Button>
-            )}
             {can('LIB_UPLOAD') && (
               <Button type="primary" className={toolbarButton} icon={<Plus className="w-4 h-4" />} onClick={() => { setEditing(null); setFormOpen(true); }}>
                 Đăng tải tài liệu
@@ -603,13 +598,6 @@ export const LibraryPage: React.FC = () => {
         canParse={can('LIB_PARSE')}
         onClose={() => { setFormOpen(false); setEditing(null); }}
         onSaved={onSaved}
-      />
-
-      <LibraryCategoryModal
-        open={categoryOpen}
-        categories={categories}
-        onClose={() => setCategoryOpen(false)}
-        onChanged={async () => { await Promise.all([loadCategories(), loadItems(), loadStats()]); }}
       />
 
       <LibraryBookDetailModal

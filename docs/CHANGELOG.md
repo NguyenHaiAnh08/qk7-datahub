@@ -4,6 +4,18 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.43-standard-approval-modal-toast-and-command-overview-polish] — 2026-12-03
+
+### 1. Chuẩn Hóa Hộp Thoại Phê Duyệt, Thông Báo Toast & Tổng Quan Chỉ Huy
+- **Thành phần dùng chung mới ([`StandardApprovalModal.tsx`](../frontend/src/components/document-desk/StandardApprovalModal.tsx), [`LibraryAdminPanels.tsx`](../frontend/src/components/library/LibraryAdminPanels.tsx)):**
+  - Tách gọn phần phê duyệt chuẩn và bảng quản trị thư viện khỏi [`ApprovalQueuePage.tsx`](../frontend/src/pages/ApprovalQueuePage.tsx) & [`LibraryPage.tsx`](../frontend/src/pages/LibraryPage.tsx), giảm trùng lặp mã và đồng bộ hành vi modal toàn hệ thống.
+- **Mở rộng API & Tổng quan Chỉ huy ([`backend/src/command-routes.js`](../backend/src/command-routes.js), [`backend/src/admin-routes.js`](../backend/src/admin-routes.js), [`backend/server.js`](../backend/server.js), [`SystemOverviewPanel.tsx`](../frontend/src/components/command/SystemOverviewPanel.tsx), [`commandService.ts`](../frontend/src/services/commandService.ts)):**
+  - Mở rộng số liệu điều hành và phân tích tổng quan Chỉ huy.
+- **Nâng cấp [`Toast.tsx`](../frontend/src/components/common/Toast.tsx) / [`Toast.css`](../frontend/src/components/common/Toast.css), [`Sidebar.tsx`](../frontend/src/components/common/Sidebar.tsx) & đồng bộ modal toàn ứng dụng:**
+  - Tinh chỉnh hệ thống thông báo Toast, CSS dùng chung (`index.css`) và chuẩn hóa thuộc tính đóng/mở, tương tác trên toàn bộ modal (`ai-chat`, `auth`, `common`, `dashboard`, `document-desk`, `lectures`, `library`, `users`, `pages`).
+
+---
+
 ## [v1.8.42-editorial-trend-empty-and-avg-polish] — 2026-12-02
 
 ### 1. Tinh Chỉnh Hiển Thị Xu Hướng 6 Tháng Khi Chưa Có Dữ Liệu

@@ -114,7 +114,6 @@ export const TrainingLoginForm: React.FC<TrainingLoginFormProps> = ({
     if (acc) {
       setUsername(acc.id);
       setPassword('123456789');
-      if (onToast) onToast(`Đã chọn tài khoản: ${acc.label}`, 'info');
     }
   };
 
@@ -154,16 +153,15 @@ export const TrainingLoginForm: React.FC<TrainingLoginFormProps> = ({
       const loggedInUser = res?.user || (await authService.getMe());
       saveUserSession(loggedInUser);
 
-      if (onToast) {
-        onToast(
-          `Chào mừng đồng chí ${loggedInUser.full_name || username} đã truy cập Hệ Thống Quản Lý Đào Tạo!`,
-          'success'
-        );
-      }
-
       if (onSuccess) {
         onSuccess(loggedInUser);
       } else {
+        if (onToast) {
+          onToast(
+            `Chào mừng đồng chí ${loggedInUser.full_name || username} đã truy cập Hệ Thống Quản Lý Đào Tạo!`,
+            'success'
+          );
+        }
         // Cổng giám sát chỉ có Admin / Chỉ huy / Nhân viên IT (backend đã chặn vai trò khác)
         if (isUserAdmin(loggedInUser)) {
           navigate(ROUTE_PATHS.ADMIN, { replace: true });
@@ -207,9 +205,12 @@ export const TrainingLoginForm: React.FC<TrainingLoginFormProps> = ({
     try {
       const me = await authService.getMe();
       saveUserSession(me);
-      if (onToast) onToast('Xác thực vân tay Quản trị viên thành công!', 'success');
-      if (onSuccess) onSuccess(me);
-      else navigate(isUserAdmin(me) ? ROUTE_PATHS.ADMIN : getDestinationByRole(me), { replace: true });
+      if (onSuccess) {
+        onSuccess(me);
+      } else {
+        if (onToast) onToast('Xác thực vân tay Quản trị viên thành công!', 'success');
+        navigate(isUserAdmin(me) ? ROUTE_PATHS.ADMIN : getDestinationByRole(me), { replace: true });
+      }
     } catch (err: any) {
       if (onToast) onToast('Lỗi khi lấy thông tin người dùng sau khi xác thực: ' + err.message, 'error');
     }

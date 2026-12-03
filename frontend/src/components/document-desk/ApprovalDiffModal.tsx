@@ -425,7 +425,7 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.25 }}
           onClick={() => !isProcessing && onClose()}
-          className="fixed inset-0 z-[100] bg-slate-950/60 backdrop-blur-sm cursor-pointer"
+          className="fixed inset-0 z-[100] bg-white/80 dark:bg-slate-950/75 backdrop-blur-md cursor-pointer transition-colors duration-200"
         />
 
         {/* ========================================================= */}
@@ -530,8 +530,10 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
               {/* 1. KHUNG THÔNG TIN CÁN BỘ ĐỀ XUẤT */}
               <div className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-emerald-600 to-teal-800 text-white font-bold text-sm flex items-center justify-center shrink-0 shadow-md shadow-emerald-950/20 border-2 border-white dark:border-slate-800">
-                    {getInitials(activeProposal.requester_name)}
+                  <div className="w-12 h-12 rounded-full bg-emerald-700 bg-gradient-to-br from-emerald-600 to-teal-800 !text-white font-bold text-sm flex items-center justify-center shrink-0 shadow-md shadow-emerald-950/20 border-2 border-white dark:border-slate-800">
+                    <span className="!text-white select-none">
+                      {getInitials(activeProposal.requester_name)}
+                    </span>
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">

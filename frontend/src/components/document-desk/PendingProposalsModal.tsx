@@ -44,7 +44,7 @@ export const PendingProposalsModal: React.FC<PendingProposalsModalProps> = ({
   // Có đề xuất chờ tôi xem: ưu tiên hiện trước, kể cả khi danh sách chỉ huy duyệt không rỗng
   if (proposals.length > 0 && ownerCount > 0 && showOwner) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200">
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-3xl max-h-[85vh] overflow-y-auto p-6 space-y-4 shadow-2xl relative">
           <button onClick={onClose} className="absolute top-4 right-4 p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
             <X className="w-5 h-5" />
@@ -64,7 +64,7 @@ export const PendingProposalsModal: React.FC<PendingProposalsModalProps> = ({
   // Không có đề xuất nào ở bước chỉ huy duyệt (có thể vẫn có đề xuất đang chờ tôi — người đăng — xem)
   if (proposals.length === 0) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200 animate-in fade-in duration-200">
         <div className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full ${ownerCount > 0 ? 'max-w-3xl max-h-[85vh] overflow-y-auto text-left' : 'max-w-md text-center'} p-6 space-y-4 shadow-2xl relative`}>
           <button
             onClick={onClose}

@@ -147,7 +147,7 @@ export const PinVerifyModal: React.FC<PinVerifyModalProps> = ({
         <motion.div
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
           onClick={loading ? undefined : handleClose}
-          className="fixed inset-0 bg-slate-950/70 backdrop-blur-md"
+          className="fixed inset-0 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200"
         />
         <motion.div
           initial={{ opacity: 0, scale: 0.92, y: 20 }}

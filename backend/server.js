@@ -1196,9 +1196,10 @@ async function handleLogin(req, res) {
           : `UPDATE [USER] SET failed_attempts = @n, last_failed_at = GETDATE() WHERE user_id = @uid`);
 
       await writeLoginAttempt({ ip, username, result: 'WRONG_PASSWORD' });
+      const portalLabel = portal === 'training' ? 'Hệ Thống Quản Lý Đào Tạo' : 'Trung Tâm Dữ Liệu Số';
       await writeAccessLog({
         userId: user.user_id, fileId: null, action: 'LOGIN_FAIL', ip,
-        note: `Sai mật khẩu lần ${newFailed}/${LOCKOUT_MAX_ATTEMPTS}${willLock ? ' — TÀI KHOẢN BỊ KHÓA' : ''}`,
+        note: `[${portalLabel}] Sai mật khẩu lần ${newFailed}/${LOCKOUT_MAX_ATTEMPTS}${willLock ? ' — TÀI KHOẢN BỊ KHÓA' : ''}`,
       });
       await checkAndBlockIp(ip, 'wrong_password');
 

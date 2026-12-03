@@ -241,7 +241,7 @@ export const LectureTrashPanel: React.FC = () => {
 
       {confirm && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200"
           onClick={() => setConfirm(null)}
         >
           <div

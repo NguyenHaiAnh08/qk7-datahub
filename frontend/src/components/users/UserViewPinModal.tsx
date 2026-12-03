@@ -271,7 +271,7 @@ export const UserViewPinModal = ({ open, onClose }: { open: boolean; onClose: ()
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200">
       <div role="dialog" aria-modal="true" aria-label={title} className="relative bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full max-h-[90vh] overflow-y-auto p-6 text-center shadow-2xl border border-slate-200 dark:border-slate-700">
         <button
           type="button"

@@ -1213,7 +1213,7 @@ export const LiveMonitorPanel: React.FC<Props> = ({
             <div className="fixed inset-0 z-50 overflow-hidden flex justify-end">
               {/* Backdrop */}
               <div
-                className="fixed inset-0 bg-black/50 backdrop-blur-sm transition-opacity"
+                className="fixed inset-0 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-opacity"
                 onClick={handleCloseInspector}
               />
 
@@ -1602,7 +1602,7 @@ export const LiveMonitorPanel: React.FC<Props> = ({
       {maintDialogTarget && (
         <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
+            className="fixed inset-0 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-opacity"
             onClick={() => setMaintDialogTarget(null)}
           />
           <div className="relative bg-white dark:bg-[#111827] rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 z-10 space-y-4">

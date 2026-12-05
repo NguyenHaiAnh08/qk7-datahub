@@ -1,12 +1,14 @@
 // theme-init.js — Khởi tạo Theme giao diện trước khi render SPA và gán nonce cho Dynamic Style Tags
+// Mặc định luôn khởi động ở Light Mode khi mở mới / khởi chạy lại hệ thống;
+// lựa chọn trong phiên làm việc hiện tại được lưu tại sessionStorage ('qk7_theme_session').
 (function() {
   try {
-    var MIGRATION_KEY = 'qk7_theme_default_light_v1';
-    if (!localStorage.getItem(MIGRATION_KEY)) {
-      localStorage.setItem('qk7_theme', 'light');
-      localStorage.setItem(MIGRATION_KEY, '1');
-    }
-    var stored = localStorage.getItem('qk7_theme');
+    // Dọn khóa localStorage cũ để không bị kẹt Dark Mode giữa các lần mở trình duyệt / khởi chạy lại hệ thống
+    localStorage.removeItem('qk7_theme');
+    localStorage.removeItem('qk7_theme_default_light_v1');
+
+    var SESSION_KEY = 'qk7_theme_session';
+    var stored = sessionStorage.getItem(SESSION_KEY);
     var theme = stored === 'dark' ? 'dark' : 'light';
     var root = document.documentElement;
     if (theme === 'dark') {

@@ -43,6 +43,11 @@ Mọi giao diện chạm tài liệu mật phải thể hiện rõ trạng thái
   - Thông báo lỗi validation hiển thị ngay dưới trường bị lỗi bằng màu Đỏ Quân Kỳ (`#b91c1c` / `#f87171`) kèm câu hướng dẫn sửa ngắn gọn.
 - **Sắp xếp thứ tự danh mục / quyền:**
   - Dùng kéo-thả trực quan với tay cầm `GripVertical` (như tab Cấu hình Quyền tại `AdminDashboardPage`), không bắt nhập số thứ tự thủ công.
+- **Nền mờ phía sau Modal / Drawer ("layout sau") thống nhất Light / Dark Mode:**
+  - Mọi Modal, Drawer, ConfirmDialog hoặc Overlay (`fixed inset-0`) bắt buộc dùng lớp phủ sáng mờ dịu ở Light Mode và tối mờ ở Dark Mode: `bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200`.
+  - Lớp phủ của Ant Design (`.ant-modal-mask`, `.ant-drawer-mask`) và ngăn kéo AI (`.ai-drawer-backdrop`) đồng bộ chuẩn `rgba(255, 255, 255, 0.8)` (Light) / `rgba(2, 6, 23, 0.75)` (Dark) trong `frontend/src/index.css`. Không dùng `bg-black/*` hay `bg-slate-950/*` đơn lẻ.
+- **Avatar người dùng & Chatbox:**
+  - Avatar hiển thị chữ viết tắt hoặc icon trên nền màu (Header, bảng quản trị, modal kiểm duyệt, Trợ lý AI Chatbox) bắt buộc dùng `qk7-avatar-white !text-white` để chữ luôn trắng rõ ràng ở cả Light Mode lẫn Dark Mode.
 - **Hành động Phá hủy (Xóa vĩnh viễn / Ngắt phiên / Hạ quyền):**
   - Sử dụng [`ConfirmDialog.tsx`](../../frontend/src/components/common/ConfirmDialog.tsx) tông màu Đỏ Quân Kỳ, ghi rõ đối tượng bị tác động (ví dụ: mã văn bản, số phiên) và yêu cầu xác nhận 2 bước với thao tác không thể hoàn tác.
 

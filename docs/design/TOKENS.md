@@ -11,7 +11,7 @@ Tài liệu đối chiếu trực tiếp giữa quy chuẩn thiết kế tại [
 | **Ant Design v6 Theme** | `frontend/src/App.tsx` (`AntdAppWrapper`) | `ConfigProvider` đồng bộ `darkAlgorithm`/`defaultAlgorithm`, màu chủ đạo, `borderRadius`, `controlHeight`, bảng màu từng component (`Button`, `Input`, `Select`, `TreeSelect`, `Card`, `Table`, `Modal`, `Drawer`, `Tag`). |
 | **Tailwind CSS v3** | `frontend/tailwind.config.js` | Bảng màu mở rộng `navy.*`, `military.*`, `fontFamily` (`sans`, `mono`), `transitionTimingFunction` (`spring`, `smooth`, `tactile`), `spin-slow`. |
 | **Global CSS & Biến CSS** | `frontend/src/index.css` & `frontend/src/fonts.css` | Font cục bộ `@font-face`, `:root` timing variables, thanh cuộn, lớp tiện ích và adapter Light Mode. |
-| **State Giao diện** | `frontend/src/contexts/ThemeContext.tsx` | Khóa lưu trữ `qk7_theme`, mặc định Light Mode (`qk7_theme_default_light_v1`), chuyển đổi View Transitions API. |
+| **State Giao diện** | `frontend/src/contexts/ThemeContext.tsx` & `frontend/public/theme-init.js` | Lưu theo phiên tab qua `sessionStorage` (`qk7_theme_session`), luôn mặc định **Light Mode** mỗi lần mở mới/khởi động (tự xóa khóa `localStorage` cũ `qk7_theme`), chuyển đổi View Transitions API. |
 
 ---
 
@@ -64,6 +64,14 @@ Tài liệu đối chiếu trực tiếp giữa quy chuẩn thiết kế tại [
 | `colorBorder` | `#e2e8f0` *(Input/Select: `#cbd5e1`)* | `rgba(16, 185, 129, 0.2)` *(Input/Select: `0.3`)* |
 | `colorBorderSecondary` | `#f1f5f9` | `rgba(255, 255, 255, 0.08)` |
 | `colorTextBase` / `colorTextSecondary` | `#0f172a` / `#64748b` | `#f1f5f9` / `#94a3b8` |
+
+### 3.3. Nền mờ Modal / Drawer ("layout sau") & Tương phản Avatar
+
+| Thành phần | Light Mode (Mặc định) | Dark Mode | Quy tắc áp dụng |
+| :--- | :--- | :--- | :--- |
+| **Modal / Drawer Backdrop (Tailwind)** | `bg-white/80 backdrop-blur-md` | `dark:bg-slate-950/75 backdrop-blur-md` | Áp cho mọi lớp `fixed inset-0` (`transition-colors duration-200`). Cấm `bg-black/*` hoặc `bg-slate-950/*` đơn lẻ. |
+| **AntD / AI Drawer Mask (`index.css`)** | `rgba(255, 255, 255, 0.8)` + `blur(10px)` | `rgba(2, 6, 23, 0.75)` + `blur(10px)` | Đồng bộ tại `.ant-modal-mask`, `.ant-drawer-mask`, `.ai-drawer-backdrop`. |
+| **Avatar Người dùng & Chatbox** | `.qk7-avatar-white !text-white` | `.qk7-avatar-white !text-white` | Luôn giữ chữ trắng rõ nét trên nền màu (`emerald`/`slate`), không bị Light Mode adapter ép sang chữ tối. |
 
 ---
 

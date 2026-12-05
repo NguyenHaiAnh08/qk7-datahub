@@ -82,7 +82,7 @@ QK7 DataHub là phần mềm nghiệp vụ nội bộ phục vụ quản trị v
 - **Read Mode (~10% bề mặt):** Trình đọc PDF có đóng dấu watermark (`DynamicWatermark`), chi tiết nội dung văn bản, phòng học `LiveSessionRoom`, luồng trả lời kèm trích dẫn trang của Trợ lý AI (`AIChatDrawer`).
   - Ưu tiên **độ tương phản chữ cao, khoảng thở đọc thoải mái và đường dẫn trích dẫn minh bạch**.
 
-**Mặc định giao diện:** Khởi động ở **Light Mode** cho công tác hành chính ban ngày (`ThemeContext.tsx` với key `qk7_theme_default_light_v1`). **Dark Mode** (`#090e17` / `#111827`) phục vụ phòng trực ban và giám sát an ninh SOC dài giờ. Mọi component mới bắt buộc hoạt động hoàn chỉnh ở cả hai chế độ.
+**Mặc định giao diện:** Mọi lần truy cập mới hoặc khởi động hệ thống bắt buộc khởi động ở **Light Mode** (`ThemeContext.tsx` và `frontend/public/theme-init.js` lưu lựa chọn theo phiên tab qua `sessionStorage` với khóa `qk7_theme_session`, đồng thời xóa mọi khóa `localStorage` cũ như `qk7_theme` để tránh bị kẹt Dark Mode giữa các lần mở trình duyệt). **Dark Mode** (`#090e17` / `#111827`) phục vụ chuyển đổi tạm thời trong phiên trực ban và giám sát an ninh SOC dài giờ. Mọi component mới bắt buộc hoạt động hoàn chỉnh ở cả hai chế độ.
 
 ---
 
@@ -150,9 +150,14 @@ Hệ thống hỗ trợ song song hai chế độ qua `DeviceModeContext` (`fron
 
 - **Nguyên tắc cốt lõi — Solid Tonal Layering First:**
   - Phân biệt các lớp giao diện bằng bước chuyển sắc độ nền (`Canvas → Surface → Header/Elevated`) kết hợp viền mảnh `1px` sắc nét thay vì đổ bóng mờ đục lớn hoặc phủ kính mờ tràn lan.
-- **Phạm vi được phép dùng `backdrop-filter: blur(...)`:**
-  - Chỉ dùng cho các lớp thực sự nổi lên trên nội dung nền: hộp thoại quét vân tay 2FA (`TouchIDFingerprint` render qua React Portal), ngăn kéo AI (`AIChatDrawer`), popover/menu nổi hoặc modal xác nhận.
+- **Phạm vi được phép dùng `backdrop-filter: blur(...)` & Thống nhất Nền mờ Modal / Drawer ("layout sau"):**
+  - Chỉ dùng cho các lớp thực sự nổi lên trên nội dung nền: hộp thoại quét vân tay 2FA (`TouchIDFingerprint` render qua React Portal), ngăn kéo AI (`AIChatDrawer`), popover/menu nổi hoặc modal xác nhận/kiểm duyệt.
+  - **Quy chuẩn Bắt buộc cho Nền mờ phía sau Modal / Drawer ("layout sau") theo Light / Dark Mode:**
+    - **Light Mode:** Phải dùng lớp phủ trắng dịu trong mờ `bg-white/80 backdrop-blur-md` (`.ant-modal-mask`, `.ant-drawer-mask`, `.ai-drawer-backdrop` là `rgba(255, 255, 255, 0.8)` kèm `backdrop-filter: blur(10px)`).
+    - **Dark Mode:** Phải dùng lớp phủ tối mờ `dark:bg-slate-950/75 backdrop-blur-md` (`.ant-modal-mask`, `.ant-drawer-mask`, `.ai-drawer-backdrop` là `rgba(2, 6, 23, 0.75)` kèm `backdrop-filter: blur(10px)`).
+    - **Cấm:** Sử dụng `bg-black/*`, `bg-slate-950/*` đơn lẻ hoặc màu đặc không có cặp `bg-white/80 dark:...` (tránh làm tối sầm hoặc đặc cứng màn hình phía sau khi đang ở Light Mode).
   - **Không dùng** glassmorphism trên toàn bộ card danh sách, bảng dữ liệu hay khu vực đọc tài liệu (gây giảm tương phản và tốn GPU trên iPad khi cuộn danh sách dài).
+- **Tương phản Avatar & Chữ trên nền màu:** Mọi avatar người dùng và Chatbox AI có chữ viết tắt/icon trên nền màu (từ Header, bảng, Modal Kiểm Duyệt đến Trợ lý AI) bắt buộc gắn `qk7-avatar-white !text-white` (kèm `<span className="!text-white select-none">` nếu cần) để bảo đảm chữ luôn trắng sắc nét ở cả Light Mode lẫn Dark Mode.
 - **Họa tiết bản sắc (Trống đồng & Chữ S):** Giữ ở tầng nền trang đăng nhập hoặc khu vực trang trí tĩnh với độ mờ thấp, không chồng lên vùng chữ hay số liệu bảng.
 
 ---
@@ -201,3 +206,6 @@ Kỹ sư bắt buộc tái sử dụng các thành phần đã chuẩn hóa dư�
 | **Hành động nguy hiểm** | Xóa vĩnh viễn chỉ bằng 1 cú click hoặc xác nhận sơ sài. | Hộp thoại `ConfirmDialog` màu Đỏ Quân Kỳ, nêu rõ hậu quả và yêu cầu xác nhận 2 bước. |
 | **Sắp xếp thứ tự** | Bắt người dùng gõ số thứ tự thủ công gây trùng lặp. | Kéo-thả trực quan với tay cầm `GripVertical` và cập nhật tức thì (như tab Cấu hình Quyền). |
 | **Tài liệu mật Cấp 3–5** | Hiển thị link trực tiếp tới `uploads/` hoặc để modal 2FA nằm trong container `overflow: hidden`. | Stream qua `/api/files/:fileId/view` kèm `X-Fingerprint-Token`; render modal 2FA qua React Portal vào `document.body`. |
+| **Nền mờ Modal / Drawer ("layout sau")** | Dùng `bg-black/*` hoặc `bg-slate-950/*` đơn lẻ làm tối sầm màn hình khi đang ở Light Mode. | Dùng đồng bộ `bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200` (Light trắng mờ / Dark tối mờ). |
+| **Avatar Người dùng & Chatbox** | Để Tailwind `text-white` bị Light Mode adapter ghi đè thành chữ tối chìm trên nền xanh/đậm. | Luôn gắn `qk7-avatar-white !text-white` cho mọi avatar chữ/icon trên nền màu ở cả Header, bảng và Chatbox AI. |
+| **Mặc định Giao diện Light Mode** | Lưu `qk7_theme` vĩnh viễn vào `localStorage` khiến lần sau mở trang/khởi động bị kẹt Dark Mode. | Lưu tạm theo phiên tab trong `sessionStorage` (`qk7_theme_session`) + xóa khóa `localStorage` cũ để luôn mở mới ở Light Mode. |

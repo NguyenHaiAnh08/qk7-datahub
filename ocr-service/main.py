@@ -81,6 +81,7 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import form_scan  # noqa: E402  - chọn vùng cần quét cho form đăng tải
+import dong_co_moi  # noqa: E402  - động cơ nhận dạng mới (ocr-nang-cao)
 
 # ═══════════════════════════════════════════════════════════════
 # Cấu hình logging
@@ -439,7 +440,11 @@ async def lifespan(app: FastAPI):
     logger.info(f"=== QK7 OCR Microservice v2.0 khởi động (cổng {PORT}) ===")
     logger.info(f"OCR_ENGINE={OCR_ENGINE} | MODEL={MONKEY_MODEL_ID} | DEVICE={MONKEY_DEVICE}")
     try:
-        engine = _ensure_engine()
+        new_everywhere = bool(dong_co_moi.URL) and dong_co_moi.QUET_NHANH
+        if dong_co_moi.URL:
+            logger.info(f"[startup] Đọc toàn văn bằng ocr-nang-cao ({dong_co_moi.URL}); quét nhanh bằng "
+                        f"{'ocr-nang-cao' if new_everywhere else 'động cơ cũ'}")
+        engine = None if new_everywhere else _ensure_engine()
         if engine:
             logger.info(f"[startup] Engine hoạt động: {engine}")
             if (
@@ -450,7 +455,7 @@ async def lifespan(app: FastAPI):
             ):
                 logger.info("[startup] Chế độ CPU Adaptive SLA: Pre-warm sẵn PaddleOCR cục bộ...")
                 _load_paddle(set_active=False)
-        else:
+        elif not new_everywhere:
             logger.warning("[startup] Chưa có engine — sẽ thử lại khi nhận request đầu tiên.")
     except Exception as e:
         logger.warning(f"[startup] Pre-warm lỗi: {e}. Sẽ thử lại khi có request.")
@@ -843,7 +848,7 @@ def _boxes_to_page_text(boxes_with_text: list) -> Tuple[str, float]:
     return page_text, avg_conf
 
 
-def _ocr_with_paddle(pil_image: Image.Image, min_left: float = 0.0) -> Tuple[str, float]:
+def _ocr_with_paddle(pil_image: Image.Image, min_left: float = 0.0, use_new: bool = False) -> Tuple[str, float]:
     """
     Hybrid OCR chuyên biệt Tiếng Việt:
       - Bước 1: Dùng PaddleOCR (PP-OCRv5_mobile_det trên GPU CUDA 11.8) để phát hiện tọa độ các hộp chữ.
@@ -851,8 +856,17 @@ def _ocr_with_paddle(pil_image: Image.Image, min_left: float = 0.0) -> Tuple[str
       - Bước 3: Sắp xếp thứ tự đọc 2 cột hành chính và chuẩn hóa qua Từ điển Chính tả Quân sự QK7.
     min_left > 0: chỉ đọc dòng bắt đầu từ tỉ lệ bề ngang này trở sang phải (khối chữ ký).
     Trả về: (text, avg_confidence)
+
+    use_new=True: đọc bằng động cơ mới (ảnh phải render ở dong_co_moi.DPI); lỗi thì đọc bằng cách trên.
     """
-    if _paddle_engine is None:
+    if use_new:
+        try:
+            return _boxes_to_page_text(dong_co_moi.doc_anh(pil_image, min_left))
+        except Exception as err:
+            logger.warning(f"[OCR] Động cơ mới lỗi, đọc bằng động cơ cũ: {err}")
+            ratio = dong_co_moi.BASE_DPI / dong_co_moi.DPI  # động cơ cũ ghép dòng theo ảnh 150 DPI
+            pil_image = pil_image.resize((int(pil_image.width * ratio), int(pil_image.height * ratio)), Image.LANCZOS)
+    if _paddle_engine is None and not _load_paddle(set_active=False):
         raise RuntimeError("PaddleOCR engine chưa được khởi tạo!")
 
     img_np = np.array(pil_image)
@@ -984,6 +998,7 @@ def health_check():
         "port": PORT,
         "engine_configured": OCR_ENGINE,
         "engine_active": engine_name,
+        "engine_full_text": "ocr-nang-cao" if dong_co_moi.san_sang() else engine_name,
         "monkey_model": MONKEY_MODEL_ID,
         "device": _monkey_device or "n/a",
     }
@@ -1019,7 +1034,8 @@ async def extract_ocr(
     dpi = max(72, min(dpi, MAX_DPI))
 
     # ── 1. Đảm bảo có engine ──────────────────────────────────
-    engine = _ensure_engine()
+    use_new = dong_co_moi.cho_quet_nhanh()
+    engine = "paddleocr" if use_new else _ensure_engine()  # "paddleocr": đường đọc theo ảnh, nơi động cơ mới cắm vào
     if not engine:
         raise HTTPException(
             status_code=503,
@@ -1045,12 +1061,16 @@ async def extract_ocr(
                 all_text_blocks_local: List[str] = []
                 effective_engine_local = engine
 
+                new_here = use_new and len(pages_to_process_local) <= dong_co_moi.EXTRACT_MAX_PAGES
+                if use_new and not new_here and not _load_paddle(set_active=False):
+                    raise RuntimeError("Không khởi tạo được PaddleOCR cho tệp nhiều trang")
+
                 for p_num in pages_to_process_local:
                     p_idx = p_num - 1
                     t_page = time.time()
 
                     try:
-                        pil_img = _render_page_to_image(doc, p_idx, dpi)
+                        pil_img = _render_page_to_image(doc, p_idx, dong_co_moi.DPI if new_here else dpi)
                     except Exception as render_err:
                         logger.error(f"[OCR] Render trang {p_num} lỗi: {render_err}")
                         continue
@@ -1064,7 +1084,7 @@ async def extract_ocr(
                         if _monkey_device == "cpu" and os.environ.get("MONKEY_FORCE_CPU_OCR") != "1":
                             if _load_paddle(set_active=False):
                                 try:
-                                    page_text, avg_conf = _ocr_with_paddle(pil_img)
+                                    page_text, avg_conf = _ocr_with_paddle(pil_img, use_new=new_here)
                                     engine_used = "paddleocr_fallback"
                                 except Exception as pad_err:
                                     logger.error(f"[PaddleOCR fallback] Trang {p_num} lỗi: {pad_err}")
@@ -1081,7 +1101,7 @@ async def extract_ocr(
                                 )
                                 if _load_paddle(set_active=False):
                                     try:
-                                        page_text, avg_conf = _ocr_with_paddle(pil_img)
+                                        page_text, avg_conf = _ocr_with_paddle(pil_img, use_new=new_here)
                                         engine_used = "paddleocr_fallback"
                                     except Exception as pad_err:
                                         logger.error(f"[PaddleOCR fallback] Trang {p_num} lỗi: {pad_err}")
@@ -1090,8 +1110,8 @@ async def extract_ocr(
 
                     elif engine == "paddleocr":
                         try:
-                            page_text, avg_conf = _ocr_with_paddle(pil_img)
-                            engine_used = "paddleocr"
+                            page_text, avg_conf = _ocr_with_paddle(pil_img, use_new=new_here)
+                            engine_used = "ocr-nang-cao" if new_here else "paddleocr"
                         except Exception as pad_err:
                             logger.error(f"[PaddleOCR] Trang {p_num} lỗi: {pad_err}")
 
@@ -1258,8 +1278,17 @@ async def extract_pages_with_budget(
             doc.close()
             gc.collect()
 
+    def _work_new() -> Tuple[int, List[OcrPagesItem]]:
+        if dong_co_moi.san_sang():
+            try:
+                data = dong_co_moi.doc_trang(content, pages, budget_seconds)
+                return data["total_pages"], [OcrPagesItem(**item) for item in data["results"]]
+            except Exception as err:
+                logger.warning(f"[POST /api/ocr/pages] Động cơ mới lỗi, đọc bằng động cơ cũ: {err}")
+        return _work()
+
     try:
-        total, results = await run_in_threadpool(_work)
+        total, results = await run_in_threadpool(_work_new)
         return OcrPagesResponse(success=True, total_pages=total, results=results,
                                 elapsed_seconds=round(time.time() - t0, 2))
     except Exception as e:
@@ -1314,21 +1343,23 @@ async def extract_form_regions(
                 return {"mode": "text", "total_pages": total}
             if sign_page is not None and not 1 <= sign_page <= total:
                 raise ValueError(f"Trang {sign_page} nằm ngoài tài liệu ({total} trang)")
-            if not _load_paddle(set_active=False):
+            use_new = dong_co_moi.cho_quet_nhanh()
+            if not use_new and not _load_paddle(set_active=False):
                 raise RuntimeError("Không khởi tạo được PaddleOCR")
+            page_dpi = dong_co_moi.DPI if use_new else dpi
 
             def _read_signature(page_img) -> dict:
-                text, conf = _ocr_with_paddle(page_img, min_left=form_scan.SIGN_MIN_LEFT)
+                text, conf = _ocr_with_paddle(page_img, min_left=form_scan.SIGN_MIN_LEFT, use_new=use_new)
                 return {"sign_text": text, "sign_confidence": round(conf, 3)}
 
             if sign_page is not None:
-                found = _read_signature(_render_page_to_image(doc, sign_page - 1, dpi))
+                found = _read_signature(_render_page_to_image(doc, sign_page - 1, page_dpi))
                 return {"mode": "ocr", "total_pages": total, "sign_page": sign_page, **found}
 
-            first = _render_page_to_image(doc, 0, dpi)
+            first = _render_page_to_image(doc, 0, page_dpi)
             width, height = first.size
             head = first if full_first_page else first.crop((0, 0, width, int(height * FORM_HEAD_RATIO)))
-            head_text, head_conf = _ocr_with_paddle(head)
+            head_text, head_conf = _ocr_with_paddle(head, use_new=use_new)
             out = {"mode": "ocr", "total_pages": total,
                    "head_text": head_text, "head_confidence": round(head_conf, 3)}
 
@@ -1339,7 +1370,7 @@ async def extract_form_regions(
                     return out
                 # Bên gọi bản cũ (không gửi skip_sign): đọc sẵn trang cuối, còn lại để họ dò tiếp
                 index, method = next(entry for entry in order if entry[1] == "last_page")
-                page_img = first if index == 0 else _render_page_to_image(doc, index, dpi)
+                page_img = first if index == 0 else _render_page_to_image(doc, index, page_dpi)
                 out.update(_read_signature(page_img), sign_page=index + 1, sign_method=method,
                            sign_candidates=[{"page": i + 1, "method": m} for i, m in order if i != index])
             return out

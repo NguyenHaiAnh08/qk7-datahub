@@ -4,6 +4,14 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.46-protected-permissions-config-ui-polish] — 2026-12-05
+
+### 1. Tinh Chỉnh Giao Diện Cấu Hình Quyền Nhạy Cảm (`ProtectedPermissionsConfigPage`)
+- **[`ProtectedPermissionsConfigPage.tsx`](../frontend/src/pages/ProtectedPermissionsConfigPage.tsx):**
+  - Cải thiện bố cục danh sách, bộ lọc và trải nghiệm thao tác cấu hình các quyền được bảo vệ nghiêm ngặt.
+
+---
+
 ## [v1.8.45-dong-co-ocr-moi] — 2026-12-05
 
 ### 1. Động cơ OCR mới cho đọc toàn văn ([`ocr-nang-cao/`](../ocr-nang-cao/README.md))

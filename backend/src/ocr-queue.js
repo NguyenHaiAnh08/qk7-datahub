@@ -36,7 +36,10 @@ const BATCH_BUDGET_S = intEnv('OCR_BG_BATCH_BUDGET_S', 30);
 const PAGE_TIMEOUT_MS = intEnv('OCR_BG_REQUEST_TIMEOUT_MS', 180000);
 const AI_PUSH_TIMEOUT_MS = intEnv('OCR_BG_AI_TIMEOUT_MS', 180000);
 const SWEEP_EVERY_MS = intEnv('OCR_BG_SWEEP_MS', 5 * 60 * 1000);
-const MAX_ATTEMPTS = 3;
+const MAX_ATTEMPTS = 3;           // số lần lỗi LIÊN TIẾP: đọc thêm được một trang thì đếm lại từ đầu
+// Mất kết nối tới dịch vụ OCR (bị tắt) thì chờ, không tính lỗi. Quá số lần này mà không đọc thêm được trang nào thì
+// mới tính, vì có thể chính tài liệu làm dịch vụ OCR sập
+const MAX_LOST_LINKS = 5;
 const RETRY_DELAY_MS = 30000;
 // Mới bật máy chủ: chờ web, SQL và dịch vụ OCR khởi động xong rồi mới đọc ngầm, để không tranh tài nguyên với người đăng nhập
 const START_DELAY_MS = intEnv('OCR_BG_START_DELAY_MS', 2 * 60 * 1000);
@@ -53,6 +56,7 @@ let sweepTimer = null;
 let foreground = 0;   // số yêu cầu quét điền form đang chờ
 let ocrWasDown = false;
 const pushing = new Set();
+const lostLinks = new Map(); // job_id -> số lần mất kết nối liên tiếp
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -382,11 +386,18 @@ async function ocrPages(buffer, pages, budgetSeconds) {
   form.append('pages', JSON.stringify(pages));
   form.append('dpi', DPI);
   form.append('budget_seconds', String(budgetSeconds));
-  const resp = await fetch(`${deps.ocrUrl}/api/ocr/pages`, {
-    method: 'POST', body: form, signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
-  });
-  if (!resp.ok) throw new Error(`dịch vụ OCR trả mã ${resp.status}`);
-  const data = await resp.json();
+  let data;
+  try {
+    const resp = await fetch(`${deps.ocrUrl}/api/ocr/pages`, {
+      method: 'POST', body: form, signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
+    });
+    if (!resp.ok) throw new Error(`dịch vụ OCR trả mã ${resp.status}`);
+    data = await resp.json();
+  } catch (err) {
+    // fetch báo TypeError khi không nối được hoặc đứt giữa chừng; quá giờ đọc là lỗi khác (TimeoutError)
+    if (err instanceof TypeError) err.lostLink = true;
+    throw err;
+  }
   if (!data.success) throw new Error(data.error || 'dịch vụ OCR không đọc được trang');
   return data;
 }
@@ -414,7 +425,8 @@ async function savePage(job, total, item) {
               IF @@ROWCOUNT = 0
                 INSERT INTO DOCUMENT_PAGE (file_id, page_no, content, source, confidence, seconds)
                 VALUES (@f, @p, @c, @s, @cf, @sec);
-              UPDATE OCR_JOB SET done_pages = @p, total_pages = @t, locked_at = SYSDATETIME(), updated_at = SYSDATETIME()
+              UPDATE OCR_JOB SET done_pages = @p, total_pages = @t, attempts = 0, last_error = NULL,
+                     locked_at = SYSDATETIME(), updated_at = SYSDATETIME()
                WHERE job_id = @j;
             END
             SELECT @st AS st;`);
@@ -480,6 +492,8 @@ async function runJob(job) {
           console.log(`[OCR ngầm] ${label}: dừng ở ${page - 1}/${total} trang (việc đã bị hủy)`);
           return true;
         }
+        job.attempts = 0;
+        lostLinks.delete(job.job_id);
         if (item.source === 'ocr') ocrCount += 1;
         console.log(`[OCR ngầm] ${label}: ${page}/${total} trang, ${fmtDuration((item.seconds || 0) * 1000)}${item.source === 'text' ? ' (lớp chữ)' : ''}`);
         page += 1;
@@ -490,19 +504,27 @@ async function runJob(job) {
     if (!sliceOver) return await finishJob(job, label, total, busyAdd);
     return await endSlice(job, label, { total, startDone, doneNow: page - 1, ocrCount, busyAdd });
   } catch (err) {
-    const giveUp = Boolean(err.final) || job.attempts + 1 >= MAX_ATTEMPTS;
+    let waitForOcr = false;
+    if (err.lostLink && !(await ocrReady())) {
+      const lost = (lostLinks.get(job.job_id) || 0) + 1;
+      lostLinks.set(job.job_id, lost);
+      waitForOcr = lost <= MAX_LOST_LINKS;
+    }
+    const giveUp = !waitForOcr && (Boolean(err.final) || job.attempts + 1 >= MAX_ATTEMPTS);
     await pool.request()
       .input('j', sql.BigInt, job.job_id)
       .input('s', sql.VarChar(12), giveUp ? 'failed' : 'queued')
       .input('a', sql.Bit, giveUp ? 1 : 0)
       .input('e', sql.NVarChar(500), String(err.message).slice(0, 500))
       .input('sec', sql.Int, Math.round(activeMs / 1000))
-      .query(`/*OCRQ:fail*/ UPDATE OCR_JOB SET status = @s, attempts = attempts + 1, last_error = @e,
+      .input('n', sql.Int, waitForOcr ? 0 : 1)
+      .query(`/*OCRQ:fail*/ UPDATE OCR_JOB SET status = @s, attempts = attempts + @n, last_error = @e,
                 busy_seconds = busy_seconds + @sec, needs_admin = CASE WHEN @a = 1 THEN 1 ELSE needs_admin END,
                 locked_by = NULL, updated_at = SYSDATETIME()
               WHERE job_id = @j AND status = 'running'`).catch(() => {});
-    console.warn(`[OCR ngầm] ${label}: lỗi ở trang ${page}/${total || '?'} (lần ${job.attempts + 1}/${MAX_ATTEMPTS}), `
-      + `${giveUp ? 'bỏ việc, cần quản trị xử lý' : 'sẽ thử lại'}: ${err.message}`);
+    const outcome = waitForOcr ? 'mất kết nối dịch vụ OCR, chờ rồi đọc tiếp (không tính lỗi)'
+      : `lỗi lần ${job.attempts + 1}/${MAX_ATTEMPTS}, ${giveUp ? 'bỏ việc, cần quản trị xử lý' : 'sẽ thử lại'}`;
+    console.warn(`[OCR ngầm] ${label}: dừng ở trang ${page}/${total || '?'}, ${outcome}: ${err.message}`);
     return giveUp;
   }
 }

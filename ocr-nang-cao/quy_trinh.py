@@ -1,0 +1,474 @@
+"""Đọc một trang PDF: kiểm tra -> xử lý ảnh -> Tesseract đọc chữ và bảng -> đọc lại dòng đáng ngờ
+-> PP-OCRv6 đối chiếu số -> ProtonX sửa dấu -> chấm trang.
+
+Tách từ ocr-protonx (web/quy_trinh.py), chỉ giữ phần nhận dạng. Chỗ máy không chắc được đánh dấu, không đoán.
+"""
+import os
+import re
+import unicodedata
+from difflib import SequenceMatcher
+from functools import lru_cache
+from pathlib import Path
+
+import cv2
+import numpy as np
+import pymupdf
+
+import bang
+import sap_dong
+import sua_chu
+import tien_xu_ly
+
+HERE = Path(__file__).resolve().parent
+TESSDATA = str(HERE / "tessdata")
+PPOCR = HERE / "ppocr"
+# False: chỉ lấy số của PP-OCRv6 khi nó không rơi chữ số và không đổi dấu phân cách (mọi chỗ lệch đều được đánh dấu)
+PP_QUYET_DINH_SO = os.environ.get("OCR_NC_PP_QUYET_DINH_SO") == "1"
+MAX_CHECKS = 60  # số dòng/ô tối đa đem đối chiếu số trên một trang
+PP_TIN_CAY = 0.8  # dưới mức này không dùng kết quả của PP-OCRv6
+NUMBER = re.compile(r"\d+(?:[./\-]\d+)*")
+SYLLABLE = re.compile(r"(ngh|ng|nh|ch|gh|gi|kh|ph|qu|th|tr|[bcdđghklmnprstvx])?[aăâeêioôơuưy]{1,3}(ch|ng|nh|[cmnpt])?")
+TONES = dict.fromkeys(map(ord, "̣̀́̃̉"))
+MARKS = {"tuyet mat": "TUYỆT MẬT", "toi mat": "TỐI MẬT", "thuong khan": "THƯỢNG KHẨN",
+         "hoa toc": "HỎA TỐC", "khan": "KHẨN", "mat": "MẬT"}
+
+
+@lru_cache(maxsize=1)
+def paddle():
+    """PP-OCRv6 chỉ dùng để đối chiếu số (bản chính thức làm mất dấu tiếng Việt)."""
+    from rapidocr import ModelType, OCRVersion, RapidOCR
+
+    if not (PPOCR / "PP-OCRv6_rec_medium.onnx").exists():
+        raise RuntimeError(f"thiếu model PP-OCRv6 trong {PPOCR}")  # không để thư viện tự lên mạng tải
+    return RapidOCR(params={"Global.model_root_dir": str(PPOCR),
+                            "Det.ocr_version": OCRVersion.PPOCRV6, "Det.model_type": ModelType.MEDIUM,
+                            "Rec.ocr_version": OCRVersion.PPOCRV6, "Rec.model_type": ModelType.MEDIUM})
+
+
+@lru_cache(maxsize=1)
+def corrector():
+    return sua_chu.Corrector()
+
+
+def plain(text):
+    text = unicodedata.normalize("NFD", text.lower().replace("đ", "d"))
+    return "".join(c for c in text if not unicodedata.combining(c))
+
+
+def item(box, text, cell=False):
+    """Một dòng chữ hoặc một ô bảng: "b" khung (point), "t" chữ máy đọc."""
+    out = {"b": [round(float(v), 1) for v in box], "t": text}
+    if cell:
+        out["cell"] = True
+    return out
+
+
+def is_syllable(word):
+    plain = unicodedata.normalize("NFC", unicodedata.normalize("NFD", word.lower()).translate(TONES))
+    return bool(SYLLABLE.fullmatch(plain))
+
+
+def validity(text):
+    """(số âm tiết tiếng Việt hợp lệ, tổng số từ chữ). Chữ dính, mất nét, rác đều làm giảm."""
+    words = [w for w in re.findall(r"[^\W\d_]+", text) if not (w.isupper() and len(w) <= 4)]
+    # từ ASCII dài không phải âm tiết Việt: thường là tiếng Anh, tên hóa chất, không tính là đọc sai
+    words = [w for w in words if len(w) > 1 and not (w.isascii() and len(w) >= 6 and not is_syllable(w))]
+    return sum(map(is_syllable, words)), len(words)
+
+
+def ratio(text):
+    good, total = validity(text)
+    return good / total if total else 1.0
+
+
+def inspect(page):
+    area = page.rect.get_area()
+    images = page.get_image_info()
+    cover = sum((pymupdf.Rect(i["bbox"]) & page.rect).get_area() for i in images) / area
+    layer = page.get_text("text").strip()
+    digital = cover < 0.5 and len(layer) >= 50 and ratio(layer) >= 0.9
+    issues = []
+    if not digital:
+        large = [i for i in images if pymupdf.Rect(i["bbox"]).get_area() > 0.5 * area]
+        if large:
+            dpi = max(i["width"] / (pymupdf.Rect(i["bbox"]).width / 72) for i in large)
+            if dpi < 140:
+                issues.append(f"ảnh quét độ phân giải thấp (~{dpi:.0f} DPI)")
+    return digital, issues
+
+
+def red_marks(rgb):
+    """Đọc riêng chữ trong các cụm mực đỏ để không mất dấu độ mật, độ khẩn khi bỏ mực đỏ."""
+    hue, saturation, _ = cv2.split(cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV))
+    red = (((hue < 12) | (hue > 160)) & (saturation > 60)).astype(np.uint8)
+    count, _, stats, _ = cv2.connectedComponentsWithStats(cv2.dilate(red, np.ones((15, 15), np.uint8)))
+    areas = sorted((stats[i] for i in range(1, count) if stats[i][2] >= 100 and stats[i][3] >= 40),
+                   key=lambda s: -s[4])[:4]
+    found = []
+    for x, y, w, h, _ in areas:
+        ink = red[y:y + h, x:x + w]
+        parts, labels, sizes, _ = cv2.connectedComponentsWithStats(ink)
+        frame = [i for i in range(1, parts) if sizes[i][2] >= 0.45 * w and sizes[i][3] >= 0.45 * h]
+        image = np.where((ink > 0) & ~np.isin(labels, frame), 0, 255).astype(np.uint8)  # bỏ khung dấu
+        image = cv2.copyMakeBorder(image, 60, 60, 60, 60, cv2.BORDER_CONSTANT, value=255)
+        for angle in (0, -25, -30, -20, -10, 25, 20, 10):  # dấu thường đóng nghiêng
+            turned = tien_xu_ly.rotate(image, angle) if angle else image
+            points = cv2.findNonZero((turned < 128).astype(np.uint8))
+            if points is None:
+                break
+            left, top, width, height = cv2.boundingRect(points)
+            tight = cv2.copyMakeBorder(turned[top:top + height, left:left + width], 40, 40, 40, 40,
+                                       cv2.BORDER_CONSTANT, value=255)
+            words = " " + " ".join(re.findall(r"[a-z]+", plain(" ".join(bang.ocr_image(tight, TESSDATA, 300))))) + " "
+            name = next((name for key, name in MARKS.items() if f" {key} " in words), None)
+            if name:
+                if name not in found:
+                    found.append(name)
+                break
+    return found
+
+
+def read(page, dpi):
+    """Một lượt đọc: chữ ngoài bảng theo dòng, bảng theo ô.
+
+    Trả về (các khối theo thứ tự, các mục chữ kèm vị trí, số bảng, các từ ngoài bảng kèm vị trí).
+    """
+    gray = bang.render(page, dpi)
+    tables = bang.find_tables(gray, dpi)
+    scale = 72 / dpi
+    areas = [pymupdf.Rect(x, y, x + w, y + h) * scale for (x, y, w, h), _ in tables]
+    textpage = page.get_textpage_ocr(language="vie+eng", dpi=dpi, full=True, tessdata=TESSDATA)
+    found_words = sap_dong.ocr_words(page, textpage)
+    words = [(*(pymupdf.Rect(w[:4]) * page.rotation_matrix), w[4]) for w in found_words]
+    outside = [item(box, text) for box, text in sap_dong.segments(page, found_words, areas)]
+    blocks, items, rest = [], [], list(outside)
+    for ((_, y, _, _), cells), area in zip(tables, areas):
+        above = [i for i in rest if i["b"][1] < area.y0]
+        rest = [i for i in rest if i["b"][1] >= area.y0]
+        blocks.append(("lines", above))
+        found = []
+        for x, cy, w, h in cells:
+            box = (x * scale, cy * scale, (x + w) * scale, (cy + h) * scale)
+            found.append(item(box, bang.read_cell(gray, (x, cy, w, h), TESSDATA, dpi), cell=True))
+        blocks.append(("table", (cells, found)))
+        items += found
+    blocks.append(("lines", rest))
+    return blocks, outside + items, len(tables), words
+
+
+def markdown(blocks, dpi):
+    out = []
+    for kind, value in blocks:
+        if kind == "lines":
+            out += sap_dong.rows([(i["b"], i["t"]) for i in value])
+        else:
+            cells, items = value
+            out += [""] + bang.to_markdown(cells, [i["t"] for i in items], dpi) + [""]
+    return "\n".join(out).strip()
+
+
+MAX_REREADS = 40  # số dòng tối đa đọc lại trên một trang
+def mark_count(text):
+    """Số dấu tiếng Việt trong chuỗi."""
+    return sum(unicodedata.combining(c) > 0 or c in "đĐ" for c in unicodedata.normalize("NFD", text))
+
+
+def lost_marks(text):
+    """Dòng nhiều chữ mà không có dấu nào: gần như chắc là máy đọc rơi hết dấu."""
+    return len(re.findall(r"[^\W\d_]{2,}", text)) >= 4 and not mark_count(text)
+
+
+def fixes_word(old, new):
+    """Một cụm của bản đọc lại chỉ được nhận khi bản cũ đang có từ sai và bản mới ít từ sai hơn, số không đổi."""
+    a, b = " ".join(old), " ".join(new)
+    return (bool(new) and NUMBER.findall(a) == NUMBER.findall(b)
+            and len(sua_chu.strange_words(b)) < len(sua_chu.strange_words(a)))
+
+
+def better(old, new):
+    """Chữ sau khi ghép với bản đọc lại (trả về chữ cũ nếu bản mới không dùng được)."""
+    a, b = sua_chu.skeleton(old), sua_chu.skeleton(new)
+    if not b or len(b) < 0.9 * len(a) or len(b) > 1.15 * len(a) + 1 or SequenceMatcher(None, a, b).ratio() < 0.6:
+        return old  # không còn là dòng đó
+    if lost_marks(old):  # cả dòng rơi dấu: lấy trọn bản mới nếu nó đọc được dấu
+        good = (NUMBER.findall(old) == NUMBER.findall(new) and mark_count(new) >= 3
+                and len(sua_chu.strange_words(new)) <= len(sua_chu.strange_words(old)))
+        return new if good else old
+    text = sua_chu.merge(old, new, fixes_word)[0]
+    return old if text.split() == old.split() else text
+
+
+def line_reading(gray, box, dpi, pad, scale):
+    """Tesseract đọc riêng một dòng; pad: phần lề lấy thêm trên dưới, scale: cỡ ảnh."""
+    x0, y0, x1, y1 = (int(v * dpi / 72) for v in box)
+    crop = gray[max(0, y0 - pad):y1 + pad, max(0, x0 - 15):x1 + 15]
+    if min(crop.shape) < 10:
+        return ""
+    crop = cv2.copyMakeBorder(crop, 30, 30, 30, 30, cv2.BORDER_CONSTANT, value=255)
+    if scale != 1:
+        crop = cv2.resize(crop, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+    return " ".join(bang.ocr_image(crop, TESSDATA, int(dpi * scale)))
+
+
+def reread(gray, items, dpi):
+    """Cắt riêng từng dòng đáng ngờ cho Tesseract đọc lại. Trả về số dòng đã thay."""
+    suspects = [i for i in items if not i.get("cell") and (sua_chu.strange_words(i["t"]) or lost_marks(i["t"]))]
+    replaced = 0
+    for entry in suspects[:MAX_REREADS]:
+        bare = lost_marks(entry["t"])
+        # dòng mất hết dấu: thử nhiều cách cắt, lấy bản đọc được nhiều dấu nhất;
+        # dòng chỉ có từ sai: dùng bản đầu tiên sửa được
+        tries = [(pad, scale) for pad in ((6, 14) if bare else (6,)) for scale in ((1.0, 0.7, 0.5) if bare else (1.0, 0.7))]
+        best = entry["t"]
+        for pad, scale in tries:
+            combined = better(entry["t"], line_reading(gray, entry["b"], dpi, pad, scale))
+            if combined != entry["t"] and (best == entry["t"] or mark_count(combined) > mark_count(best)):
+                best = combined
+                if not bare:
+                    break
+        if best != entry["t"]:
+            if bare:
+                entry["bare"] = True
+            entry["t"] = best
+            replaced += 1
+    return replaced
+
+
+def text_rows(crop):
+    """Cắt một ô nhiều dòng thành từng dòng (model nhận dạng chỉ đọc được một dòng)."""
+    ink = (crop < 150).sum(axis=1) > 1
+    rows, start = [], None
+    for y, on in enumerate(np.append(ink, False)):
+        if on and start is None:
+            start = y
+        elif not on and start is not None:
+            if y - start > 12:
+                rows.append(crop[max(0, start - 5):y + 5])
+            start = None
+    return rows
+
+
+def recognize(crop):
+    result = paddle()(cv2.cvtColor(crop, cv2.COLOR_GRAY2BGR), use_det=False, use_cls=False, use_rec=True)
+    if result.txts is None or not len(result.txts):
+        return "", 0.0
+    return result.txts[0], float(result.scores[0])
+
+
+def number_spans(entry, words):
+    """Các cụm từ quanh con số của một dòng (mỗi bên thêm một từ làm ngữ cảnh): [(x0, x1)].
+
+    None nếu không xác định chắc được, khi đó phải đọc cả dòng.
+    """
+    x0, y0, x1, y1 = entry["b"]
+    line = sorted((w for w in words if x0 - 1 <= (w[0] + w[2]) / 2 <= x1 + 1 and y0 <= (w[1] + w[3]) / 2 <= y1),
+                  key=lambda w: w[0])
+    ranges = []
+    for i, word in enumerate(line):
+        if not re.search(r"\d", word[4]):
+            continue
+        first, last = max(0, i - 1), min(len(line) - 1, i + 1)
+        if ranges and first <= ranges[-1][1] + 1:
+            ranges[-1][1] = last
+        else:
+            ranges.append([first, last])
+    picked = " ".join(w[4] for a, b in ranges for w in line[a:b + 1])
+    if not ranges or NUMBER.findall(picked) != NUMBER.findall(entry["t"]):
+        return None  # có số không nằm trong các từ tìm được
+    return [(line[a][0], max(w[2] for w in line[a:b + 1])) for a, b in ranges]
+
+
+def join_spans(gray, entry, spans, dpi):
+    """Ghép các cụm của một dòng thành một ảnh ngắn, để model chỉ phải đọc một lần."""
+    top, bottom = max(0, int(entry["b"][1] * dpi / 72) - 6), int(entry["b"][3] * dpi / 72) + 6
+    band = gray[top:bottom]
+    blank = np.full((band.shape[0], max(10, band.shape[0] // 2)), 255, np.uint8)
+    pieces = []
+    for left, right in spans:
+        pieces += [band[:, max(0, int(left * dpi / 72) - 8):int(right * dpi / 72) + 8], blank]
+    return np.hstack(pieces[:-1])
+
+
+def second_reading(gray, entry, dpi, spans=None):
+    x0, y0, x1, y1 = (int(v * dpi / 72) for v in entry["b"])
+    if spans:
+        parts = [join_spans(gray, entry, spans, dpi)]
+    elif entry.get("cell"):
+        parts = text_rows(gray[y0 + 4:y1 - 4, x0 + 4:x1 - 4])[:8]
+    else:
+        parts = [gray[max(0, y0 - 6):y1 + 6, max(0, x0 - 8):x1 + 8]]
+    readings = [recognize(p) for p in parts if p.size]
+    if not readings:
+        return "", 0.0
+    return " ".join(t for t, _ in readings), min(s for _, s in readings)
+
+
+def reconcile(text, other, score):
+    """So số giữa hai lần đọc rồi ghép số của PP-OCRv6 vào chữ của Tesseract. Trả về (chữ, lý do cần kiểm hoặc None).
+
+    Hai bên thấy cùng số lượng số thì số lấy theo PP-OCRv6 (đặt PP_QUYET_DINH_SO = False để chỉ lấy khi an toàn:
+    không rơi chữ số, không đổi dấu phân cách). Khác số lượng thì không biết ghép vào đâu: giữ nguyên. Mọi chỗ lệch
+    đều đánh dấu.
+    """
+    mine, theirs = NUMBER.findall(text), NUMBER.findall(other)
+    if mine == theirs or score < PP_TIN_CAY or (not theirs and score < 0.95):
+        return text, None
+    digits = lambda n: sum(c.isdigit() for c in n)
+    marks = lambda n: re.sub(r"\d", "", n)
+    replaced, risky = [], False
+    if len(mine) == len(theirs):
+        pairs = [(a, b) for a, b in zip(mine, theirs) if a != b]
+        safe = lambda a, b: digits(b) > digits(a) or digits(b) == digits(a) and marks(a) == marks(b)
+        aligned = all(safe(a, b) for a, b in pairs)
+        pieces, last = [], 0
+        for match, new in zip(NUMBER.finditer(text), theirs):
+            old = match.group()
+            if old != new and (PP_QUYET_DINH_SO or digits(new) > digits(old) or aligned):
+                pieces += [text[last:match.start()], new]
+                last = match.end()
+                replaced.append(f"{old} → {new}")
+                risky = risky or not safe(old, new)
+        text = "".join(pieces) + text[last:]
+    reason = f"hai model đọc số khác nhau (Tesseract: {', '.join(mine) or 'không có'}; PP-OCRv6: {', '.join(theirs) or 'không có'})"
+    if replaced:
+        reason += "; đã lấy theo PP-OCRv6: " + ", ".join(replaced)
+        if risky:
+            reason += " (CHÚ Ý: PP-OCRv6 đọc ít chữ số hơn hoặc khác dấu phân cách, đối chiếu ảnh)"
+    else:
+        reason += "; không ghép được, giữ theo Tesseract"
+    return text, reason
+
+
+def check_numbers(gray, items, words, blue, dpi):
+    """Sửa số rơi chữ, ghi lý do cần kiểm vào mục (khóa "k"). Trả về số chỗ đã đối chiếu."""
+    checked = 0
+    for entry in items:
+        has_digit = bool(re.search(r"\d", entry["t"]))
+        labelled = bool(re.search(r"(?i)\b(số|só|sô|ngày|tháng)\b", entry["t"]))
+        if not (has_digit or (labelled and not entry.get("cell"))):
+            continue
+        x0, y0, x1, y1 = (int(v * dpi / 72) for v in entry["b"])
+        ink = blue[y0:y1, x0:x1]
+        handwritten = ink.size and ink.mean() > 0.008
+        reason = None
+        if checked < MAX_CHECKS:
+            checked += 1
+            # ô bảng và dòng nghi chữ viết tay vẫn đọc trọn
+            spans = None if entry.get("cell") or handwritten else number_spans(entry, words)
+            entry["t"], reason = reconcile(entry["t"], *second_reading(gray, entry, dpi, spans))
+        if handwritten:
+            reason = "; ".join(filter(None, ["có mực xanh, có thể là chữ viết tay", reason]))
+        if reason:
+            entry["k"] = reason
+    return checked
+
+
+def known_lines(model, items, known):
+    """Gắn chữ đã sửa ("f") vào từng mục để so trước sau khi chấm trang."""
+    missing = list(dict.fromkeys(i["t"] for i in items if " ".join(i["t"].split()) not in known))
+    if missing:
+        known = known | {" ".join(a.split()): b for a, b in zip(missing, model(missing))}
+    for entry in items:
+        entry["f"] = known[" ".join(entry["t"].split())]
+
+
+def run(page, dpi=300, beams=4, min_left=0.0):
+    """Trả về {"text", "source": "text" | "ocr", "grade", "valid" (0-100), "marks", "issues", "review", "items", "size"}.
+
+    min_left > 0: chỉ xử lý dòng bắt đầu từ tỉ lệ bề ngang này trở sang phải (khối chữ ký).
+    "items": từng dòng hoặc ô kèm khung, tính theo point của trang cỡ "size" (chỉ có khi OCR).
+
+    Không an toàn khi gọi song song: bên gọi phải cho chạy lần lượt.
+    """
+    digital, issues = inspect(page)
+    if digital:
+        return {"text": page.get_text("text", sort=True).strip(), "source": "text", "grade": "tốt", "valid": 100,
+                "marks": [], "issues": issues, "review": [], "items": [], "size": [page.rect.width, page.rect.height]}
+
+    rgb = tien_xu_ly.render(page, dpi)
+    if cv2.Laplacian(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY), cv2.CV_64F).var() < 300:
+        issues.append("ảnh mờ")
+    marks = red_marks(rgb)
+    hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
+    follow = [(((hsv[:, :, 0] > 95) & (hsv[:, :, 0] < 140) & (hsv[:, :, 1] > 60)) * 255).astype(np.uint8)]
+    cleaned, done = tien_xu_ly.clean(page, dpi, TESSDATA, follow)
+    blue = follow[0] > 127
+    if done != "ảnh không cần chỉnh":
+        issues += [part for part in done.split(", ") if not part.startswith("xóa") or int(part.split()[1]) > 200]
+
+    target = cleaned[0]
+    blocks, items, _, words = read(target, dpi)
+    text = markdown(blocks, dpi)
+    if ratio(text) < 0.8 and done != "ảnh không cần chỉnh":  # đọc kém: thử lại trên ảnh gốc
+        other = read(page, dpi)
+        if validity(markdown(other[0], dpi))[0] > validity(text)[0]:
+            target, (blocks, items, _, words) = page, other
+            blue = (hsv[:, :, 0] > 95) & (hsv[:, :, 0] < 140) & (hsv[:, :, 1] > 60)
+
+    if min_left:
+        edge = min_left * target.rect.width
+        keep = lambda entries: [e for e in entries if e["b"][0] >= edge]
+        items = keep(items)
+        wanted = {id(e) for e in items}
+        blocks = [(kind, [e for e in value if id(e) in wanted]) if kind == "lines"
+                  else (kind, tuple(map(list, zip(*[p for p in zip(*value) if id(p[1]) in wanted]))) or ([], []))
+                  for kind, value in blocks]
+        blocks = [b for b in blocks if b[0] == "lines" or b[1][0]]
+    reread(bang.render(target, dpi), items, dpi)
+    if check_numbers(bang.render(target, dpi), items, words, blue, dpi) >= MAX_CHECKS:
+        issues.append(f"trang nhiều số: chỉ đối chiếu {MAX_CHECKS} chỗ đầu")
+
+    model = corrector()
+    model.rejected.clear()
+    model.refused.clear()
+    corrected = sua_chu.correct_markdown(model, markdown(blocks, dpi), beams)
+    fixed = corrected["fixed"]
+    known_lines(model, items, corrected["known"])
+
+    review = []
+    for entry in items:
+        reasons = [entry["k"]] if entry.get("k") else []
+        final = entry.get("f", entry["t"])
+        if NUMBER.findall(entry["t"]) != NUMBER.findall(final):
+            reasons.append("ProtonX đã đổi số")
+        letters = [c for c in entry["t"] if c.isalpha()]
+        if (len(letters) >= 6 and sum(c.isupper() for c in letters) > 0.8 * len(letters)
+                and sua_chu.skeleton(entry["t"]) != sua_chu.skeleton(final)):
+            reasons.append("ProtonX đổi chữ trong dòng viết hoa (tên cơ quan, tiêu đề)")
+        proposal = model.refused.get(" ".join(entry["t"].split()))
+        if proposal:
+            reasons.append("ProtonX muốn đổi chữ cái hoặc chữ số, đã giữ bản đọc ở từ đó (đề xuất: " + proposal + ")")
+        strange = sua_chu.strange_words(final)
+        if strange:
+            reasons.append("còn từ không phải tiếng Việt: " + ", ".join(strange[:5]))
+        if entry.pop("bare", False):
+            reasons.append("lần đọc đầu mất hết dấu, đã đọc lại riêng dòng này: kiểm tra dấu")
+        elif lost_marks(entry["t"]) and mark_count(final):
+            reasons.append("máy đọc mất hết dấu, dấu trong kết quả là do ProtonX đoán")
+        if "[?]" in final:
+            reasons.append("ô có mực nhưng không đọc được")
+        good, total = validity(final)
+        if total >= 3 and good / total < 0.6:
+            reasons.append("đoạn đọc kém (nhiều chữ vô nghĩa, có thể là con dấu, chữ ký, công thức hoặc tiếng nước ngoài)")
+        if reasons:
+            entry["k"] = "; ".join(reasons)
+            review.append({"text": final, "read": entry["t"], "reason": entry["k"], "y": entry["b"][1]})
+    if marks:
+        review.insert(0, {"text": ", ".join(marks), "read": "", "reason": "chữ trên dấu đỏ (đã bỏ khỏi bản chữ): kiểm tra độ mật, độ khẩn", "y": 0})
+    elif "bỏ mực đỏ" in done:
+        issues.append("đã bỏ mực đỏ: xem ảnh gốc nếu có chữ đỏ cần giữ")
+    review.sort(key=lambda r: r["y"])
+
+    share = ratio(fixed)
+    if share < 0.75 or "ảnh mờ" in issues and share < 0.9 or len(fixed) < 20:
+        grade = "kém"
+    elif review or share < 0.93:
+        grade = "cần kiểm"
+    else:
+        grade = "tốt"
+    result = {"text": fixed, "source": "ocr", "grade": grade, "valid": round(100 * share, 1),
+              "marks": marks, "issues": issues, "review": review, "size": [target.rect.width, target.rect.height],
+              "items": [{"b": e["b"], "t": e.get("f", e["t"]), "flag": bool(e.get("k"))} for e in items]}
+    model.rejected.clear()
+    model.refused.clear()
+    return result

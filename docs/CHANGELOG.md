@@ -4,13 +4,22 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
-## [v1.8.44-theme-init-flash-prevention-and-design-docs] — 2026-12-03
+## [v1.8.45-dong-co-ocr-moi] — 2026-12-05
 
-### 1. Chống Nháy Theme Khi Tải Trang & Đồng Bộ Tài Liệu Thiết Kế
-- **Khởi tạo chủ đề tức thì ([`frontend/index.html`](../frontend/index.html), [`frontend/public/theme-init.js`](../frontend/public/theme-init.js), [`ThemeContext.tsx`](../frontend/src/contexts/ThemeContext.tsx), [`backend/public/index.html`](../backend/public/index.html), [`backend/public/theme-init.js`](../backend/public/theme-init.js)):**
-  - Tối ưu hóa script `theme-init.js` và `ThemeContext` để đồng bộ trạng thái Light/Dark ngay trước khi React mount, loại bỏ hiện tượng nháy sáng/tối khi tải lại trang.
-- **Cập nhật tài liệu Design System (`docs/design/*`):**
-  - Đồng bộ [`DESIGN.md`](design/DESIGN.md), [`TOKENS.md`](design/TOKENS.md), [`COMPONENTS_AND_PATTERNS.md`](design/COMPONENTS_AND_PATTERNS.md) và [`REVIEW_CHECKLIST.md`](design/REVIEW_CHECKLIST.md).
+### 1. Động cơ OCR mới cho đọc toàn văn ([`ocr-nang-cao/`](../ocr-nang-cao/README.md))
+- Thư mục mới chỉ gồm phần nhận dạng (Tesseract + tách bảng + PP-OCRv6 đối chiếu số + ProtonX), chạy ở `127.0.0.1:8003`.
+- [`ocr-service`](../ocr-service/main.py) giữ nguyên API, nối qua [`dong_co_moi.py`](../ocr-service/dong_co_moi.py); động cơ mới tắt hoặc lỗi thì dùng động cơ cũ. Backend và box chat không đổi.
+- Quét điền form vẫn dùng động cơ cũ (động cơ mới chậm hơn và sai số hiệu ở phép thử); đổi bằng `OCR_NC_QUET_NHANH=1`.
+- [`scripts/s.bat`](../scripts/s.bat) khởi động thêm cổng 8003 nếu đã cài.
+
+---
+
+## [v1.8.44-doc-ngam-khong-bo-viec-khi-ocr-bi-tat] — 2026-12-04
+
+### 1. Đọc toàn văn ngầm không bỏ việc oan khi dịch vụ OCR bị tắt ([`backend/src/ocr-queue.js`](../backend/src/ocr-queue.js))
+- Giới hạn 3 lần lỗi nay tính **liên tiếp**: đọc thêm được một trang thì số lỗi về 0 (trước đây cộng dồn suốt đời việc đọc).
+- Mất kết nối tới dịch vụ OCR (bị tắt, khởi động lại) thì chờ, **không tính lỗi**. Quá 5 lần liên tiếp mà không đọc thêm được trang nào mới bắt đầu tính, để tài liệu làm sập dịch vụ OCR không lặp mãi.
+- Quá giờ đọc hoặc dịch vụ trả mã lỗi vẫn tính như cũ.
 
 ---
 

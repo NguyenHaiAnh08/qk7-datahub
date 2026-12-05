@@ -1,0 +1,81 @@
+"""
+dong_co_moi.py - Nối ocr-service với động cơ OCR mới (thư mục ocr-nang-cao, chỉ nghe ở 127.0.0.1:8003).
+
+ocr-service giữ nguyên mọi API; chỉ phần nhận dạng chuyển sang động cơ mới. Động cơ mới tắt hoặc lỗi thì
+ocr-service dùng lại động cơ cũ (PaddleOCR + VietOCR). Muốn quay hẳn về cũ: đặt OCR_NC_URL=off.
+"""
+import io
+import logging
+import os
+import time
+
+import requests
+
+URL = os.environ.get("OCR_NC_URL", "http://127.0.0.1:8003").strip().rstrip("/")
+if URL.lower() == "off":  # trên Windows, biến để rỗng trong .env coi như chưa đặt nên cần từ khóa riêng
+    URL = ""
+DPI = 300  # động cơ mới được chỉnh cho ảnh 300 DPI
+BASE_DPI = 150  # khung trả về quy đổi về cỡ này để cách ghép dòng của ocr-service giữ nguyên
+# Quét nhanh (người dùng đang chờ: điền form, /extract). Đo ngày 05/12/2026 trên 3 tệp: động cơ mới chậm hơn 2,5-4,5 lần
+# và đọc sai số hiệu, sót người ký ở TT177, nên mặc định vẫn dùng động cơ cũ. Đặt OCR_NC_QUET_NHANH=1 để dùng động cơ mới.
+QUET_NHANH = os.environ.get("OCR_NC_QUET_NHANH") == "1"
+IMAGE_TIMEOUT = float(os.environ.get("OCR_NC_IMAGE_TIMEOUT", "110"))
+PAGES_TIMEOUT = float(os.environ.get("OCR_NC_PAGES_TIMEOUT", "170"))  # nhỏ hơn hạn 180s của backend
+# /api/ocr/extract nhiều trang: động cơ mới chậm hơn, bên gọi hết giờ chờ, nên tệp dài vẫn dùng động cơ cũ
+EXTRACT_MAX_PAGES = int(os.environ.get("OCR_NC_EXTRACT_MAX_PAGES", "3"))
+
+logger = logging.getLogger("ocr-service")
+_session = requests.Session()
+_session.trust_env = False  # chỉ gọi trong máy, không đi qua proxy
+_checked = (0.0, False)
+
+
+def san_sang() -> bool:
+    """Động cơ mới có đang chạy và nạp xong model không (nhớ kết quả 5 giây)."""
+    global _checked
+    if not URL:
+        return False
+    when, ok = _checked
+    if time.time() - when < 5:
+        return ok
+    try:
+        now = _session.get(f"{URL}/health", timeout=2).status_code == 200
+    except requests.RequestException:
+        now = False
+    if now != ok or not when:
+        logger.info("[OCR] Động cơ mới %s", "sẵn sàng" if now else "chưa sẵn sàng, dùng động cơ cũ")
+    _checked = (time.time(), now)
+    return now
+
+
+def cho_quet_nhanh() -> bool:
+    return QUET_NHANH and san_sang()
+
+
+def doc_anh(pil_image, min_left: float = 0.0) -> list:
+    """Đọc ảnh 300 DPI; trả [(4 góc khung quy về 150 DPI, (chữ, độ tin cậy))] như PaddleOCR."""
+    buffer = io.BytesIO()
+    pil_image.save(buffer, format="PNG")
+    response = _session.post(f"{URL}/api/ocr/image", params={"dpi": DPI, "min_left": min_left},
+                             data=buffer.getvalue(), headers={"Content-Type": "image/png"}, timeout=IMAGE_TIMEOUT)
+    response.raise_for_status()
+    data = response.json()
+    scale = BASE_DPI / DPI
+    boxes = []
+    if data["marks"]:  # mực đỏ bị bỏ khỏi ảnh: đưa dấu độ mật, độ khẩn lên đầu trang
+        boxes.append(([[0, 0], [1, 0], [1, 1], [0, 1]], (" ".join(data["marks"]), 0.5)))
+    for line in data["lines"]:
+        x0, y0, x1, y1 = (v * scale for v in line["box"])
+        # không phải độ tin cậy của model: 0,5 cho dòng bị đánh dấu cần kiểm, 0,95 cho dòng còn lại
+        boxes.append(([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], (line["text"], 0.5 if line["flag"] else 0.95)))
+    return boxes
+
+
+def doc_trang(content: bytes, pages: str, budget_seconds: float) -> dict:
+    response = _session.post(f"{URL}/api/ocr/pages", files={"file": ("doc.pdf", content, "application/pdf")},
+                             data={"pages": pages, "budget_seconds": str(budget_seconds)}, timeout=PAGES_TIMEOUT)
+    response.raise_for_status()
+    data = response.json()
+    if not data.get("success"):
+        raise RuntimeError(data.get("error") or "động cơ mới không đọc được trang")
+    return data

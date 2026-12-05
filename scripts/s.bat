@@ -34,8 +34,8 @@ echo ==========================================
 echo.
 
 REM --- Kiem tra va giai phong port 8000, 8001, 8002 neu bi chiem ---
-echo [0/3] Kiem tra va giai phong port %PORT_BACKEND%, 8001, %PORT_OCR%...
-powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $pids = (Get-NetTCPConnection -LocalPort %PORT_BACKEND%,8001,%PORT_OCR% -ErrorAction SilentlyContinue).OwningProcess | Where-Object { $_ -gt 0 } | Select-Object -Unique; if ($pids) { Write-Host ('[CANH BAO] Phat hien port dang bi chiem boi PID: ' + ($pids -join ', ') + '. Dang giai phong...'); Stop-Process -Id $pids -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 800; Write-Host '[OK] Da giai phong port thanh cong.' } else { Write-Host '[OK] Cac port dang san sang.' } } catch { Write-Host '[OK] Cac port dang san sang.' }; exit 0"
+echo [0/3] Kiem tra va giai phong port %PORT_BACKEND%, 8001, %PORT_OCR%, 8003...
+powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $pids = (Get-NetTCPConnection -LocalPort %PORT_BACKEND%,8001,%PORT_OCR%,8003 -ErrorAction SilentlyContinue).OwningProcess | Where-Object { $_ -gt 0 } | Select-Object -Unique; if ($pids) { Write-Host ('[CANH BAO] Phat hien port dang bi chiem boi PID: ' + ($pids -join ', ') + '. Dang giai phong...'); Stop-Process -Id $pids -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 800; Write-Host '[OK] Da giai phong port thanh cong.' } else { Write-Host '[OK] Cac port dang san sang.' } } catch { Write-Host '[OK] Cac port dang san sang.' }; exit 0"
 echo.
 
 REM --- 1. Backend ---
@@ -57,6 +57,13 @@ if exist "%ROOT%boxchat\s.bat" (
     start "QK7 AI" cmd /k "cd /d "%ROOT%boxchat" && s.bat"
 ) else (
     start "QK7 AI" cmd /k "cd /d "%ROOT%boxchat" && (if exist venv\Scripts\activate.bat call venv\Scripts\activate.bat) & python main.py"
+)
+
+REM --- Dong co OCR moi (:8003, chi trong may). Chua cai dat thi ocr-service dung dong co cu ---
+if exist "%ROOT%ocr-nang-cao\venv\Scripts\python.exe" (
+    start "QK7 OCR nang cao" cmd /k "cd /d "%ROOT%ocr-nang-cao" && start.bat"
+) else (
+    echo [CANH BAO] Chua cai ocr-nang-cao ^(chay ocr-nang-cao\setup.bat^). OCR dung dong co cu.
 )
 
 REM --- 3. OCR Microservice (MonkeyOCRv2 / PaddleOCR) ---

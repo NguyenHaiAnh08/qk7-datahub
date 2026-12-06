@@ -29,9 +29,11 @@ Mọi thay đổi liên quan đến giao diện trong `frontend/src/` phải vư
 
 ---
 
-## 3. Chốt chặn 3 — Light Mode / Dark Mode & Trợ năng (Accessibility)
+## 3. Chốt chặn 3 — Light Mode / Dark Mode, Nền mờ Modal & Trợ năng (Accessibility)
 
-- [ ] **Light Mode (mặc định) & Dark Mode:** Chuyển qua lại mượt mà bằng `ThemeToggle`, không sót chữ trắng trên nền trắng hay chữ đen trên nền tối.
+- [ ] **Mặc định Light Mode mỗi phiên truy cập mới:** Mở tab mới hoặc khởi động lại hệ thống (`ThemeContext.tsx` + `theme-init.js`, khóa `sessionStorage` `qk7_theme_session`) luôn vào Light Mode; chuyển đổi Dark Mode mượt mà bằng `ThemeToggle` trong suốt phiên làm việc.
+- [ ] **Thống nhất nền mờ Modal / Drawer ("layout sau"):** Toàn bộ backdrop Modal/Drawer dùng chuẩn `bg-white/80 dark:bg-slate-950/75 backdrop-blur-md` (Light Mode nền trắng mờ dịu, Dark Mode nền tối mờ). Không sót `bg-black/*` hoặc `bg-slate-950/*` đơn lẻ làm tối sầm Light Mode.
+- [ ] **Tương phản Avatar & Chữ trắng:** Mọi avatar người dùng và chatbox (Header, bảng, modal, Trợ lý AI) gắn `qk7-avatar-white !text-white`, không bị chìm hoặc đổi thành chữ đen trên nền màu ở Light Mode.
 - [ ] **Tương phản WCAG AA:** Văn bản thường đạt tối thiểu `4.5:1`; chữ lớn và viền input/button đạt tối thiểu `3:1`.
 - [ ] **Bàn phím & Focus:** Di chuyển qua toàn bộ form, bảng, modal được bằng phím `Tab` / `Shift+Tab` / `Enter` / `Escape`; vòng `:focus-visible` hiển thị rõ ràng.
 - [ ] **Giảm chuyển động:** Bật `prefers-reduced-motion: reduce` không gây lỗi hiển thị hoặc mất nội dung.

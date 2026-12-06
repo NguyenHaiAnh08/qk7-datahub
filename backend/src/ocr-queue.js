@@ -131,7 +131,7 @@ async function enqueue(fileId, { replace = false } = {}) {
     const pool = await getPool();
     const doc = (await pool.request()
       .input('f', sql.VarChar(50), fileId)
-      .query(`/*OCRQ:doc*/ SELECT mime_type, stored_path FROM DOCUMENT WHERE file_id = @f`)).recordset[0];
+      .query(`/*OCRQ:doc*/ SELECT mime_type, stored_path, deleted_at FROM DOCUMENT WHERE file_id = @f`)).recordset[0];
     const stored = String(doc?.stored_path || '').replace(/\\/g, '/');
     if (!doc || !stored.startsWith(DOC_PREFIX) || !/pdf/i.test(`${doc.mime_type || ''} ${stored}`)) return false;
 
@@ -143,6 +143,8 @@ async function enqueue(fileId, { replace = false } = {}) {
       fetch(`${deps.aiUrl}/ai/documents/${encodeURIComponent(fileId)}`, { method: 'DELETE', signal: AbortSignal.timeout(15000) })
         .catch((err) => console.warn('[OCR ngầm] Chưa gỡ được tệp cũ khỏi kho AI:', err.message));
     }
+    // Chờ duyệt, bị từ chối hoặc nằm trong thùng rác: chưa được đọc. Duyệt hoặc khôi phục sẽ gọi lại.
+    if (doc.deleted_at) return true;
     await pool.request()
       .input('f', sql.VarChar(50), fileId)
       .query(`/*OCRQ:enqueue*/ IF NOT EXISTS (SELECT 1 FROM OCR_JOB WHERE file_id = @f AND status IN ('queued', 'running', 'done'))
@@ -172,6 +174,7 @@ async function onDocumentChanged(fileId, { replaced = false } = {}) {
       .query(`/*OCRQ:resync*/ UPDATE OCR_JOB SET ai_synced_at = NULL WHERE file_id = @f AND status = 'done';
               SELECT COUNT(*) AS n FROM OCR_JOB WHERE file_id = @f AND status IN ('queued', 'running', 'done')`)).recordset[0];
     if (!has || !has.n) return enqueue(fileId);
+    schedule(0); // việc đang đứng chờ (tài liệu vừa được duyệt hoặc khôi phục) được nhận ngay
     pushToAI(fileId).catch(() => {});
     return true;
   } catch (err) {
@@ -368,8 +371,9 @@ async function takeJob() {
     .input('w', sql.VarChar(100), WORKER)
     .input('aging', sql.Int, LOW_AGING_HOURS)
     .query(`/*OCRQ:take*/ ;WITH next_job AS (
-              SELECT TOP (1) * FROM dbo.OCR_JOB WITH (UPDLOCK, READPAST, ROWLOCK)
-              WHERE status = 'queued'
+              SELECT TOP (1) j.* FROM dbo.OCR_JOB j WITH (UPDLOCK, READPAST, ROWLOCK)
+              WHERE j.status = 'queued'
+                AND EXISTS (SELECT 1 FROM dbo.DOCUMENT d WHERE d.file_id = j.file_id AND d.deleted_at IS NULL)
               ORDER BY CASE WHEN priority >= 9 AND updated_at < DATEADD(HOUR, -@aging, SYSDATETIME()) THEN 5 ELSE priority END,
                        updated_at, job_id
             )
@@ -402,7 +406,7 @@ async function ocrPages(buffer, pages, budgetSeconds) {
   return data;
 }
 
-/** Ghi chữ một trang; chỉ ghi khi việc còn đang chạy (bị hủy/xóa giữa chừng thì bỏ). Trả về trạng thái việc. */
+/** Ghi chữ một trang; chỉ ghi khi việc còn đang chạy (bị hủy giữa chừng thì bỏ). held = tài liệu không còn hiệu lực. */
 async function savePage(job, total, item) {
   const { sql, getPool } = deps;
   const pool = await getPool();
@@ -429,8 +433,22 @@ async function savePage(job, total, item) {
                      locked_at = SYSDATETIME(), updated_at = SYSDATETIME()
                WHERE job_id = @j;
             END
-            SELECT @st AS st;`);
-  return saved.recordset[0].st;
+            SELECT @st AS st,
+                   CASE WHEN EXISTS (SELECT 1 FROM DOCUMENT WHERE file_id = @f AND deleted_at IS NULL) THEN 0 ELSE 1 END AS held;`);
+  return saved.recordset[0];
+}
+
+/** Tài liệu bị xóa tạm giữa chừng: trả việc về hàng chờ, giữ các trang đã đọc để khôi phục thì đọc tiếp. */
+async function holdJob(job, busyAdd) {
+  const { sql, getPool } = deps;
+  const pool = await getPool();
+  await pool.request()
+    .input('j', sql.BigInt, job.job_id)
+    .input('sec', sql.Int, busyAdd)
+    .query(`/*OCRQ:hold*/ UPDATE OCR_JOB SET status = 'queued', busy_seconds = busy_seconds + @sec,
+              locked_by = NULL, updated_at = SYSDATETIME()
+            WHERE job_id = @j AND status = 'running'`);
+  return true;
 }
 
 async function notifyAdmin(job, label, why) {
@@ -487,8 +505,8 @@ async function runJob(job) {
 
       for (const item of data.results) {
         if (item.page !== page) throw new Error(`dịch vụ OCR trả sai thứ tự trang (cần ${page}, nhận ${item.page})`);
-        const state = await savePage(job, total, item);
-        if (state !== 'running') {
+        const { st, held } = await savePage(job, total, item);
+        if (st !== 'running') {
           console.log(`[OCR ngầm] ${label}: dừng ở ${page - 1}/${total} trang (việc đã bị hủy)`);
           return true;
         }
@@ -497,6 +515,10 @@ async function runJob(job) {
         if (item.source === 'ocr') ocrCount += 1;
         console.log(`[OCR ngầm] ${label}: ${page}/${total} trang, ${fmtDuration((item.seconds || 0) * 1000)}${item.source === 'text' ? ' (lớp chữ)' : ''}`);
         page += 1;
+        if (held) {
+          console.log(`[OCR ngầm] ${label}: tạm dừng ở ${page - 1}/${total} trang (tài liệu không còn hiệu lực)`);
+          return await holdJob(job, Math.round(activeMs / 1000));
+        }
       }
     }
 

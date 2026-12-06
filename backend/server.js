@@ -3069,7 +3069,7 @@ app.post('/api/documents/upload', requireAuth, requirePermission('DOC_UPLOAD'), 
 
       // ✅ Ghi DB thành công → không cần dọn file
       absPathToCleanup = null;
-      ocrQueue.enqueue(fileId);
+      // Chưa đọc toàn văn ở đây: chỉ khi được duyệt (approveProposalCore) mới xếp vào hàng đọc ngầm.
 
       return res.json({
         success: true,

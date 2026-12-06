@@ -4,13 +4,18 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
-## [v1.8.46-chi-doc-toan-van-sau-khi-duyet] — 2026-12-05
+s## [v1.8.46-chi-doc-toan-van-sau-khi-duyet] — 2026-12-05
 
 ### 1. Văn bản chưa được duyệt không bị đọc toàn văn ([`backend/src/ocr-queue.js`](../backend/src/ocr-queue.js), [`backend/server.js`](../backend/server.js))
 - Tải lên ở nhánh chờ duyệt không còn xếp hàng đọc ngầm; duyệt xong mới xếp.
 - Hàng đợi chỉ nhận tài liệu đang hiệu lực: chờ duyệt, bị từ chối hoặc đã xóa tạm thì việc đứng yên.
 - Xóa tạm giữa lúc đang đọc: dừng sau trang hiện tại; khôi phục thì đọc tiếp từ trang còn thiếu.
 - Quét nhanh điền form lúc tải lên giữ nguyên. Chữ đã đọc từ trước của tài liệu chưa duyệt không bị tự xóa.
+## [v1.8.46-protected-permissions-config-ui-polish] — 2026-12-05
+
+### 1. Tinh Chỉnh Giao Diện Cấu Hình Quyền Nhạy Cảm (`ProtectedPermissionsConfigPage`)
+- **[`ProtectedPermissionsConfigPage.tsx`](../frontend/src/pages/ProtectedPermissionsConfigPage.tsx):**
+  - Cải thiện bố cục danh sách, bộ lọc và trải nghiệm thao tác cấu hình các quyền được bảo vệ nghiêm ngặt.
 
 ---
 

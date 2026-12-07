@@ -1634,10 +1634,10 @@ Nhằm loại bỏ triệt để phong cách giao diện rập khuôn kiểu AI 
   - Giữ vững 3 tầng bảo mật: Văn bản bài giảng Cấp 3-5 bắt buộc token vân tay `lecture_id` hoặc giảng viên đang trong phiên giảng dạy hoạt động (`ONGOING`).
   - Hỗ trợ di chuyển an toàn với kịch bản `backend/migrations/decouple_lecture_pdf.cjs`.
 
-### 34.2. Phân Hệ Giảng Đường Độc Lập (`ClassroomsPage.tsx` - `/classrooms`)
+### 34.2. Phân Hệ Giảng Đường Độc Lập (`ClassroomsPage.tsx` - `/monitoring`)
 - **Mục tiêu:** Cung cấp không gian điều hành tập trung cho công tác quản trị giảng đường, phân bổ lớp học và điều phối ca giảng trực tiếp trên một mặt bằng tổng thể.
 - **Kiến trúc định tuyến & Điều hướng:**
-  - Hằng số định tuyến `ROUTE_PATHS.CLASSROOMS = '/classrooms'` trong `frontend/src/routes/routePaths.ts`.
+  - Hằng số định tuyến `ROUTE_PATHS.CLASSROOMS = '/monitoring'` trong `frontend/src/routes/routePaths.ts`.
   - Tích hợp vào hệ sinh thái định tuyến `ecosystem.routes.tsx`.
   - Bổ sung nút điều hướng trực quan "Giảng đường" (Icon `School`) trên thanh điều hướng trung tâm `Header.tsx`.
 - **Giám sát Radar & Viễn trắc Telemetry:**

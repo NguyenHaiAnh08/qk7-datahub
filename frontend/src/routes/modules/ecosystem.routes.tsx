@@ -80,6 +80,11 @@ const ecosystemRoutes: RouteModuleExport = {
       element: <Navigate to={ROUTE_PATHS.LECTURES} replace />,
     },
     {
+      // Địa chỉ cũ: giữ để dấu trang đã lưu vẫn mở được
+      path: '/classrooms',
+      element: <Navigate to={ROUTE_PATHS.CLASSROOMS} replace />,
+    },
+    {
       path: '/giang-duong',
       element: <Navigate to={ROUTE_PATHS.CLASSROOMS} replace />,
     },

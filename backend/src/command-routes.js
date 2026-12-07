@@ -17,7 +17,7 @@ const { getLibraryOverview } = require('./command-library');
 
 const HANGING_MINUTES = 4 * 60; // đồng bộ với lecture-routes.js
 
-module.exports = function createCommandRoutes({ requirePermission }) {
+module.exports = function createCommandRoutes({ requirePermission, getClientIp }) {
   const router = express.Router();
 
   // Gắn tham số IN (...) cho 1 request; trả '' nếu không giới hạn đơn vị.
@@ -317,7 +317,8 @@ module.exports = function createCommandRoutes({ requirePermission }) {
 
       const customNote = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 400) : '';
       const logId = 'REF-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
-      const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '').split(',')[0].trim().slice(0, 50);
+      // Dùng hàm chung (theo 'trust proxy'): không tin header x-forwarded-for do máy khách tự gửi
+      const ip = String(getClientIp(req) || '').slice(0, 50);
       const noteText = customNote
         ? `Xác nhận đã rà soát ${alertCount} cảnh báo an ninh trong ngày: ${customNote}`
         : `Xác nhận đã rà soát ${alertCount} cảnh báo an ninh trong ngày`;

@@ -2018,35 +2018,32 @@ module.exports = (app, deps) => {
                 return t;
             });
 
-            const queryByIds = async (idSet, prefix, sqlBuilder) => {
-                const arr = Array.from(idSet);
-                if (arr.length === 0) return [];
-                const qReq = pool.request();
-                const params = arr.map((v, i) => {
-                    qReq.input(`${prefix}${i}`, sql.NVarChar(100), v);
-                    return `@${prefix}${i}`;
-                });
-                const res = await qReq.query(sqlBuilder(params.join(', ')));
+            // Cả danh sách mã đi trong MỘT tham số JSON, câu SQL là chữ cố định (OPENJSON cần SQL Server 2016+)
+            const queryByIds = async (idSet, query) => {
+                if (idSet.size === 0) return [];
+                const res = await pool.request()
+                    .input('ids', sql.NVarChar(sql.MAX), JSON.stringify(Array.from(idSet)))
+                    .query(query);
                 return res.recordset || [];
             };
 
             const [docRows, userRows, roleRows, unitRows, permRows] = await Promise.all([
-                queryByIds(docIds, 'doc_', (inClause) => `
+                queryByIds(docIds, `
                     SELECT d.file_id, d.document_code, d.title, d.signer, d.issued_date,
                            d.security_level_id, d.deleted_reason,
                            un.name AS issuing_unit_name, sl.name AS security_level_name
                     FROM DOCUMENT d
                     LEFT JOIN UNIT un ON un.unit_id = d.issuing_unit_id
                     LEFT JOIN SECURITY_LEVEL sl ON sl.level_id = d.security_level_id
-                    WHERE d.file_id IN (${inClause})`),
-                queryByIds(userIds, 'usr_', (inClause) => `
+                    WHERE d.file_id IN (SELECT value FROM OPENJSON(@ids))`),
+                queryByIds(userIds, `
                     SELECT u.user_id, u.full_name, u.[rank], u.position, un.name AS unit_name
                     FROM [USER] u
                     LEFT JOIN UNIT un ON un.unit_id = u.unit_id
-                    WHERE u.user_id IN (${inClause})`),
-                queryByIds(roleIds, 'rol_', (inClause) => `SELECT role_id, name FROM [ROLE] WHERE role_id IN (${inClause})`),
-                queryByIds(unitIds, 'unt_', (inClause) => `SELECT unit_id, name FROM UNIT WHERE unit_id IN (${inClause})`),
-                queryByIds(permKeys, 'prm_', (inClause) => `SELECT permission_id, code, name FROM [PERMISSION] WHERE permission_id IN (${inClause}) OR code IN (${inClause})`),
+                    WHERE u.user_id IN (SELECT value FROM OPENJSON(@ids))`),
+                queryByIds(roleIds, `SELECT role_id, name FROM [ROLE] WHERE role_id IN (SELECT value FROM OPENJSON(@ids))`),
+                queryByIds(unitIds, `SELECT unit_id, name FROM UNIT WHERE unit_id IN (SELECT value FROM OPENJSON(@ids))`),
+                queryByIds(permKeys, `SELECT permission_id, code, description AS name FROM [PERMISSION] WHERE permission_id IN (SELECT value FROM OPENJSON(@ids)) OR code IN (SELECT value FROM OPENJSON(@ids))`),
             ]);
 
             const docMap = new Map(docRows.map((d) => [d.file_id, d]));
@@ -2578,10 +2575,12 @@ module.exports = (app, deps) => {
             const r = await pool.request()
                 .input('rid', sql.VarChar(50), id)
                 .input('uid', sql.VarChar(50), req.user?.user_id || null)
+                .input('admin', sql.Bit, isAdmin ? 1 : 0)
+                // Admin: EXECUTING hoặc APPROVED. Người khác: chỉ EXECUTING và phải đúng người đã duyệt.
                 .query(`UPDATE APPROVAL_REQUEST SET status='EXECUTED'
-                        WHERE request_id=@rid AND ${isAdmin
-                            ? `status IN ('EXECUTING','APPROVED')`
-                            : `status = 'EXECUTING' AND reviewed_by = @uid`};
+                        WHERE request_id=@rid
+                          AND ((status = 'EXECUTING' AND (@admin = 1 OR reviewed_by = @uid))
+                               OR (status = 'APPROVED' AND @admin = 1));
                         SELECT @@ROWCOUNT AS n;`);
             if (!isAdmin && r.recordset[0].n === 0) {
                 return res.status(403).json({

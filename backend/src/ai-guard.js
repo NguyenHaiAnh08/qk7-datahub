@@ -11,15 +11,13 @@ async function findBlockedCitations({ pool, sql, citations, clearance, isBiometr
   const levels = new Map();
 
   if (ids.length) {
-    const request = pool.request();
-    const params = ids.map((id, i) => {
-      request.input(`f${i}`, sql.VarChar(100), id);
-      return `@f${i}`;
-    });
-    const r = await request.query(
-      `SELECT file_id, security_level_id FROM DOCUMENT
-       WHERE deleted_at IS NULL AND file_id IN (${params.join(', ')})`
-    );
+    // Cả danh sách mã đi trong một tham số JSON, câu SQL là chữ cố định
+    const r = await pool.request()
+      .input('ids', sql.NVarChar(sql.MAX), JSON.stringify(ids))
+      .query(
+        `SELECT file_id, security_level_id FROM DOCUMENT
+         WHERE deleted_at IS NULL AND file_id IN (SELECT id FROM OPENJSON(@ids) WITH (id VARCHAR(100) '$'))`
+      );
     for (const d of r.recordset) levels.set(String(d.file_id), d.security_level_id);
   }
 

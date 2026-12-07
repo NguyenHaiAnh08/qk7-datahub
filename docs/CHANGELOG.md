@@ -4,6 +4,58 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.56-ghim-trivy-va-va-xml] — 2026-12-07
+
+### 1. Vá theo cảnh báo quét
+- `.github/workflows/security.yml`: `aquasecurity/trivy-action` ghim vào mã commit của bản v0.36.0 thay vì `@master`. Muốn nâng bản thì đổi mã commit.
+- `backend`: `fast-xml-parser` 5.12.0 → 5.12.1.
+
+---
+
+## [v1.8.55-goi-lenh-khong-qua-shell] — 2026-12-07
+
+### 1. Chạy lệnh hệ thống bằng danh sách tham số
+- `ocr-service/download_model.py`: cài thư viện bằng `subprocess.run([...])`, không còn hỏng khi đường dẫn Python có khoảng trắng.
+- `fingerprint/installer_setup.py`: bước gỡ cài đặt truyền thư mục qua biến môi trường, bỏ `shell=True`. Cần đóng gói lại bộ cài thì máy con mới nhận.
+
+---
+
+## [v1.8.54-cong-tac-chon-nhanh-tai-khoan] — 2026-12-07
+
+### 1. Chọn nhanh tài khoản thử nghiệm có công tắc
+- `backend/.env`: `QUICK_LOGIN=true` để hiện, `false` hoặc bỏ trống để tắt (mặc định). `QUICK_LOGIN_PASSWORD` là mật khẩu điền sẵn. Đổi xong khởi động lại backend, không cần build.
+- Danh sách tài khoản chuyển về máy chủ (`src/quick-login.js`, API `GET /api/auth/quick-accounts`); bản build giao diện không còn chứa tên tài khoản hay mật khẩu thử.
+- Giao diện dùng chung `components/auth/QuickAccounts.tsx`.
+
+---
+
+## [v1.8.53-nhac-doi-mat-khau-mac-dinh] — 2026-12-07
+
+### 1. Nhắc đổi mật khẩu mặc định
+- Tài khoản còn dùng mật khẩu mặc định thấy form đổi mật khẩu mỗi lần mở trang, có nút "Bỏ qua". API: `GET /api/auth/password-status`, `POST /api/auth/change-default-password` (`src/password-routes.js`).
+- Đổi xong, mọi phiên đăng nhập khác của tài khoản bị hủy.
+- Máy chủ đọc mật khẩu mặc định từ `DEFAULT_USER_PASSWORD` (mặc định trùng với giao diện); đổi một nơi phải đổi cả nơi kia.
+
+### 2. Đăng nhập chỉ bằng tên đăng nhập
+- `handleLogin` không còn nhận `user_id` thay cho `username`.
+
+---
+
+## [v1.8.52-ngu-canh-yeu-cau-cho-duyet] — 2026-12-07
+
+### 1. Hàng chờ duyệt hiện lại tên đối tượng và tên quyền
+- Truy vấn quyền chọn cột `name` không tồn tại trong `PERMISSION`, làm cả bước bổ sung ngữ cảnh (tài liệu, người dùng, vai trò, đơn vị, quyền) bị bỏ qua. Nay dùng `description`.
+- Các truy vấn theo danh sách mã chuyển sang một tham số JSON (`OPENJSON`); lệnh khôi phục văn bản trong `server.js` tham số hóa trạng thái chờ duyệt.
+
+---
+
+## [v1.8.51-nang-thu-vien-ws] — 2026-12-07
+
+### 1. Vá lỗ hổng làm cạn bộ nhớ của thư viện `ws` (GHSA-37g9-w4hg-h9qr)
+- Backend nâng `ws` 8.22.0 → 8.23.1 (kênh máy quét vân tay `/ws/fingerprint`). Máy khác sau khi pull cần chạy `npm install` trong `backend`.
+
+---
+
 ## [v1.8.50-dia-chi-trang-giam-sat] — 2026-12-07
 
 ### 1. Trang Giám sát tổng hợp

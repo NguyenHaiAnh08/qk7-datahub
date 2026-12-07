@@ -80,8 +80,13 @@ def uninstall():
     try: winreg.DeleteKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY)
     except OSError: pass
     # xóa thư mục cài sau khi tiến trình này thoát
-    subprocess.Popen(f'cmd /c ping -n 3 127.0.0.1 >nul & rmdir /s /q "{INSTALL_DIR}"',
-                     shell=True, creationflags=NOWND)
+    # Đường dẫn truyền qua biến môi trường, câu lệnh là chữ cố định: tên thư mục không thể biến thành lệnh khác
+    subprocess.Popen(
+        ["powershell", "-NoProfile", "-NonInteractive", "-Command",
+         "Start-Sleep -Seconds 2; Remove-Item -LiteralPath $env:QK7_REMOVE_DIR -Recurse -Force"],
+        env={**os.environ, "QK7_REMOVE_DIR": INSTALL_DIR},
+        cwd=os.environ.get("SystemRoot", r"C:\Windows"),  # không đứng trong thư mục sắp xóa
+        creationflags=NOWND)
     msg("Đã gỡ cài đặt.")
 
 if __name__ == "__main__":

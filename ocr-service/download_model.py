@@ -6,6 +6,7 @@ Lưu mặc định vào: ./model_weight/MonkeyOCRv2-B-Parsing
 """
 
 import os
+import subprocess
 import sys
 import argparse
 
@@ -40,7 +41,7 @@ def download_from_huggingface(repo_id: str, local_dir: str) -> bool:
         return True
     except ImportError:
         print("❌ Thư viện 'huggingface_hub' chưa được cài đặt. Đang tự động cài đặt...")
-        os.system(f"{sys.executable} -m pip install huggingface_hub")
+        subprocess.run([sys.executable, "-m", "pip", "install", "huggingface_hub"])
         try:
             from huggingface_hub import snapshot_download  # pyright: ignore[reportMissingImports] # type: ignore
             downloaded_path = snapshot_download(
@@ -69,7 +70,7 @@ def download_from_modelscope(repo_id: str, local_dir: str) -> bool:
         return True
     except ImportError:
         print("❌ Thư viện 'modelscope' chưa được cài đặt. Đang tự động cài đặt...")
-        os.system(f"{sys.executable} -m pip install modelscope")
+        subprocess.run([sys.executable, "-m", "pip", "install", "modelscope"])
         try:
             from modelscope import snapshot_download  # pyright: ignore[reportMissingImports] # type: ignore
             downloaded_path = snapshot_download(

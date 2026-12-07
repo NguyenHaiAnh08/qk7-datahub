@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, Rea
 import { useNavigate } from 'react-router-dom';
 import { User } from '../types/user';
 import { authService } from '../services/authService';
+import { DefaultPasswordPrompt } from '../components/auth/DefaultPasswordPrompt';
 import { http } from '../services/http';
 import { ROUTE_PATHS } from '../routes/routePaths';
 import { setScreenshotAdmin } from '../utils/screenshotSwitch';
@@ -291,6 +292,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       }}
     >
       {children}
+      <DefaultPasswordPrompt userId={isAuthenticated ? user!.user_id : null} />
     </AuthContext.Provider>
   );
 };

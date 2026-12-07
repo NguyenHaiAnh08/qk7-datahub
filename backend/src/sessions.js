@@ -307,20 +307,21 @@ module.exports = function createSessionModule({
    * Revoke tất cả session của 1 user (đổi mật khẩu, admin kill toàn bộ).
    * ✅ Targeted cache delete theo user_id, không bump global.
    */
-  async function revokeAllUserSessions(userId, revokedBy, reason, portal = null) {
+  async function revokeAllUserSessions(userId, revokedBy, reason, portal = null, keepToken = null) {
     const pool = await getPool();
     // portal != null → chỉ thu hồi phiên của cổng đó (đăng nhập lại cùng cổng không làm mất phiên cổng kia)
     const scoped = portal && (await hasPortalColumn());
     const rq = pool.request()
       .input('uid', sql.VarChar(50), userId)
       .input('rby', sql.VarChar(50), revokedBy || null)
-      .input('rsn', sql.NVarChar(200), reason || 'ADMIN_KILL');
+      .input('rsn', sql.NVarChar(200), reason || 'ADMIN_KILL')
+      .input('keep', sql.Char(64), keepToken ? hashToken(keepToken) : null); // phiên được giữ lại
     if (scoped) rq.input('portal', sql.VarChar(20), portal);
     const r = await rq.query(`
         UPDATE USER_SESSION
         SET revoked = 1, revoked_at = GETDATE(),
             revoked_by = @rby, revoked_reason = @rsn
-        WHERE user_id = @uid AND revoked = 0${scoped ? " AND ISNULL(portal, 'datahub') = @portal" : ''};
+        WHERE user_id = @uid AND revoked = 0 AND (@keep IS NULL OR token <> @keep)${scoped ? " AND ISNULL(portal, 'datahub') = @portal" : ''};
         SELECT @@ROWCOUNT AS n;
       `);
 

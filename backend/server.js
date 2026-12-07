@@ -1112,7 +1112,7 @@ async function handleLogin(req, res) {
         FROM [USER] u
         LEFT JOIN UNIT un ON un.unit_id = u.unit_id
         LEFT JOIN SECURITY_LEVEL sl ON sl.level_id = u.clearance_level_id
-        WHERE LOWER(u.username) = @u OR LOWER(u.user_id) = @u
+        WHERE LOWER(u.username) = @u
       `);
 
     if (r.recordset.length === 0) {
@@ -2240,6 +2240,12 @@ app.post('/api/admin/fingerprint/enroll/:userId', requireAuth, requirePermission
 // ═══════════════════════════════════════════════════════════════
 // MÃ PIN: cấp / đổi (Admin hoặc người có quyền) — chính chủ xem lần đầu, xem lại bằng vân tay
 // ═══════════════════════════════════════════════════════════════
+require('./src/quick-login')(app, { sql, getPool });
+
+require('./src/password-routes')(app, {
+  sql, getPool, requireAuth, writeAccessLog, getClientIp, revokeAllUserSessions,
+});
+
 require('./src/pin-routes')(app, {
   sql, getPool, requireAuth, pinRevealLimiter, pinVault, writeAccessLog, getClientIp,
   decryptTemplate, requestScan, isAgentOnline,
@@ -4022,8 +4028,10 @@ app.post('/api/documents/:fileId/restore', requireAuth, requirePermission('DOC_R
 
     await pool.request()
       .input('fid', sql.VarChar(50), fileId)
+      .input('pending', sql.NVarChar(500), lifecycle.PENDING)
+      // Cùng điều kiện với lifecycle.trashCondition(), viết thành truy vấn tham số hóa
       .query(`UPDATE DOCUMENT SET deleted_at = NULL, deleted_by = NULL, deleted_reason = NULL, updated_at = GETDATE()
-              WHERE file_id = @fid AND ${lifecycle.trashCondition('DOCUMENT')}`);
+              WHERE file_id = @fid AND deleted_at IS NOT NULL AND ISNULL(deleted_reason, '') <> @pending`);
 
     await writeAccessLog({
       userId: req.user.user_id, fileId, action: 'DOC_RESTORE',

@@ -49,6 +49,9 @@ const EXCLUDED_PATHS = [
   /^\/api\/admin\/users\/[^/]+\/pin\/generate$/,
   // Lưu tiến độ đọc của chính mình: thao tác cá nhân, không cần duyệt
   /^\/api\/library\/[^/]+\/reading$/,
+  // Lượt xem, yêu thích, dấu trang: cũng là thao tác cá nhân (handler tự đòi đăng nhập, lọc theo người dùng)
+  /^\/api\/library\/[^/]+\/(view|favorite)$/,
+  /^\/api\/library\/[^/]+\/bookmarks(\/[^/]+)?$/,
   // Cảnh báo chụp màn hình: ghi nhật ký an ninh cho mọi người dùng, không qua duyệt
   /^\/api\/security\/screenshot-alert$/,
 ];

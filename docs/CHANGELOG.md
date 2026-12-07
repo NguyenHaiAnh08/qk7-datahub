@@ -4,7 +4,40 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
-s## [v1.8.46-chi-doc-toan-van-sau-khi-duyet] — 2026-12-05
+## [v1.8.50-dia-chi-trang-giam-sat] — 2026-12-07
+
+### 1. Trang Giám sát tổng hợp
+- Địa chỉ trang đổi từ `/classrooms` sang `/monitoring`; địa chỉ cũ tự chuyển hướng. Đường API `/api/.../classrooms` (danh mục phòng học) giữ nguyên.
+- Sửa lời thông báo từ chối giám sát: chỉ Admin và Chỉ huy (quyền không đổi).
+
+---
+
+## [v1.8.49-thao-tac-ca-nhan-thu-vien] — 2026-12-07
+
+### 1. Yêu thích, dấu trang, lượt xem trong Thư viện số
+- `POST /api/library/:id/view`, `POST .../favorite`, `PUT .../bookmarks`, `DELETE .../bookmarks/:trang` được miễn bộ chặn duyệt trong `approval-workflow.js`; trước đó `STRICT_APPROVAL` trả 403 cho mọi người không phải Admin.
+- Handler giữ nguyên: yêu thích và dấu trang vẫn đòi đăng nhập, chặn khách, chỉ sửa dữ liệu của chính người gọi.
+
+---
+
+## [v1.8.48-xac-nhan-ra-soat-canh-bao] — 2026-12-07
+
+### 1. Nút xác nhận rà soát cảnh báo an ninh
+- `POST /api/command/security-ack` được khai báo quyền `AUDIT_VIEW` trong `route-permissions.js`; trước đó `STRICT_APPROVAL` chặn mọi người không phải Admin.
+- IP ghi nhật ký lấy bằng `getClientIp`, không còn đọc thẳng `x-forwarded-for` do máy khách gửi.
+
+---
+
+## [v1.8.47-boxchat-va-ocr-chi-nghe-trong-may] — 2026-12-07
+
+### 1. Đóng cổng 8001 và 8002 với mạng ngoài
+- Hai dịch vụ không có xác thực (boxchat còn tin cấp mật và cờ vân tay do bên gọi gửi), nay mặc định nghe `127.0.0.1`. Người dùng web không đổi vì chỉ đi qua backend.
+- Sửa ở `boxchat/main.py`, `ocr-service/main.py`, `ocr-service/start-ocr.bat`, hai `.env.example` và lệnh `ai:start`. Docker giữ nguyên.
+- Máy đã có `.env` đặt `HOST=0.0.0.0` thì phải sửa tay. Đặt boxchat trên thiết bị AI riêng cần thêm khóa bí mật và tường lửa trước khi mở lại.
+
+---
+
+## [v1.8.46-chi-doc-toan-van-sau-khi-duyet] — 2026-12-05
 
 ### 1. Văn bản chưa được duyệt không bị đọc toàn văn ([`backend/src/ocr-queue.js`](../backend/src/ocr-queue.js), [`backend/server.js`](../backend/server.js))
 - Tải lên ở nhánh chờ duyệt không còn xếp hàng đọc ngầm; duyệt xong mới xếp.

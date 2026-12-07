@@ -42,6 +42,7 @@ const AUTO_PERMISSIONS = {
   ],
 
   POST: [
+    [/^\/api\/command\/security-ack$/,           'AUDIT_VIEW'],
     // ─── NHÓM 1 (tuyệt đối — luôn phải duyệt khi bị protect) ───
     [/^\/api\/admin\/users$/,                            'USER_CREATE'],           // Tạo user
     [/^\/api\/admin\/users\/[^/]+\/roles$/,              'USER_ROLE_ASSIGN'],      // Gán role → duyệt

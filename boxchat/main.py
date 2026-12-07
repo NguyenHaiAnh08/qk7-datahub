@@ -504,5 +504,6 @@ async def search_media_timeline(q: str):
 if __name__ == "__main__":
     import uvicorn
     port = int(os.getenv("PORT", 8001))
-    host = os.getenv("HOST", "0.0.0.0")
+    # Chỉ nghe trong máy: dịch vụ này tin cấp mật và cờ vân tay do bên gọi gửi, nên chỉ backend được gọi tới.
+    host = os.getenv("HOST", "127.0.0.1")
     uvicorn.run(app, host=host, port=port, reload=False)

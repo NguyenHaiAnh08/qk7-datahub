@@ -1338,7 +1338,7 @@ module.exports = function createLectureRoutes({
       const deptHead = await isDeptHead(pool, req.user);
 
       if (!isAdmin && !isCommander && !deptHead) {
-        return res.status(403).json({ error: 'Chỉ BGH / Admin / Trưởng bộ môn mới được giám sát giảng đường' });
+        return res.status(403).json({ error: 'Chỉ Admin và Chỉ huy mới có thể xem giám sát giảng đường' });
       }
 
       const hasSessionType = await hasColumn(pool, 'TEACHING_SCHEDULE', 'session_type');
@@ -1439,7 +1439,7 @@ module.exports = function createLectureRoutes({
       const deptHead = await isDeptHead(pool, req.user);
 
       if (!isAdmin && !isCommander && !deptHead) {
-        return res.status(403).json({ error: 'Chỉ BGH / Admin / Trưởng bộ môn mới được giám sát giảng đường' });
+        return res.status(403).json({ error: 'Chỉ Admin và Chỉ huy mới có thể xem giám sát giảng đường' });
       }
 
       const userClearance = req.user.clearance_level_id || 1;
@@ -1590,7 +1590,7 @@ module.exports = function createLectureRoutes({
       const deptHead = await isDeptHead(pool, req.user);
 
       if (!isAdmin && !isCommander && !deptHead) {
-        return res.status(403).json({ error: 'Chỉ BGH / Admin / Trưởng bộ môn mới được giám sát giảng đường' });
+        return res.status(403).json({ error: 'Chỉ Admin và Chỉ huy mới có thể xem giám sát giảng đường' });
       }
 
       const userClearance = req.user.clearance_level_id || 1;
@@ -1715,7 +1715,7 @@ module.exports = function createLectureRoutes({
       const deptHead = await isDeptHead(pool, req.user);
 
       if (!isAdmin && !isCommander && !deptHead) {
-        return res.status(403).json({ error: 'Chỉ BGH / Admin / Trưởng bộ môn mới được xem chi tiết' });
+        return res.status(403).json({ error: 'Chỉ Admin và Chỉ huy mới có thể xem chi tiết' });
       }
 
       const userClearance = req.user.clearance_level_id || 1;

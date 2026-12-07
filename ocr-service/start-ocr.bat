@@ -103,9 +103,9 @@ echo    OCR_ENGINE   = %OCR_ENGINE%
 echo    MONKEY_DEVICE= %MONKEY_DEVICE%
 echo    MONKEY_MODEL = %MONKEY_MODEL_ID%
 echo    PORT         = %PORT%
-echo    HOST         = 0.0.0.0 (VLAN ^& Local)
+if not defined HOST set "HOST=127.0.0.1"
+echo    HOST         = %HOST%
 echo    OFFLINE_MODE = HF_HUB_OFFLINE=1, TRANSFORMERS_OFFLINE=1, NO_ALBUMENTATIONS_UPDATE=1
-set "HOST=0.0.0.0"
 
 REM --- 5. Khoi dong Microservice ---
 echo.

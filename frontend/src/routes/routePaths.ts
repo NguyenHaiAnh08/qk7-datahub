@@ -16,7 +16,7 @@ export const ROUTE_PATHS = {
   LECTURES: '/lectures',
   LECTURES_COMPOSE: '/lectures/compose',
   LECTURES_HISTORY: '/lectures/history',
-  CLASSROOMS: '/classrooms',
+  CLASSROOMS: '/monitoring', // trang Giám sát tổng hợp
   MATERIALS: '/materials',
   LIBRARY: '/library',
   LIBRARY_READING: '/library/reading',

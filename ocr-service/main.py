@@ -141,7 +141,7 @@ else:
         PORT = 8002
     else:
         PORT = int(_env_port)
-HOST           = os.environ.get("HOST", "0.0.0.0")
+HOST           = os.environ.get("HOST", "127.0.0.1")  # không có xác thực: mặc định chỉ nghe trong máy
 
 
 

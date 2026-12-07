@@ -4748,7 +4748,7 @@ app.use('/api/lectures', require('./src/scorm-package-routes')({
 }));
 
 // Không gian chỉ huy: số liệu giám sát tổng hợp, chỉ đọc (quyền COMMAND_VIEW)
-app.use('/api/command', requireAuth, require('./src/command-routes')({ requirePermission }));
+app.use('/api/command', requireAuth, require('./src/command-routes')({ requirePermission, getClientIp }));
 
 // ═══════════════════════════════════════════════════════════════
 // ERROR HANDLER & SPA FALLBACK

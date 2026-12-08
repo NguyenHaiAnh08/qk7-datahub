@@ -468,7 +468,10 @@ def run(page, dpi=300, beams=4, min_left=0.0):
         grade = "tốt"
     result = {"text": fixed, "source": "ocr", "grade": grade, "valid": round(100 * share, 1),
               "marks": marks, "issues": issues, "review": review, "size": [target.rect.width, target.rect.height],
-              "items": [{"b": e["b"], "t": e.get("f", e["t"]), "flag": bool(e.get("k"))} for e in items]}
+              "items": [{"b": e["b"], "t": e.get("f", e["t"]), "flag": bool(e.get("k")), "cell": bool(e.get("cell"))}
+                        for e in items],
+              # trang đã được xoay khi tiền xử lý: nơi hiển thị xoay trang gốc theo cho khớp tọa độ
+              "turn": 0 if target is page else next((int(p[5:-1]) for p in done.split(", ") if p.startswith("xoay ")), 0)}
     model.rejected.clear()
     model.refused.clear()
     return result

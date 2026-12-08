@@ -1,11 +1,10 @@
 // backend/src/quick-login.js — Chọn nhanh tài khoản trên trang đăng nhập (CHỈ để thử nghiệm)
-// Công tắc trong backend/.env:
-//   QUICK_LOGIN=true            hiện phần chọn nhanh
-//   QUICK_LOGIN=false (hoặc bỏ) tắt: máy chủ không trả về tên tài khoản hay mật khẩu nào  ← bản chạy thật
+// Bật/tắt theo APP_MODE (src/app-mode.js): chỉ chế độ dev mới trả về tài khoản.
+// Trong backend/.env:
 //   QUICK_LOGIN_PASSWORD=...    mật khẩu được điền sẵn khi bấm chọn
 'use strict';
 
-const ENABLED = String(process.env.QUICK_LOGIN || '').trim().toLowerCase() === 'true';
+const { quickLogin: ENABLED } = require('./app-mode');
 const PASSWORD = process.env.QUICK_LOGIN_PASSWORD || '12345678';
 
 // Tên đăng nhập và họ tên lấy từ CSDL theo user_id, không viết cứng ở đây
@@ -19,7 +18,7 @@ const ACCOUNTS = [
 ];
 
 module.exports = function registerQuickLogin(app, { sql, getPool }) {
-  if (ENABLED) console.warn('[quick-login] ⚠️  QUICK_LOGIN=true — trang đăng nhập đang hiện tài khoản thử nghiệm. Tắt khi chạy thật.');
+  if (ENABLED) console.warn('[quick-login] ⚠️  APP_MODE=dev — trang đăng nhập đang hiện tài khoản thử nghiệm. Chạy thật phải chuyển sang deploy.');
 
   app.get('/api/auth/quick-accounts', async (req, res) => {
     if (!ENABLED) return res.json({ enabled: false });

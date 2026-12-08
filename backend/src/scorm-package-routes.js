@@ -609,8 +609,10 @@ module.exports = function createScormPackageRoutes({ requireAuth, requirePermiss
         return res.status(400).json({ error: 'Tệp tải lên không phải PDF hợp lệ' });
       }
 
-      const fileBuffer = fs.readFileSync(req.file.path);
-      const sha256 = crypto.createHash('sha256').update(fileBuffer).digest('hex');
+      // Băm theo từng khúc: không nạp cả tệp vào RAM, không chặn máy chủ
+      const hash = crypto.createHash('sha256');
+      for await (const chunk of fs.createReadStream(req.file.path)) hash.update(chunk);
+      const sha256 = hash.digest('hex');
       const fileSize = fs.statSync(req.file.path).size;
 
       const now = new Date();

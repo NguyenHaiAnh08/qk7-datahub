@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { RefreshCw, FileSearch, AlertTriangle } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { RefreshCw, FileSearch, AlertTriangle, Columns2 } from 'lucide-react';
 import { Header } from '../components/common/Header';
 import { toast } from '../components/common/Toast';
 import { http } from '../services/http';
+import { OcrCompareModal } from '../components/ocr/OcrCompareModal';
 
 interface OcrItem {
   file_id: string;
@@ -80,6 +82,7 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
   const [checking, setChecking] = useState<string | null>(null);
 
   const [checkingAll, setCheckingAll] = useState(false);
+  const [comparing, setComparing] = useState<OcrItem | null>(null);
 
   const recheckAll = async () => {
     setCheckingAll(true);
@@ -327,6 +330,18 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
                         {i.ai_synced_at ? new Date(i.ai_synced_at).toLocaleString('vi-VN') : '—'}
                       </td>
                       <td className="py-3 px-4 text-center whitespace-nowrap">
+                        {i.saved_pages > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setComparing(i)}
+                            disabled={i.security_level_id > 2}
+                            title={i.security_level_id > 2 ? 'Văn bản cấp 3 trở lên không so sánh được tại đây' : 'Xem tệp PDF và chữ đã đọc cạnh nhau'}
+                            className="mr-1.5 px-2.5 py-1.5 rounded-lg border border-emerald-600/50 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10 text-[11px] font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1"
+                          >
+                            <Columns2 className="w-3 h-3" />
+                            <span>So sánh</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => recheck(i)}
@@ -346,6 +361,15 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
           </div>
         </div>
       </main>
+
+      {comparing && createPortal(
+        <OcrCompareModal
+          fileId={comparing.file_id}
+          title={`${comparing.document_code || comparing.file_id} — ${comparing.title || comparing.original_name || ''}`}
+          onClose={() => setComparing(null)}
+        />,
+        document.body
+      )}
     </div>
   );
 };

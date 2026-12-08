@@ -1205,6 +1205,7 @@ class OcrPagesItem(BaseModel):
     source: str = "ocr"                # "text": lấy thẳng lớp chữ | "ocr": đã đọc từ ảnh
     confidence: float = 0.0
     seconds: float = 0.0
+    layout: Optional[Dict[str, Any]] = None  # vị trí từng dòng; chỉ động cơ mới trả về
 
 
 class OcrPagesResponse(BaseModel):

@@ -81,6 +81,8 @@ function holdForeground() {
   };
 }
 
+let hasLayout = false;
+
 async function init(options) {
   deps = options;
   try {
@@ -94,6 +96,9 @@ async function init(options) {
       console.warn('[OCR ngầm] Chưa có bảng OCR_JOB / DOCUMENT_PAGE nên chưa đọc ngầm (chạy reports/BUOC3_HANG_DOI_OCR_2026-11-30.sql).');
       return;
     }
+    // Cột tọa độ có thể chưa được thêm: thiếu thì vẫn đọc và lưu chữ như thường
+    const column = await pool.request().query(`/*OCRQ:layoutcol*/ SELECT COL_LENGTH(N'dbo.DOCUMENT_PAGE', N'layout') AS n`);
+    hasLayout = Boolean(column.recordset[0]?.n);
     // Máy tắt giữa chừng: việc đang chạy của chính máy này, hoặc quá 15 phút không cập nhật, trả về hàng đợi
     await pool.request()
       .input('worker', sql.VarChar(100), `${os.hostname()}:%`)
@@ -338,7 +343,10 @@ async function tick() {
       // Dịch vụ OCR chưa lên thì không nhận việc: không tốn lượt thử, chờ rồi hỏi lại
       if (!(await ocrReady())) { schedule(RETRY_DELAY_MS); return; }
       const job = await takeJob();
-      if (!job) return;
+      if (!job) {
+        if (await fillLayout()) continue; // rảnh việc: bổ sung tọa độ, mỗi vòng một trang rồi xem lại hàng đợi
+        return;
+      }
       activeJobId = job.job_id;
       let ok;
       try { ok = await runJob(job); } finally { activeJobId = null; }
@@ -350,6 +358,47 @@ async function tick() {
   } finally {
     running = false;
   }
+}
+
+const noLayout = new Set(); // trang không lấy được tọa độ trong lần chạy này, không thử lại liên tục
+
+/**
+ * Trang đã đọc trước khi có cột DOCUMENT_PAGE.layout: đọc lại để lấy vị trí các dòng.
+ * CHỈ ghi cột layout, chữ đã lưu và kho AI giữ nguyên. Trả false khi không còn trang nào.
+ */
+async function fillLayout() {
+  if (!hasLayout) return false;
+  const { sql, getPool } = deps;
+  const pool = await getPool();
+  const rows = (await pool.request()
+    .input('skip', sql.Int, noLayout.size)
+    .query(`/*OCRQ:nolayout*/ SELECT TOP (@skip + 1) p.file_id, p.page_no, d.stored_path, d.original_name,
+                   (SELECT COUNT(*) FROM DOCUMENT_PAGE x WHERE x.file_id = p.file_id AND x.layout IS NULL) AS remaining
+            FROM DOCUMENT_PAGE p JOIN DOCUMENT d ON d.file_id = p.file_id
+            WHERE p.layout IS NULL AND d.deleted_at IS NULL
+            ORDER BY p.file_id, p.page_no`)).recordset;
+  const row = rows.find((r) => !noLayout.has(`${r.file_id}|${r.page_no}`));
+  if (!row) return false;
+  const label = row.original_name || row.file_id;
+  try {
+    const rootDir = path.resolve(deps.rootDir || path.join(__dirname, '..'));
+    const abs = path.resolve(rootDir, row.stored_path);
+    if (!abs.startsWith(path.join(rootDir, 'uploads') + path.sep)) throw new Error('đường dẫn tệp không hợp lệ');
+    const data = await ocrPages(await fs.promises.readFile(abs), [row.page_no], 0);
+    const layout = data.results?.[0]?.layout;
+    if (!layout) throw new Error('dịch vụ OCR không trả tọa độ');
+    await pool.request()
+      .input('f', sql.VarChar(50), row.file_id)
+      .input('p', sql.Int, row.page_no)
+      .input('l', sql.NVarChar(sql.MAX), JSON.stringify(layout))
+      .query(`/*OCRQ:setlayout*/ UPDATE DOCUMENT_PAGE SET layout = @l WHERE file_id = @f AND page_no = @p`);
+    console.log(`[OCR ngầm] ${label}: bổ sung tọa độ trang ${row.page_no} (tài liệu này còn ${row.remaining - 1})`);
+  } catch (err) {
+    if (err.lostLink) { schedule(RETRY_DELAY_MS); return false; }
+    noLayout.add(`${row.file_id}|${row.page_no}`);
+    console.warn(`[OCR ngầm] ${label}: không bổ sung được tọa độ trang ${row.page_no}: ${err.message}`);
+  }
+  return true;
 }
 
 async function ocrReady() {
@@ -421,6 +470,7 @@ async function savePage(job, total, item) {
     .input('s', sql.VarChar(4), item.source === 'text' ? 'text' : 'ocr')
     .input('cf', sql.Decimal(4, 3), confidence)
     .input('sec', sql.Decimal(7, 2), Number.isFinite(item.seconds) ? Math.min(99999, item.seconds) : null)
+    .input('l', sql.NVarChar(sql.MAX), item.layout ? JSON.stringify(item.layout) : null)
     .query(`/*OCRQ:savepage*/ DECLARE @st VARCHAR(12) = (SELECT status FROM OCR_JOB WHERE job_id = @j);
             IF @st = 'running'
             BEGIN
@@ -429,6 +479,7 @@ async function savePage(job, total, item) {
               IF @@ROWCOUNT = 0
                 INSERT INTO DOCUMENT_PAGE (file_id, page_no, content, source, confidence, seconds)
                 VALUES (@f, @p, @c, @s, @cf, @sec);
+              ${hasLayout ? 'UPDATE DOCUMENT_PAGE SET layout = @l WHERE file_id = @f AND page_no = @p;' : ''}
               UPDATE OCR_JOB SET done_pages = @p, total_pages = @t, attempts = 0, last_error = NULL,
                      locked_at = SYSDATETIME(), updated_at = SYSDATETIME()
                WHERE job_id = @j;

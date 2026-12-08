@@ -49,8 +49,8 @@ IPBLOCK_WRONG_PASSWORD_MAX_ATTEMPTS=15
 IPBLOCK_WINDOW_MINUTES=15
 IPBLOCK_DURATION_MINUTES=30
 
-# ─── Swagger ───
-ENABLE_SWAGGER=false
+# ─── Chế độ chạy (dev | deploy) ───
+APP_MODE=deploy
 
 # ─── Parser ───
 PARSER_STRICT_MODE=false
@@ -258,7 +258,7 @@ python agent.py
 
 Sau khi thiết lập hoàn tất, mở trình duyệt từ máy Client hoặc Server để kiểm tra:
 * **Giao diện Web TRƯỜNG QUÂN SỰ QUÂN KHU 7 DATAHUB:** 👉 **`https://192.168.1.229:8000`** *(hoặc `https://trungtamdulieuso.tqsqk7.edu` nếu đã bật HTTPS/DNS nội bộ; `http://192.168.1.229:8000` nếu tắt HTTPS)*
-* **Tài liệu Swagger API:** `https://192.168.1.229:8000/api-docs` *(khi `ENABLE_SWAGGER=true`)*
+* **Tài liệu Swagger API:** `https://192.168.1.229:8000/api-docs` *(khi `APP_MODE=dev`)*
 * **Microservice AI boxchat:** `http://127.0.0.1:8001/docs`
 * **Microservice OCR (MonkeyOCRv2 / PaddleOCR):** `http://127.0.0.1:8002/docs`
 * **Trạm kiểm soát vân tay nội bộ:** `http://127.0.0.1:9001/device-id`

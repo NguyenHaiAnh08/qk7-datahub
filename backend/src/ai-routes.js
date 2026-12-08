@@ -12,7 +12,7 @@ const { foldText, findDocCodes } = require('./doc-code');
 // ❌ ĐÃ XÓA fallback hardcode:
 // const JWT_SECRET = process.env.JWT_SECRET || 'qk7-secret-key-change-in-production-2026';
 
-module.exports = function createAIRoutes({ requirePermission, writeAccessLog, getClientIp, JWT_SECRET: passedSecret, ocrQueue }) {
+module.exports = function createAIRoutes({ requirePermission, writeAccessLog, getClientIp, JWT_SECRET: passedSecret, ocrQueue, docViewGate }) {
   // ✅ BẮT BUỘC truyền secret, fail-fast nếu thiếu
   if (!passedSecret || typeof passedSecret !== 'string' || passedSecret.length < 32) {
     throw new Error(
@@ -535,6 +535,36 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
     } catch (err) {
       console.error('[ocr-progress]', err.message);
       res.status(500).json({ error: 'Không đọc được tiến độ' });
+    }
+  });
+
+  // Chữ đã lưu theo từng trang, để so sánh 1-1 với tệp PDF. Chỉ văn bản cấp 1-2:
+  // cấp 3+ đòi vân tay/PIN khi xem, đường này không làm bước đó nên không trả nội dung.
+  router.get('/ocr-progress/:fileId/pages', requirePermission('AI_SYNC'), async (req, res) => {
+    try {
+      const fileId = String(req.params.fileId || '').slice(0, 50);
+      const pool = await getPool();
+      const doc = (await pool.request()
+        .input('f', sql.VarChar(50), fileId)
+        .query(`SELECT security_level_id FROM DOCUMENT
+                WHERE file_id = @f AND deleted_at IS NULL AND stored_path LIKE 'uploads/van-ban-so/%'`)).recordset[0];
+      if (!doc) return res.status(404).json({ error: 'Không tìm thấy tài liệu' });
+      if (doc.security_level_id > Math.min(2, Number(req.user.clearance_level_id) || 0)) {
+        return res.status(403).json({ error: 'Chỉ so sánh được văn bản cấp 1-2 trong phạm vi cấp mật của bạn' });
+      }
+      // Quyền xem văn bản đang bị khóa bảo vệ thì cũng phải qua duyệt như khi mở tệp
+      if (!(await docViewGate(req, res, 'DOC_VIEW'))) return;
+      const pages = (await pool.request()
+        .input('f', sql.VarChar(50), fileId)
+        .query(`DECLARE @q NVARCHAR(400) = N'SELECT page_no, content, source, confidence'
+                  + CASE WHEN COL_LENGTH(N'dbo.DOCUMENT_PAGE', N'layout') IS NULL THEN N'' ELSE N', layout' END
+                  + N' FROM DOCUMENT_PAGE WHERE file_id = @f ORDER BY page_no';
+                EXEC sp_executesql @q, N'@f VARCHAR(50)', @f = @f;`)).recordset;
+      await writeAccessLog({ userId: req.user.user_id, fileId, action: 'VIEW', ip: getClientIp(req), note: 'So sánh chữ OCR với tệp PDF' });
+      res.json({ pages });
+    } catch (err) {
+      console.error('[ocr-pages]', err.message);
+      res.status(500).json({ error: 'Không đọc được chữ đã lưu' });
     }
   });
 

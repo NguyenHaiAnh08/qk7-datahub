@@ -353,7 +353,9 @@ app.use(express.static(publicDir, {
 }));
 
 // [FIX CWE-200] Swagger mac dinh tat o production tru khi duoc bat ro rang
-const ENABLE_SWAGGER = (process.env.ENABLE_SWAGGER || (process.env.NODE_ENV === 'production' ? 'false' : 'true')).toLowerCase() === 'true';
+const appMode = require('./src/app-mode');
+console.log(`[che do] APP_MODE=${appMode.MODE}`);
+const ENABLE_SWAGGER = appMode.swagger;
 if (ENABLE_SWAGGER) {
   app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
     customCss: '.swagger-ui .topbar { display: none }',
@@ -2318,11 +2320,13 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
-app.get('/api/test-http-error/:code', (req, res) => {
-  const code = parseInt(req.params.code, 10) || 500;
-  const msg = req.query.msg || `Mô phỏng lỗi HTTP ${code}`;
-  return res.status(code).json({ ok: false, code, error: msg, timestamp: new Date().toISOString() });
-});
+if (appMode.testEndpoints) {
+  app.get('/api/test-http-error/:code', (req, res) => {
+    const code = parseInt(req.params.code, 10) || 500;
+    const msg = req.query.msg || `Mô phỏng lỗi HTTP ${code}`;
+    return res.status(code).json({ ok: false, code, error: msg, timestamp: new Date().toISOString() });
+  });
+}
 
 app.get('/api/meta', async (req, res) => {
   try {
@@ -4729,6 +4733,7 @@ app.use('/api/ai', requireAuth, aiLimiter, require('./src/ai-routes')({
   getClientIp,
   JWT_SECRET,
   ocrQueue,
+  docViewGate,
 }));
 
 // Gắn lecture-extended-routes TRƯỚC lecture-routes để route tĩnh /schedules/monitor

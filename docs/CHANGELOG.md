@@ -4,6 +4,41 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.60-so-sanh-dung-vi-tri] — 2026-12-08
+
+### 1. Màn so sánh đặt chữ đúng vị trí
+- CSDL: thêm cột `DOCUMENT_PAGE.layout NVARCHAR(MAX) NULL` (`ALTER TABLE dbo.DOCUMENT_PAGE ADD layout NVARCHAR(MAX) NULL;`). Thiếu cột thì hệ thống vẫn chạy, chỉ không lưu tọa độ.
+- `ocr-nang-cao` trả thêm `layout` (khổ trang, góc xoay, khung từng dòng/ô); `ocr-service` chuyển tiếp; hàng đợi đọc ngầm lưu lại. Chữ lưu và dữ liệu sang kho AI không đổi.
+- Trang đã đọc từ trước: hàng đợi đọc ngầm tự bổ sung tọa độ khi rảnh, mỗi lần một trang, chỉ ghi cột `layout`.
+
+---
+
+## [v1.8.59-so-sanh-ocr] — 2026-12-08
+
+### 1. Tiến độ đọc toàn văn: nút "So sánh"
+- Mở toàn màn hình: trái là trang PDF gốc, phải là tờ cùng kích thước chứa chữ đã lưu trong `DOCUMENT_PAGE` (giữ nguyên chữ và xuống dòng; không dựng lại vị trí vì CSDL không lưu tọa độ).
+- API mới `GET /api/ai/ocr-progress/:fileId/pages` (quyền `AI_SYNC`, chỉ văn bản cấp 1-2, theo khóa xem văn bản, có ghi nhật ký).
+
+---
+
+## [v1.8.58-che-do-dev-deploy] — 2026-12-08
+
+### 1. Một công tắc cho hai chế độ chạy
+- `backend/.env`: `APP_MODE=dev` hoặc `deploy` (mặc định). Đổi bằng `che-do.bat`, rồi khởi động lại backend.
+- Chỉ `dev` mới bật: chọn nhanh tài khoản, Swagger `/api-docs`, `/api/test-http-error/:code`. Khai báo tại `backend/src/app-mode.js`.
+- Bỏ hai biến `QUICK_LOGIN` và `ENABLE_SWAGGER`. Xác thực, phân quyền, khóa 2 tầng không phụ thuộc chế độ.
+
+---
+
+## [v1.8.57-khong-chan-may-chu] — 2026-12-07
+
+### 1. Hai việc nặng không còn chặn máy chủ
+- Duyệt bài giảng: kiểm tra và giải nén gói chạy trong luồng riêng (`lecture-package-worker.js`). Hai lượt duyệt cùng một bài chạy chồng nhau thì lượt sau bị từ chối.
+- Tải lên PDF giáo án: băm tệp theo từng khúc, không nạp cả tệp vào RAM.
+- Đo với gói 167 MB trên máy dev: lúc máy chủ đứng lâu nhất giảm từ 1,9 giây còn 0,1 giây (giải nén), từ 0,22 giây còn 0,02 giây (băm). Tổng thời gian gần như cũ.
+
+---
+
 ## [v1.8.56-ghim-trivy-va-va-xml] — 2026-12-07
 
 ### 1. Vá theo cảnh báo quét

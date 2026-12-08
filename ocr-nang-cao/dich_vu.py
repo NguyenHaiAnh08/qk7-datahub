@@ -52,6 +52,24 @@ def health():
     return {"status": "ok", "engine": "ocr-nang-cao"}
 
 
+def layout_of(page, result):
+    """Vị trí từng dòng chữ (point), để dựng lại trang đúng khổ khi so sánh. Trang có lớp chữ lấy thẳng từ PDF."""
+    if result["source"] == "ocr":
+        w, h = result["size"]
+        items = [{"b": [round(float(v), 1) for v in e["b"]], "t": e["t"], **({"cell": True} if e.get("cell") else {})}
+                 for e in result["items"] if e["t"].strip() or e.get("cell")]
+    else:
+        w, h = page.rect.width, page.rect.height
+        items = []
+        for block in page.get_text("dict")["blocks"]:
+            for line in block.get("lines", []):
+                text = "".join(span["text"] for span in line["spans"]).strip()
+                if text:
+                    box = pymupdf.Rect(line["bbox"]) * page.rotation_matrix
+                    items.append({"b": [round(v, 1) for v in box], "t": text})
+    return {"w": round(w, 1), "h": round(h, 1), "turn": result.get("turn", 0), "items": items}
+
+
 def read_one(doc, number):
     started = time.time()
     result = quy_trinh.run(doc[number - 1], DPI, BEAMS)
@@ -63,7 +81,7 @@ def read_one(doc, number):
         log.info("trang %d: %s, %d chỗ cần kiểm, %.1fs", number, result["grade"], len(result["review"]), seconds)
     # confidence: tỷ lệ âm tiết tiếng Việt hợp lệ, KHÔNG phải độ chính xác đã đo
     return {"page": number, "text": text, "source": result["source"], "confidence": round(result["valid"] / 100, 3),
-            "seconds": seconds}
+            "seconds": seconds, "layout": layout_of(doc[number - 1], result)}
 
 
 def read_pages(content, wanted, budget):

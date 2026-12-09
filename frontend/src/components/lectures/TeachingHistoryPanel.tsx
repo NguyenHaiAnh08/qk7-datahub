@@ -16,7 +16,7 @@ const HistoryKpiCard: React.FC<{
   value: number;
   suffix?: string;
   icon: React.ElementType;
-  tone: 'emerald' | 'amber' | 'blue' | 'purple';
+  tone: 'emerald' | 'amber' | 'blue' | 'teal';
   delay?: number;
   refreshKey?: number | string;
 }> = ({ label, value, suffix, icon: Icon, tone, delay = 0, refreshKey }) => {
@@ -36,9 +36,9 @@ const HistoryKpiCard: React.FC<{
       bgIcon: 'bg-sky-500/15 text-sky-700 dark:text-sky-400',
       text: 'text-slate-900 dark:text-white',
     },
-    purple: {
-      border: 'border-l-purple-500',
-      bgIcon: 'bg-purple-500/15 text-purple-700 dark:text-purple-400',
+    teal: {
+      border: 'border-l-teal-600 dark:border-l-teal-500',
+      bgIcon: 'bg-teal-500/15 text-teal-700 dark:text-teal-400',
       text: 'text-slate-900 dark:text-white',
     },
   }[tone];
@@ -72,7 +72,17 @@ const HistoryKpiCard: React.FC<{
   );
 };
 
-export const TeachingHistoryPanel: React.FC = () => {
+export interface TeachingHistoryPanelProps {
+  /** Nhúng trong trang /lectures/history (ẩn tiêu đề + nút Làm mới lặp với Hero Header phía trên) */
+  embedded?: boolean;
+  /** Tín hiệu đồng bộ làm mới từ trang cha */
+  refreshSignal?: number;
+}
+
+export const TeachingHistoryPanel: React.FC<TeachingHistoryPanelProps> = ({
+  embedded = false,
+  refreshSignal = 0,
+}) => {
   const [items, setItems] = useState<TeachingSchedule[]>([]);
   const [kpi, setKpi] = useState<HistoryKpi | null>(null);
   const [loading, setLoading] = useState(true);
@@ -114,25 +124,38 @@ export const TeachingHistoryPanel: React.FC = () => {
   useEffect(() => {
     const t = setTimeout(load, 300);
     return () => clearTimeout(t);
-  }, [load]);
+  }, [load, refreshSignal]);
+
+  useEffect(() => {
+    if (refreshSignal > 0) {
+      setHistoryRefreshKey((prev) => prev + 1);
+    }
+  }, [refreshSignal]);
 
   return (
     <div className="space-y-4">
       {/* Bộ lọc khoảng thời gian chuẩn Kho dữ liệu chung (DateRangePicker) */}
-      <div className="bg-white dark:bg-[#111827] p-4 rounded-2xl border border-slate-200 dark:border-white/[0.08] flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 shadow-xs">
-        <div className="flex items-center gap-3 shrink-0">
-          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center shrink-0">
-            <History className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+      <div className="bg-white dark:bg-[#111827] p-3.5 sm:p-4 rounded-2xl border border-slate-200 dark:border-white/[0.08] flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 shadow-xs">
+        {embedded ? (
+          <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 shrink-0">
+            <Calendar className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <span>Lọc nhật ký theo khoảng thời gian giảng dạy</span>
           </div>
-          <div>
-            <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white">
-              Nhật Ký & Lịch Sử Giảng Dạy Quân Sự
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Tra cứu ca học đã hoàn thành và tổng hợp chỉ số sư phạm toàn học viện
-            </p>
+        ) : (
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center shrink-0">
+              <History className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+            </div>
+            <div>
+              <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white">
+                Nhật Ký & Lịch Sử Giảng Dạy Quân Sự
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Tra cứu ca học đã hoàn thành và tổng hợp chỉ số sư phạm toàn học viện
+              </p>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Cụm DateRangePicker tái sử dụng từ Kho dữ liệu chung */}
         <div className="flex items-center flex-wrap gap-2.5">
@@ -153,19 +176,21 @@ export const TeachingHistoryPanel: React.FC = () => {
             placeholder="Khoảng thời gian giảng dạy (Từ - Đến)"
           />
 
-          <button
-            type="button"
-            onClick={() => {
-              setHistoryRefreshKey((prev) => prev + 1);
-              load();
-            }}
-            disabled={loading}
-            className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition active:scale-95 cursor-pointer border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 min-h-[38px]"
-            title="Làm mới dữ liệu"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            <span>Làm mới</span>
-          </button>
+          {!embedded && (
+            <button
+              type="button"
+              onClick={() => {
+                setHistoryRefreshKey((prev) => prev + 1);
+                load();
+              }}
+              disabled={loading}
+              className="qk7-ipad-touch-btn px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition active:scale-95 cursor-pointer border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 min-h-[38px]"
+              title="Làm mới dữ liệu"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <span>Làm mới</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -204,7 +229,7 @@ export const TeachingHistoryPanel: React.FC = () => {
             value={kpi.teacher_led_sessions || 0}
             suffix="ca"
             icon={TrendingUp}
-            tone="purple"
+            tone="teal"
             delay={0.15}
             refreshKey={historyRefreshKey}
           />
@@ -268,7 +293,7 @@ export const TeachingHistoryPanel: React.FC = () => {
                         <span>Lớp: <strong className="font-bold text-slate-900 dark:text-white">{classLabel}</strong></span>
                       </span>
                       <span className="inline-flex items-center gap-1.5">
-                        <Users className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
+                        <Users className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
                         <span>Sĩ số học viên tham gia: <strong className="font-bold text-slate-900 dark:text-white">{studentCountLabel}</strong></span>
                       </span>
                     </div>

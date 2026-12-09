@@ -282,7 +282,7 @@ export const MainNavBar: React.FC<MainNavBarProps> = ({ activeNav: explicitActiv
     <>
       <nav
         aria-label="Điều hướng hệ thống"
-        className="sticky top-[calc(3.75rem+env(safe-area-inset-top,0px))] sm:top-[calc(4rem+env(safe-area-inset-top,0px))] z-30 w-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-xs select-none transition-colors duration-200"
+        className="relative w-full bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800/80 select-none transition-colors duration-200"
       >
         <div className="max-w-[1780px] mx-auto px-2 sm:px-4 lg:px-6 flex items-stretch justify-start sm:justify-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar">
           {visibleItems.map((item) => {

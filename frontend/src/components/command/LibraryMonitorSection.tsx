@@ -25,6 +25,7 @@ import type { CommandLibrary } from '../../services/commandService';
 import { ROUTE_PATHS } from '../../routes/routePaths';
 import { formatFileSize } from '../../utils/formatFileSize';
 import { SectionTitle } from './overviewParts';
+import { useDeviceMode } from '../../contexts/DeviceModeContext';
 
 export interface LibraryMonitorSectionProps {
   data: CommandLibrary;
@@ -41,6 +42,8 @@ export const LibraryMonitorSection: React.FC<LibraryMonitorSectionProps> = ({
   restricted,
   refreshKey,
 }) => {
+  const { deviceMode } = useDeviceMode();
+  const isIPad = deviceMode === 'ipad';
   const r = data.reading;
   const waiting = data.pending_uploads + data.pending_edits;
   const new30Pct = pct(data.new_30d, data.total);
@@ -120,7 +123,7 @@ export const LibraryMonitorSection: React.FC<LibraryMonitorSectionProps> = ({
       />
 
       {/* 4 Thẻ KPI Thư viện số trên trang Giám sát */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div className={`grid grid-cols-1 sm:grid-cols-2 ${isIPad ? '' : 'lg:grid-cols-4'} gap-3.5`}>
         <EditorialKpiCard
           tone="emerald"
           label="Tài liệu thư viện"
@@ -226,7 +229,7 @@ export const LibraryMonitorSection: React.FC<LibraryMonitorSectionProps> = ({
       </div>
 
       {/* 3 Khung biểu đồ trực quan Thư viện số */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div className={`grid grid-cols-1 ${isIPad ? 'md:grid-cols-2' : 'lg:grid-cols-3'} gap-4`}>
         {/* Cột 1: Donut thể loại */}
         <div className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-white/[0.08] p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col gap-3 min-w-0">
           <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-white/[0.06]">

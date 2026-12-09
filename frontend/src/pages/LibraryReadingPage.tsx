@@ -90,14 +90,14 @@ export const LibraryReadingPage: React.FC = () => {
     }
   };
 
-  const buttonSize = touch ? '!min-h-[44px]' : '';
+  const buttonSize = touch ? '!min-h-[44px] !min-w-[44px]' : '';
   const isEmpty = filter === 'favorites' ? favoriteItems.length === 0 : visibleReading.length === 0;
 
   return (
     <div className="min-h-screen bg-slate-200 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans selection:bg-emerald-500 selection:text-white">
       <Header activeNav="library" title="Trường Quân Sự Quân Khu 7" subtitle="Trung tâm dữ liệu số" />
 
-      <main className="flex-1 min-w-0 p-3.5 sm:p-5 lg:p-6 xl:p-8 max-w-5xl w-full mx-auto space-y-4">
+      <main className="flex-1 min-w-0 p-3.5 sm:p-5 lg:p-6 xl:p-8 pb-20 max-w-5xl w-full mx-auto space-y-4">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div>
             <h1 className="text-xl sm:text-2xl font-bold flex items-center gap-2.5">

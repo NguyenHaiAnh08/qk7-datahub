@@ -630,7 +630,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
           <div className="flex items-center gap-3 text-xs text-slate-600 dark:text-slate-400 bg-white dark:bg-slate-900 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
             <span className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-semibold">
               <ShieldCheck className="w-4 h-4" />
-              Watermark Động Trống Trải
+              Watermark Động Bảo Mật
             </span>
             <span className="text-slate-300 dark:text-slate-700">•</span>
             <span>Hỗ trợ PDF đến 50MB</span>
@@ -722,18 +722,22 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
     return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
   };
 
+  // Chuẩn bảng màu 5 cấp độ mật DESIGN.md §2.2
   const getSecurityBadgeClass = (name: string) => {
     const lower = (name || '').toLowerCase();
     if (lower.includes('tuyệt mật')) {
-      return 'bg-red-500/15 text-red-700 dark:text-red-400 border-red-500/30';
+      return 'bg-red-700/15 text-[#b91c1c] dark:bg-red-500/20 dark:text-red-400 border-red-700/35';
     }
     if (lower.includes('tối mật')) {
-      return 'bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/25';
+      return 'bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/35';
     }
     if (lower.includes('mật')) {
-      return 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30';
+      return 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/35';
     }
-    return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30';
+    if (lower.includes('nội bộ')) {
+      return 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-600/30';
+    }
+    return 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-300 dark:border-slate-600';
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -807,14 +811,14 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
     <AnimatePresence>
       <div
         key="split-pane-digitization-modal"
-        className="fixed inset-0 z-50 flex h-screen w-screen bg-white/80 dark:bg-slate-950/75 backdrop-blur-md overflow-hidden select-none transition-colors duration-200"
+        className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 lg:p-0 h-screen w-screen bg-white/80 dark:bg-slate-950/75 backdrop-blur-md overflow-hidden select-none transition-colors duration-200"
       >
         <motion.div
           initial={{ opacity: 0, scale: 0.99 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.99 }}
           transition={{ duration: 0.18 }}
-          className="grid grid-cols-12 h-full w-full bg-white dark:bg-slate-900 overflow-hidden"
+          className="grid grid-cols-12 max-h-[92dvh] lg:max-h-none lg:h-full w-full max-w-2xl lg:max-w-none rounded-2xl lg:rounded-none shadow-2xl lg:shadow-none border border-slate-200 dark:border-slate-800 lg:border-0 bg-white dark:bg-slate-900 overflow-hidden"
         >
           {/* ══════════════════════════════════════════════════════════════════════
               KHUNG BÊN TRÁI: FORM NHẬP LIỆU & ĐỐI CHIẾU (35% - 40% width)
@@ -822,7 +826,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
               - Thanh cuộn dọc độc lập: overflow-y-auto
           ══════════════════════════════════════════════════════════════════════ */}
           <div
-            className={`col-span-12 lg:col-span-5 xl:col-span-4 2xl:col-span-4 flex-col h-full bg-slate-50/40 dark:bg-slate-900 border-r border-slate-200/90 dark:border-slate-800 z-10 shadow-lg lg:shadow-none overflow-hidden ${
+            className={`col-span-12 lg:col-span-5 xl:col-span-4 2xl:col-span-4 flex-col max-h-[92dvh] lg:max-h-none lg:h-full bg-slate-50/40 dark:bg-slate-900 border-r border-slate-200/90 dark:border-slate-800 z-10 shadow-lg lg:shadow-none overflow-hidden ${
               activeMobileTab === 'preview' ? 'hidden lg:flex' : 'flex'
             }`}
           >
@@ -865,8 +869,9 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                  className="qk7-ipad-action-icon p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                   title="Đóng (Esc)"
+                  aria-label="Đóng biểu mẫu (Esc)"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -1051,7 +1056,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
                   <select
                     value={typeId}
                     onChange={(e) => { setTypeId(e.target.value); markChecked('doc_type_code'); }}
-                    className={`w-full px-3 py-2 bg-slate-50/70 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 transition-colors shadow-2xs ${
+                    className={`qk7-ipad-touch-row w-full h-[38px] px-3 py-2 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 transition-colors shadow-2xs ${
                       typeId ? 'text-slate-900 dark:text-slate-100 font-medium' : 'text-slate-400 dark:text-slate-500'
                     }`}
                   >
@@ -1078,7 +1083,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
                   <select
                     value={securityLevel}
                     onChange={(e) => setSecurityLevel(e.target.value ? Number(e.target.value) : '')}
-                    className={`w-full px-3 py-2 bg-slate-50/70 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 transition-colors shadow-2xs ${
+                    className={`qk7-ipad-touch-row w-full h-[38px] px-3 py-2 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 transition-colors shadow-2xs ${
                       securityLevel !== '' ? 'text-slate-900 dark:text-slate-100 font-medium' : 'text-slate-400 dark:text-slate-500'
                     }`}
                   >

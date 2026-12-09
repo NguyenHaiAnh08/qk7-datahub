@@ -306,6 +306,19 @@ export const PortalPage: React.FC = () => {
     }
   };
 
+  // Đóng Modal Quy chế an ninh bằng phím Escape
+  useEffect(() => {
+    if (!showSecurityPolicy) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setShowSecurityPolicy(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showSecurityPolicy]);
+
   // Pagination calculation
   const totalPages = Math.max(1, Math.ceil(documents.length / ITEMS_PER_PAGE));
   const paginatedDocs = useMemo(() => {
@@ -323,7 +336,7 @@ export const PortalPage: React.FC = () => {
       />
 
       {/* Main Container */}
-      <main className="flex-1 min-w-0 p-3.5 sm:p-5 lg:p-6 xl:p-8 max-w-7xl w-full mx-auto space-y-6">
+      <main className="flex-1 min-w-0 p-3.5 sm:p-5 lg:p-6 xl:p-8 pb-20 max-w-7xl w-full mx-auto space-y-6">
         {/* Security Banner */}
         <SecurityBanner
           user={user}
@@ -381,7 +394,7 @@ export const PortalPage: React.FC = () => {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 autoComplete="off"
                 placeholder="Tìm kiếm số hiệu, trích yếu..."
-                className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10 rounded-lg text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition"
+                className="qk7-ipad-touch-row w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10 rounded-lg text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition"
               />
             </div>
 
@@ -392,7 +405,7 @@ export const PortalPage: React.FC = () => {
                 name="portal_doc_type"
                 value={selectedType}
                 onChange={(e) => setSelectedType(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 transition [&>option]:bg-white [&>option]:text-slate-800 dark:[&>option]:bg-slate-900 dark:[&>option]:text-slate-100"
+                className="qk7-ipad-touch-row w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 transition [&>option]:bg-white [&>option]:text-slate-800 dark:[&>option]:bg-slate-900 dark:[&>option]:text-slate-100"
               >
                 <option value="">Tất cả thể loại văn bản</option>
                 {meta.types.map((t) => (
@@ -413,7 +426,7 @@ export const PortalPage: React.FC = () => {
                   setSelectedUnit(e.target.value);
                   setSelectedDepartment('');
                 }}
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 transition cursor-pointer [&>option]:bg-white [&>option]:text-slate-800 dark:[&>option]:bg-slate-900 dark:[&>option]:text-slate-100"
+                className="qk7-ipad-touch-row w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 transition cursor-pointer [&>option]:bg-white [&>option]:text-slate-800 dark:[&>option]:bg-slate-900 dark:[&>option]:text-slate-100"
               >
                 <option value="">Tất cả đơn vị ban hành</option>
                 {mainUnits.map((u) => (
@@ -431,7 +444,7 @@ export const PortalPage: React.FC = () => {
                 name="portal_level"
                 value={selectedLevel}
                 onChange={(e) => setSelectedLevel(e.target.value ? Number(e.target.value) : '')}
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 transition [&>option]:bg-white [&>option]:text-slate-800 dark:[&>option]:bg-slate-900 dark:[&>option]:text-slate-100"
+                className="qk7-ipad-touch-row w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 transition [&>option]:bg-white [&>option]:text-slate-800 dark:[&>option]:bg-slate-900 dark:[&>option]:text-slate-100"
               >
                 <option value="">Tất cả cấp độ</option>
                 {meta.levels.map((l) => (
@@ -443,11 +456,11 @@ export const PortalPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Sub Filters & View Switcher */}
+          {/* Sub Filters & View Switcher (Gom 1 hàng gọn trên iPad Dọc & Ngang) */}
           <div className="pt-3 border-t border-slate-200 dark:border-slate-800">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-center">
-              {/* Col 1 & 2: Khung ngày (bên trái) */}
-              <div id="tour-date-range" className="sm:col-span-2 flex items-center space-x-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              {/* Khung ngày + lọc phòng ban trực thuộc */}
+              <div id="tour-date-range" className="flex flex-wrap items-center gap-2.5 text-xs min-w-0">
                 <DateRangePicker
                   startDate={dateFrom}
                   endDate={dateTo}
@@ -460,18 +473,15 @@ export const PortalPage: React.FC = () => {
                     setDateTo('');
                   }}
                 />
-              </div>
 
-              {/* Col 3: Ô chọn phòng ban (Nằm ở Cột 3 - ĐỐI DIỆN VÀ NẰM NGAY DƯỚI Ô "Đơn vị ban hành") */}
-              <div>
-                {isSchoolUnitId(selectedUnit, meta.units) ? (
-                  <div className="animate-in fade-in duration-200">
+                {isSchoolUnitId(selectedUnit, meta.units) && (
+                  <div className="animate-in fade-in duration-200 min-w-[200px]">
                     <select
                       id="portal-department-select"
                       name="portal_department"
                       value={selectedDepartment}
                       onChange={(e) => setSelectedDepartment(e.target.value)}
-                      className="w-full px-3 py-2 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-400 dark:border-emerald-700/70 rounded-xl text-xs font-medium text-emerald-950 dark:text-emerald-200 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 transition shadow-sm cursor-pointer [&>option]:bg-white [&>option]:text-slate-800 dark:[&>option]:bg-slate-900 dark:[&>option]:text-slate-100"
+                      className="qk7-ipad-touch-row w-full px-3 py-2 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-400 dark:border-emerald-700/70 rounded-xl text-xs font-medium text-emerald-950 dark:text-emerald-200 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 transition shadow-sm cursor-pointer [&>option]:bg-white [&>option]:text-slate-800 dark:[&>option]:bg-slate-900 dark:[&>option]:text-slate-100"
                     >
                       <option value="">Tất cả phòng ban</option>
                       {tqsDepartments.map((d: any) => (
@@ -481,13 +491,11 @@ export const PortalPage: React.FC = () => {
                       ))}
                     </select>
                   </div>
-                ) : (
-                  <div className="hidden lg:block" />
                 )}
               </div>
 
-              {/* Col 4: Nút điều khiển & chuyển chế độ xem */}
-              <div className="flex items-center space-x-2 justify-end">
+              {/* Nút điều khiển & chuyển chế độ xem */}
+              <div className="flex items-center gap-2 justify-end shrink-0 ml-auto">
                 <SegmentedTabs
                   ariaLabel="Chế độ hiển thị văn bản"
                   size="xs"
@@ -516,7 +524,7 @@ export const PortalPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleResetFilters}
-                  className="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-medium flex items-center gap-1 transition cursor-pointer shrink-0 whitespace-nowrap"
+                  className="qk7-ipad-touch-btn px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-medium flex items-center gap-1 transition cursor-pointer shrink-0 whitespace-nowrap"
                 >
                   <Eraser className="w-3.5 h-3.5" />
                   <span>Xóa bộ lọc</span>
@@ -524,7 +532,7 @@ export const PortalPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => loadDocuments()}
-                  className="px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-600/20 hover:bg-emerald-100 dark:hover:bg-emerald-600/30 border border-emerald-300 dark:border-emerald-500/40 text-emerald-700 dark:text-emerald-400 text-xs font-medium flex items-center gap-1 transition cursor-pointer shrink-0 whitespace-nowrap"
+                  className="qk7-ipad-touch-btn px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-600/20 hover:bg-emerald-100 dark:hover:bg-emerald-600/30 border border-emerald-300 dark:border-emerald-500/40 text-emerald-700 dark:text-emerald-400 text-xs font-medium flex items-center gap-1 transition cursor-pointer shrink-0 whitespace-nowrap"
                 >
                   <RotateCw className="w-3.5 h-3.5" />
                   <span>Làm mới</span>
@@ -645,11 +653,18 @@ export const PortalPage: React.FC = () => {
         onClose={() => setPreviewDoc(null)}
       />
 
-      {/* Security Policy Modal */}
+      {/* Security Policy Modal (Hỗ trợ đóng bằng phím Escape và chạm nền mờ) */}
       <AnimatePresence>
         {showSecurityPolicy && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200">
+          <div
+            onClick={() => setShowSecurityPolicy(false)}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200"
+          >
             <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Quy chế an ninh dữ liệu Trường Quân sự Quân khu 7"
+              onClick={(e) => e.stopPropagation()}
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
@@ -661,8 +676,11 @@ export const PortalPage: React.FC = () => {
                   Quy chế an ninh dữ liệu Trường Quân sự Quân khu 7
                 </h3>
                 <button
+                  type="button"
                   onClick={() => setShowSecurityPolicy(false)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  aria-label="Đóng quy chế an ninh (Esc)"
+                  title="Đóng (Esc)"
+                  className="qk7-ipad-action-icon p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -679,8 +697,9 @@ export const PortalPage: React.FC = () => {
                 </p>
               </div>
               <button
+                type="button"
                 onClick={() => setShowSecurityPolicy(false)}
-                className="w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl transition cursor-pointer shadow-md shadow-emerald-600/30"
+                className="w-full min-h-[44px] py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl transition cursor-pointer shadow-md shadow-emerald-600/30"
               >
                 Tôi đã hiểu và cam kết tuân thủ
               </button>

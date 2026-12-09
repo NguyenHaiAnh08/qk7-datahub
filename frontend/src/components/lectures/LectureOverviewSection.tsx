@@ -25,6 +25,7 @@ import {
   SegmentedStackedBar,
 } from '../common/EditorialKpiPrimitives';
 import { Lecture, LectureStatus, Subject, reviewStageOf } from '../../types/lecture';
+import { useDeviceMode } from '../../contexts/DeviceModeContext';
 
 export interface LectureOverviewSectionProps {
   lectures: Lecture[];
@@ -206,10 +207,13 @@ export const LectureOverviewSection: React.FC<LectureOverviewSectionProps> = ({
     }
   };
 
+  const { deviceMode } = useDeviceMode();
+  const isIPad = deviceMode === 'ipad';
   return (
     <div className="space-y-4">
-      {/* ── HÀNG 1: 4 THẺ KPI BÀI GIẢNG SỐ ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+      {/* ── HÀNG 1: 4 THẺ KPI BÀI GIẢNG SỐ (Container Query tránh bóp chữ ở 1280px có Sidebar) ── */}
+      <div className="qk7-cq">
+      <div className={isIPad ? 'grid grid-cols-1 sm:grid-cols-2 gap-3.5' : 'qk7-kpi-grid-4'}>
         <EditorialKpiCard
           tone="sky"
           label="Tổng số bài giảng"
@@ -259,7 +263,7 @@ export const LectureOverviewSection: React.FC<LectureOverviewSectionProps> = ({
           footerLeft={
             metrics.secret > 0
               ? `${metrics.secret} bài giảng Mật (Cấp 3 — 2FA)`
-              : 'Toàn bộ ở mức Công khai / Nội bộ'
+              : '100% mức Công khai / Nội bộ'
           }
           footerRight={
             <span className="inline-flex items-center gap-0.5 font-semibold text-emerald-700 dark:text-emerald-400 group-hover:underline">
@@ -346,6 +350,7 @@ export const LectureOverviewSection: React.FC<LectureOverviewSectionProps> = ({
           <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">bài</span>
         </EditorialKpiCard>
       </div>
+      </div>
 
       {/* Nút thu gọn / mở rộng biểu đồ */}
       {!hideChartsToggle && (
@@ -354,7 +359,7 @@ export const LectureOverviewSection: React.FC<LectureOverviewSectionProps> = ({
             type="button"
             onClick={() => setShowCharts((v) => !v)}
             aria-expanded={showCharts}
-            className="inline-flex items-center gap-1.5 px-3 h-8 rounded-lg border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#111827] hover:bg-slate-50 dark:hover:bg-white/[0.04] text-xs font-semibold text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
+            className="qk7-ipad-touch-btn inline-flex items-center gap-1.5 px-3 h-8 rounded-lg border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#111827] hover:bg-slate-50 dark:hover:bg-white/[0.04] text-xs font-semibold text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
           >
             <BarChart3 className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
             {showCharts ? 'Thu gọn biểu đồ bài giảng' : 'Xem biểu đồ cơ cấu & môn học'}
@@ -443,9 +448,9 @@ export const LectureOverviewSection: React.FC<LectureOverviewSectionProps> = ({
             />
           </section>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className={`grid grid-cols-1 ${isIPad ? '' : 'lg:grid-cols-12'} gap-4`}>
             {/* TRÁI (5 CỘT): CƠ CẤU BÀI GIẢNG (DONUT 3 GÓC NHÌN) */}
-            <section className="lg:col-span-5 bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-4">
+            <section className={`${isIPad ? '' : 'lg:col-span-5'} bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-4 min-w-0`}>
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2 flex-wrap pb-3 border-b border-slate-100 dark:border-white/[0.06]">
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -536,7 +541,7 @@ export const LectureOverviewSection: React.FC<LectureOverviewSectionProps> = ({
             </section>
 
             {/* PHẢI (7 CỘT): BIỂU ĐỒ CỘT NHÓM SO SÁNH TỔNG BÀI vs ĐÃ XUẤT BẢN THEO MÔN HỌC */}
-            <section className="lg:col-span-7 bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-4">
+            <section className={`${isIPad ? '' : 'lg:col-span-7'} bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-4 min-w-0`}>
               <div className="space-y-3.5">
                 <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-white/[0.06]">
                   <div className="flex items-center gap-2.5 min-w-0">

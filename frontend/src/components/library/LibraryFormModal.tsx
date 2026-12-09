@@ -204,26 +204,26 @@ export const LibraryFormModal: React.FC<LibraryFormModalProps> = ({
       onCancel={() => !saving && onClose()}
       maskClosable={false}
       destroyOnHidden
-      styles={{ body: { maxHeight: '70vh', overflowY: 'auto', paddingRight: 4 } }}
+      styles={{ body: { maxHeight: 'min(72vh, 580px)', overflowY: 'auto', paddingRight: 4 } }}
     >
       <Alert
         type="warning"
         showIcon
-        className="mb-3"
+        className="mb-2.5"
         title="Thư viện mở cho mọi người, kể cả đại biểu tham quan. Không đăng tài liệu Mật, Tối mật, Tuyệt mật hoặc lưu hành nội bộ."
       />
       {!direct && (
         <Alert
           type="info"
           showIcon
-          className="mb-3"
+          className="mb-2.5"
           title="Tài liệu chỉ thay đổi sau khi Chỉ huy hoặc Quản trị viên phê duyệt."
         />
       )}
 
       <Upload.Dragger accept=".pdf,application/pdf" multiple={false} showUploadList={false} beforeUpload={pickFile}>
-        <div className="flex flex-col items-center gap-1 py-1">
-          <FileUp className="w-6 h-6 text-emerald-700 dark:text-emerald-400" />
+        <div className="flex flex-col items-center gap-0.5 py-0.5">
+          <FileUp className="w-5 h-5 text-emerald-700 dark:text-emerald-400" />
           {file ? (
             <>
               <span className="text-sm font-semibold break-all px-3">{file.name}</span>
@@ -252,17 +252,17 @@ export const LibraryFormModal: React.FC<LibraryFormModalProps> = ({
         </button>
       )}
 
-      <div className="mt-3 flex items-start gap-3 rounded-lg border border-slate-200 dark:border-white/[0.08] p-3">
+      <div className="mt-2.5 flex items-start gap-3 rounded-lg border border-slate-200 dark:border-white/[0.08] p-2.5">
         <LibraryCover
           url={coverPreview || (item && !useAutoCover ? libraryService.coverUrl(item.file_id, item.cover_version) : null)}
           alt="Ảnh bìa"
-          className="w-[72px] h-[102px]"
+          className="w-[60px] h-[84px]"
         />
-        <div className="min-w-0 flex-1 space-y-1.5">
+        <div className="min-w-0 flex-1 space-y-1">
           <div className="text-sm font-semibold">Ảnh bìa</div>
           <div className="flex items-center gap-2 flex-wrap">
             <Upload accept=".jpg,.jpeg,.png,.webp" multiple={false} showUploadList={false} beforeUpload={pickCover} disabled={saving}>
-              <Button icon={<ImagePlus className="w-4 h-4" />} disabled={saving}>{coverFile ? 'Chọn ảnh khác' : 'Chọn ảnh bìa'}</Button>
+              <Button className="qk7-ipad-touch-btn" icon={<ImagePlus className="w-4 h-4" />} disabled={saving}>{coverFile ? 'Chọn ảnh khác' : 'Chọn ảnh bìa'}</Button>
             </Upload>
             {coverFile && <Button type="link" onClick={() => setCoverFile(null)}>Bỏ ảnh đã chọn</Button>}
           </div>

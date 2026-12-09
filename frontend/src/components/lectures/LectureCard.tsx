@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { Lecture, ContentType, LectureStatus, reviewStageOf } from '../../types/lecture';
 import { ApprovalStepper } from '../common/ApprovalStepper';
+import { useDeviceMode } from '../../contexts/DeviceModeContext';
 
 const STATUS_STYLES: Record<LectureStatus, { label: string; badgeCls: string; step: number }> = {
   DRAFT:            { label: 'Bản nháp',          badgeCls: 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700', step: 1 },
@@ -38,12 +39,13 @@ const CONTENT_CONFIG: Record<ContentType, { icon: typeof FileText; label: string
   },
 };
 
+// Mã hóa màu 5 cấp độ mật chuẩn DESIGN.md §2.2
 const SECURITY_LEVEL_LABELS: Record<number, { label: string; cls: string }> = {
-  1: { label: 'Cấp 1 — Công khai', cls: 'text-emerald-700 bg-emerald-50 dark:bg-emerald-500/10 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/25' },
-  2: { label: 'Cấp 2 — Nội bộ',    cls: 'text-sky-700 bg-sky-50 dark:bg-sky-500/10 dark:text-sky-400 border-sky-200 dark:border-sky-500/25' },
-  3: { label: 'Cấp 3 — Mật',      cls: 'text-amber-700 bg-amber-50 dark:bg-amber-500/10 dark:text-amber-400 border-amber-200 dark:border-amber-500/25' },
-  4: { label: 'Cấp 4 — Tối mật',  cls: 'text-rose-700 bg-rose-50 dark:bg-rose-500/10 dark:text-rose-400 border-rose-200 dark:border-rose-500/25' },
-  5: { label: 'Cấp 5 — Tuyệt mật', cls: 'text-rose-900 bg-rose-100 dark:bg-rose-900/30 dark:text-rose-300 border-rose-300 dark:border-rose-500/40 font-bold' },
+  1: { label: 'Cấp 1 — Công khai', cls: 'text-slate-700 bg-slate-100 dark:bg-slate-800 dark:text-slate-300 border-slate-300 dark:border-slate-600' },
+  2: { label: 'Cấp 2 — Nội bộ',    cls: 'text-emerald-800 bg-emerald-500/15 dark:bg-emerald-500/15 dark:text-emerald-300 border-emerald-600/30 dark:border-emerald-500/30' },
+  3: { label: 'Cấp 3 — Mật',       cls: 'text-amber-800 bg-amber-500/15 dark:bg-amber-500/15 dark:text-amber-300 border-amber-500/35' },
+  4: { label: 'Cấp 4 — Tối mật',   cls: 'text-orange-700 bg-orange-500/15 dark:bg-orange-500/15 dark:text-orange-300 border-orange-500/35' },
+  5: { label: 'Cấp 5 — Tuyệt mật', cls: 'text-[#b91c1c] bg-red-700/15 dark:bg-red-500/20 dark:text-red-400 border-red-700/35 font-bold' },
 };
 
 export interface LectureCardProps {
@@ -78,6 +80,8 @@ export const LectureCard: React.FC<LectureCardProps> = ({
   lecture, mode, viewMode, currentUserId, isAdmin, canApprove, isFinalApprover = true, canArchive, canDelete, canStartSchedule, canEdit,
   onSubmit, onApprove, onReject, onSoftDelete, onEdit, onView, onRead, onStartSession,
 }) => {
+  const { deviceMode } = useDeviceMode();
+  const isIPad = deviceMode === 'ipad';
   const statusCfg = STATUS_STYLES[lecture.status] || STATUS_STYLES.DRAFT;
   const secCfg = SECURITY_LEVEL_LABELS[lecture.security_level_id] || SECURITY_LEVEL_LABELS[2];
 
@@ -261,7 +265,7 @@ export const LectureCard: React.FC<LectureCardProps> = ({
                 key={i}
                 type="button"
                 onClick={a.onClick}
-                className={`text-[11px] font-semibold px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 transition active:scale-95 cursor-pointer shadow-2xs ${a.cls}`}
+                className={`qk7-ipad-touch-btn text-[11px] font-semibold px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 transition active:scale-95 cursor-pointer shadow-2xs ${a.cls}`}
               >
                 <I className="w-3.5 h-3.5" />
                 <span>{a.label}</span>
@@ -277,12 +281,15 @@ export const LectureCard: React.FC<LectureCardProps> = ({
   return (
     <div className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-white/[0.08] p-4 flex flex-col gap-3 hover:border-emerald-500/40 hover:shadow-md transition-all h-full relative group min-w-0 overflow-hidden">
       
-      {/* 1. Header Card: Mã bài giảng nổi bật + Cấp độ & Trạng thái (Bỏ badge Gói) */}
-      <div className="flex items-center justify-between gap-2">
-        {/* Mã danh sách bài giảng nổi bật — hiển thị đầy đủ 100% mã bài giảng */}
-        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300/70 dark:border-emerald-700/60 font-mono text-xs font-bold text-emerald-800 dark:text-emerald-300 shadow-2xs tracking-wide">
+      {/* 1. Header Card: Mã bài giảng nổi bật (tự thu gọn khi dài) + Cấp độ & Trạng thái */}
+      <div className="flex items-center justify-between gap-2 min-w-0 flex-wrap gap-y-1.5">
+        {/* Mã danh sách bài giảng nổi bật — co giãn an toàn không đẩy badge trạng thái */}
+        <div
+          className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300/70 dark:border-emerald-700/60 font-mono text-xs font-bold text-emerald-800 dark:text-emerald-300 shadow-2xs tracking-wide min-w-0 max-w-[58%] overflow-hidden"
+          title={lecture.lecture_code}
+        >
           <Hash className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-          <span>{lecture.lecture_code}</span>
+          <span className="truncate">{lecture.lecture_code}</span>
         </div>
 
         {/* Cụm Cấp độ bảo mật & Trạng thái xuất bản */}
@@ -299,10 +306,10 @@ export const LectureCard: React.FC<LectureCardProps> = ({
 
       {updateTag && <div className="flex justify-end">{updateTag}</div>}
 
-      {/* 2. Tên danh sách bài giảng (Hero Title — tối đa 2 dòng + ... + chống tràn tuyệt đối) */}
+      {/* 2. Tên danh sách bài giảng (Hero Title — tối đa 2 dòng + min-h giữ thẳng hàng Stepper) */}
       <div className="min-w-0 overflow-hidden">
         <h3
-          className="font-bold text-[15px] text-slate-900 dark:text-white line-clamp-2 [overflow-wrap:anywhere] [word-break:break-word] leading-snug group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors cursor-pointer"
+          className="font-bold text-[15px] text-slate-900 dark:text-white line-clamp-2 min-h-[2.6rem] [overflow-wrap:anywhere] [word-break:break-word] leading-snug group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors cursor-pointer"
           onClick={onView}
           title={lecture.title}
         >
@@ -372,8 +379,52 @@ export const LectureCard: React.FC<LectureCardProps> = ({
         )}
       </div>
 
-      {/* Action buttons — Lưới Bento 2 hàng tự cân đối khi có từ 4–5 nút, giữ nguyên đầy đủ chữ & icon, chống tràn 100% */}
+      {/* Action buttons — Bố cục chạm 2 cột cân đối trên iPad; giữ lưới PC cho Desktop */}
       {actions.length > 0 && (() => {
+        if (isIPad) {
+          const renderTouchBtn = (a: Action, key: string | number, extraCls = '') => {
+            const I = a.icon;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={a.onClick}
+                className={`min-h-[38px] px-3 py-2 text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5 whitespace-nowrap transition active:scale-95 cursor-pointer shadow-2xs ${a.cls} ${extraCls}`}
+              >
+                <I className="w-3.5 h-3.5 shrink-0" />
+                <span>{a.label}</span>
+              </button>
+            );
+          };
+
+          if (actions.length === 3) {
+            return (
+              <div className="flex flex-col gap-2 pt-2.5 border-t border-slate-100 dark:border-white/[0.04] mt-auto">
+                <div className="grid grid-cols-2 gap-2">
+                  {actions.slice(0, 2).map((a, i) => renderTouchBtn(a, `ipad-top-${i}`))}
+                </div>
+                {renderTouchBtn(actions[2], 'ipad-bot-0', 'w-full')}
+              </div>
+            );
+          }
+
+          return (
+            <div
+              className={`grid gap-2 pt-2.5 border-t border-slate-100 dark:border-white/[0.04] mt-auto ${
+                actions.length === 1 ? 'grid-cols-1' : 'grid-cols-2'
+              }`}
+            >
+              {actions.map((a, i) =>
+                renderTouchBtn(
+                  a,
+                  `ipad-${i}`,
+                  actions.length > 2 && actions.length % 2 === 1 && i === actions.length - 1 ? 'col-span-2' : ''
+                )
+              )}
+            </div>
+          );
+        }
+
         const renderBtn = (a: Action, key: string | number, minWClass = 'min-w-[78px]') => {
           const I = a.icon;
           return (

@@ -90,11 +90,11 @@ export const LibraryBookDetailModal: React.FC<LibraryBookDetailModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-3xl max-h-[92vh] rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-white/[0.1] shadow-2xl overflow-hidden flex flex-col md:flex-row animate-[lbrScaleCard_220ms_cubic-bezier(0.2,0.8,0.2,1)]"
+        className="w-full max-w-[880px] max-h-[92vh] rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-white/[0.1] shadow-2xl overflow-hidden flex flex-col md:flex-row animate-[lbrScaleCard_220ms_cubic-bezier(0.2,0.8,0.2,1)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Cột Trái: Ảnh bìa sách kích thước lớn có nếp gáy sách vật lý */}
-        <div className="md:w-[270px] lg:w-[290px] shrink-0 bg-slate-100/90 dark:bg-slate-900/80 border-b md:border-b-0 md:border-r border-slate-200 dark:border-white/[0.08] p-5 sm:p-6 flex flex-col items-center justify-center gap-3.5 relative">
+        <div className="md:w-[255px] lg:w-[270px] shrink-0 bg-slate-100/90 dark:bg-slate-900/80 border-b md:border-b-0 md:border-r border-slate-200 dark:border-white/[0.08] p-5 sm:p-6 flex flex-col items-center justify-center gap-3.5 relative">
           <div className="relative w-[170px] sm:w-[205px] aspect-[2/2.84] rounded-r-lg rounded-l-[3px] shadow-[6px_6px_0_-1px_#f8fafc,7px_7px_0_0_rgba(15,23,42,0.16),0_18px_36px_-12px_rgba(15,23,42,0.45)] dark:shadow-[6px_6px_0_-1px_#1e293b,7px_7px_0_0_rgba(255,255,255,0.12),0_20px_42px_-10px_rgba(0,0,0,0.75)] overflow-hidden bg-white">
             <LibraryCover
               url={libraryService.coverUrl(item.file_id, item.cover_version)}
@@ -271,12 +271,12 @@ export const LibraryBookDetailModal: React.FC<LibraryBookDetailModalProps> = ({
           </div>
 
           {/* Thanh hành động chân cửa sổ */}
-          <div className="px-5 sm:px-6 py-3.5 bg-slate-50 dark:bg-slate-900/70 border-t border-slate-200 dark:border-white/[0.08] flex items-center justify-between gap-2 flex-wrap shrink-0">
-            <div className="flex items-center gap-2 flex-wrap">
+          <div className="px-4 sm:px-5 py-3.5 bg-slate-50 dark:bg-slate-900/70 border-t border-slate-200 dark:border-white/[0.08] flex items-center justify-between gap-2 flex-wrap shrink-0">
+            <div className="flex items-center gap-1.5 flex-wrap">
               <button
                 type="button"
                 onClick={() => onRead(item, readingProgress && !readingProgress.completed ? readingProgress.last_page : undefined)}
-                className={`inline-flex items-center justify-center gap-2 px-5 rounded-xl bg-emerald-800 hover:bg-emerald-900 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-sm font-bold shadow-sm transition-colors cursor-pointer active:scale-[0.98] ${
+                className={`inline-flex items-center justify-center gap-2 px-4 whitespace-nowrap rounded-xl bg-emerald-800 hover:bg-emerald-900 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-sm font-bold shadow-sm transition-colors cursor-pointer active:scale-[0.98] ${
                   touch ? 'min-h-[44px]' : 'h-10'
                 }`}
               >

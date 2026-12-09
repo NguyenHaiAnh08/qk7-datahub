@@ -84,13 +84,13 @@ export const QK7_CHART_PALETTE: ReadonlyArray<EditorialChartColor> = [
   { svgStroke: 'stroke-slate-600 dark:stroke-slate-400', bar: 'bg-slate-600 dark:bg-slate-400', dot: 'bg-slate-600 dark:bg-slate-400', text: 'text-slate-700 dark:text-slate-300' },
 ];
 
-/** Bảng màu chuẩn 5 cấp độ mật Quân đội QK7 */
+/** Bảng màu chuẩn 5 cấp độ mật Quân đội QK7 theo DESIGN.md §2.2 (Cấp 1 Slate, Cấp 2 Emerald, Cấp 3 Amber, Cấp 4 Orange, Cấp 5 Đỏ Quân Kỳ #b91c1c) */
 export const SECURITY_LEVEL_COLORS: Record<number, EditorialChartColor> = {
-  1: { svgStroke: 'stroke-emerald-600 dark:stroke-emerald-400', bar: 'bg-emerald-600 dark:bg-emerald-400', dot: 'bg-emerald-600 dark:bg-emerald-400', text: 'text-emerald-700 dark:text-emerald-400' },
-  2: { svgStroke: 'stroke-sky-600 dark:stroke-sky-400', bar: 'bg-sky-600 dark:bg-sky-400', dot: 'bg-sky-600 dark:bg-sky-400', text: 'text-sky-700 dark:text-sky-400' },
+  1: { svgStroke: 'stroke-slate-500 dark:stroke-slate-400', bar: 'bg-slate-500 dark:bg-slate-400', dot: 'bg-slate-500 dark:bg-slate-400', text: 'text-slate-700 dark:text-slate-300' },
+  2: { svgStroke: 'stroke-emerald-700 dark:stroke-emerald-400', bar: 'bg-emerald-700 dark:bg-emerald-400', dot: 'bg-emerald-700 dark:bg-emerald-400', text: 'text-emerald-700 dark:text-emerald-400' },
   3: { svgStroke: 'stroke-amber-500 dark:stroke-amber-400', bar: 'bg-amber-500 dark:bg-amber-400', dot: 'bg-amber-500 dark:bg-amber-400', text: 'text-amber-700 dark:text-amber-400' },
   4: { svgStroke: 'stroke-orange-600 dark:stroke-orange-400', bar: 'bg-orange-600 dark:bg-orange-400', dot: 'bg-orange-600 dark:bg-orange-400', text: 'text-orange-700 dark:text-orange-400' },
-  5: { svgStroke: 'stroke-rose-700 dark:stroke-rose-500', bar: 'bg-rose-700 dark:bg-rose-500', dot: 'bg-rose-700 dark:bg-rose-400', text: 'text-rose-700 dark:text-rose-400' },
+  5: { svgStroke: 'stroke-[#b91c1c] dark:stroke-red-500', bar: 'bg-[#b91c1c] dark:bg-red-500', dot: 'bg-[#b91c1c] dark:bg-red-400', text: 'text-[#b91c1c] dark:text-red-400' },
 };
 
 export interface EditorialKpiGauge {
@@ -164,8 +164,8 @@ export const EditorialKpiCard: React.FC<EditorialKpiCardProps> = ({
 
       <span className="relative z-10 block w-full">
         <span className="flex items-start justify-between gap-2.5 w-full">
-          <span className="min-w-0 block">
-            <span className="block text-[12px] font-semibold tracking-tight text-slate-600 dark:text-slate-300 truncate">
+          <span className="min-w-0 flex-1 block">
+            <span className="block text-[12px] font-semibold tracking-tight text-slate-600 dark:text-slate-300 line-clamp-2 leading-snug">
               {label}
             </span>
           </span>
@@ -212,7 +212,7 @@ export const EditorialKpiCard: React.FC<EditorialKpiCardProps> = ({
 
       {(footerLeft || footerRight) && (
         <span className="relative z-10 w-full mt-3.5 pt-2.5 border-t border-slate-100 dark:border-white/[0.06] flex items-center justify-between gap-2 text-[11.5px] text-slate-500 dark:text-slate-400">
-          <span className="truncate font-medium">{footerLeft}</span>
+          <span className="min-w-0 font-medium leading-snug line-clamp-2">{footerLeft}</span>
           {footerRight && <span className="shrink-0">{footerRight}</span>}
         </span>
       )}
@@ -330,19 +330,20 @@ export const EditorialDonutChart: React.FC<EditorialDonutChartProps> = ({
   const isSmall = size === 'sm';
 
   return (
-    <div
-      className={
-        isSmall
-          ? 'flex flex-col gap-4 items-center'
-          : 'grid grid-cols-1 sm:grid-cols-[224px_1fr] gap-5 items-center'
-      }
-    >
-      {/* Vòng Donut SVG rộng thoáng (đường kính lỗ trong ~158px — chứa trọn nhãn 1 hàng) */}
+    <div className="qk7-cq w-full">
       <div
-        className={`relative mx-auto shrink-0 select-none ${
-          isSmall ? 'w-[220px] h-[220px]' : 'w-[218px] h-[218px]'
-        }`}
+        className={
+          isSmall
+            ? 'flex flex-col gap-4 items-center'
+            : 'qk7-donut-grid'
+        }
       >
+        {/* Vòng Donut SVG rộng thoáng (dùng .qk7-cq CSS @container tự xếp ngang khi khung >= 460px) */}
+        <div
+          className={`relative mx-auto shrink-0 select-none ${
+            isSmall ? 'w-[204px] h-[204px]' : 'qk7-donut-ring'
+          }`}
+        >
         <svg
           viewBox="0 0 220 220"
           className="w-full h-full overflow-visible"
@@ -426,7 +427,7 @@ export const EditorialDonutChart: React.FC<EditorialDonutChartProps> = ({
       </div>
 
       {/* Danh sách thanh chú giải */}
-      <div className={`w-full space-y-1.5 ${maxListHeightClass} overflow-y-auto pr-1`}>
+      <div className={`w-full min-w-0 space-y-1.5 ${maxListHeightClass} overflow-y-auto pr-1`}>
         {enriched.map((item) => {
           const isSelected = selectedId === item.id;
           const isHovered = hoveredId === item.id;
@@ -441,7 +442,7 @@ export const EditorialDonutChart: React.FC<EditorialDonutChartProps> = ({
               onFocus={onSelect ? () => setHoveredId(item.id) : undefined}
               onBlur={onSelect ? () => setHoveredId(null) : undefined}
               onClick={onSelect ? () => onSelect(item.id) : undefined}
-              className={`w-full text-left px-2.5 ${isSmall ? 'py-1.5' : 'py-2'} rounded-xl border motion-safe:transition-all motion-safe:duration-150 ${
+              className={`w-full min-w-0 text-left px-2.5 ${isSmall ? 'py-1.5' : 'py-2'} rounded-xl border motion-safe:transition-all motion-safe:duration-150 ${
                 onSelect
                   ? 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600'
                   : ''
@@ -453,8 +454,8 @@ export const EditorialDonutChart: React.FC<EditorialDonutChartProps> = ({
                     : 'border-transparent bg-slate-50/60 dark:bg-white/[0.02]'
               }`}
             >
-              <span className="flex items-center justify-between gap-2 text-xs mb-1 w-full">
-                <span className="flex items-center gap-2 min-w-0">
+              <span className="flex items-center justify-between gap-2 text-xs mb-1 w-full min-w-0">
+                <span className="flex items-center gap-2 min-w-0 flex-1">
                   <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${item.color.dot}`} />
                   <span
                     className={`leading-snug break-words ${
@@ -484,6 +485,7 @@ export const EditorialDonutChart: React.FC<EditorialDonutChartProps> = ({
             </InteractiveTag>
           );
         })}
+      </div>
       </div>
     </div>
   );
@@ -1260,7 +1262,7 @@ export const PipelineFlowChart: React.FC<PipelineFlowChartProps> = ({
   total,
   refreshKey,
 }) => (
-  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 relative">
+  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 relative">
     {stages.map((st, idx) => {
       const t = EDITORIAL_TONES[st.tone];
       const pct = total > 0 ? Math.round((st.count / total) * 100) : 0;
@@ -1306,7 +1308,7 @@ export const PipelineFlowChart: React.FC<PipelineFlowChartProps> = ({
           {!isLast && (
             <span
               aria-hidden="true"
-              className="hidden lg:flex items-center justify-center w-6 h-6 rounded-full bg-white dark:bg-[#111827] border border-slate-200 dark:border-white/15 text-slate-400 dark:text-slate-500 absolute -right-[18px] z-10 shadow-2xs"
+              className="hidden xl:flex items-center justify-center w-6 h-6 rounded-full bg-white dark:bg-[#111827] border border-slate-200 dark:border-white/15 text-slate-400 dark:text-slate-500 absolute -right-[18px] z-10 shadow-2xs"
             >
               <ChevronRight className="w-3.5 h-3.5" />
             </span>

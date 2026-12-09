@@ -1,0 +1,26 @@
+{
+  "name": "Trung tâm dữ liệu số\nHệ thống quản lý đào tạo",
+  "short_name": "Trung tâm dữ liệu số",
+  "description": "Trung tâm dữ liệu số - Hệ thống quản lý đào tạo Trường Quân sự Quân khu 7",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

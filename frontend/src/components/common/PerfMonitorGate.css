@@ -1,12 +1,15 @@
-/* Nút mở bảng đo hiệu năng (góc dưới trái; góc phải dành cho thông báo) */
+/* Nút mở bảng đo hiệu năng (góc dưới trái; góc phải dành cho thông báo)
+ * z-index 35: thấp hơn Header (40), Modal/AIChatDrawer (50) và AntD Drawer (1000) để không bao giờ che hộp thoại/menu. */
 .qk7perf-launch {
   position: fixed;
   left: 12px;
   bottom: 12px;
-  z-index: 8900;
+  z-index: 35;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
+  min-width: 44px;
   min-height: 44px;
   padding: 0 14px;
   border: 1px solid rgba(22, 101, 52, 0.35);
@@ -14,13 +17,35 @@
   background: #ffffff;
   color: #166534;
   font: 600 13px 'Be Vietnam Pro', system-ui, sans-serif;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.18);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.16);
   cursor: pointer;
-  transition: transform 0.25s cubic-bezier(.34, 1.45, .64, 1);
+  transition: transform 0.25s cubic-bezier(.34, 1.45, .64, 1), opacity 0.2s ease;
 }
-.qk7perf-launch:hover { transform: translateY(-1px); }
+.qk7perf-launch:hover { transform: translateY(-1px); opacity: 1; }
 .qk7perf-launch:active { transform: scale(0.97); }
-.qk7perf-launch:focus-visible { outline: 2px solid #d97706; outline-offset: 2px; }
+.qk7perf-launch:focus-visible { outline: 2px solid #d97706; outline-offset: 2px; opacity: 1; }
 .dark .qk7perf-launch { background: #111827; color: #10b981; border-color: rgba(16, 185, 129, 0.35); }
-@media (max-width: 640px) { .qk7perf-launch span { display: none; } }
+/* Trên iPad hoặc màn hình <= 1200px: thu gọn thành nút tròn 44×44px bán trong suốt để tránh che chữ/thẻ ở góc dưới trái */
+[data-device-mode="ipad"] .qk7perf-launch {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 9999px;
+  opacity: 0.78;
+}
+[data-device-mode="ipad"] .qk7perf-launch span {
+  display: none;
+}
+@media (max-width: 1200px) {
+  .qk7perf-launch {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 9999px;
+    opacity: 0.78;
+  }
+  .qk7perf-launch span {
+    display: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) { .qk7perf-launch { transition: none; } }

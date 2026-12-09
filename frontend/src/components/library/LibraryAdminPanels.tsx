@@ -732,7 +732,7 @@ export const LibraryCategoriesAdminPanel: React.FC = () => {
                             navigate(`${ROUTE_PATHS.LIBRARY}?category=${encodeURIComponent(cat.category_id)}`)
                           }
                           title={`Mở ${cat.item_count} tài liệu thuộc thể loại ${cat.name}`}
-                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 font-bold tabular-nums border border-emerald-200 dark:border-emerald-500/30 transition cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 min-h-[28px] qk7-ipad-touch-btn rounded-full bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 font-bold tabular-nums border border-emerald-200 dark:border-emerald-500/30 transition cursor-pointer"
                         >
                           <span>{cat.item_count}</span>
                           <span className="font-medium">tài liệu</span>
@@ -741,27 +741,27 @@ export const LibraryCategoriesAdminPanel: React.FC = () => {
                         <span className="text-slate-400 tabular-nums">0 tài liệu</span>
                       )}
                     </td>
-                    <td className="py-3.5 px-4 text-center">
+                    <td className="py-3.5 px-4 text-center whitespace-nowrap">
                       {cat.active ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
                           Đang dùng
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30">
-                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30">
+                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
                           Ngừng dùng
                         </span>
                       )}
                     </td>
-                    <td className="py-3.5 px-4 text-right">
+                    <td className="py-3.5 px-4 text-right whitespace-nowrap">
                       <div className="inline-flex items-center justify-end gap-1.5">
                         <button
                           type="button"
                           onClick={() => openEdit(cat)}
                           title={`Sửa thể loại ${cat.name}`}
                           aria-label={`Sửa thể loại ${cat.name}`}
-                          className="p-2 rounded-lg bg-slate-100 hover:bg-emerald-100 text-slate-600 hover:text-emerald-800 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-emerald-500/20 dark:hover:text-emerald-300 transition cursor-pointer"
+                          className="p-2 qk7-ipad-action-icon rounded-lg bg-slate-100 hover:bg-emerald-100 text-slate-600 hover:text-emerald-800 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-emerald-500/20 dark:hover:text-emerald-300 transition cursor-pointer"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
@@ -770,7 +770,7 @@ export const LibraryCategoriesAdminPanel: React.FC = () => {
                           onClick={() => setDeleteTarget(cat)}
                           title={`Xóa thể loại ${cat.name}`}
                           aria-label={`Xóa thể loại ${cat.name}`}
-                          className="p-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/70 dark:bg-rose-950/50 dark:hover:bg-rose-900/70 dark:text-rose-400 dark:border-transparent transition cursor-pointer"
+                          className="p-2 qk7-ipad-action-icon rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/70 dark:bg-rose-950/50 dark:hover:bg-rose-900/70 dark:text-rose-400 dark:border-transparent transition cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

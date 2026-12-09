@@ -1,5 +1,5 @@
 /* <!-- Tactical Training Gateway Login Form · Trường Quân Sự Quân Khu 7 --> */
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import {
   Lock,
   GraduationCap,
@@ -28,6 +28,7 @@ export const TrainingLoginForm: React.FC<TrainingLoginFormProps> = ({
   onSuccess,
   onToast,
 }) => {
+  const uid = useId();
   const navigate = useNavigate();
   const { saveUserSession } = useAuth();
   const [username, setUsername] = useState('');
@@ -190,7 +191,7 @@ export const TrainingLoginForm: React.FC<TrainingLoginFormProps> = ({
       <div className="u025-training space-y-3.5">
         {/* Input Tài khoản Quản trị / Chỉ huy / Nhân viên IT */}
         <NotchedInput
-          id="training-username"
+          id={`${uid}-training-username`}
           name="training_username"
           autoComplete="username"
           label="Tài khoản Quản trị / Chỉ huy / Nhân viên IT"
@@ -205,7 +206,7 @@ export const TrainingLoginForm: React.FC<TrainingLoginFormProps> = ({
 
         {/* Input Mật khẩu */}
         <NotchedInput
-          id="training-password"
+          id={`${uid}-training-password`}
           name="training_password"
           autoComplete="current-password"
           label="Mật khẩu"

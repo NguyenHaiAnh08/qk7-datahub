@@ -21,6 +21,7 @@ import { SegmentedTabs } from '../common/SegmentedTabs';
 import { ClusteredColumnChart, EditorialKpiCard, SegmentedStackedBar } from '../common/EditorialKpiPrimitives';
 import { usePageTransition } from '../common/PageTransitionStage';
 import { useAuth } from '../../hooks/useAuth';
+import { useDeviceMode } from '../../contexts/DeviceModeContext';
 
 // Nhịp tự làm mới màn hình giám sát. Nút "Làm mới" và bấm chọn phòng vẫn tải ngay.
 const MONITOR_REFRESH_MS = 10_000;
@@ -36,6 +37,8 @@ export const LiveMonitorPanel: React.FC<Props> = ({
   isAdmin: propIsAdmin,
 }) => {
   const { user: authUser, isAdmin: authIsAdmin } = useAuth();
+  const { deviceMode } = useDeviceMode();
+  const isIPad = deviceMode === 'ipad';
   const isAdministrator = Boolean(propIsAdmin ?? (authIsAdmin || (authUser?.roles || []).includes('ROL-01')));
   // Đồng bộ quyền bảo trì với Backend (Admin / Chỉ huy ROL-02 / Trưởng khoa / Trưởng BM / Trưởng phòng)
   const canManageMaintenance = useMemo(() => {
@@ -461,7 +464,7 @@ export const LiveMonitorPanel: React.FC<Props> = ({
       {/* 1. TOP OPERATIONAL KPI BAR (4 KPI METRICS CHUẨN EDITORIAL QK7) */}
       {/* ═════════════════════════════════════════════════════════════ */}
       <div className="space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className={`grid grid-cols-1 sm:grid-cols-2 ${isIPad ? '' : 'lg:grid-cols-4'} gap-3.5`}>
           {/* KPI 1: Tổng phòng học */}
           <EditorialKpiCard
             tone="sky"
@@ -722,7 +725,7 @@ export const LiveMonitorPanel: React.FC<Props> = ({
           <div className="flex items-start gap-4">
             {/* ── COLUMN 2: DETAIL (SƠ ĐỒ PHÒNG HỌC KIỂU RẠP CHIẾU PHIM) ── */}
             <div className="flex-1 min-w-0 space-y-4">
-              <div className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-white/[0.08] p-4 sm:p-5 shadow-xs">
+              <div className="qk7-cq bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-white/[0.08] p-4 sm:p-5 shadow-xs">
                 {/* Header Sơ Đồ */}
                 <div className="flex flex-wrap items-center justify-between pb-4 border-b border-slate-200 dark:border-white/[0.08] gap-2">
                   <div className="flex items-center gap-2.5">
@@ -754,7 +757,7 @@ export const LiveMonitorPanel: React.FC<Props> = ({
                 </div>
 
                 {/* CHỌN KHU GIẢNG ĐƯỜNG — mỗi khu hiện tổng phòng / trống / đang dạy */}
-                <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" role="group" aria-label="Chọn khu giảng đường">
+                <div className="mt-4 p-1 qk7-monitor-buildings" role="group" aria-label="Chọn khu giảng đường">
                   {buildings.map((b) => {
                     const busy = b.in_session_count;
                     const free = Math.max(0, b.total_rooms - busy - b.maintenance_count);
@@ -766,20 +769,20 @@ export const LiveMonitorPanel: React.FC<Props> = ({
                         type="button"
                         onClick={() => setSelectedBuilding(active ? null : b.building_code)}
                         aria-pressed={active}
-                        className={`min-h-[52px] text-left rounded-xl border-2 p-3 transition cursor-pointer flex flex-col justify-between relative ${
+                        className={`min-h-[60px] text-left rounded-xl border-2 p-3 transition cursor-pointer flex flex-col justify-between relative ${
                           active && hasActiveSession
-                            ? 'border-rose-500 bg-rose-50/80 dark:bg-rose-950/30 ring-2 ring-rose-500/40 shadow-sm'
+                            ? 'border-rose-500 bg-rose-50/80 dark:bg-rose-950/30 shadow-[0_0_0_2px_rgba(244,63,94,0.24),0_1px_2px_0_rgba(15,23,42,0.06)]'
                             : active
-                            ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-500/10 ring-2 ring-emerald-600/40 shadow-sm'
+                            ? 'border-emerald-600 dark:border-emerald-400 bg-emerald-50/90 dark:bg-emerald-500/15 shadow-[0_0_0_2px_rgba(16,185,129,0.26),0_1px_2px_0_rgba(15,23,42,0.06)]'
                             : hasActiveSession
                             ? 'border-rose-400/80 hover:border-rose-500 bg-rose-50/35 hover:bg-rose-50/70 dark:bg-rose-950/20 dark:hover:bg-rose-950/40 shadow-xs'
                             : 'border-slate-200 dark:border-white/10 bg-slate-50 hover:bg-white dark:bg-slate-900/50 dark:hover:bg-slate-800'
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-1 w-full">
-                          <span className="flex items-center gap-2 text-sm font-black text-slate-950 dark:text-white truncate">
-                            <Building2 className={`w-4 h-4 shrink-0 ${hasActiveSession ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}`} />
-                            <span className="truncate">{b.building_name}</span>
+                        <div className="flex items-start justify-between gap-2 w-full">
+                          <span className="flex items-start gap-2 text-sm font-black text-slate-950 dark:text-white min-w-0">
+                            <Building2 className={`w-4 h-4 shrink-0 mt-0.5 ${hasActiveSession ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}`} />
+                            <span className="leading-snug line-clamp-2 break-words">{b.building_name}</span>
                           </span>
                           {hasActiveSession && (
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-600 text-white shadow-xs flex items-center gap-1.5 animate-pulse shrink-0">
@@ -788,13 +791,13 @@ export const LiveMonitorPanel: React.FC<Props> = ({
                             </span>
                           )}
                         </div>
-                        <span className="mt-2 flex items-center justify-between text-xs font-mono tabular-nums border-t border-slate-200 dark:border-white/[0.08] pt-1.5 w-full">
-                          <span className="text-slate-900 dark:text-slate-200 font-bold">{b.total_rooms} phòng</span>
-                          <span className="flex items-center gap-1 text-slate-700 dark:text-slate-300 font-medium">
-                            <span className="w-2 h-2 rounded-full bg-slate-400 dark:bg-slate-500" /> {free} trống
+                        <span className="mt-2.5 flex items-center flex-wrap gap-x-3 gap-y-1 text-xs font-mono tabular-nums border-t border-slate-200 dark:border-white/[0.08] pt-2 w-full">
+                          <span className="text-slate-900 dark:text-slate-200 font-bold whitespace-nowrap">{b.total_rooms} phòng</span>
+                          <span className="flex items-center gap-1 text-slate-700 dark:text-slate-300 font-medium whitespace-nowrap">
+                            <span className="w-2 h-2 rounded-full bg-slate-400 dark:bg-slate-500 shrink-0" /> {free} trống
                           </span>
-                          <span className={`flex items-center gap-1 font-black ${hasActiveSession ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'}`}>
-                            <span className={`w-2 h-2 rounded-full ${hasActiveSession ? 'bg-rose-500 animate-pulse' : 'bg-slate-300 dark:bg-slate-600'}`} />
+                          <span className={`flex items-center gap-1 font-black whitespace-nowrap ${hasActiveSession ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'}`}>
+                            <span className={`w-2 h-2 rounded-full shrink-0 ${hasActiveSession ? 'bg-rose-500 animate-pulse' : 'bg-slate-300 dark:bg-slate-600'}`} />
                             {busy} đang dạy
                           </span>
                         </span>
@@ -820,7 +823,7 @@ export const LiveMonitorPanel: React.FC<Props> = ({
                 ) : (
                   <div
                     ref={roomsGridRef}
-                    className="u043 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-4.5 mt-4"
+                    className="u043 p-1.5 qk7-monitor-rooms mt-3"
                   >
                     {pagedRooms.map((room) => {
                       const isSelected = selectedRoomId === room.room_id;
@@ -832,27 +835,36 @@ export const LiveMonitorPanel: React.FC<Props> = ({
                       const status = session ? 'IN_SESSION' : room.computed_status;
                       const upcoming = room.upcoming_session;
 
+                      const cardSurfaceCls =
+                        status === 'IN_SESSION'
+                          ? 'bg-rose-50/75 dark:bg-rose-950/30 shadow-md shadow-rose-500/10'
+                          : status === 'ALERT'
+                          ? 'bg-rose-50/70 dark:bg-rose-950/30 shadow-rose-500/5'
+                          : status === 'UPCOMING'
+                          ? 'bg-amber-50/60 dark:bg-amber-950/20'
+                          : status === 'MAINTENANCE'
+                          ? 'bg-slate-100/80 dark:bg-slate-900/60 opacity-85'
+                          : 'bg-white hover:bg-slate-50 dark:bg-slate-800/50 dark:hover:bg-slate-800 shadow-2xs hover:shadow-xs';
+
+                      const cardBorderCls = isSelected
+                        ? status === 'IN_SESSION' || status === 'ALERT'
+                          ? 'border-rose-600 dark:border-rose-400 shadow-[0_0_0_2px_rgba(225,29,72,0.28),0_10px_22px_-8px_rgba(225,29,72,0.28)] z-10'
+                          : 'border-emerald-600 dark:border-emerald-400 shadow-[0_0_0_2px_rgba(16,185,129,0.32),0_10px_22px_-8px_rgba(16,185,129,0.24)] z-10'
+                        : status === 'IN_SESSION'
+                        ? 'border-rose-500 dark:border-rose-500 hover:shadow-md hover:-translate-y-0.5'
+                        : status === 'ALERT'
+                        ? 'border-rose-500/60 hover:shadow-md hover:-translate-y-0.5'
+                        : status === 'UPCOMING'
+                        ? 'border-amber-400/60 hover:shadow-md hover:-translate-y-0.5'
+                        : status === 'MAINTENANCE'
+                        ? 'border-slate-300 dark:border-slate-700 hover:shadow-md'
+                        : 'border-slate-200 dark:border-white/[0.08] hover:shadow-md hover:-translate-y-0.5';
+
                       return (
                         <div
                           key={room.room_id}
                           onClick={() => handleSelectRoom(room.room_id)}
-                          className={`rounded-2xl border-2 p-4 sm:p-4.5 transition-all duration-200 flex flex-col justify-between cursor-pointer relative group ${
-                            isSelected && status === 'IN_SESSION'
-                              ? 'ring-3 ring-rose-500 ring-offset-2 dark:ring-offset-[#111827] shadow-xl scale-[1.01] border-rose-600'
-                              : isSelected
-                              ? 'ring-2 ring-emerald-500 ring-offset-2 dark:ring-offset-[#111827] shadow-lg scale-[1.01] border-emerald-500'
-                              : 'hover:shadow-md hover:-translate-y-0.5'
-                          } ${
-                            status === 'IN_SESSION'
-                              ? 'bg-rose-50/75 dark:bg-rose-950/30 border-rose-500 dark:border-rose-500 shadow-md shadow-rose-500/10'
-                              : status === 'ALERT'
-                              ? 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-500/60 shadow-rose-500/5'
-                              : status === 'UPCOMING'
-                              ? 'bg-amber-50/60 dark:bg-amber-950/20 border-amber-400/60'
-                              : status === 'MAINTENANCE'
-                              ? 'bg-slate-100/80 dark:bg-slate-900/60 border-slate-300 dark:border-slate-700 opacity-80'
-                              : 'bg-white hover:bg-slate-50 dark:bg-slate-800/50 dark:hover:bg-slate-800 border-slate-200 dark:border-white/[0.08] shadow-2xs hover:shadow-xs'
-                          }`}
+                          className={`rounded-2xl border-2 p-4 sm:p-4.5 transition-all duration-200 flex flex-col justify-between cursor-pointer relative group ${cardSurfaceCls} ${cardBorderCls}`}
                         >
                           <div>
                             {/* Dòng 1: Mã Phòng & Tầng (bên trái) + Huy hiệu Trạng thái (bên phải) */}

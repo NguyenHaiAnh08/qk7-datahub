@@ -27,6 +27,7 @@ import {
   SegmentedStackedBar,
   VerticalColumnChart,
 } from '../common/EditorialKpiPrimitives';
+import { useDeviceMode } from '../../contexts/DeviceModeContext';
 
 export interface UnitScopeOption {
   unit_id: string;
@@ -102,6 +103,8 @@ export const UnitOverviewStrip: React.FC<UnitOverviewStripProps> = ({
   onCardClickToast,
   refreshKey,
 }) => {
+  const { deviceMode } = useDeviceMode();
+  const isIPad = deviceMode === 'ipad';
   const sourceDocs = allUnitDocuments && allUnitDocuments.length > 0 ? allUnitDocuments : documents;
   const subUnitBaseDocs =
     unscopedUnitDocuments && unscopedUnitDocuments.length > 0 ? unscopedUnitDocuments : sourceDocs;
@@ -328,7 +331,7 @@ export const UnitOverviewStrip: React.FC<UnitOverviewStripProps> = ({
   return (
     <div className="space-y-4">
       {/* ── HÀNG 1: 4 THẺ KPI TỔNG QUAN ĐƠN VỊ (EDITORIAL KPI CARDS) ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+      <div className={`grid grid-cols-1 sm:grid-cols-2 ${isIPad ? '' : 'xl:grid-cols-4'} gap-3.5`}>
         <EditorialKpiCard
           tone="emerald"
           label="Văn bản đơn vị"
@@ -551,7 +554,7 @@ export const UnitOverviewStrip: React.FC<UnitOverviewStripProps> = ({
               count: metrics.lv1,
               barClass: SECURITY_LEVEL_COLORS[1].bar,
               dotClass: SECURITY_LEVEL_COLORS[1].dot,
-              textClass: 'text-emerald-700 dark:text-emerald-400',
+              textClass: SECURITY_LEVEL_COLORS[1].text,
             },
             {
               id: 'lv2',
@@ -559,7 +562,7 @@ export const UnitOverviewStrip: React.FC<UnitOverviewStripProps> = ({
               count: metrics.lv2,
               barClass: SECURITY_LEVEL_COLORS[2].bar,
               dotClass: SECURITY_LEVEL_COLORS[2].dot,
-              textClass: 'text-sky-700 dark:text-sky-400',
+              textClass: SECURITY_LEVEL_COLORS[2].text,
             },
             {
               id: 'lv3',
@@ -567,7 +570,7 @@ export const UnitOverviewStrip: React.FC<UnitOverviewStripProps> = ({
               count: metrics.lv3,
               barClass: SECURITY_LEVEL_COLORS[3].bar,
               dotClass: SECURITY_LEVEL_COLORS[3].dot,
-              textClass: 'text-amber-700 dark:text-amber-400',
+              textClass: SECURITY_LEVEL_COLORS[3].text,
             },
             {
               id: 'lv45',
@@ -575,15 +578,15 @@ export const UnitOverviewStrip: React.FC<UnitOverviewStripProps> = ({
               count: metrics.topSecretCount,
               barClass: SECURITY_LEVEL_COLORS[5].bar,
               dotClass: SECURITY_LEVEL_COLORS[5].dot,
-              textClass: 'text-rose-700 dark:text-rose-400',
+              textClass: SECURITY_LEVEL_COLORS[5].text,
             },
           ]}
         />
       </section>
 
       {/* ── HÀNG 3: CỘT ĐỨNG 5 CẤP ĐỘ MẬT (6 CỘT) + DONUT THỂ LOẠI VĂN BẢN (6 CỘT) ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <section className="lg:col-span-6 bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-4">
+      <div className={`grid grid-cols-1 ${isIPad ? '' : 'lg:grid-cols-12'} gap-4`}>
+        <section className={`${isIPad ? '' : 'lg:col-span-6'} bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-4 min-w-0`}>
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-white/[0.06]">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -630,7 +633,7 @@ export const UnitOverviewStrip: React.FC<UnitOverviewStripProps> = ({
           </div>
         </section>
 
-        <section className="lg:col-span-6 bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-4">
+        <section className={`${isIPad ? '' : 'lg:col-span-6'} bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-4 min-w-0`}>
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-white/[0.06]">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -684,8 +687,8 @@ export const UnitOverviewStrip: React.FC<UnitOverviewStripProps> = ({
 
       {/* ── HÀNG 4: XU HƯỚNG BAN HÀNH 6 THÁNG (AREA CHART) + ĐỐI CHIẾU BỘ PHẬN TRỰC THUỘC (CLUSTERED COLUMNS) ── */}
       {hasSubUnitComparison ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <section className="lg:col-span-7 bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-3.5">
+        <div className={`grid grid-cols-1 ${isIPad ? '' : 'lg:grid-cols-12'} gap-4`}>
+          <section className={`${isIPad ? '' : 'lg:col-span-7'} bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-3.5 min-w-0`}>
             <div className="space-y-3.5">
               <div className="flex items-center justify-between gap-2 flex-wrap pb-3 border-b border-slate-100 dark:border-white/[0.06]">
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -743,7 +746,7 @@ export const UnitOverviewStrip: React.FC<UnitOverviewStripProps> = ({
             </div>
           </section>
 
-          <section className="lg:col-span-5 bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-3.5">
+          <section className={`${isIPad ? '' : 'lg:col-span-5'} bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-3.5 min-w-0`}>
             <div className="space-y-3.5">
               <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-white/[0.06]">
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -821,8 +824,8 @@ export const UnitOverviewStrip: React.FC<UnitOverviewStripProps> = ({
             </span>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
-            <div className="lg:col-span-8">
+          <div className={`grid grid-cols-1 ${isIPad ? '' : 'lg:grid-cols-12'} gap-4 items-center`}>
+            <div className={isIPad ? 'min-w-0' : 'lg:col-span-8'}>
               <EditorialAreaTrendChart
                 points={monthlyTrend.points}
                 unitLabel="Văn bản"
@@ -830,7 +833,7 @@ export const UnitOverviewStrip: React.FC<UnitOverviewStripProps> = ({
               />
             </div>
 
-            <div className="lg:col-span-4 grid grid-cols-3 lg:grid-cols-1 gap-2.5">
+            <div className={`${isIPad ? 'grid grid-cols-1 sm:grid-cols-3' : 'lg:col-span-4 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1'} gap-2.5`}>
               <div className="rounded-xl border border-slate-100 dark:border-white/[0.06] bg-slate-50/80 dark:bg-white/[0.025] px-3.5 py-2.5 flex items-center justify-between gap-2">
                 <span className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">Tháng cao điểm</span>
                 <span

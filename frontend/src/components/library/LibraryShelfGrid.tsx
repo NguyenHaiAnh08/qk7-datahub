@@ -383,7 +383,7 @@ export const LibraryShelfGrid: React.FC<LibraryShelfGridProps> = ({
   }
 
   const miniBtn = `inline-flex items-center justify-center rounded-lg border transition-colors cursor-pointer ${
-    touch ? 'w-10 h-10' : 'w-7 h-7'
+    touch ? 'w-11 h-11' : 'w-7 h-7'
   }`;
 
   const showUploadSlot = Boolean(onUpload && items.length > 0 && items.length < 5);
@@ -560,7 +560,7 @@ export const LibraryShelfGrid: React.FC<LibraryShelfGridProps> = ({
                     <button
                       type="button"
                       onClick={() => onRead(item, !progress.completed ? progress.last_page : undefined)}
-                      className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline tabular-nums cursor-pointer truncate"
+                      className={`inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline tabular-nums cursor-pointer truncate ${touch ? 'min-h-[44px] px-1.5 -ml-1.5' : ''}`}
                     >
                       {progress.completed ? (
                         <>
@@ -574,7 +574,7 @@ export const LibraryShelfGrid: React.FC<LibraryShelfGridProps> = ({
                     <button
                       type="button"
                       onClick={() => onRead(item)}
-                      className="inline-flex items-center gap-1 text-xs font-bold text-emerald-800 dark:text-emerald-400 hover:underline cursor-pointer"
+                      className={`inline-flex items-center gap-1 text-xs font-bold text-emerald-800 dark:text-emerald-400 hover:underline cursor-pointer ${touch ? 'min-h-[44px] px-2 -ml-2' : ''}`}
                     >
                       <BookOpen className="w-3.5 h-3.5" /> Đọc
                     </button>
@@ -697,7 +697,7 @@ export const LibraryContinueStrip: React.FC<LibraryContinueStripProps> = ({
         <button
           type="button"
           onClick={onOpenAll}
-          className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+          className={`inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 hover:underline rounded-lg transition-colors cursor-pointer ${touch ? 'min-h-[44px] px-2.5 -mr-2.5' : 'min-h-[28px] py-1 px-2 -mr-2'}`}
         >
           Mở tủ sách cá nhân <ArrowRight className="w-3.5 h-3.5" />
         </button>

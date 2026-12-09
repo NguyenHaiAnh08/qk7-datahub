@@ -16,6 +16,8 @@ import {
   Loader2,
   AlertCircle,
   RefreshCw,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import { DocumentItem } from '../../types';
 import { fileService } from '../../services/fileService';
@@ -79,6 +81,26 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
   const [strokeCount, setStrokeCount] = useState<number>(0);
   const highlighterRef = React.useRef<{ undo: () => void; clear: () => void; getStrokeCount: () => number } | null>(null);
 
+  // 🔍 Mức phóng to / thu nhỏ trực quan trên thanh header (hỗ trợ cả click nút & pinch 2 ngón iPad)
+  const PREVIEW_ZOOM_STEPS = [0.75, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2];
+  const [pdfZoom, setPdfZoom] = useState<number>(1);
+  const stepPdfZoom = (dir: -1 | 0 | 1) => {
+    if (dir === 0) {
+      setPdfZoom(1);
+      return;
+    }
+    setPdfZoom((prev) => {
+      if (dir > 0) {
+        return PREVIEW_ZOOM_STEPS.find((z) => z > prev + 0.01) ?? PREVIEW_ZOOM_STEPS[PREVIEW_ZOOM_STEPS.length - 1];
+      }
+      const lower = [...PREVIEW_ZOOM_STEPS].reverse().find((z) => z < prev - 0.01);
+      return lower ?? PREVIEW_ZOOM_STEPS[0];
+    });
+  };
+  useEffect(() => {
+    setPdfZoom(1);
+  }, [document?.file_id, open]);
+
   // ⭕ Vòng chỉ báo hoàn thành đọc tài liệu (Document Reading Completion Ring)
   const [readingProgress, setReadingProgress] = useState<ReadingProgress>({
     currentPage: 1,
@@ -88,8 +110,8 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
   });
   const viewerRef = React.useRef<{ scrollToPage: (page: number) => void; scrollToTop: () => void; scrollToNext: () => void } | null>(null);
 
-  // 🛡️ Chống chụp màn hình & cảnh báo an ninh (PrintScreen, Win+Shift+S, Quá 3 lần khóa tài khoản)
-  const { isShieldActive, violationInfo, violationCount, isAccountLocked, dismissShield } = useAntiScreenshot({
+  // 🛡️ Chống chụp màn hình & cảnh báo an ninh (PrintScreen, Win+Shift+S, iPadOS privacy shield, Quá 3 lần khóa tài khoản)
+  const { isShieldActive, isPrivacyWarningOnly, violationInfo, violationCount, isAccountLocked, dismissShield } = useAntiScreenshot({
     document,
     enabled: open && Boolean(document),
     iframeRef,
@@ -497,7 +519,19 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
                         {formatDate(document.issued_date || document.issue_date)}
                       </span>
                       <span className="flex items-center gap-1 shrink-0">
-                        <Shield className="w-3 h-3 text-amber-500" />
+                        <Shield
+                          className={`w-3 h-3 ${
+                            docLevel >= 5
+                              ? 'text-[#b91c1c] dark:text-red-400'
+                              : docLevel === 4
+                              ? 'text-orange-600 dark:text-orange-400'
+                              : docLevel === 3
+                              ? 'text-amber-500'
+                              : docLevel === 2
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : 'text-slate-500 dark:text-slate-400'
+                          }`}
+                        />
                         {document.security_name || document.security_level_name || `Cấp ${document.security_level_id}`}
                       </span>
                     </>
@@ -516,7 +550,46 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center space-x-2 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              {/* 🔍 Cụm phóng to / thu nhỏ PDF cho iPad & PC */}
+              {blobUrl && (
+                <div
+                  className="hidden sm:flex items-center gap-0.5 p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80"
+                  role="group"
+                  aria-label="Thu phóng văn bản PDF"
+                >
+                  <button
+                    type="button"
+                    onClick={() => stepPdfZoom(-1)}
+                    disabled={pdfZoom <= PREVIEW_ZOOM_STEPS[0]}
+                    className="qk7-ipad-action-icon p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 disabled:opacity-35 transition cursor-pointer"
+                    title="Thu nhỏ"
+                    aria-label="Thu nhỏ văn bản"
+                  >
+                    <ZoomOut className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => stepPdfZoom(0)}
+                    className="qk7-ipad-touch-btn px-1.5 py-1 rounded-lg text-[11px] font-bold tabular-nums text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700 transition cursor-pointer min-w-[44px]"
+                    title="Đặt lại 100%"
+                    aria-label="Đặt lại tỷ lệ 100%"
+                  >
+                    {Math.round(pdfZoom * 100)}%
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => stepPdfZoom(1)}
+                    disabled={pdfZoom >= PREVIEW_ZOOM_STEPS[PREVIEW_ZOOM_STEPS.length - 1]}
+                    className="qk7-ipad-action-icon p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 disabled:opacity-35 transition cursor-pointer"
+                    title="Phóng to"
+                    aria-label="Phóng to văn bản"
+                  >
+                    <ZoomIn className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+
               {/* ⭕ Document Reading Completion Ring (Vòng chỉ báo hoàn thành đọc tài liệu) */}
               {blobUrl && (
                 <DocumentReadingRing
@@ -546,7 +619,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsHighlighterActive((prev) => !prev)}
-                  className={`px-2.5 py-1.5 rounded-lg font-extrabold text-xs flex items-center gap-1.5 transition cursor-pointer ${
+                  className={`qk7-ipad-touch-btn px-2.5 py-1.5 rounded-lg font-extrabold text-xs flex items-center gap-1.5 transition cursor-pointer ${
                     isHighlighterActive
                       ? 'bg-amber-500 dark:bg-amber-400 text-slate-950 shadow-xs'
                       : 'text-amber-900 dark:text-amber-300 hover:bg-amber-100/80 dark:hover:bg-amber-500/25'
@@ -623,6 +696,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
                 size="compact"
               />
               <button
+                type="button"
                 onClick={() => {
                   if (downloading || isDownloadingRef.current) {
                     toast.warning('Tệp đang được tải xuống, vui lòng chờ trong giây lát...', {
@@ -633,7 +707,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
                   }
                   handleClose();
                 }}
-                className="p-2 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                className="qk7-ipad-action-icon p-2 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                 title="Thoát tài liệu (Esc)"
                 aria-label="Thoát tài liệu (Esc)"
               >
@@ -710,6 +784,8 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
                   }}
                   viewerRef={viewerRef}
                   showFloatingProgressRing={true}
+                  zoom={pdfZoom}
+                  onPinchZoom={setPdfZoom}
                   fallbackWatermarkText={!isBlobWatermarked ? watermarkText : undefined}
                 />
 
@@ -720,6 +796,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
                   violationInfo={violationInfo}
                   violationCount={violationCount}
                   isAccountLocked={isAccountLocked}
+                  isPrivacyWarningOnly={isPrivacyWarningOnly}
                   onDismiss={dismissShield}
                   onLockoutLogout={async () => {
                     clearBiometricSession();

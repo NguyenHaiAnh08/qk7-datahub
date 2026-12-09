@@ -571,13 +571,13 @@ export const SecurityAuditLog: React.FC<SecurityAuditLogProps> = ({ showToast })
     }
 
     return (
-      <div className="flex flex-wrap items-center gap-1.5 max-w-sm">
+      <div className="flex flex-wrap items-center gap-1.5 max-w-[195px]">
         {targets.map((tgt, idx) => {
           if (tgt.type === 'doc') {
             return (
               <span
                 key={idx}
-                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/20 max-w-[260px] truncate"
+                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/20 max-w-[185px] truncate"
                 title={tgt.name || tgt.id}
               >
                 <FileText className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -954,7 +954,7 @@ export const SecurityAuditLog: React.FC<SecurityAuditLogProps> = ({ showToast })
       {/* 3. TOOLBAR: SCOPE & SEVERITY PILLS & SEARCH & ACTIONS */}
       <div className="p-3 bg-white border border-slate-200/80 text-slate-700 rounded-2xl flex flex-col gap-2.5 shadow-xs dark:bg-[#111827]/80 dark:backdrop-blur-md dark:border-slate-800 dark:text-slate-200">
         {/* Dòng 1: Bộ chọn Chu kỳ Scope + Bộ lọc hành động & Tìm kiếm */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
           {/* Scope Toggle: Tháng hiện tại (Hoạt động) / Kho lưu trữ / Tất cả */}
           <SegmentedTabs
             ariaLabel="Phạm vi thời gian nhật ký kiểm toán"
@@ -985,12 +985,12 @@ export const SecurityAuditLog: React.FC<SecurityAuditLogProps> = ({ showToast })
           />
 
           {/* Action Dropdown & Search Input */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full xl:w-auto min-w-0">
             {/* Dropdown hành động chi tiết */}
             <select
               value={actionFilter}
               onChange={(e) => setActionFilter(e.target.value)}
-              className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:bg-white focus:border-emerald-600 dark:focus:border-emerald-500 shadow-xs dark:bg-slate-900 dark:border-slate-800 dark:text-slate-200"
+              className="w-full sm:w-auto sm:min-w-[200px] px-3 py-1.5 qk7-ipad-touch-row bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:bg-white focus:border-emerald-600 dark:focus:border-emerald-500 shadow-xs dark:bg-slate-900 dark:border-slate-800 dark:text-slate-200"
             >
               <option value="">Tất cả hành động</option>
               <option value="LOGIN">LOGIN (Đăng nhập)</option>
@@ -1011,14 +1011,14 @@ export const SecurityAuditLog: React.FC<SecurityAuditLogProps> = ({ showToast })
             </select>
 
             {/* Ô tìm kiếm tổng hợp */}
-            <div className="relative">
+            <div className="relative flex-1 min-w-0 xl:w-72">
               <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Tìm IP, User, Tiêu đề, Ghi chú..."
-                className="w-full sm:w-60 pl-9 pr-7 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-emerald-600 dark:focus:border-emerald-500 shadow-xs dark:bg-slate-900 dark:border-slate-800 dark:text-slate-200 dark:placeholder-slate-500"
+                className="w-full qk7-ipad-touch-row pl-9 pr-7 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-emerald-600 dark:focus:border-emerald-500 shadow-xs dark:bg-slate-900 dark:border-slate-800 dark:text-slate-200 dark:placeholder-slate-500"
               />
               {searchQuery && (
                 <button
@@ -1039,7 +1039,7 @@ export const SecurityAuditLog: React.FC<SecurityAuditLogProps> = ({ showToast })
           </span>
           <button
             onClick={() => setSeverityFilter('ALL')}
-            className={`px-2.5 py-1 rounded-xl text-xs font-semibold transition cursor-pointer border ${
+            className={`px-2.5 py-1 qk7-ipad-touch-row rounded-xl text-xs font-semibold transition cursor-pointer border ${
               severityFilter === 'ALL'
                 ? 'bg-[#166534] dark:bg-emerald-600 text-white border-emerald-500 shadow-xs'
                 : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200/70 hover:text-slate-900 dark:bg-slate-900/60 dark:text-slate-400 dark:border-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-200'
@@ -1049,7 +1049,7 @@ export const SecurityAuditLog: React.FC<SecurityAuditLogProps> = ({ showToast })
           </button>
           <button
             onClick={() => setSeverityFilter('ALERT')}
-            className={`px-2.5 py-1 rounded-xl text-xs font-semibold transition cursor-pointer border flex items-center gap-1.5 ${
+            className={`px-2.5 py-1 qk7-ipad-touch-row rounded-xl text-xs font-semibold transition cursor-pointer border flex items-center gap-1.5 ${
               severityFilter === 'ALERT'
                 ? 'bg-rose-50 text-rose-700 border-rose-300 font-bold shadow-xs dark:bg-red-500/20 dark:text-red-300 dark:border-red-500/50 dark:shadow-[0_0_8px_rgba(239,68,68,0.2)]'
                 : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 dark:bg-slate-900/60 dark:text-slate-400 dark:border-slate-800 dark:hover:bg-slate-800 dark:hover:text-red-300'
@@ -1060,7 +1060,7 @@ export const SecurityAuditLog: React.FC<SecurityAuditLogProps> = ({ showToast })
           </button>
           <button
             onClick={() => setSeverityFilter('SYSTEM')}
-            className={`px-2.5 py-1 rounded-xl text-xs font-semibold transition cursor-pointer border flex items-center gap-1.5 ${
+            className={`px-2.5 py-1 qk7-ipad-touch-row rounded-xl text-xs font-semibold transition cursor-pointer border flex items-center gap-1.5 ${
               severityFilter === 'SYSTEM'
                 ? 'bg-amber-50 text-amber-700 border-amber-300 font-bold shadow-xs dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/50 dark:shadow-[0_0_8px_rgba(245,158,11,0.2)]'
                 : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-amber-50 hover:text-amber-700 hover:border-amber-200 dark:bg-slate-900/60 dark:text-slate-400 dark:border-slate-800 dark:hover:bg-slate-800 dark:hover:text-amber-300'
@@ -1071,7 +1071,7 @@ export const SecurityAuditLog: React.FC<SecurityAuditLogProps> = ({ showToast })
           </button>
           <button
             onClick={() => setSeverityFilter('ACCESS')}
-            className={`px-2.5 py-1 rounded-xl text-xs font-semibold transition cursor-pointer border flex items-center gap-1.5 ${
+            className={`px-2.5 py-1 qk7-ipad-touch-row rounded-xl text-xs font-semibold transition cursor-pointer border flex items-center gap-1.5 ${
               severityFilter === 'ACCESS'
                 ? 'bg-sky-50 text-sky-700 border-sky-300 font-bold shadow-xs dark:bg-sky-500/20 dark:text-sky-300 dark:border-sky-500/50 dark:shadow-[0_0_8px_rgba(14,165,233,0.2)]'
                 : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-sky-50 hover:text-sky-700 hover:border-sky-200 dark:bg-slate-900/60 dark:text-slate-400 dark:border-slate-800 dark:hover:bg-slate-800 dark:hover:text-sky-300'
@@ -1086,16 +1086,16 @@ export const SecurityAuditLog: React.FC<SecurityAuditLogProps> = ({ showToast })
       {/* 4. TABLE SECTION (CHUẨN CẢ LIGHT & DARK NIGHT MODE) */}
       <div className="bg-white rounded-2xl overflow-hidden border border-slate-200 shadow-sm dark:bg-[#111827]/80 dark:backdrop-blur-md dark:border-slate-800 dark:shadow-xl">
         <div ref={containerRef} onScroll={onScroll} className="overflow-x-auto overflow-y-auto max-h-[640px]" style={{ WebkitOverflowScrolling: 'touch' }}>
-          <table className="w-full text-left text-xs min-w-[980px]">
+          <table className={`w-full text-left text-xs ${filteredLogs.length > 0 ? 'min-w-[920px]' : ''}`}>
             <thead className="bg-slate-50 text-slate-600 uppercase text-[11px] border-b border-slate-200 font-semibold tracking-wider dark:bg-slate-900/90 dark:text-slate-400 dark:border-slate-800">
               <tr>
-                <th className="py-3 px-4 whitespace-nowrap">Thời Gian</th>
-                <th className="py-3 px-4 whitespace-nowrap">Quân Nhân</th>
-                <th className="py-3 px-4 whitespace-nowrap">Hành Động</th>
-                <th className="py-3 px-4 whitespace-nowrap">Văn Bản / Đối Tượng</th>
-                <th className="py-3 px-4 whitespace-nowrap">Địa Chỉ IP</th>
-                <th className="py-3 px-4">Ghi Chú</th>
-                <th className="py-3 px-3 text-center whitespace-nowrap">Chi Tiết</th>
+                <th className="py-3 px-3 whitespace-nowrap">Thời Gian</th>
+                <th className="py-3 px-3 whitespace-nowrap">Quân Nhân</th>
+                <th className="py-3 px-3 whitespace-nowrap">Hành Động</th>
+                <th className="py-3 px-3 whitespace-nowrap">Văn Bản / Đối Tượng</th>
+                <th className="py-3 px-3 whitespace-nowrap">Địa Chỉ IP</th>
+                <th className="py-3 px-3 min-w-[180px]">Ghi Chú</th>
+                <th className="py-3 px-2.5 text-center whitespace-nowrap qk7-sticky-action-th">Chi Tiết</th>
               </tr>
             </thead>
             <tbody ref={tbodyRef} className="divide-y divide-slate-100 dark:divide-slate-800/60 font-medium">
@@ -1150,7 +1150,7 @@ export const SecurityAuditLog: React.FC<SecurityAuditLogProps> = ({ showToast })
                       }`}
                     >
                       {/* Cột THỜI GIAN */}
-                      <td className="py-3 px-4 whitespace-nowrap font-mono tabular-nums">
+                      <td className="py-3 px-3 whitespace-nowrap font-mono tabular-nums">
                         <div className={`font-bold text-xs ${isAlert ? 'text-rose-700 dark:text-red-300' : 'text-slate-800 dark:text-slate-200'}`}>
                           {timeFormatted}
                         </div>
@@ -1159,9 +1159,9 @@ export const SecurityAuditLog: React.FC<SecurityAuditLogProps> = ({ showToast })
                         </div>
                       </td>
 
-                      {/* Cột QUÂN NHÂN (Avatar + Name + Badge USR không rớt dòng) */}
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-2 whitespace-nowrap">
+                      {/* Cột QUÂN NHÂN (Avatar + Họ tên & mã USR xếp 2 dòng gọn trên PC) */}
+                      <td className="py-3 px-3">
+                        <div className="flex items-center gap-2 min-w-0">
                           {/* Avatar Circle */}
                           <div
                             className={`w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 qk7-avatar-white !text-white shadow-2xs ${
@@ -1172,50 +1172,55 @@ export const SecurityAuditLog: React.FC<SecurityAuditLogProps> = ({ showToast })
                           >
                             <span className="!text-white select-none">{getInitials(l.full_name)}</span>
                           </div>
-                          {/* Name */}
-                          <span className={`font-semibold text-xs ${isAlert ? 'text-rose-950 dark:text-rose-200' : 'text-slate-900 dark:text-slate-200'}`}>
-                            {l.full_name || l.user_id || 'Hệ thống'}
-                          </span>
-                          {/* User ID Badge */}
-                          {l.user_id && (
-                            <span
-                              className={`font-mono tabular-nums text-[10px] px-1.5 py-0.5 rounded whitespace-nowrap shadow-2xs font-semibold ${
-                                isAlert
-                                  ? 'bg-rose-100 text-rose-800 border border-rose-300 dark:bg-red-900/40 dark:text-rose-300 dark:border-red-500/30'
-                                  : 'text-amber-800 bg-amber-500/10 border border-amber-600/25 dark:text-amber-400 dark:bg-amber-500/10 dark:border-amber-500/25'
-                              }`}
+                          <div className="min-w-0">
+                            {/* Name */}
+                            <div
+                              className={`font-semibold text-xs truncate max-w-[138px] ${isAlert ? 'text-rose-950 dark:text-rose-200' : 'text-slate-900 dark:text-slate-200'}`}
+                              title={l.full_name || l.user_id || 'Hệ thống'}
                             >
-                              {l.user_id}
-                            </span>
-                          )}
+                              {l.full_name || l.user_id || 'Hệ thống'}
+                            </div>
+                            {/* User ID Badge */}
+                            {l.user_id && (
+                              <span
+                                className={`inline-block mt-0.5 font-mono tabular-nums text-[10px] px-1.5 py-0.25 rounded whitespace-nowrap shadow-2xs font-semibold ${
+                                  isAlert
+                                    ? 'bg-rose-100 text-rose-800 border border-rose-300 dark:bg-red-900/40 dark:text-rose-300 dark:border-red-500/30'
+                                    : 'text-amber-800 bg-amber-500/10 border border-amber-600/25 dark:text-amber-400 dark:bg-amber-500/10 dark:border-amber-500/25'
+                                }`}
+                              >
+                                {l.user_id}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </td>
 
                       {/* Cột HÀNH ĐỘNG */}
-                      <td className="py-3 px-4 whitespace-nowrap">
+                      <td className="py-3 px-3 whitespace-nowrap">
                         {renderActionBadge(l.action, l.note)}
                       </td>
 
                       {/* Cột VĂN BẢN / ĐỐI TƯỢNG */}
-                      <td className="py-3 px-4">
+                      <td className="py-3 px-3">
                         {renderTargetEntities(l)}
                       </td>
 
                       {/* Cột ĐỊA CHỈ IP */}
-                      <td className="py-3 px-4 whitespace-nowrap font-mono tabular-nums text-xs">
+                      <td className="py-3 px-3 whitespace-nowrap font-mono tabular-nums text-xs">
                         {isLocalhost ? (
                           <span
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] ${
+                            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] ${
                               isAlert
                                 ? 'bg-rose-100/80 text-rose-800 border border-rose-300/80 dark:bg-red-900/40 dark:text-rose-300 dark:border-red-500/30'
                                 : 'bg-slate-100 text-slate-700 border border-slate-300/80 dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700/60'
                             }`}
                           >
                             <Terminal className="w-3 h-3 text-slate-500 dark:text-slate-400" />
-                            <span>{l.ip} (Localhost)</span>
+                            <span>{l.ip} (Local)</span>
                           </span>
                         ) : l.ip ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[11px] dark:bg-slate-800/60 dark:text-slate-300 dark:border-slate-700/40">
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[11px] dark:bg-slate-800/60 dark:text-slate-300 dark:border-slate-700/40">
                             <Globe className="w-3 h-3 text-slate-500 dark:text-slate-400" />
                             <span>{l.ip}</span>
                           </span>
@@ -1225,18 +1230,20 @@ export const SecurityAuditLog: React.FC<SecurityAuditLogProps> = ({ showToast })
                       </td>
 
                       {/* Cột GHI CHÚ */}
-                      <td className="py-3 px-4 text-xs max-w-md">
-                        {renderTableCellNote(l)}
+                      <td className="py-3 px-3 text-xs min-w-[180px] max-w-[260px]">
+                        <div className="line-clamp-2 leading-snug" title={l.note || undefined}>
+                          {renderTableCellNote(l)}
+                        </div>
                       </td>
 
                       {/* Nút Xem Chi Tiết */}
-                      <td className="py-3 px-3 text-center whitespace-nowrap">
+                      <td className="py-3 px-2.5 text-center whitespace-nowrap qk7-sticky-action-td">
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
                             setSelectedLog(l);
                           }}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 dark:text-slate-400 dark:hover:text-emerald-300 dark:hover:bg-emerald-500/10 transition cursor-pointer"
+                          className="p-1.5 qk7-ipad-action-icon rounded-lg text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 dark:text-slate-400 dark:hover:text-emerald-300 dark:hover:bg-emerald-500/10 transition cursor-pointer"
                           title="Xem chi tiết sự kiện"
                         >
                           <Eye className="w-4 h-4" />

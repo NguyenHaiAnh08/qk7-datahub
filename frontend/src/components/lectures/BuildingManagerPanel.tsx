@@ -401,10 +401,10 @@ export const BuildingManagerPanel: React.FC<Props> = ({ canManage = true, onChan
       </div>
 
       {/* ── 2. THANH CÔNG CỤ ĐIỀU KHIỂN & BỘ LỌC ── */}
-      <div className="bg-white dark:bg-[#111827] p-4 rounded-2xl border border-slate-200 dark:border-white/[0.08] shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3.5">
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 min-w-0">
+      <div className="bg-white dark:bg-[#111827] p-4 rounded-2xl border border-slate-200 dark:border-white/[0.08] shadow-xs flex flex-col lg:flex-row lg:flex-wrap items-stretch lg:items-center justify-between gap-3">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 flex-1 min-w-0">
           {/* Ô Tìm Kiếm */}
-          <div className="relative flex-1 min-w-[200px] max-w-md">
+          <div className="relative flex-1 min-w-[160px] max-w-md">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
@@ -518,7 +518,7 @@ export const BuildingManagerPanel: React.FC<Props> = ({ canManage = true, onChan
         </div>
       ) : viewMode === 'grid' ? (
         /* ── DẠNG THẺ KHU (GRID CARDS) — HIỆN ĐẠI, TRỰC QUAN ── */
-        <div ref={gridRef} className="u043 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div ref={gridRef} className="u043 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
           {pagedItems.map((b) => (
             <div
               key={b.building_code}

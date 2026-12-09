@@ -18,6 +18,7 @@ import {
   Maximize2,
   Minimize2,
   Moon,
+  MoreHorizontal,
   Pencil,
   RefreshCw,
   ScrollText,
@@ -39,6 +40,7 @@ import { fileService } from '../../services/fileService';
 import { documentsApi } from '../../services/documentsApi';
 import { libraryService } from '../../services/libraryService';
 import { useAuth } from '../../hooks/useAuth';
+import { useDeviceMode } from '../../hooks/useDeviceMode';
 import { useAntiScreenshot } from '../../hooks/useAntiScreenshot';
 import { useLibraryReading } from '../../hooks/useLibraryReading';
 import { formatUserDisplayName, formatWatermarkDateTime } from '../../hooks/useFloatingWatermark';
@@ -78,7 +80,7 @@ export interface LibraryBookReaderProps {
 }
 
 const THEME_STORAGE_KEY = 'qk7_lib_reader_theme';
-const ZOOM_STEPS = [0.75, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2];
+const ZOOM_STEPS = [0.75, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2, 2.25];
 
 const normalizeVietnamese = (input: string) =>
   input
@@ -338,6 +340,10 @@ export const LibraryBookReader: React.FC<LibraryBookReaderProps> = ({
   onDownload,
 }) => {
   const { user, logout } = useAuth();
+  const { deviceMode } = useDeviceMode();
+  const isIPad = deviceMode === 'ipad';
+  const [moreMenuOpen, setMoreMenuOpen] = useState<boolean>(false);
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const flipRef = useRef<LibraryFlipbookHandle | null>(null);
   const scrollViewerRef = useRef<{ scrollToPage: (page: number) => void; scrollToTop: () => void; scrollToNext: () => void } | null>(null);
@@ -408,8 +414,33 @@ export const LibraryBookReader: React.FC<LibraryBookReaderProps> = ({
 
   const previewDoc = useMemo(() => (item ? toPreviewDocument(item) : null), [item]);
 
+  // Đóng menu tùy chọn đọc (•••) khi bấm ra ngoài hoặc mở ngăn kéo
+  useEffect(() => {
+    if (!moreMenuOpen) return;
+    const onPointerDown = (e: MouseEvent | TouchEvent) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
+        setMoreMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMoreMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('touchstart', onPointerDown, { passive: true });
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('touchstart', onPointerDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [moreMenuOpen]);
+
+  useEffect(() => {
+    if (drawer !== null) setMoreMenuOpen(false);
+  }, [drawer]);
+
   // Bảo vệ chống chụp màn hình (giữ nguyên chuẩn an ninh toàn hệ thống)
-  const { isShieldActive, violationInfo, violationCount, isAccountLocked, dismissShield } = useAntiScreenshot({
+  const { isShieldActive, isPrivacyWarningOnly, violationInfo, violationCount, isAccountLocked, dismissShield } = useAntiScreenshot({
     document: previewDoc,
     enabled: open && Boolean(item),
   });
@@ -1030,6 +1061,15 @@ export const LibraryBookReader: React.FC<LibraryBookReaderProps> = ({
     [stepZoom]
   );
 
+  const handlePinchZoom = useCallback(
+    (nextZoom: number) => {
+      const clamped = Math.round(Math.min(2.25, Math.max(0.75, nextZoom)) * 100) / 100;
+      setZoom(clamped);
+      flashZoomHud();
+    },
+    [flashZoomHud]
+  );
+
   // Cuộn ô thumbnail đang đọc vào giữa khi mở lưới trang
   useEffect(() => {
     if (drawer !== 'thumbs') return;
@@ -1211,7 +1251,7 @@ export const LibraryBookReader: React.FC<LibraryBookReaderProps> = ({
       {/* ── THANH CÔNG CỤ TRÊN CÙNG (taphuan.nxbgd.vn + QK7 Military Triad) ── */}
       <header className="lbr-topbar">
         {/* Khối Trái: Quay lại + Mục lục + Tên sách */}
-        <div className="flex items-center gap-1.5 min-w-0 flex-1">
+        <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 flex-1 overflow-hidden">
           <button
             type="button"
             className="lbr-icon-btn shrink-0"
@@ -1219,8 +1259,8 @@ export const LibraryBookReader: React.FC<LibraryBookReaderProps> = ({
             title="Đóng phòng đọc (Esc)"
             aria-label="Quay lại thư viện"
           >
-            <ArrowLeft className="w-4 h-4" />
-            <span className="hidden sm:inline">Thư viện</span>
+            <ArrowLeft className="w-4 h-4 shrink-0" />
+            <span className="hidden lg:inline">Thư viện</span>
           </button>
 
           <button
@@ -1231,18 +1271,18 @@ export const LibraryBookReader: React.FC<LibraryBookReaderProps> = ({
             title="Mục lục sách"
             aria-label="Mở mục lục sách"
           >
-            <ListTree className="w-4 h-4" />
+            <ListTree className="w-4 h-4 shrink-0" />
             <span className="hidden xl:inline">Mục lục</span>
           </button>
 
-          <div className="h-5 w-px bg-[var(--lbr-bar-border)] mx-0.5 hidden sm:block shrink-0" />
+          <div className="h-5 w-px bg-[var(--lbr-bar-border)] mx-0.5 hidden lg:block shrink-0" />
 
-          <div className="min-w-0 flex items-center gap-2">
-            <span className="font-bold text-sm truncate" title={item.title}>
+          <div className="min-w-0 flex-1 flex items-center gap-2 overflow-hidden">
+            <span className="font-bold text-xs sm:text-sm truncate" title={item.title}>
               {item.title}
             </span>
             {item.category_name && (
-              <span className="hidden lg:inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[var(--lbr-accent-soft)] text-[var(--lbr-accent)] shrink-0">
+              <span className="hidden xl:inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[var(--lbr-accent-soft)] text-[var(--lbr-accent)] shrink-0">
                 {item.category_name}
               </span>
             )}
@@ -1250,10 +1290,10 @@ export const LibraryBookReader: React.FC<LibraryBookReaderProps> = ({
         </div>
 
         {/* Khối Giữa: Điều hướng trang nhanh (Đầu / Trước / Ô nhập số trang / Tiếp / Cuối) */}
-        <div className="hidden md:flex items-center gap-0.5 shrink-0">
+        <div className="flex items-center gap-0.5 shrink-0">
           <button
             type="button"
-            className="lbr-icon-btn"
+            className="lbr-icon-btn hidden lg:inline-flex"
             disabled={!canGoPrev || loading}
             onClick={() => goToPage(1, true)}
             title="Về trang bìa (Home)"
@@ -1273,7 +1313,7 @@ export const LibraryBookReader: React.FC<LibraryBookReaderProps> = ({
           </button>
 
           <form
-            className="flex items-center gap-1 mx-1 px-2 h-8 rounded-lg border border-[var(--lbr-bar-border)] bg-[var(--lbr-panel-bg)] text-xs font-semibold tabular-nums"
+            className="flex items-center gap-1 mx-0.5 sm:mx-1 px-2 h-8 sm:h-9 rounded-lg border border-[var(--lbr-bar-border)] bg-[var(--lbr-panel-bg)] text-xs font-semibold tabular-nums shrink-0"
             onSubmit={(e) => {
               e.preventDefault();
               commitPageInput();
@@ -1286,7 +1326,7 @@ export const LibraryBookReader: React.FC<LibraryBookReaderProps> = ({
               value={pageInput}
               onChange={(e) => setPageInput(e.target.value.replace(/[^0-9]/g, ''))}
               onBlur={commitPageInput}
-              className="w-9 text-center bg-transparent outline-none font-bold text-[var(--lbr-ink)] tabular-nums"
+              className="w-8 sm:w-9 text-center bg-transparent outline-none font-bold text-[var(--lbr-ink)] tabular-nums"
             />
             <span className="text-[var(--lbr-ink-muted)]">/ {numPages || '—'}</span>
           </form>
@@ -1303,7 +1343,7 @@ export const LibraryBookReader: React.FC<LibraryBookReaderProps> = ({
           </button>
           <button
             type="button"
-            className="lbr-icon-btn"
+            className="lbr-icon-btn hidden lg:inline-flex"
             disabled={!canGoNext || loading}
             onClick={() => goToPage(numPages, true)}
             title="Đến trang cuối (End)"
@@ -1313,11 +1353,10 @@ export const LibraryBookReader: React.FC<LibraryBookReaderProps> = ({
           </button>
         </div>
 
-        {/* Khối Phải: Zoom + Chế độ xem (1 trang / 2 trang / Cuộn) + Lưới trang + Tìm kiếm + Âm thanh + Nền đọc + Tải + Toàn màn hình */}
+        {/* Khối Phải: Zoom + Chế độ xem (1 trang / 2 trang / Cuộn) + Lưới trang + Tìm kiếm + Kẹp trang + Yêu thích + Nền đọc + Tải + Toàn màn hình + Menu ••• */}
         <div className="flex items-center gap-1 shrink-0">
-          {/* Zoom (hiện trong chế độ lật trang) */}
-          {viewMode !== 'scroll' && (
-            <div className="hidden lg:flex items-center gap-0.5 mr-1">
+          {/* Zoom trực tiếp trên màn ≥ 1024px (iPad Dọc dùng pinch-to-zoom hoặc trong menu •••) */}
+          <div className="hidden lg:flex items-center gap-0.5 mr-1">
               <button
                 type="button"
                 className="lbr-icon-btn"
@@ -1347,7 +1386,6 @@ export const LibraryBookReader: React.FC<LibraryBookReaderProps> = ({
                 <ZoomIn className="w-4 h-4" />
               </button>
             </div>
-          )}
 
           {/* Nhóm chuyển chế độ 1 trang / 2 trang / Cuộn dọc */}
           <div
@@ -1357,7 +1395,7 @@ export const LibraryBookReader: React.FC<LibraryBookReaderProps> = ({
           >
             <button
               type="button"
-              className="lbr-icon-btn !h-7 !min-w-[30px] !px-1.5"
+              className="lbr-icon-btn lbr-seg-btn !h-7 !min-w-[30px] !px-1.5"
               data-active={viewMode === 'single'}
               onClick={() => switchViewMode('single')}
               title="Lật 1 trang đơn"
@@ -1367,7 +1405,7 @@ export const LibraryBookReader: React.FC<LibraryBookReaderProps> = ({
             </button>
             <button
               type="button"
-              className="lbr-icon-btn !h-7 !min-w-[30px] !px-1.5"
+              className="lbr-icon-btn lbr-seg-btn !h-7 !min-w-[30px] !px-1.5"
               data-active={viewMode === 'double'}
               onClick={() => switchViewMode('double')}
               title="Mở đôi 2 trang lật 3D"
@@ -1377,7 +1415,7 @@ export const LibraryBookReader: React.FC<LibraryBookReaderProps> = ({
             </button>
             <button
               type="button"
-              className="lbr-icon-btn !h-7 !min-w-[30px] !px-1.5"
+              className="lbr-icon-btn lbr-seg-btn !h-7 !min-w-[30px] !px-1.5"
               data-active={viewMode === 'scroll'}
               onClick={() => switchViewMode('scroll')}
               title="Cuộn dọc liên tục (hỗ trợ bôi đen văn bản)"
@@ -1434,6 +1472,7 @@ export const LibraryBookReader: React.FC<LibraryBookReaderProps> = ({
             count={favoriteCount}
             hideZeroCount
             variant="reader"
+            touch={isIPad}
             surfaceTheme={readerTheme === 'night' ? 'dark' : readerTheme === 'sepia' ? 'sepia' : 'light'}
             countClassName="hidden xl:inline-grid"
             title={isFavorited ? 'Bỏ yêu thích sách này' : 'Yêu thích sách này'}
@@ -1441,15 +1480,15 @@ export const LibraryBookReader: React.FC<LibraryBookReaderProps> = ({
             onToggle={handleToggleFavoriteInReader}
           />
 
-          {/* Chuyển 3 nền đọc: Sáng / Giấy ấm Sepia / Phòng đọc tối */}
+          {/* Chuyển 3 nền đọc trực tiếp trên màn rộng ≥ 1280px */}
           <div
-            className="hidden sm:flex items-center p-0.5 rounded-lg border border-[var(--lbr-bar-border)] bg-[var(--lbr-hover)]"
+            className="hidden xl:flex items-center p-0.5 rounded-lg border border-[var(--lbr-bar-border)] bg-[var(--lbr-hover)]"
             role="group"
             aria-label="Màu nền phòng đọc"
           >
             <button
               type="button"
-              className="lbr-icon-btn !h-7 !min-w-[28px] !px-1"
+              className="lbr-icon-btn lbr-seg-btn !h-7 !min-w-[28px] !px-1"
               data-active={readerTheme === 'day'}
               onClick={() => changeTheme('day')}
               title="Nền sáng"
@@ -1459,7 +1498,7 @@ export const LibraryBookReader: React.FC<LibraryBookReaderProps> = ({
             </button>
             <button
               type="button"
-              className="lbr-icon-btn !h-7 !min-w-[28px] !px-1"
+              className="lbr-icon-btn lbr-seg-btn !h-7 !min-w-[28px] !px-1"
               data-active={readerTheme === 'sepia'}
               onClick={() => changeTheme('sepia')}
               title="Giấy ấm (chống mỏi mắt)"
@@ -1469,7 +1508,7 @@ export const LibraryBookReader: React.FC<LibraryBookReaderProps> = ({
             </button>
             <button
               type="button"
-              className="lbr-icon-btn !h-7 !min-w-[28px] !px-1"
+              className="lbr-icon-btn lbr-seg-btn !h-7 !min-w-[28px] !px-1"
               data-active={readerTheme === 'night'}
               onClick={() => changeTheme('night')}
               title="Phòng đọc tối (ban đêm)"
@@ -1479,7 +1518,7 @@ export const LibraryBookReader: React.FC<LibraryBookReaderProps> = ({
             </button>
           </div>
 
-          <div className="lbr-download-wrap hidden md:inline-flex">
+          <div className="lbr-download-wrap hidden xl:inline-flex">
             <CompactDownloadButton
               size="icon"
               surfaceTheme={readerTheme === 'night' ? 'dark' : 'light'}
@@ -1489,7 +1528,7 @@ export const LibraryBookReader: React.FC<LibraryBookReaderProps> = ({
 
           <button
             type="button"
-            className="lbr-icon-btn hidden sm:inline-flex"
+            className="lbr-icon-btn hidden lg:inline-flex"
             data-active={isImmersive}
             onClick={toggleFullscreen}
             title={isImmersive ? 'Thoát toàn màn hình (F)' : 'Toàn màn hình & đọc tập trung (F)'}
@@ -1497,6 +1536,139 @@ export const LibraryBookReader: React.FC<LibraryBookReaderProps> = ({
           >
             {isImmersive ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
           </button>
+
+          {/* Menu mở rộng (•••) cho iPad Dọc / Ngang (< 1280px): chứa Zoom, Nền đọc, Về đầu/cuối, Tải về, Toàn màn hình */}
+          <div ref={moreMenuRef} className="relative xl:hidden">
+            <button
+              type="button"
+              className="lbr-icon-btn"
+              data-active={moreMenuOpen}
+              onClick={() => setMoreMenuOpen((v) => !v)}
+              title="Tùy chọn phòng đọc"
+              aria-label="Tùy chọn phòng đọc"
+              aria-expanded={moreMenuOpen}
+            >
+              <MoreHorizontal className="w-4 h-4" />
+            </button>
+
+            {moreMenuOpen && (
+              <div
+                className="absolute right-0 top-[calc(100%+8px)] w-64 rounded-2xl border border-[var(--lbr-bar-border)] bg-[var(--lbr-panel-bg)] text-[var(--lbr-ink)] shadow-2xl p-3 space-y-3 z-50"
+                role="menu"
+                aria-label="Menu tùy chọn phòng đọc"
+              >
+                {/* Thu phóng + Đi đầu/cuối (cho màn < 1024px như iPad Dọc) */}
+                <div className="lg:hidden space-y-2 pb-2.5 border-b border-[var(--lbr-bar-border)]">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--lbr-ink-muted)]">
+                    Thu phóng trang sách
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <button
+                      type="button"
+                      className="lbr-icon-btn !w-full border border-[var(--lbr-bar-border)]"
+                      disabled={zoom <= ZOOM_STEPS[0]}
+                      onClick={() => stepZoom(-1)}
+                      aria-label="Thu nhỏ"
+                    >
+                      <ZoomOut className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      className="lbr-icon-btn !w-full border border-[var(--lbr-bar-border)] text-xs tabular-nums"
+                      onClick={() => stepZoom(0)}
+                    >
+                      {Math.round(zoom * 100)}%
+                    </button>
+                    <button
+                      type="button"
+                      className="lbr-icon-btn !w-full border border-[var(--lbr-bar-border)]"
+                      disabled={zoom >= ZOOM_STEPS[ZOOM_STEPS.length - 1]}
+                      onClick={() => stepZoom(1)}
+                      aria-label="Phóng to"
+                    >
+                      <ZoomIn className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      className="lbr-icon-btn !w-full border border-[var(--lbr-bar-border)] text-xs"
+                      disabled={!canGoPrev || loading}
+                      onClick={() => { goToPage(1, true); setMoreMenuOpen(false); }}
+                    >
+                      <ChevronsLeft className="w-4 h-4" />
+                      <span>Trang đầu</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="lbr-icon-btn !w-full border border-[var(--lbr-bar-border)] text-xs"
+                      disabled={!canGoNext || loading}
+                      onClick={() => { goToPage(numPages, true); setMoreMenuOpen(false); }}
+                    >
+                      <span>Trang cuối</span>
+                      <ChevronsRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Màu nền phòng đọc */}
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--lbr-ink-muted)]">
+                    Màu nền phòng đọc
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <button
+                      type="button"
+                      className="lbr-icon-btn !w-full border border-[var(--lbr-bar-border)] text-xs"
+                      data-active={readerTheme === 'day'}
+                      onClick={() => changeTheme('day')}
+                    >
+                      <Sun className="w-3.5 h-3.5 shrink-0" />
+                      <span>Sáng</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="lbr-icon-btn !w-full border border-[var(--lbr-bar-border)] text-xs"
+                      data-active={readerTheme === 'sepia'}
+                      onClick={() => changeTheme('sepia')}
+                    >
+                      <Sunset className="w-3.5 h-3.5 shrink-0" />
+                      <span>Giấy ấm</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="lbr-icon-btn !w-full border border-[var(--lbr-bar-border)] text-xs"
+                      data-active={readerTheme === 'night'}
+                      onClick={() => changeTheme('night')}
+                    >
+                      <Moon className="w-3.5 h-3.5 shrink-0" />
+                      <span>Tối</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Tải xuống & Toàn màn hình */}
+                <div className="space-y-1.5 pt-2 border-t border-[var(--lbr-bar-border)]">
+                  <CompactDownloadButton
+                    size="normal"
+                    idleLabel="Tải tài liệu PDF"
+                    surfaceTheme={readerTheme === 'night' ? 'dark' : 'light'}
+                    className="w-full"
+                    onDownload={(signal) => handleDownloadClick(signal)}
+                  />
+                  <button
+                    type="button"
+                    className="lbr-icon-btn lg:hidden !w-full border border-[var(--lbr-bar-border)] text-xs"
+                    data-active={isImmersive}
+                    onClick={() => { toggleFullscreen(); setMoreMenuOpen(false); }}
+                  >
+                    {isImmersive ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+                    <span>{isImmersive ? 'Thoát toàn màn hình' : 'Toàn màn hình'}</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
@@ -1514,11 +1686,9 @@ export const LibraryBookReader: React.FC<LibraryBookReaderProps> = ({
           </button>
         )}
 
-        {viewMode !== 'scroll' && (
-          <div className="lbr-zoom-hud" data-visible={zoomHudVisible ? 'true' : 'false'} aria-hidden="true">
-            {Math.round(zoom * 100)}%
-          </div>
-        )}
+        <div className="lbr-zoom-hud" data-visible={zoomHudVisible ? 'true' : 'false'} aria-hidden="true">
+          {Math.round(zoom * 100)}%
+        </div>
 
         {loading ? (
           <div className="flex-1 flex flex-col items-center justify-center gap-3 p-8 text-center">
@@ -1570,6 +1740,8 @@ export const LibraryBookReader: React.FC<LibraryBookReaderProps> = ({
               viewerRef={scrollViewerRef}
               showFloatingProgressRing={false}
               fallbackWatermarkText={!isBlobWatermarked ? watermarkText : undefined}
+              zoom={zoom}
+              onPinchZoom={handlePinchZoom}
               onReadingProgressChange={handleScrollReadingProgress}
             />
           </div>
@@ -1590,6 +1762,7 @@ export const LibraryBookReader: React.FC<LibraryBookReaderProps> = ({
               }}
               onToggleQuickZoom={toggleQuickZoom}
               onWheelZoom={handleWheelZoom}
+              onPinchZoom={handlePinchZoom}
             />
 
             {/* Nút mũi tên nổi lật trang trái / phải hai bên màn hình */}
@@ -1615,7 +1788,9 @@ export const LibraryBookReader: React.FC<LibraryBookReaderProps> = ({
             </button>
 
             <div className="lbr-hint-pill" data-visible={showHint ? 'true' : 'false'} aria-hidden="true">
-              Lăn chuột để phóng to / thu nhỏ · Kéo chuột khi phóng to · ← → lật trang · F toàn màn hình
+              {isIPad
+                ? 'Chụm 2 ngón phóng to / thu nhỏ · Vuốt ngang lật trang · Chạm giữ để kéo trang'
+                : 'Lăn chuột để phóng to / thu nhỏ · Kéo chuột khi phóng to · ← → lật trang · F toàn màn hình'}
             </div>
           </>
         ) : null}
@@ -1635,7 +1810,7 @@ export const LibraryBookReader: React.FC<LibraryBookReaderProps> = ({
                 <ListTree className="w-4 h-4 text-[var(--lbr-accent)]" />
                 Mục lục sách
               </div>
-              <button type="button" className="lbr-icon-btn !h-8 !min-w-[32px]" onClick={() => setDrawer(null)} aria-label="Đóng mục lục">
+              <button type="button" className="lbr-icon-btn" onClick={() => setDrawer(null)} aria-label="Đóng mục lục">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -2098,6 +2273,7 @@ export const LibraryBookReader: React.FC<LibraryBookReaderProps> = ({
         violationInfo={violationInfo}
         violationCount={violationCount}
         isAccountLocked={isAccountLocked}
+        isPrivacyWarningOnly={isPrivacyWarningOnly}
         onDismiss={dismissShield}
         onLockoutLogout={async () => {
           handleClose();

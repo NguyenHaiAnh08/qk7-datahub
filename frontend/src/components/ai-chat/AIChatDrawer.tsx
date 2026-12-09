@@ -427,8 +427,20 @@ export const AIChatDrawer: React.FC = () => {
                     <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate flex items-center space-x-1.5 mt-0.5">
                       <span>Trường Quân Sự QK7</span>
                       <span>•</span>
-                      <span className="text-amber-700 dark:text-amber-400 font-bold flex items-center gap-1">
-                        <ShieldCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                      <span
+                        className={`font-bold flex items-center gap-1 ${
+                          (user?.clearance_level_id || 1) >= 5
+                            ? 'text-[#b91c1c] dark:text-rose-400'
+                            : (user?.clearance_level_id || 1) === 4
+                            ? 'text-orange-700 dark:text-orange-400'
+                            : (user?.clearance_level_id || 1) === 3
+                            ? 'text-amber-700 dark:text-amber-400'
+                            : (user?.clearance_level_id || 1) === 2
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-slate-600 dark:text-slate-400'
+                        }`}
+                      >
+                        <ShieldCheck className="w-3 h-3 shrink-0" />
                         {user?.clearance_name || `Cấp ${user?.clearance_level_id || 1}`}
                       </span>
                     </div>
@@ -446,7 +458,7 @@ export const AIChatDrawer: React.FC = () => {
                           badge: 'AI-RESET',
                         });
                       }}
-                      className="p-2 rounded-xl text-slate-500 hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                      className="p-2 qk7-ipad-touch-btn rounded-xl text-slate-500 hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                       aria-label="Làm mới hội thoại"
                     >
                       <RotateCcw className="w-4 h-4" />
@@ -456,7 +468,7 @@ export const AIChatDrawer: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleCloseChat}
-                    className="p-2 rounded-xl text-slate-500 hover:text-rose-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                    className="p-2 qk7-ipad-touch-btn rounded-xl text-slate-500 hover:text-rose-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                     aria-label="Đóng khung chat (ESC)"
                     title="Đóng (Esc)"
                   >

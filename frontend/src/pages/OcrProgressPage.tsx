@@ -160,13 +160,13 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
               Văn bản số đã được đọc bao nhiêu phần trăm. Tự làm mới sau 15 giây.
             </p>
           </div>
-          <div className="flex gap-2 self-start sm:self-auto">
+          <div className="flex flex-wrap gap-2 self-start sm:self-auto shrink-0">
           <button
             type="button"
             onClick={recheckAll}
             disabled={checkingAll}
             title="Xếp lại mọi văn bản bị ngắt giữa chừng, báo lỗi hoặc thiếu trang; đọc tiếp từ trang thiếu"
-            className="px-3.5 py-2 rounded-xl border border-cyan-500/50 text-cyan-700 dark:text-cyan-400 hover:bg-cyan-500/10 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+            className="px-3.5 py-2 qk7-ipad-touch-row whitespace-nowrap shrink-0 rounded-xl border border-cyan-500/50 text-cyan-700 dark:text-cyan-400 hover:bg-cyan-500/10 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${checkingAll ? 'animate-spin' : ''}`} />
             <span>Kiểm tra lại tất cả văn bản có vấn đề</span>
@@ -175,7 +175,7 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
             type="button"
             onClick={() => load()}
             disabled={loading}
-            className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700/90 border border-slate-300 dark:border-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-2 qk7-ipad-touch-row whitespace-nowrap shrink-0 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700/90 border border-slate-300 dark:border-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-emerald-600' : ''}`} />
             <span>Làm mới</span>
@@ -233,7 +233,7 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
                 key={f.key}
                 type="button"
                 onClick={() => setFilter(f.key)}
-                className={`px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
+                className={`px-3 py-1.5 qk7-ipad-touch-row rounded-lg border text-xs font-semibold cursor-pointer ${
                   filter === f.key
                     ? 'bg-emerald-600 text-white border-emerald-600'
                     : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700'
@@ -246,8 +246,8 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Tìm theo số hiệu, tên hoặc mã tệp"
-            className="w-full sm:w-72 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-200"
+            placeholder="Tìm số hiệu, tên, mã tệp..."
+            className="w-full sm:w-80 qk7-ipad-touch-row px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-200"
           />
         </div>
 
@@ -256,13 +256,13 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
             <table className="w-full text-xs text-left min-w-[960px]">
               <thead className="bg-slate-50 dark:bg-slate-800/60 text-[11px] uppercase tracking-wider font-bold text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800/80">
                 <tr>
-                  <th className="py-3 px-4">Văn bản</th>
-                  <th className="py-3 px-4 text-center">Trạng thái</th>
-                  <th className="py-3 px-4 w-56">Đã đọc</th>
-                  <th className="py-3 px-4 text-center">Lượt / cờ đỏ</th>
-                  <th className="py-3 px-4 text-center">Thời gian đọc</th>
-                  <th className="py-3 px-4 text-center">Sang kho AI</th>
-                  <th className="py-3 px-4 text-center">Thao tác</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Văn bản</th>
+                  <th className="py-3 px-4 text-center whitespace-nowrap">Trạng thái</th>
+                  <th className="py-3 px-4 w-56 min-w-[168px] whitespace-nowrap">Đã đọc</th>
+                  <th className="py-3 px-4 text-center whitespace-nowrap">Lượt / cờ đỏ</th>
+                  <th className="py-3 px-4 text-center whitespace-nowrap">Thời gian đọc</th>
+                  <th className="py-3 px-4 text-center whitespace-nowrap">Sang kho AI</th>
+                  <th className="py-3 px-4 text-center whitespace-nowrap qk7-sticky-action-th">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -299,14 +299,14 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
                           <div className="text-[10px] font-bold text-red-600 dark:text-red-400 mt-1">Cần quản trị xử lý</div>
                         ) : null}
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-3 px-4 min-w-[168px]">
                         {i.status === 'none' ? (
                           <span className="text-slate-400">—</span>
                         ) : (
                           <>
-                            <div className="flex justify-between font-mono tabular-nums text-[11px] text-slate-600 dark:text-slate-300 mb-1">
+                            <div className="flex items-center justify-between gap-2 whitespace-nowrap font-mono tabular-nums text-[11px] text-slate-600 dark:text-slate-300 mb-1">
                               <span title={`Đã lưu ${i.saved_pages} trang trong CSDL`}>{i.done_pages}/{i.total_pages ?? '?'} trang</span>
-                              <span>{i.percent}%</span>
+                              <span className="font-semibold">{i.percent}%</span>
                             </div>
                             <div className="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
                               <div
@@ -326,13 +326,13 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
                       <td className="py-3 px-4 text-center font-mono tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
                         {i.ai_synced_at ? new Date(i.ai_synced_at).toLocaleString('vi-VN') : '—'}
                       </td>
-                      <td className="py-3 px-4 text-center whitespace-nowrap">
+                      <td className="py-3 px-4 text-center whitespace-nowrap qk7-sticky-action-td">
                         <button
                           type="button"
                           onClick={() => recheck(i)}
                           disabled={checking === i.file_id}
                           title="Đối chiếu số trang đã lưu, nếu bị ngắt hoặc thiếu thì đọc tiếp từ trang thiếu đầu tiên"
-                          className="px-2.5 py-1.5 rounded-lg border border-cyan-500/50 text-cyan-700 dark:text-cyan-400 hover:bg-cyan-500/10 text-[11px] font-bold cursor-pointer disabled:opacity-40 inline-flex items-center gap-1"
+                          className="px-2.5 py-1.5 qk7-ipad-touch-row rounded-lg border border-cyan-500/50 text-cyan-700 dark:text-cyan-400 hover:bg-cyan-500/10 text-[11px] font-bold cursor-pointer disabled:opacity-40 inline-flex items-center gap-1"
                         >
                           <RefreshCw className={`w-3 h-3 ${checking === i.file_id ? 'animate-spin' : ''}`} />
                           <span>{i.status === 'none' ? 'Đọc' : 'Kiểm tra lại'}</span>

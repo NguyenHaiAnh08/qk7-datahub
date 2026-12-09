@@ -21,6 +21,8 @@ export interface LibraryFlipbookStageProps {
   onToggleQuickZoom?: () => void;
   /** Lăn con lăn chuột trực tiếp để phóng to / thu nhỏ */
   onWheelZoom?: (deltaY: number) => void;
+  /** Chụm / mở 2 ngón trên iPad để thu nhỏ / phóng to mượt mà */
+  onPinchZoom?: (nextZoom: number) => void;
 }
 
 interface SingleSheetTransition {
@@ -54,6 +56,7 @@ export const LibraryFlipbookStage = React.forwardRef<LibraryFlipbookHandle, Libr
       onPageChange,
       onToggleQuickZoom,
       onWheelZoom,
+      onPinchZoom,
     },
     ref
   ) => {
@@ -68,11 +71,22 @@ export const LibraryFlipbookStage = React.forwardRef<LibraryFlipbookHandle, Libr
     onPageChangeRef.current = onPageChange;
     const onWheelZoomRef = useRef(onWheelZoom);
     onWheelZoomRef.current = onWheelZoom;
+    const onPinchZoomRef = useRef(onPinchZoom);
+    onPinchZoomRef.current = onPinchZoom;
     const zoomRef = useRef(zoom);
     zoomRef.current = zoom;
     const lastWheelZoomAtRef = useRef(0);
     const singleTransitionTimerRef = useRef<number | undefined>(undefined);
     const transitionIdRef = useRef(0);
+
+    // Chụm / mở 2 ngón (Pinch-to-Zoom) trên iPad / màn hình cảm ứng
+    const [isPinching, setIsPinching] = useState(false);
+    const pinchStateRef = useRef<{ active: boolean; startDist: number; startZoom: number; lastEndedAt: number }>({
+      active: false,
+      startDist: 0,
+      startZoom: 1,
+      lastEndedAt: 0,
+    });
 
     // Chạm vuốt ngang chuyển trang ở chế độ 1 trang trên iPad / màn hình cảm ứng
     const swipeStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
@@ -458,6 +472,68 @@ export const LibraryFlipbookStage = React.forwardRef<LibraryFlipbookHandle, Libr
       return () => vp.removeEventListener('wheel', onWheel);
     }, []);
 
+    // Thao tác 2 ngón (Pinch-to-Zoom) kéo ra phóng to / chụm vô thu nhỏ trên iPad
+    useEffect(() => {
+      const vp = viewportRef.current;
+      if (!vp) return;
+      const getTouchDist = (touches: TouchList) => {
+        if (touches.length < 2) return 0;
+        const dx = touches[0].clientX - touches[1].clientX;
+        const dy = touches[0].clientY - touches[1].clientY;
+        return Math.hypot(dx, dy);
+      };
+
+      const onTouchStart = (e: TouchEvent) => {
+        if (e.touches.length === 2) {
+          swipeStartRef.current = null;
+          panStateRef.current.active = false;
+          setIsPanning(false);
+          const dist = Math.max(12, getTouchDist(e.touches));
+          pinchStateRef.current = {
+            active: true,
+            startDist: dist,
+            startZoom: zoomRef.current,
+            lastEndedAt: 0,
+          };
+          setIsPinching(true);
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      };
+
+      const onTouchMove = (e: TouchEvent) => {
+        if (!pinchStateRef.current.active || e.touches.length !== 2) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const dist = getTouchDist(e.touches);
+        if (dist <= 0 || pinchStateRef.current.startDist <= 0) return;
+        const ratio = dist / pinchStateRef.current.startDist;
+        const rawZoom = pinchStateRef.current.startZoom * ratio;
+        const clamped = Math.round(Math.min(2.25, Math.max(0.75, rawZoom)) * 100) / 100;
+        onPinchZoomRef.current?.(clamped);
+      };
+
+      const onTouchEnd = (e: TouchEvent) => {
+        if (!pinchStateRef.current.active) return;
+        if (e.touches.length < 2) {
+          pinchStateRef.current.active = false;
+          pinchStateRef.current.lastEndedAt = Date.now();
+          setIsPinching(false);
+        }
+      };
+
+      vp.addEventListener('touchstart', onTouchStart, { passive: false, capture: true });
+      vp.addEventListener('touchmove', onTouchMove, { passive: false, capture: true });
+      vp.addEventListener('touchend', onTouchEnd, { capture: true });
+      vp.addEventListener('touchcancel', onTouchEnd, { capture: true });
+      return () => {
+        vp.removeEventListener('touchstart', onTouchStart, { capture: true } as any);
+        vp.removeEventListener('touchmove', onTouchMove, { capture: true } as any);
+        vp.removeEventListener('touchend', onTouchEnd, { capture: true } as any);
+        vp.removeEventListener('touchcancel', onTouchEnd, { capture: true } as any);
+      };
+    }, []);
+
     // Kéo tay di chuyển (Grab-to-Pan) khi zoom > 100%
     useEffect(() => {
       const onMove = (e: PointerEvent) => {
@@ -579,6 +655,7 @@ export const LibraryFlipbookStage = React.forwardRef<LibraryFlipbookHandle, Libr
         className="lbr-stage-viewport"
         data-pannable={isPannable ? 'true' : 'false'}
         data-panning={isPanning ? 'true' : 'false'}
+        data-pinching={isPinching ? 'true' : 'false'}
         onPointerDown={(e) => {
           if (!isPannable || e.button !== 0) return;
           const vp = viewportRef.current;
@@ -626,7 +703,15 @@ export const LibraryFlipbookStage = React.forwardRef<LibraryFlipbookHandle, Libr
                       height: `${dimsBucketH}px`,
                     }}
                     onTouchStart={(e) => {
-                      if (isPannable || e.touches.length !== 1) return;
+                      if (
+                        isPannable ||
+                        pinchStateRef.current.active ||
+                        Date.now() - pinchStateRef.current.lastEndedAt < 350 ||
+                        e.touches.length !== 1
+                      ) {
+                        swipeStartRef.current = null;
+                        return;
+                      }
                       swipeStartRef.current = {
                         x: e.touches[0].clientX,
                         y: e.touches[0].clientY,
@@ -636,7 +721,15 @@ export const LibraryFlipbookStage = React.forwardRef<LibraryFlipbookHandle, Libr
                     onTouchEnd={(e) => {
                       const start = swipeStartRef.current;
                       swipeStartRef.current = null;
-                      if (!start || isPannable || e.changedTouches.length !== 1) return;
+                      if (
+                        !start ||
+                        isPannable ||
+                        pinchStateRef.current.active ||
+                        Date.now() - pinchStateRef.current.lastEndedAt < 350 ||
+                        e.changedTouches.length !== 1
+                      ) {
+                        return;
+                      }
                       const dx = e.changedTouches[0].clientX - start.x;
                       const dy = e.changedTouches[0].clientY - start.y;
                       const dt = Date.now() - start.time;

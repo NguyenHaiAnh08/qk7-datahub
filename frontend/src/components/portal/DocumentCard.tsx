@@ -22,18 +22,19 @@ export const DocumentCard: React.FC<DocumentCardProps> = ({
 }) => {
   const isRestricted = (document.security_level_id || 1) > userClearanceLevel;
 
+  // Mã hóa màu 5 cấp độ mật chuẩn DESIGN.md §2.2
   const getLevelBadgeClass = (lv: number) => {
     switch (lv) {
       case 5:
-        return 'bg-red-500/15 text-red-700 dark:text-red-400 border-red-500/30';
+        return 'bg-red-700/15 text-[#b91c1c] dark:bg-red-500/20 dark:text-red-400 border-red-700/35';
       case 4:
-        return 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30';
+        return 'bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/35';
       case 3:
-        return 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30';
+        return 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/35';
       case 2:
-        return 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30';
+        return 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-600/30';
       default:
-        return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30';
+        return 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-300 dark:border-slate-600';
     }
   };
 
@@ -135,7 +136,7 @@ export const DocumentCard: React.FC<DocumentCardProps> = ({
                 } catch (_) {}
                 onPreview(document);
               }}
-              className="flex-1 min-h-[40px] py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
+              className="qk7-ipad-touch-btn flex-1 min-h-[40px] py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
             >
               <Eye className="w-3.5 h-3.5" />
               <span>Xem văn bản PDF</span>

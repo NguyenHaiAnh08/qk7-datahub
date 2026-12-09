@@ -515,7 +515,7 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
                   type="button"
                   onClick={onClose}
                   disabled={isProcessing}
-                  className="p-2.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer disabled:opacity-50"
+                  className="p-2.5 qk7-ipad-touch-btn rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer disabled:opacity-50"
                   title="Đóng khung duyệt (Esc)"
                 >
                   <X className="w-5 h-5" />
@@ -800,7 +800,7 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
             {/* ========================================================= */}
             {/* STICKY FOOTER & THAO TÁC PHÊ DUYỆT NHANH                 */}
             {/* ========================================================= */}
-            <div className="border-t border-slate-200 dark:border-slate-800 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-md px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-4 shrink-0 z-20">
+            <div className="border-t border-slate-200 dark:border-slate-800 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-md px-5 sm:px-6 py-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 md:gap-4 shrink-0 z-20">
               {isRejecting ? (
                 /* KHUNG NHẬP LÝ DO TỪ CHỐI KÈM CHIP 1 CHẠM */
                 <div className="w-full space-y-3 animate-in fade-in zoom-in-95 duration-150">
@@ -876,7 +876,7 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
               ) : (
                 /* THANH THAO TÁC TIÊU CHUẨN */
                 <>
-                  <div className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 flex items-center gap-2">
+                  <div className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 flex items-center gap-2 min-w-0 flex-1 leading-snug">
                     {canApprove ? (
                       <span>
                         Chỉ huy / Quản trị viên chịu trách nhiệm về tính chính xác khi phê duyệt.
@@ -888,7 +888,7 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
                     )}
                   </div>
 
-                  <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
+                  <div className="flex items-center gap-3 w-full md:w-auto justify-end shrink-0">
                     {canApprove && !blockSelfApprove ? (
                       <>
                         {/* NÚT 1: TỪ CHỐI */}
@@ -896,9 +896,9 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
                           type="button"
                           onClick={() => setIsRejecting(true)}
                           disabled={isProcessing}
-                          className="flex-1 sm:flex-none px-5 py-2.5 border border-red-500/80 text-red-600 dark:text-red-400 hover:bg-red-500/10 font-bold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50"
+                          className="flex-1 md:flex-none min-h-[44px] px-5 py-2.5 border border-red-500/80 text-red-600 dark:text-red-400 hover:bg-red-500/10 font-bold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 whitespace-nowrap transition cursor-pointer disabled:opacity-50"
                         >
-                          <X className="w-4 h-4" />
+                          <X className="w-4 h-4 shrink-0" />
                           <span>Từ chối</span>
                         </button>
 
@@ -907,7 +907,7 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
                           type="button"
                           onClick={handleQuickApprove}
                           disabled={isProcessing}
-                          className="flex-1 sm:flex-none px-6 py-2.5 bg-[#166534] hover:bg-emerald-700 text-white font-bold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/20 transition cursor-pointer active:scale-95 disabled:opacity-50"
+                          className="flex-1 md:flex-none min-h-[44px] px-6 py-2.5 bg-[#166534] hover:bg-emerald-700 text-white font-bold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 whitespace-nowrap shadow-lg shadow-emerald-950/20 transition cursor-pointer active:scale-95 disabled:opacity-50"
                         >
                           {isProcessing ? (
                             <Loader2 className="w-4 h-4 animate-spin" />

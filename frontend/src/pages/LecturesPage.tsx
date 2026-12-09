@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { Header } from '../components/common/Header';
 import { useAuth } from '../hooks/useAuth';
+import { useDeviceMode } from '../contexts/DeviceModeContext';
 import { toast } from '../components/common/Toast';
 import { lectureService } from '../services/lectureService';
 import { LectureCard } from '../components/lectures/LectureCard';
@@ -56,6 +57,8 @@ const PAGE_META: Record<LecturesPageMode, { title: string; subtitle: string; bad
 // ── Cụm KPI Telemetry Cards chuẩn Quân Đội (Đồng bộ hiệu ứng Rolling cơ học Tổng Quan) ──
 export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'list' }) => {
   const { user, hasPermission, isAdmin } = useAuth();
+  const { deviceMode } = useDeviceMode();
+  const isIPad = deviceMode === 'ipad';
 
   // Đường dẫn cũ /lectures?tab=history → chuyển sang trang Lịch sử giảng dạy riêng
   const [searchParams] = useSearchParams();
@@ -457,20 +460,20 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
       <div className={activeSession ? 'hidden' : 'contents'}>
         <Header activeNav="lectures" title="Trường Quân Sự Quân Khu 7" subtitle="Trung tâm dữ liệu số" />
 
-        <main className="flex-1 min-w-0 p-3.5 sm:p-5 lg:p-6 xl:p-8 w-full max-w-[1440px] mx-auto space-y-6">
+        <main className="flex-1 min-w-0 p-3.5 sm:p-5 lg:p-6 xl:p-8 pb-20 w-full max-w-[1440px] mx-auto space-y-6">
 
           {/* Hero Header trang nghiêm chuẩn Quân đội */}
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white dark:bg-[#111827] p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-white/[0.08] shadow-xs">
-            <div className="flex items-center gap-3.5">
+            <div className="flex items-center gap-3.5 min-w-0">
               <div className="w-12 h-12 rounded-2xl bg-[#166534]/15 border border-[#166534]/30 dark:bg-emerald-500/15 dark:border-emerald-500/30 flex items-center justify-center shrink-0 shadow-xs">
                 <HeroIcon className="w-6 h-6 text-[#166534] dark:text-emerald-400" />
               </div>
-              <div>
-                <div className="flex items-center gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
                   <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
                     {meta.title}
                   </h1>
-                  <span className="hidden sm:inline-flex text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-500/30">
+                  <span className="hidden sm:inline-flex whitespace-nowrap shrink-0 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-500/30">
                     {meta.badge}
                   </span>
                 </div>
@@ -489,7 +492,7 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
                   toast.success('Đã làm mới dữ liệu bài giảng số!');
                 }}
                 disabled={loading}
-                className="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 cursor-pointer shadow-2xs"
+                className="qk7-ipad-touch-btn px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 cursor-pointer shadow-2xs"
                 title="Làm mới dữ liệu bài giảng"
               >
                 <RotateCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -500,7 +503,7 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
                 <button
                   type="button"
                   onClick={() => setCreateModalOpen(true)}
-                  className="px-4 py-2.5 bg-gradient-to-r from-[#166534] via-[#15803d] to-[#16a34a] hover:from-[#15803d] hover:to-[#22c55e] text-white font-bold rounded-xl text-xs flex items-center gap-2 shadow-md shadow-emerald-950/20 border border-emerald-400/40 transition active:scale-95 cursor-pointer"
+                  className="qk7-ipad-touch-btn px-4 py-2.5 bg-gradient-to-r from-[#166534] via-[#15803d] to-[#16a34a] hover:from-[#15803d] hover:to-[#22c55e] text-white font-bold rounded-xl text-xs flex items-center gap-2 shadow-md shadow-emerald-950/20 border border-emerald-400/40 transition active:scale-95 cursor-pointer whitespace-nowrap"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Soạn bài giảng mới</span>
@@ -546,15 +549,15 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
           {mode !== 'history' && (
             <div className="space-y-4">
               {/* Thanh công cụ tìm kiếm và bộ lọc */}
-              <div className="bg-white dark:bg-[#111827] p-4 rounded-2xl border border-slate-200 dark:border-white/[0.08] flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shadow-xs">
-                <div className="relative flex-1">
+              <div className="bg-white dark:bg-[#111827] p-4 rounded-2xl border border-slate-200 dark:border-white/[0.08] flex flex-col lg:flex-row items-stretch lg:items-center gap-3 shadow-xs">
+                <div className="relative flex-1 min-w-0">
                   <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={e => setSearchQuery(e.target.value)}
                     placeholder="Tìm theo tiêu đề hoặc mã bài giảng (VD: BG-01, QS-102)..."
-                    className="w-full pl-10 pr-9 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 transition"
+                    className={`w-full pl-10 pr-9 ${isIPad ? 'min-h-[44px] py-2' : 'py-2.5'} bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 transition`}
                   />
                   {searchQuery && (
                     <button
@@ -567,12 +570,12 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center gap-2 flex-wrap w-full lg:w-auto">
                   {mode === 'compose' && (
                   <select
                     value={statusFilter}
                     onChange={e => setStatusFilter(e.target.value as LectureStatus | '')}
-                    className="px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-800 dark:text-slate-200 cursor-pointer focus:outline-none focus:border-emerald-600"
+                    className={`${isIPad ? 'flex-1 min-w-[140px] min-h-[44px] py-2' : 'py-2.5'} px-3 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-800 dark:text-slate-200 cursor-pointer focus:outline-none focus:border-emerald-600`}
                   >
                     <option value="">Tất cả trạng thái</option>
                     <option value="PENDING_FACULTY">Chờ Khoa duyệt (Tầng 1)</option>
@@ -586,7 +589,7 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
                   <select
                     value={subjectFilter}
                     onChange={e => setSubjectFilter(e.target.value)}
-                    className="px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-800 dark:text-slate-200 cursor-pointer max-w-[220px] truncate focus:outline-none focus:border-emerald-600"
+                    className={`${isIPad ? 'flex-1 min-w-[140px] min-h-[44px] py-2 max-w-full sm:max-w-[220px]' : 'py-2.5 max-w-[220px]'} px-3 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-800 dark:text-slate-200 cursor-pointer truncate focus:outline-none focus:border-emerald-600`}
                   >
                     <option value="">Tất cả môn học</option>
                     {subjects.map(s => (
@@ -597,11 +600,11 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
                   {/* Nút chuyển chế độ Lưới / Bảng */}
                   <SegmentedTabs
                     ariaLabel="Chế độ hiển thị bài giảng"
-                    size="xs"
+                    size={isIPad ? 'sm' : 'xs'}
                     iconOnly
                     value={viewMode}
                     onChange={setViewMode}
-                    className="self-start sm:self-auto"
+                    className="shrink-0 ml-auto lg:ml-0"
                     items={[
                       {
                         value: 'grid',
@@ -623,8 +626,8 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
               </div>
 
               {mode === 'compose' && (<>
-              {/* Quick Filter Chips: Lọc nhanh 1 chạm theo trạng thái */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs select-none">
+              {/* Quick Filter Chips: Lọc nhanh 1 chạm theo trạng thái (tự xuống dòng gọn trên iPad) */}
+              <div className={`flex items-center text-xs select-none ${isIPad ? 'gap-2 flex-wrap' : 'gap-1.5 overflow-x-auto pb-1'}`}>
                 <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 mr-1 shrink-0">
                   Lọc nhanh:
                 </span>
@@ -642,7 +645,7 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
                       key={chip.key || 'ALL'}
                       type="button"
                       onClick={() => setStatusFilter(chip.key as any)}
-                      className={`px-2.5 py-1 rounded-lg font-medium transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 border ${
+                      className={`${isIPad ? 'px-3.5 min-h-[44px] py-2 rounded-xl' : 'px-2.5 py-1 rounded-lg'} font-medium transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 border ${
                         active
                           ? 'bg-[#166534] text-white border-[#166534] shadow-2xs font-semibold'
                           : 'bg-white dark:bg-[#111827] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20'
@@ -692,7 +695,7 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
                 <div
                   ref={lecturesListRef}
                   className={viewMode === 'grid'
-                    ? 'u043 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4'
+                    ? (isIPad ? 'u043 grid grid-cols-1 sm:grid-cols-2 gap-4' : 'u043 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4')
                     : 'u043 space-y-2.5'}
                 >
                   {pagedLectures.map(lec => (
@@ -749,7 +752,7 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
           )}
 
           {/* ── TAB 2: LỊCH SỬ GIẢNG DẠY ── */}
-          {mode === 'history' && <TeachingHistoryPanel />}
+          {mode === 'history' && <TeachingHistoryPanel embedded refreshSignal={kpiRefreshKey} />}
         </main>
       </div>
 

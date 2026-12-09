@@ -587,7 +587,42 @@ export const TrashPage: React.FC<TrashPageProps> = ({ embedded = false }) => {
           </div>
         )}
 
-        <div className="overflow-x-auto">
+        {loading && docs.length === 0 ? (
+          <div className="py-16 px-4 text-center text-slate-500 dark:text-slate-400">
+            <div className="flex flex-col items-center justify-center gap-2.5">
+              <RefreshCw className="w-6 h-6 animate-spin text-[#166534] dark:text-emerald-400" />
+              <span className="text-xs font-semibold">Đang đồng bộ dữ liệu thùng rác...</span>
+            </div>
+          </div>
+        ) : filteredDocs.length === 0 ? (
+          <div className="py-10 px-4">
+            <TacticalEmptyState
+              title={hasActiveFilter ? 'Không tìm thấy tài liệu phù hợp' : 'Thùng rác tài liệu đang trống'}
+              description={
+                hasActiveFilter
+                  ? 'Thử thay đổi từ khóa hoặc đặt lại bộ lọc độ mật để xem toàn bộ danh sách.'
+                  : 'Không có tài liệu nào đang bị xóa mềm. Mọi văn bản bị xóa từ Trung tâm văn bản sẽ lưu tạm tại đây trước khi xử lý vĩnh viễn.'
+              }
+              icon={
+                hasActiveFilter ? (
+                  <Search className="w-7 h-7 text-slate-400" />
+                ) : (
+                  <CheckCircle2 className="w-7 h-7 text-[#166534] dark:text-emerald-400" />
+                )
+              }
+              onClearFilters={
+                hasActiveFilter
+                  ? () => {
+                      setSearchQuery('');
+                      setLevelFilter('all');
+                    }
+                  : undefined
+              }
+              compact
+            />
+          </div>
+        ) : (
+        <div className="overflow-x-auto" style={{ WebkitOverflowScrolling: 'touch' }}>
           <table className="w-full text-xs text-left min-w-[1060px]">
             <thead className="bg-slate-50 dark:bg-slate-900/90 text-[11px] uppercase tracking-wider font-semibold text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800 select-none">
               <tr>
@@ -607,50 +642,11 @@ export const TrashPage: React.FC<TrashPageProps> = ({ embedded = false }) => {
                 <th className="py-3.5 px-3 w-44 whitespace-nowrap">Đơn vị</th>
                 <th className="py-3.5 px-3 w-40 whitespace-nowrap">Xóa lúc</th>
                 <th className="py-3.5 px-3 w-36 whitespace-nowrap">Người xóa</th>
-                <th className="py-3.5 pl-3 pr-4 w-44 text-right whitespace-nowrap">Thao tác</th>
+                <th className="py-3.5 pl-3 pr-4 w-44 text-right whitespace-nowrap qk7-sticky-action-th">Thao tác</th>
               </tr>
             </thead>
             <tbody ref={tbodyRef} className="divide-y divide-slate-100 dark:divide-slate-800/70">
-              {loading && docs.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="py-16 text-center text-slate-500 dark:text-slate-400">
-                    <div className="flex flex-col items-center justify-center gap-2.5">
-                      <RefreshCw className="w-6 h-6 animate-spin text-[#166534] dark:text-emerald-400" />
-                      <span className="text-xs font-semibold">Đang đồng bộ dữ liệu thùng rác...</span>
-                    </div>
-                  </td>
-                </tr>
-              ) : filteredDocs.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="py-10 px-4">
-                    <TacticalEmptyState
-                      title={hasActiveFilter ? 'Không tìm thấy tài liệu phù hợp' : 'Thùng rác tài liệu đang trống'}
-                      description={
-                        hasActiveFilter
-                          ? 'Thử thay đổi từ khóa hoặc đặt lại bộ lọc độ mật để xem toàn bộ danh sách.'
-                          : 'Không có tài liệu nào đang bị xóa mềm. Mọi văn bản bị xóa từ Trung tâm văn bản sẽ lưu tạm tại đây trước khi xử lý vĩnh viễn.'
-                      }
-                      icon={
-                        hasActiveFilter ? (
-                          <Search className="w-7 h-7 text-slate-400" />
-                        ) : (
-                          <CheckCircle2 className="w-7 h-7 text-[#166534] dark:text-emerald-400" />
-                        )
-                      }
-                      onClearFilters={
-                        hasActiveFilter
-                          ? () => {
-                              setSearchQuery('');
-                              setLevelFilter('all');
-                            }
-                          : undefined
-                      }
-                      compact
-                    />
-                  </td>
-                </tr>
-              ) : (
-                paginatedDocs.map((d: any) => {
+              {paginatedDocs.map((d: any) => {
                   const isDeleting = animatingId === d.file_id;
                   const isSelected = selectedIds.includes(d.file_id);
                   const sizeBytes = Number(d.file_size || d.file_size_bytes) || 0;
@@ -695,11 +691,20 @@ export const TrashPage: React.FC<TrashPageProps> = ({ embedded = false }) => {
                               <span className="font-mono tabular-nums">{formatFileSize(sizeBytes)}</span>
                             )}
                             {sizeBytes > 0 && d.deleted_reason && <span className="text-slate-300 dark:text-slate-700">•</span>}
-                            {d.deleted_reason && (
-                              <span className="truncate max-w-[260px]" title={d.deleted_reason}>
-                                Lý do: {d.deleted_reason}
-                              </span>
-                            )}
+                            {d.deleted_reason && (() => {
+                              const REASON_LABELS: Record<string, string> = {
+                                REJECTED_BY_COMMANDER: 'Bị Chỉ huy từ chối duyệt',
+                                PENDING_APPROVAL: 'Đang chờ phê duyệt',
+                                AUTO_REJECTED: 'Tự động từ chối',
+                                USER_DELETED: 'Người dùng chuyển vào thùng rác',
+                              };
+                              const formattedReason = REASON_LABELS[d.deleted_reason] || d.deleted_reason;
+                              return (
+                                <span className="truncate max-w-[260px]" title={formattedReason}>
+                                  Lý do: {formattedReason}
+                                </span>
+                              );
+                            })()}
                           </div>
                         )}
                       </td>
@@ -725,14 +730,14 @@ export const TrashPage: React.FC<TrashPageProps> = ({ embedded = false }) => {
                       </td>
 
                       {/* 7. Cột Thao tác */}
-                      <td className="py-3.5 pl-3 pr-4 text-right whitespace-nowrap">
+                      <td className="py-3.5 pl-3 pr-4 text-right whitespace-nowrap qk7-sticky-action-td">
                         <div className="inline-flex items-center justify-end gap-1.5">
                           {hasPermission('DOC_RESTORE') && (
                             <button
                               type="button"
                               onClick={() => handleRestoreSingle(d)}
                               disabled={isDeleting || batchLoading}
-                              className="min-h-[32px] px-2.5 py-1 rounded-lg border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/70 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:hover:bg-emerald-500/20 text-[#166534] dark:text-emerald-300 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer active:scale-95 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#166534]"
+                              className="min-h-[32px] qk7-ipad-touch-row px-2.5 py-1 rounded-lg border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/70 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:hover:bg-emerald-500/20 text-[#166534] dark:text-emerald-300 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer active:scale-95 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#166534]"
                               title="Khôi phục tài liệu về kho lưu trữ"
                               aria-label={`Khôi phục tài liệu ${d.document_code || d.file_id}`}
                             >
@@ -746,7 +751,7 @@ export const TrashPage: React.FC<TrashPageProps> = ({ embedded = false }) => {
                               type="button"
                               onClick={() => setPurgeModal({ open: true, doc: d, mode: 'single' })}
                               disabled={isDeleting || batchLoading}
-                              className={`min-h-[32px] min-w-[32px] px-2 py-1 rounded-lg border text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer active:scale-95 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 ${
+                              className={`min-h-[32px] min-w-[32px] qk7-ipad-action-icon px-2 py-1 rounded-lg border text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer active:scale-95 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 ${
                                 isAdminUser
                                   ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-700/50 text-[#b91c1c] dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/60 focus-visible:ring-[#b91c1c]'
                                   : 'bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-amber-50 hover:text-amber-700 hover:border-amber-300 focus-visible:ring-amber-500'
@@ -765,11 +770,11 @@ export const TrashPage: React.FC<TrashPageProps> = ({ embedded = false }) => {
                       </td>
                     </tr>
                   );
-                })
-              )}
+                })}
             </tbody>
           </table>
         </div>
+        )}
 
         {/* Chân bảng & Phân trang 30 tài liệu / trang */}
         {filteredDocs.length > 0 && (

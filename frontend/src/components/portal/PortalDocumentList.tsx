@@ -5,6 +5,7 @@ import { DocumentCard } from './DocumentCard';
 import { TacticalEmptyState } from '../common/TacticalEmptyState';
 import { PaginationBar } from '../common/PaginationBar';
 import { usePageTransition } from '../common/PageTransitionStage';
+import { useDeviceMode } from '../../contexts/DeviceModeContext';
 
 export interface PortalDocumentListProps {
   documents: DocumentItem[];
@@ -35,11 +36,13 @@ export const PortalDocumentList: React.FC<PortalDocumentListProps> = ({
   onDownload,
   onCancelDownload,
 }) => {
-  const gridRef = usePageTransition<HTMLDivElement>(currentPage, { cols: 3, mode: 'grid' });
+  const { deviceMode } = useDeviceMode();
+  const isIPad = deviceMode === 'ipad';
+  const gridRef = usePageTransition<HTMLDivElement>(currentPage, { cols: isIPad ? 2 : 3, mode: 'grid' });
 
   if (loading) {
     return (
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className={`grid grid-cols-1 md:grid-cols-2 ${isIPad ? '' : 'lg:grid-cols-3'} gap-4`}>
         {Array.from({ length: 6 }).map((_, idx) => (
           <div
             key={`portal-doc-skeleton-${idx}`}
@@ -77,7 +80,7 @@ export const PortalDocumentList: React.FC<PortalDocumentListProps> = ({
 
   return (
     <div className="space-y-6">
-      <div ref={gridRef} className="u043 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div ref={gridRef} className={`u043 grid grid-cols-1 md:grid-cols-2 ${isIPad ? '' : 'lg:grid-cols-3'} gap-4`}>
         {documents.map((doc, idx) => (
           <div
             key={doc.file_id}

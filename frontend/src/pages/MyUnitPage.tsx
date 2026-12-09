@@ -415,18 +415,18 @@ export const MyUnitPage: React.FC = () => {
         subtitle="Trung tâm dữ liệu số"
       />
 
-      <main className="flex-1 min-w-0 p-3.5 sm:p-5 lg:p-6 xl:p-8 max-w-7xl w-full mx-auto space-y-6">
+      <main className="flex-1 min-w-0 p-3.5 sm:p-5 lg:p-6 xl:p-8 pb-20 max-w-7xl w-full mx-auto space-y-6">
         {/* Banner */}
-        <div className="bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-white/[0.08] flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
           <div className="flex items-center gap-3.5 min-w-0">
             <div className="w-10 h-10 rounded-lg bg-emerald-600/10 dark:bg-emerald-500/10 border border-emerald-600/25 dark:border-emerald-500/30 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
               <Building className="w-5 h-5" />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5 uppercase tracking-wide">
-                <span>Trường Quân Sự Quân Khu 7</span>
+              <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 uppercase tracking-wide">
+                <span className="whitespace-nowrap">Trường Quân Sự Quân Khu 7</span>
                 <span className="text-slate-400 dark:text-slate-600">›</span>
-                <span className="text-slate-600 dark:text-slate-300">Đơn vị trực thuộc</span>
+                <span className="text-slate-600 dark:text-slate-300 whitespace-nowrap">Đơn vị trực thuộc</span>
               </div>
               <h1 className="text-lg font-bold text-slate-900 dark:text-white truncate mt-0.5">
                 {unitHeadingTitle}
@@ -438,7 +438,7 @@ export const MyUnitPage: React.FC = () => {
           </div>
 
           {/* Cụm Nút Tác Vụ Đơn Vị (Dành cho Chỉ huy & Khai thác) */}
-          <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-auto flex-wrap">
+          <div className="flex items-center gap-2.5 shrink-0 self-start lg:self-auto flex-wrap">
             {canApproveProposals && (
               <button
                 type="button"
@@ -447,7 +447,7 @@ export const MyUnitPage: React.FC = () => {
                   loadPendingProposals();
                   setProposalsModalOpen(true);
                 }}
-                className={`btn-tactile px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shadow-md active:scale-95 group ${
+                className={`qk7-ipad-touch-btn btn-tactile px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shadow-md active:scale-95 group ${
                   pendingProposals.length > 0
                     ? 'bg-amber-600 hover:bg-amber-500 text-white shadow-amber-900/30 ring-2 ring-amber-400/50'
                     : 'bg-emerald-700 hover:bg-emerald-600 text-white shadow-emerald-950/30'
@@ -472,7 +472,7 @@ export const MyUnitPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowStats((prev) => !prev)}
-              className="btn-tactile px-3.5 py-2 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] hover:bg-slate-100 dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-300 text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer shrink-0 group"
+              className="qk7-ipad-touch-btn btn-tactile px-3.5 py-2 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] hover:bg-slate-100 dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-300 text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer shrink-0 group"
               title={showStats ? 'Thu gọn khung thông số tổng quan' : 'Mở rộng khung thông số tổng quan'}
             >
               <BarChart2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 group-hover:scale-110 transition-transform" />

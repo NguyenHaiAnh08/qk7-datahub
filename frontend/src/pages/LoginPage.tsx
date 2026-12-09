@@ -180,8 +180,9 @@ export const LoginPage: React.FC = () => {
           <DeviceModeSwitch compact={deviceMode === 'ipad'} />
           <ThemeToggle size="sm" />
           <button
+            type="button"
             onClick={() => setShowSupportModal(true)}
-            className="hidden sm:flex text-xs text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white items-center space-x-1.5 transition cursor-pointer"
+            className="hidden sm:inline-flex items-center space-x-1.5 px-2.5 py-1.5 min-h-[32px] qk7-ipad-touch-btn rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/90 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800/80 transition cursor-pointer"
           >
             <HelpCircle className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
             <span>Hỗ Trợ Kỹ Thuật</span>

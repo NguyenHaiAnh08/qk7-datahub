@@ -183,9 +183,9 @@ export const MyApprovalsPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-slate-200 dark:bg-slate-950 flex flex-col">
-      <Header activeNav="admin" title="Trường Quân Sự Quân Khu 7" subtitle="Trung tâm dữ liệu số" />
+      <Header activeNav="desk" title="Trường Quân Sự Quân Khu 7" subtitle="Trung tâm dữ liệu số" />
 
-      <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-5xl w-full mx-auto space-y-5">
+      <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-20 max-w-5xl w-full mx-auto space-y-5">
         {/* Header */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div>
@@ -198,8 +198,9 @@ export const MyApprovalsPage: React.FC = () => {
             </p>
           </div>
           <button
+            type="button"
             onClick={() => load()}
-            className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            className="qk7-ipad-touch-btn px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
           >
             <RotateCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             Làm mới
@@ -210,15 +211,16 @@ export const MyApprovalsPage: React.FC = () => {
         <OwnerReviewSection onChanged={() => load(true)} />
 
         {/* Filter Tabs (Tất cả, Đang chờ, Đã Duyệt, Từ chối) */}
-        <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800">
+        <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 overflow-x-auto">
           {TABS.map(({ k, l }) => {
             const isActive = filter === k;
             const count = counts[k];
             return (
               <button
                 key={k}
+                type="button"
                 onClick={() => setFilter(k)}
-                className={`relative pb-2.5 pt-1 px-3 sm:px-4 text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+                className={`qk7-ipad-touch-btn relative pb-2.5 pt-1 px-3 sm:px-4 text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                   isActive
                     ? 'border-b-2 border-emerald-600 text-emerald-700 dark:text-emerald-400 font-bold'
                     : 'border-b-2 border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-slate-200'

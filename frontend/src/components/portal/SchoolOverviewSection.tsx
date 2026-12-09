@@ -28,6 +28,7 @@ import {
   SegmentedStackedBar,
 } from '../common/EditorialKpiPrimitives';
 import { getMilitaryUnitSortWeight } from '../../utils/unitTree';
+import { useDeviceMode } from '../../contexts/DeviceModeContext';
 
 export interface SchoolOverviewSectionProps {
   documents: DocumentItem[];
@@ -349,13 +350,16 @@ export const SchoolOverviewSection: React.FC<SchoolOverviewSectionProps> = ({
     };
   }, [documents]);
 
+  const { deviceMode } = useDeviceMode();
+  const isIPad = deviceMode === 'ipad';
   const activeTypesCount = typeDonutItems.filter((t) => t.count > 0).length;
   const activeLevelsCount = levelDonutItems.filter((l) => l.count > 0).length;
 
   return (
     <div className="space-y-4">
-      {/* ── HÀNG 1: 4 THẺ KPI TỔNG QUAN VĂN BẢN SỐ ── */}
-      <div id={isDashboard ? undefined : 'tour-kpi-cards'} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+      {/* ── HÀNG 1: 4 THẺ KPI TỔNG QUAN VĂN BẢN SỐ (Container Query tránh bóp chữ ở 1280px có Sidebar) ── */}
+      <div className="qk7-cq">
+      <div id={isDashboard ? undefined : 'tour-kpi-cards'} className={isIPad ? 'grid grid-cols-1 sm:grid-cols-2 gap-3.5' : 'qk7-kpi-grid-4'}>
         <EditorialKpiCard
           tone="emerald"
           label="Tổng văn bản toàn trường"
@@ -453,8 +457,8 @@ export const SchoolOverviewSection: React.FC<SchoolOverviewSectionProps> = ({
           }}
           footerLeft={
             secretPlusCount > 0
-              ? `${secretPlusCount} hồ sơ Mật+ yêu cầu 2FA vân tay`
-              : 'Chưa có hồ sơ yêu cầu xác thực 2FA'
+              ? `${secretPlusCount} hồ sơ Mật+ cần 2FA vân tay`
+              : 'Chưa có hồ sơ cần xác thực 2FA'
           }
           footerRight={
             <span className="inline-flex items-center gap-0.5 font-semibold text-sky-700 dark:text-sky-400 group-hover:underline">
@@ -490,13 +494,14 @@ export const SchoolOverviewSection: React.FC<SchoolOverviewSectionProps> = ({
           <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">chuẩn hóa</span>
         </EditorialKpiCard>
       </div>
+      </div>
 
       {/* ── HÀNG 2: BIỂU ĐỒ BULLET THI ĐUA ĐƠN VỊ (7 CỘT) + DONUT CƠ CẤU VĂN BẢN (5 CỘT) ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div className={`grid grid-cols-1 ${isIPad ? '' : 'lg:grid-cols-12'} gap-4`}>
         {/* BẢNG TRÁI (7 CỘT): BIỂU ĐỒ THI ĐUA BULLET + ĐƯỜNG CHỈ TIÊU 3 VĂN BẢN + TOP 3 HUY CHƯƠNG */}
         <section
           id={isDashboard ? undefined : 'tour-department-radar'}
-          className="lg:col-span-7 bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-3.5"
+          className={`${isIPad ? '' : 'lg:col-span-7'} bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-3.5 min-w-0`}
         >
           <div className="space-y-3">
             {/* Header + Bộ gạt lọc nhanh Tất cả / Đã nộp */}
@@ -509,7 +514,7 @@ export const SchoolOverviewSection: React.FC<SchoolOverviewSectionProps> = ({
                   <h3 className="text-sm sm:text-[15px] font-bold text-slate-900 dark:text-white leading-snug truncate">
                     Bảng Thi Đua Số Hóa Theo Đơn Vị
                   </h3>
-                  <p className="text-[11.5px] text-slate-500 dark:text-slate-400 truncate">
+                  <p className="text-[11.5px] text-slate-500 dark:text-slate-400 line-clamp-2 sm:truncate">
                     Biểu đồ Bullet đối chiếu thực tế với chỉ tiêu {TARGET_DOCS_PER_UNIT} Văn bản giữa {totalUnitsCount} đơn vị
                   </p>
                 </div>
@@ -528,7 +533,7 @@ export const SchoolOverviewSection: React.FC<SchoolOverviewSectionProps> = ({
             </div>
 
             {/* Bục vinh danh Top 3 Huy chương (Vàng / Bạc / Đồng) */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
               {[0, 1, 2].map((rankIdx) => {
                 const winner = top3Units[rankIdx];
                 const medalCfg = [
@@ -574,20 +579,20 @@ export const SchoolOverviewSection: React.FC<SchoolOverviewSectionProps> = ({
                     key={winner.unit_id}
                     type="button"
                     onClick={() => onSelectDepartment(winner.unit_id, winner.isDeptOfTqs)}
-                    className={`rounded-xl border px-3 py-2 flex items-center gap-2.5 text-left cursor-pointer hover:brightness-[0.98] motion-safe:transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${medalCfg.ring}`}
+                    className={`rounded-xl border px-3 py-2 flex items-start gap-2.5 text-left cursor-pointer hover:brightness-[0.98] motion-safe:transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${medalCfg.ring}`}
                     title={`Bấm để xem văn bản của ${winner.name}`}
                   >
-                    <span className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 shadow-2xs ${medalCfg.iconCls}`}>
+                    <span className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 shadow-2xs mt-0.5 ${medalCfg.iconCls}`}>
                       <Award className="w-4 h-4" />
                     </span>
                     <span className="min-w-0 flex-1 block">
-                      <span className="flex items-center justify-between gap-1 text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                        <span>{medalCfg.badge}</span>
-                        <span className={`tabular-nums font-extrabold ${medalCfg.countCls}`}>
+                      <span className="flex items-center justify-between gap-2 text-[10.5px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400 flex-wrap">
+                        <span className="whitespace-nowrap">{medalCfg.badge}</span>
+                        <span className={`tabular-nums font-extrabold whitespace-nowrap ${medalCfg.countCls}`}>
                           {winner.count} Văn bản
                         </span>
                       </span>
-                      <span className="block text-xs font-bold text-slate-900 dark:text-white truncate mt-0.5">
+                      <span className="block text-xs font-bold text-slate-900 dark:text-white line-clamp-2 leading-snug mt-0.5">
                         {winner.name}
                       </span>
                     </span>
@@ -629,14 +634,14 @@ export const SchoolOverviewSection: React.FC<SchoolOverviewSectionProps> = ({
             />
 
             {/* Thước đo trục ngang + mốc Chỉ tiêu 3 Văn bản cho Bullet Chart */}
-            <div className="relative px-3 pt-1 pb-0.5 text-[10.5px] font-semibold text-slate-400 dark:text-slate-500 tabular-nums select-none">
-              <div className="flex items-center justify-between">
-                <span>Mốc 0</span>
-                <span>Thang tối đa: {bulletScaleMax} Văn bản</span>
+            <div className="relative px-3 pt-6 pb-0.5 text-[10.5px] font-semibold text-slate-400 dark:text-slate-500 tabular-nums select-none">
+              <div className="flex items-center justify-between gap-2">
+                <span className="whitespace-nowrap">Mốc 0</span>
+                <span className="whitespace-nowrap">Thang tối đa: {bulletScaleMax} Văn bản</span>
               </div>
               <span
                 style={{ left: `${targetLinePct}%` }}
-                className="absolute top-0.5 -translate-x-1/2 px-1.5 py-0.2 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30 text-[10px] font-bold whitespace-nowrap"
+                className="absolute top-0 -translate-x-1/2 px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30 text-[10px] font-bold whitespace-nowrap"
               >
                 Chỉ tiêu: {TARGET_DOCS_PER_UNIT} Văn bản
               </span>
@@ -784,7 +789,7 @@ export const SchoolOverviewSection: React.FC<SchoolOverviewSectionProps> = ({
         {/* BẢNG PHẢI (5 CỘT): CƠ CẤU VĂN BẢN VỚI BIỂU ĐỒ DONUT SVG TƯƠNG TÁC */}
         <section
           id={isDashboard ? undefined : 'tour-document-breakdown'}
-          className="lg:col-span-5 bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-4"
+          className={`${isIPad ? '' : 'lg:col-span-5'} bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-4 min-w-0`}
         >
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2 flex-wrap pb-3 border-b border-slate-100 dark:border-white/[0.06]">
@@ -796,7 +801,7 @@ export const SchoolOverviewSection: React.FC<SchoolOverviewSectionProps> = ({
                   <h3 className="text-sm sm:text-[15px] font-bold text-slate-900 dark:text-white leading-snug truncate">
                     Cơ Cấu Văn Bản
                   </h3>
-                  <p className="text-[11.5px] text-slate-500 dark:text-slate-400 truncate">
+                  <p className="text-[11.5px] text-slate-500 dark:text-slate-400 line-clamp-2 sm:truncate">
                     {rightPanelTab === 'type'
                       ? 'Phân bổ tỷ trọng theo thể loại văn bản'
                       : 'Phân bổ tỷ trọng theo 5 cấp độ mật quân sự'}
@@ -887,8 +892,8 @@ export const SchoolOverviewSection: React.FC<SchoolOverviewSectionProps> = ({
           </span>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
-          <div className="lg:col-span-8">
+        <div className={`grid grid-cols-1 ${isIPad ? '' : 'lg:grid-cols-12'} gap-4 items-center`}>
+          <div className={isIPad ? 'min-w-0' : 'lg:col-span-8'}>
             <EditorialAreaTrendChart
               points={monthlyTrend.points}
               unitLabel="Văn bản"
@@ -896,8 +901,8 @@ export const SchoolOverviewSection: React.FC<SchoolOverviewSectionProps> = ({
             />
           </div>
 
-          <div className="lg:col-span-4 grid grid-cols-3 lg:grid-cols-1 gap-2.5">
-            <div className="rounded-xl border border-slate-100 dark:border-white/[0.06] bg-slate-50/80 dark:bg-white/[0.025] px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div className={`${isIPad ? 'grid grid-cols-1 sm:grid-cols-3' : 'lg:col-span-4 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1'} gap-2.5`}>
+            <div className="rounded-xl border border-slate-100 dark:border-white/[0.06] bg-slate-50/80 dark:bg-white/[0.025] px-3.5 py-2.5 flex flex-col sm:items-start lg:flex-row lg:items-center lg:justify-between gap-1">
               <span className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">Tháng cao điểm</span>
               <span
                 className={`text-xs sm:text-sm font-extrabold tabular-nums whitespace-nowrap ${
@@ -911,13 +916,13 @@ export const SchoolOverviewSection: React.FC<SchoolOverviewSectionProps> = ({
                   : 'Chưa phát sinh'}
               </span>
             </div>
-            <div className="rounded-xl border border-slate-100 dark:border-white/[0.06] bg-slate-50/80 dark:bg-white/[0.025] px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <div className="rounded-xl border border-slate-100 dark:border-white/[0.06] bg-slate-50/80 dark:bg-white/[0.025] px-3.5 py-2.5 flex flex-col sm:items-start lg:flex-row lg:items-center lg:justify-between gap-1">
               <span className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">Trung bình / tháng</span>
               <span className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
                 {monthlyTrend.avgPerMonth} Văn bản
               </span>
             </div>
-            <div className="rounded-xl border border-slate-100 dark:border-white/[0.06] bg-slate-50/80 dark:bg-white/[0.025] px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <div className="rounded-xl border border-slate-100 dark:border-white/[0.06] bg-slate-50/80 dark:bg-white/[0.025] px-3.5 py-2.5 flex flex-col sm:items-start lg:flex-row lg:items-center lg:justify-between gap-1">
               <span className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">Bổ sung 30 ngày</span>
               <span className="text-xs sm:text-sm font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums whitespace-nowrap">
                 +{new30DaysCount} Văn bản

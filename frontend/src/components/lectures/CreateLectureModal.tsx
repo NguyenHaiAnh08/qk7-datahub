@@ -258,17 +258,20 @@ export const CreateLectureModal: React.FC<Props> = ({
             </div>
           </div>
           <button
+            type="button"
             onClick={handleClose}
             disabled={submitting}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-40 min-h-[38px] min-w-[38px] flex items-center justify-center"
+            className="qk7-ipad-action-icon p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-40 min-h-[38px] min-w-[38px] flex items-center justify-center cursor-pointer"
             title="Đóng (Esc)"
+            aria-label="Đóng hộp thoại"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Scrollable Form Body */}
-        <form onSubmit={handleSubmit} className="p-5 space-y-5 text-xs overflow-y-auto flex-1">
+        {/* Form với thân cuộn riêng và chân trang ghim cố định ở đáy modal (không bị khuất trên iPad Ngang 820px) */}
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+          <div className="p-5 space-y-5 text-xs overflow-y-auto flex-1 min-h-0">
           {error && (
             <div className="p-3 bg-rose-50 dark:bg-rose-500/10 border border-rose-300 dark:border-rose-500/30 rounded-xl text-rose-700 dark:text-rose-300 flex items-start gap-2.5 shadow-2xs">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
@@ -435,11 +438,15 @@ export const CreateLectureModal: React.FC<Props> = ({
                   >
                     <Shield
                       className={`w-4 h-4 shrink-0 mt-0.5 ${
-                        lv.value === 1
-                          ? 'text-emerald-600'
+                        lv.value >= 5
+                          ? 'text-[#b91c1c] dark:text-red-400'
+                          : lv.value === 4
+                          ? 'text-orange-600 dark:text-orange-400'
+                          : lv.value === 3
+                          ? 'text-amber-600 dark:text-amber-400'
                           : lv.value === 2
-                          ? 'text-blue-600'
-                          : 'text-amber-600'
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : 'text-slate-500 dark:text-slate-400'
                       }`}
                     />
                     <div className="min-w-0">
@@ -475,21 +482,22 @@ export const CreateLectureModal: React.FC<Props> = ({
               contentType={contentType}
             />
           </div>
+          </div>
 
-          {/* Bottom Action Bar */}
-          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-200 dark:border-white/[0.08]">
+          {/* Bottom Action Bar ghim cố định đáy modal */}
+          <div className="px-5 py-3.5 border-t border-slate-200 dark:border-white/[0.08] bg-slate-50/90 dark:bg-slate-900/95 flex items-center justify-end gap-2.5 shrink-0 text-xs">
             <button
               type="button"
               onClick={handleClose}
               disabled={submitting}
-              className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-bold transition disabled:opacity-40 min-h-[44px]"
+              className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-bold transition disabled:opacity-40 min-h-[44px] cursor-pointer"
             >
               Hủy
             </button>
             <button
               type="submit"
               disabled={submitting || lectureCode.length > 30 || lectureCode.trim().length > 30}
-              className="px-5 py-2.5 bg-gradient-to-r from-[#166534] via-[#15803d] to-[#16a34a] hover:from-[#15803d] hover:to-[#22c55e] border border-emerald-400/30 text-white rounded-xl font-bold flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed shadow-sm transition active:scale-[0.98] min-h-[44px]"
+              className="px-5 py-2.5 bg-gradient-to-r from-[#166534] via-[#15803d] to-[#16a34a] hover:from-[#15803d] hover:to-[#22c55e] border border-emerald-400/30 text-white rounded-xl font-bold flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed shadow-sm transition active:scale-[0.98] min-h-[44px] cursor-pointer"
             >
               {submitting ? (
                 <>

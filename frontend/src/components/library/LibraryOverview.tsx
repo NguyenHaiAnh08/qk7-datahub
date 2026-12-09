@@ -23,6 +23,7 @@ import { libraryService } from '../../services/libraryService';
 import { formatDate } from '../../utils/dateUtils';
 import { formatFileSize } from '../../utils/formatFileSize';
 import type { LibraryItem, LibrarySort, LibraryStats } from '../../types/library';
+import { useDeviceMode } from '../../contexts/DeviceModeContext';
 
 export interface LibraryOverviewProps {
   stats: LibraryStats | null;
@@ -168,6 +169,7 @@ export const LibraryOverview: React.FC<LibraryOverviewProps> = ({
   onReset,
   onOpenHistory,
 }) => {
+  const { deviceMode } = useDeviceMode();
   const isDashboard = mode === 'dashboard';
   const [rankTab, setRankTab] = useState<RankTab>('viewed');
   const [hoveredCategoryId, setHoveredCategoryId] = useState<string | null>(null);
@@ -267,7 +269,7 @@ export const LibraryOverview: React.FC<LibraryOverviewProps> = ({
   return (
     <div className="space-y-4">
       {/* ── HÀNG 1: 4 THẺ KPI TỔNG QUAN (KHÔNG CÒN KPI THEO ĐƠN VỊ) ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+      <div className={`grid grid-cols-1 sm:grid-cols-2 ${deviceMode === 'ipad' ? '' : 'xl:grid-cols-4'} gap-3.5`}>
         {/* KPI 1: Kho tài liệu thư viện */}
         <KpiCard
           accentBar="bg-gradient-to-r from-emerald-800 via-emerald-600 to-teal-500 dark:from-emerald-500 dark:via-emerald-400 dark:to-teal-400"
@@ -532,9 +534,9 @@ export const LibraryOverview: React.FC<LibraryOverviewProps> = ({
 
       {/* ── HÀNG 2: 2 KHUNG PHÂN TÍCH CÂN BẰNG (THỂ LOẠI DONUT + XẾP HẠNG NỔI BẬT) ── */}
       {showCharts && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className={`grid grid-cols-1 ${deviceMode === 'ipad' ? '' : 'lg:grid-cols-12'} gap-4`}>
           {/* PANEL TRÁI (6 CỘT): CƠ CẤU THEO THỂ LOẠI (SVG DONUT + THANH LỌC) */}
-          <section className={`lg:col-span-6 ${panelShell}`} aria-label="Cơ cấu thư viện theo thể loại">
+          <section className={`${deviceMode === 'ipad' ? '' : 'lg:col-span-6'} ${panelShell} min-w-0`} aria-label="Cơ cấu thư viện theo thể loại">
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-white/[0.06]">
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -569,9 +571,10 @@ export const LibraryOverview: React.FC<LibraryOverviewProps> = ({
               </div>
 
               {sortedCategories.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-[224px_1fr] gap-5 items-center">
-                  {/* Biểu đồ Donut SVG nội bộ 100% offline — vòng rộng thoáng chứa trọn 1 hàng chữ */}
-                  <div className="relative mx-auto w-[218px] h-[218px] shrink-0 select-none">
+                <div className="qk7-cq w-full">
+                  <div className="qk7-donut-grid">
+                    {/* Biểu đồ Donut SVG nội bộ 100% offline — tự chuyển 2 cột ngang khi khung >= 460px */}
+                    <div className="relative mx-auto qk7-donut-ring shrink-0 select-none">
                     <svg
                       viewBox="0 0 220 220"
                       className="w-full h-full overflow-visible"
@@ -652,7 +655,7 @@ export const LibraryOverview: React.FC<LibraryOverviewProps> = ({
                   </div>
 
                   {/* Danh sách thể loại bấm để lọc trực tiếp */}
-                  <div className="space-y-1.5 max-h-[256px] overflow-y-auto pr-1">
+                  <div className="space-y-1.5 w-full min-w-0 max-h-[256px] overflow-y-auto pr-1">
                     {sortedCategories.map((cat) => {
                       const isSelected = selectedCategory === cat.category_id;
                       const isHovered = hoveredCategoryId === cat.category_id;
@@ -707,6 +710,7 @@ export const LibraryOverview: React.FC<LibraryOverviewProps> = ({
                     })}
                   </div>
                 </div>
+                </div>
               ) : (
                 <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
                   Chưa có dữ liệu thể loại tài liệu.
@@ -722,7 +726,7 @@ export const LibraryOverview: React.FC<LibraryOverviewProps> = ({
           </section>
 
           {/* PANEL PHẢI (6 CỘT): BẢNG XẾP HẠNG TÀI LIỆU NỔI BẬT (THAY PHÂN BỔ ĐƠN VỊ & NĂM XUẤT BẢN) */}
-          <section className={`lg:col-span-6 ${panelShell}`} aria-label="Bảng xếp hạng tài liệu nổi bật">
+          <section className={`${deviceMode === 'ipad' ? '' : 'lg:col-span-6'} ${panelShell} min-w-0`} aria-label="Bảng xếp hạng tài liệu nổi bật">
             <div className="space-y-3.5">
               <div className="flex items-center justify-between gap-2 flex-wrap pb-3 border-b border-slate-100 dark:border-white/[0.06]">
                 <div className="flex items-center gap-2.5 min-w-0">

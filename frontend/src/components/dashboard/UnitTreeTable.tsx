@@ -265,33 +265,33 @@ export const CATEGORY_CONFIG: Record<
     label: 'Trung tâm',
     icon: Compass,
     badgeClass:
-      'bg-violet-100 text-violet-900 border-violet-300 dark:bg-violet-500/10 dark:text-violet-300 dark:border-violet-500/30',
+      'bg-teal-100 text-teal-900 border-teal-300 dark:bg-teal-500/10 dark:text-teal-300 dark:border-teal-500/30',
     iconBgClass:
-      'bg-violet-100 text-violet-800 border border-violet-300 dark:bg-violet-500/15 dark:text-violet-300 dark:border-violet-500/30',
+      'bg-teal-100 text-teal-800 border border-teal-300 dark:bg-teal-500/15 dark:text-teal-300 dark:border-teal-500/30',
   },
   co_quan: {
     label: 'Cơ quan',
     icon: Building,
     badgeClass:
-      'bg-indigo-100 text-indigo-900 border-indigo-300 dark:bg-indigo-500/10 dark:text-indigo-300 dark:border-indigo-500/30',
+      'bg-sky-100 text-sky-900 border-sky-300 dark:bg-sky-500/10 dark:text-sky-300 dark:border-sky-500/30',
     iconBgClass:
-      'bg-indigo-100 text-indigo-800 border border-indigo-300 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/30',
+      'bg-sky-100 text-sky-800 border border-sky-300 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/30',
   },
   khoa: {
     label: 'Khoa',
     icon: BookOpen,
     badgeClass:
-      'bg-purple-100 text-purple-900 border-purple-300 dark:bg-purple-500/10 dark:text-purple-300 dark:border-purple-500/30',
+      'bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/30',
     iconBgClass:
-      'bg-purple-100 text-purple-800 border border-purple-300 dark:bg-purple-500/15 dark:text-purple-300 dark:border-purple-500/30',
+      'bg-emerald-100 text-emerald-800 border border-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30',
   },
   bo_mon: {
     label: 'Bộ môn',
     icon: BookMarked,
     badgeClass:
-      'bg-fuchsia-100 text-fuchsia-900 border-fuchsia-300 dark:bg-fuchsia-500/10 dark:text-fuchsia-300 dark:border-fuchsia-500/30',
+      'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/30',
     iconBgClass:
-      'bg-fuchsia-100 text-fuchsia-800 border border-fuchsia-300 dark:bg-fuchsia-500/15 dark:text-fuchsia-300 dark:border-fuchsia-500/30',
+      'bg-amber-100 text-amber-800 border border-amber-300 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30',
   },
   phong: {
     label: 'Phòng',
@@ -1012,14 +1012,14 @@ export const UnitTreeTable: React.FC<UnitTreeTableProps> = ({
       {/* ── 4. BẢNG PHÂN CẤP CÂY (TREE TABLE UI) ── */}
       <div className="bg-white dark:bg-[#111827] rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-sm transition-colors duration-200">
         <div className="overflow-x-auto" style={{ WebkitOverflowScrolling: 'touch' }}>
-          <table className="w-full text-left text-sm text-slate-800 dark:text-slate-200 min-w-[850px]">
+          <table className="w-full text-left text-sm text-slate-800 dark:text-slate-200 min-w-[820px]">
             <thead className="bg-slate-100/90 dark:bg-slate-900/95 text-slate-700 dark:text-slate-300 uppercase text-xs border-b border-slate-200 dark:border-slate-800 font-bold tracking-wider">
               <tr>
-                <th className="py-4 px-4 w-[44%] min-w-[320px]">Cấu Trúc Phân Cấp & Tên Đơn Vị</th>
-                <th className="py-4 px-4 w-[15%]">Mã Định Danh</th>
-                <th className="py-4 px-4 w-[21%]">Đơn Vị Cấp Trên</th>
-                <th className="py-4 px-4 w-[10%] text-center">Quy Mô</th>
-                <th className="py-4 px-4 w-[10%] text-right pr-5">Thao Tác</th>
+                <th className="py-3.5 px-3 w-[43%] min-w-[260px]">Cấu Trúc Phân Cấp & Tên Đơn Vị</th>
+                <th className="py-3.5 px-3 w-[13%] whitespace-nowrap">Mã Định Danh</th>
+                <th className="py-3.5 px-3 w-[21%] whitespace-nowrap">Đơn Vị Cấp Trên</th>
+                <th className="py-3.5 px-3 w-[11%] text-center whitespace-nowrap">Quy Mô</th>
+                <th className="py-3.5 px-3 w-[12%] text-right pr-4 whitespace-nowrap qk7-sticky-action-th">Thao Tác</th>
               </tr>
             </thead>
 
@@ -1073,7 +1073,7 @@ export const UnitTreeTable: React.FC<UnitTreeTableProps> = ({
                         }`}
                       >
                         {/* ── CỘT 1: CẤU TRÚC PHÂN CẤP & TÊN ĐƠN VỊ ── */}
-                        <td className="py-3 px-4">
+                        <td className="py-3 px-3">
                           <div className="flex items-center min-w-0">
                             {/* Dãy đường kẻ dẫn hướng thụt lề (Tree Guide Lines) */}
                             {level > 0 && (
@@ -1109,7 +1109,7 @@ export const UnitTreeTable: React.FC<UnitTreeTableProps> = ({
                             )}
 
                             {/* Nút Toggle Mở/Đóng hoặc Dấu chấm căn dòng */}
-                            <div className="w-6 h-6 flex items-center justify-center shrink-0 mr-2">
+                            <div className="min-w-[24px] flex items-center justify-center shrink-0 mr-2">
                               {hasChildren ? (
                                 <button
                                   type="button"
@@ -1117,7 +1117,7 @@ export const UnitTreeTable: React.FC<UnitTreeTableProps> = ({
                                     e.stopPropagation();
                                     toggleExpand(unit.unit_id);
                                   }}
-                                  className="w-5.5 h-5.5 flex items-center justify-center rounded-md bg-white hover:bg-emerald-50 border border-slate-300 text-slate-700 hover:text-emerald-700 dark:bg-slate-800 dark:hover:bg-emerald-900/60 dark:border-slate-700 dark:text-slate-300 dark:hover:text-white transition-all cursor-pointer shadow-2xs"
+                                  className="w-6 h-6 qk7-ipad-touch-btn flex items-center justify-center rounded-md bg-white hover:bg-emerald-50 border border-slate-300 text-slate-700 hover:text-emerald-700 dark:bg-slate-800 dark:hover:bg-emerald-900/60 dark:border-slate-700 dark:text-slate-300 dark:hover:text-white transition-all cursor-pointer shadow-2xs"
                                   title={isExpanded ? 'Thu gọn cấp con' : 'Mở rộng cấp con'}
                                 >
                                   {isExpanded ? (
@@ -1172,9 +1172,9 @@ export const UnitTreeTable: React.FC<UnitTreeTableProps> = ({
                         </td>
 
                         {/* ── CỘT 2: MÃ ĐỊNH DANH (BADGE MONOSPACE AMBER) ── */}
-                        <td className="py-3.5 px-4 whitespace-nowrap">
+                        <td className="py-3 px-3 whitespace-nowrap">
                           <span
-                            className="bg-amber-100/90 text-amber-900 border border-amber-300 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/25 font-mono tabular-nums text-sm px-3 py-1 rounded-lg font-bold tracking-wider inline-flex items-center shadow-2xs"
+                            className="bg-amber-100/90 text-amber-900 border border-amber-300 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/25 font-mono tabular-nums text-xs px-2.5 py-1 rounded-lg font-bold tracking-wider inline-flex items-center shadow-2xs"
                             title={`Mã định danh đơn vị: ${unit.unit_id}`}
                           >
                             {renderHighlightedText(unit.unit_id, true)}
@@ -1182,10 +1182,10 @@ export const UnitTreeTable: React.FC<UnitTreeTableProps> = ({
                         </td>
 
                         {/* ── CỘT 3: ĐƠN VỊ CẤP TRÊN (KHÔNG HIỂN THỊ MÃ ĐƠN VỊ, NẾU RỖNG THÌ ĐỂ TRỐNG —) ── */}
-                        <td className="py-3.5 px-4">
+                        <td className="py-3 px-3">
                           {node.parent ? (
                             <span
-                              className="text-sm font-medium text-slate-800 dark:text-slate-200 truncate inline-block max-w-[240px]"
+                              className="text-sm font-medium text-slate-800 dark:text-slate-200 truncate inline-block max-w-[180px]"
                               title={`Trực thuộc: ${node.parent.name}`}
                             >
                               {node.parent.name}
@@ -1199,17 +1199,17 @@ export const UnitTreeTable: React.FC<UnitTreeTableProps> = ({
                               Chưa có hồ sơ
                             </span>
                           ) : (
-                            <span className="text-xs text-slate-500 dark:text-slate-400 italic px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60">
+                            <span className="text-xs text-slate-500 dark:text-slate-400 italic px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 whitespace-nowrap">
                               Cấp cao nhất
                             </span>
                           )}
                         </td>
 
                         {/* ── CỘT 4: QUY MÔ TRỰC THUỘC ── */}
-                        <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                        <td className="py-3 px-3 text-center whitespace-nowrap">
                           {directChildCount > 0 ? (
                             <span
-                              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-800 border border-emerald-600/25 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/25 shadow-2xs"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-800 border border-emerald-600/25 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/25 shadow-2xs"
                               title={`${directChildCount} đơn vị cấp dưới trực tiếp (${node.totalDescendants} đơn vị tất cả các cấp con)`}
                             >
                               <Users className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
@@ -1221,13 +1221,13 @@ export const UnitTreeTable: React.FC<UnitTreeTableProps> = ({
                         </td>
 
                         {/* ── CỘT 5: THAO TÁC (CONTEXTUAL ACTIONS) ── */}
-                        <td className="py-3.5 px-4 text-right whitespace-nowrap pr-5">
-                          <div className="inline-flex items-center gap-2">
+                        <td className="py-3 px-3 text-right whitespace-nowrap pr-4 qk7-sticky-action-td">
+                          <div className="inline-flex items-center gap-1.5">
                             {/* Nút +: Thêm đơn vị con trực thuộc */}
                             <button
                               type="button"
                               onClick={() => onAddChild(unit)}
-                              className="p-2 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 text-emerald-800 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 dark:text-emerald-300 dark:border-emerald-500/30 rounded-lg transition-all cursor-pointer shadow-2xs active:scale-95"
+                              className="p-2 qk7-ipad-action-icon bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 text-emerald-800 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 dark:text-emerald-300 dark:border-emerald-500/30 rounded-lg transition-all cursor-pointer shadow-2xs active:scale-95"
                               title={`Thêm đơn vị con trực thuộc "${unit.name}"`}
                             >
                               <Plus className="w-4 h-4" />
@@ -1237,7 +1237,7 @@ export const UnitTreeTable: React.FC<UnitTreeTableProps> = ({
                             <button
                               type="button"
                               onClick={() => onEdit(unit)}
-                              className="p-2 bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-slate-700 rounded-lg transition-all cursor-pointer shadow-2xs active:scale-95"
+                              className="p-2 qk7-ipad-action-icon bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-slate-700 rounded-lg transition-all cursor-pointer shadow-2xs active:scale-95"
                               title={`Sửa thông tin đơn vị "${unit.name}"`}
                             >
                               <Pencil className="w-4 h-4" />
@@ -1247,7 +1247,7 @@ export const UnitTreeTable: React.FC<UnitTreeTableProps> = ({
                             <button
                               type="button"
                               onClick={() => handleSafeDelete(node)}
-                              className={`p-2 rounded-lg transition-all shadow-2xs ${
+                              className={`p-2 qk7-ipad-action-icon rounded-lg transition-all shadow-2xs ${
                                 directChildCount > 0
                                   ? 'bg-slate-100 border border-slate-200 text-slate-400 dark:bg-slate-800/40 dark:border-slate-800 dark:text-slate-600 cursor-not-allowed opacity-50'
                                   : 'bg-rose-100 hover:bg-rose-200 border border-rose-300 text-rose-800 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 dark:text-rose-400 dark:border-rose-900/40 cursor-pointer active:scale-95'

@@ -397,7 +397,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                   value={formData.user_id || ''}
                   placeholder="Ví dụ: USR-005"
                   required
-                  className="w-full h-9.5 px-3 py-1.5 bg-slate-100 dark:bg-slate-950/60 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-500 dark:text-slate-400 font-mono cursor-not-allowed opacity-80 text-sm"
+                  className="w-full h-[38px] px-3 py-1.5 bg-slate-100 dark:bg-slate-950/60 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-500 dark:text-slate-400 font-mono cursor-not-allowed opacity-80 text-sm"
                   title="Mã định danh quân nhân được hệ thống tự động khởi tạo theo thứ tự"
                 />
               </div>
@@ -412,7 +412,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                   onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
                   placeholder="Nguyễn Văn A"
                   required
-                  className="w-full h-9.5 px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 text-sm"
+                  className="w-full h-[38px] px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 text-sm"
                 />
               </div>
             </div>
@@ -436,7 +436,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                       onChange={(e) => setFormData({ ...formData, username: e.target.value })}
                       placeholder="Ví dụ: usr-005"
                       required
-                      className="w-full h-9.5 px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 font-mono text-sm"
+                      className="w-full h-[38px] px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 font-mono text-sm"
                     />
                   </div>
 
@@ -452,28 +452,28 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                         placeholder="Mặc định: 123456789"
                         required
                         minLength={8}
-                        className="w-full h-9.5 pl-3 pr-14 py-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 font-mono text-sm"
+                        className="w-full h-[38px] pl-3 pr-20 py-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 font-mono text-sm"
                       />
-                      <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center space-x-0.5">
+                      <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
                         <button
                           type="button"
                           onClick={() => setShowPassword(!showPassword)}
-                          className="p-1 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition cursor-pointer"
+                          className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-500 hover:text-emerald-700 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-emerald-400 dark:hover:bg-slate-800 transition cursor-pointer"
                           title={showPassword ? 'Ẩn mật khẩu' : 'Xem mật khẩu'}
                         >
-                          {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                          {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                         </button>
                         {formData.password && (
                           <button
                             type="button"
                             onClick={copyPassword}
-                            className="p-1 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition cursor-pointer"
+                            className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-500 hover:text-emerald-700 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-emerald-400 dark:hover:bg-slate-800 transition cursor-pointer"
                             title="Sao chép mật khẩu"
                           >
                             {copied ? (
-                              <Check className="w-3.5 h-3.5 text-emerald-500" />
+                              <Check className="w-4 h-4 text-emerald-500" />
                             ) : (
-                              <Copy className="w-3.5 h-3.5" />
+                              <Copy className="w-4 h-4" />
                             )}
                           </button>
                         )}
@@ -490,7 +490,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                 <select
                   value={formData.rank_name || ''}
                   onChange={(e) => setFormData({ ...formData, rank_name: e.target.value })}
-                  className="w-full h-9.5 px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 cursor-pointer text-sm"
+                  className="w-full h-[38px] px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 cursor-pointer text-sm"
                 >
                   <option value=""> Chọn cấp bậc </option>
                   {formData.rank_name && !availableRanks.some((r) => r.name === formData.rank_name) && (
@@ -509,7 +509,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                 <select
                   value={formData.position || ''}
                   onChange={(e) => setFormData({ ...formData, position: e.target.value })}
-                  className="w-full h-9.5 px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 cursor-pointer text-sm"
+                  className="w-full h-[38px] px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 cursor-pointer text-sm"
                 >
                   <option value=""> Chọn chức vụ </option>
                   {formData.position && !availablePositions.some((p) => p.name === formData.position) && (
@@ -607,7 +607,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                     })
                   }
                   required
-                  className="w-full h-9.5 px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 cursor-pointer text-sm"
+                  className="w-full h-[38px] px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 cursor-pointer text-sm"
                 >
                   <option value=""> Chọn độ bảo mật </option>
                   {/* [FIX] Bỏ block `<option>` lặp lại gây lỗi syntax. */}
@@ -677,7 +677,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                 <select
                   value={formData.role_id || ''}
                   onChange={(e) => setFormData({ ...formData, role_id: e.target.value })}
-                  className="w-full h-9.5 px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 cursor-pointer text-sm"
+                  className="w-full h-[38px] px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 cursor-pointer text-sm"
                 >
                   <option value=""> Chọn vai trò</option>
                   {availableRoles.map((r) => (
@@ -694,7 +694,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                 <select
                   value={formData.status === 'locked' ? 'locked' : 'active'}
                   onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
-                  className="w-full h-9.5 px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 text-sm"
+                  className="w-full h-[38px] px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 cursor-pointer text-sm"
                 >
                   <option value="active">Hoạt động</option>
                   <option value="locked">Khóa</option>

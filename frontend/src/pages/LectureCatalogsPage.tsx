@@ -104,16 +104,16 @@ const META: Record<CatalogType, {
 };
 
 const SECURITY_LEVEL_LABELS: Record<number, { label: string; badge: string }> = {
-  1: { label: 'Cấp 1 - Công khai', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30' },
-  2: { label: 'Cấp 2 - Nội bộ', badge: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/30' },
+  1: { label: 'Cấp 1 - Công khai', badge: 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700' },
+  2: { label: 'Cấp 2 - Nội bộ', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30' },
   3: { label: 'Cấp 3 - Mật', badge: 'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30' },
   4: { label: 'Cấp 4 - Tối Mật', badge: 'bg-orange-50 text-orange-800 border-orange-300 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/30' },
-  5: { label: 'Cấp 5 - Tuyệt Mật', badge: 'bg-rose-50 text-rose-800 border-rose-300 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30' },
+  5: { label: 'Cấp 5 - Tuyệt Mật', badge: 'bg-red-50 text-[#b91c1c] border-red-300 dark:bg-red-500/15 dark:text-rose-300 dark:border-red-500/35' },
 };
 
 const ROOM_TYPE_CONFIG: Record<string, { label: string; icon: any; badge: string }> = {
   LECTURE_HALL: { label: 'Giảng đường', icon: Presentation, badge: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/30' },
-  COMPUTER_LAB: { label: 'Phòng máy', icon: Monitor, badge: 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-500/15 dark:text-purple-300 dark:border-purple-500/30' },
+  COMPUTER_LAB: { label: 'Phòng máy', icon: Monitor, badge: 'bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-500/15 dark:text-teal-300 dark:border-teal-500/30' },
   SEMINAR: { label: 'Hội thảo', icon: Users, badge: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30' },
 };
 
@@ -431,43 +431,43 @@ export const LectureCatalogsPage: React.FC<Props> = ({ catalogType }) => {
       {/* ── 4. TACTICAL DATA TABLE ── */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left min-w-[720px]">
+          <table className="w-full text-xs text-left min-w-[880px]">
             <thead className="bg-slate-50/90 dark:bg-slate-800/60 text-[11px] uppercase font-bold text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800 select-none">
               <tr>
                 {catalogType === 'subjects' && (
                   <>
-                    <th className="py-3 px-4 w-28">Mã môn</th>
-                    <th className="py-3 px-4 w-28">Mã số</th>
-                    <th className="py-3 px-4">Tên môn học</th>
-                    <th className="py-3 px-4">Đơn vị</th>
-                    <th className="py-3 px-4 w-36">Cấp bảo mật</th>
-                    <th className="py-3 px-4 w-32">Trạng thái</th>
+                    <th className="py-3 px-4 whitespace-nowrap">Mã môn</th>
+                    <th className="py-3 px-4 whitespace-nowrap">Mã số</th>
+                    <th className="py-3 px-4 min-w-[200px]">Tên môn học</th>
+                    <th className="py-3 px-4 min-w-[140px]">Đơn vị</th>
+                    <th className="py-3 px-4 whitespace-nowrap">Cấp bảo mật</th>
+                    <th className="py-3 px-4 whitespace-nowrap">Trạng thái</th>
                   </>
                 )}
 
                 {catalogType === 'classes' && (
                   <>
-                    <th className="py-3 px-4 w-28">Mã lớp</th>
-                    <th className="py-3 px-4">Tên lớp học</th>
-                    <th className="py-3 px-4">Đơn vị quản lý</th>
-                    <th className="py-3 px-4 w-24">Khóa</th>
-                    <th className="py-3 px-4 w-32">Sĩ số cố định</th>
-                    <th className="py-3 px-4 w-32">Trạng thái</th>
+                    <th className="py-3 px-4 whitespace-nowrap">Mã lớp</th>
+                    <th className="py-3 px-4 min-w-[180px]">Tên lớp học</th>
+                    <th className="py-3 px-4 min-w-[140px]">Đơn vị quản lý</th>
+                    <th className="py-3 px-4 whitespace-nowrap">Khóa</th>
+                    <th className="py-3 px-4 whitespace-nowrap">Sĩ số cố định</th>
+                    <th className="py-3 px-4 whitespace-nowrap">Trạng thái</th>
                   </>
                 )}
 
                 {catalogType === 'classrooms' && (
                   <>
-                    <th className="py-3 px-4 w-28">Mã phòng</th>
-                    <th className="py-3 px-4">Tên giảng đường</th>
-                    <th className="py-3 px-4 w-32">Tòa nhà</th>
-                    <th className="py-3 px-4 w-36">Loại phòng</th>
-                    <th className="py-3 px-4 w-32">Sức chứa</th>
-                    <th className="py-3 px-4 w-32">Trạng thái</th>
+                    <th className="py-3 px-4 whitespace-nowrap">Mã phòng</th>
+                    <th className="py-3 px-4 min-w-[180px]">Tên giảng đường</th>
+                    <th className="py-3 px-4 whitespace-nowrap">Tòa nhà</th>
+                    <th className="py-3 px-4 whitespace-nowrap">Loại phòng</th>
+                    <th className="py-3 px-4 whitespace-nowrap">Sức chứa</th>
+                    <th className="py-3 px-4 whitespace-nowrap">Trạng thái</th>
                   </>
                 )}
 
-                <th className="py-3 px-4 text-right w-24">Thao tác</th>
+                <th className="py-3 px-4 text-right whitespace-nowrap qk7-sticky-action-th">Thao tác</th>
               </tr>
             </thead>
 
@@ -512,8 +512,8 @@ export const LectureCatalogsPage: React.FC<Props> = ({ catalogType }) => {
                       {/* Cột dữ liệu chuyên biệt theo từng catalog */}
                       {catalogType === 'subjects' && (
                         <>
-                          <td className="py-3 px-4 font-mono font-bold text-xs text-emerald-700 dark:text-emerald-400">
-                            <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 tabular-nums">
+                          <td className="py-3 px-4 font-mono font-bold text-xs text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                            <span className="inline-block whitespace-nowrap px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 tabular-nums">
                               {row.subject_id}
                             </span>
                           </td>
@@ -534,18 +534,18 @@ export const LectureCatalogsPage: React.FC<Props> = ({ catalogType }) => {
                           <td className="py-3 px-4 text-slate-600 dark:text-slate-300">
                             {row.faculty_name || row.faculty_unit_id || '—'}
                           </td>
-                          <td className="py-3 px-4">
+                          <td className="py-3 px-4 whitespace-nowrap">
                             {(() => {
                               const secCfg = SECURITY_LEVEL_LABELS[row.security_level_id] || SECURITY_LEVEL_LABELS[2];
                               return (
-                                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${secCfg.badge}`}>
-                                  <Shield className="w-3 h-3" />
+                                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${secCfg.badge}`}>
+                                  <Shield className="w-3 h-3 shrink-0" />
                                   <span>{secCfg.label}</span>
                                 </span>
                               );
                             })()}
                           </td>
-                          <td className="py-3 px-4">
+                          <td className="py-3 px-4 whitespace-nowrap">
                             <StatusBadge active={isActive} />
                           </td>
                         </>
@@ -553,8 +553,8 @@ export const LectureCatalogsPage: React.FC<Props> = ({ catalogType }) => {
 
                       {catalogType === 'classes' && (
                         <>
-                          <td className="py-3 px-4 font-mono font-bold text-xs text-emerald-700 dark:text-emerald-400">
-                            <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 tabular-nums">
+                          <td className="py-3 px-4 font-mono font-bold text-xs text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                            <span className="inline-block whitespace-nowrap px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 tabular-nums">
                               {row.class_id}
                             </span>
                           </td>
@@ -593,8 +593,8 @@ export const LectureCatalogsPage: React.FC<Props> = ({ catalogType }) => {
 
                       {catalogType === 'classrooms' && (
                         <>
-                          <td className="py-3 px-4 font-mono font-bold text-xs text-emerald-700 dark:text-emerald-400">
-                            <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 tabular-nums">
+                          <td className="py-3 px-4 font-mono font-bold text-xs text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                            <span className="inline-block whitespace-nowrap px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 tabular-nums">
                               {row.room_id}
                             </span>
                           </td>
@@ -609,50 +609,50 @@ export const LectureCatalogsPage: React.FC<Props> = ({ catalogType }) => {
                               </p>
                             )}
                           </td>
-                          <td className="py-3 px-4">
+                          <td className="py-3 px-4 whitespace-nowrap">
                             {row.building_name ? (
-                              <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[11px] font-semibold">
+                              <span className="inline-block whitespace-nowrap px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[11px] font-semibold">
                                 {row.building_name}
                               </span>
                             ) : (
                               '—'
                             )}
                           </td>
-                          <td className="py-3 px-4">
+                          <td className="py-3 px-4 whitespace-nowrap">
                             {(() => {
                               const rType = ROOM_TYPE_CONFIG[row.room_type] || ROOM_TYPE_CONFIG.LECTURE_HALL;
                               const RIcon = rType.icon;
                               return (
-                                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${rType.badge}`}>
-                                  <RIcon className="w-3 h-3" />
+                                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${rType.badge}`}>
+                                  <RIcon className="w-3 h-3 shrink-0" />
                                   <span>{rType.label}</span>
                                 </span>
                               );
                             })()}
                           </td>
-                          <td className="py-3 px-4 font-mono text-xs">
+                          <td className="py-3 px-4 font-mono text-xs whitespace-nowrap">
                             {row.capacity != null ? (
-                              <span className="inline-flex items-center gap-1 font-bold text-slate-800 dark:text-slate-200">
-                                <Users className="w-3 h-3 text-slate-400" />
+                              <span className="inline-flex items-center gap-1 font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                                <Users className="w-3 h-3 text-slate-400 shrink-0" />
                                 <span>{row.capacity} chỗ</span>
                               </span>
                             ) : (
                               '—'
                             )}
                           </td>
-                          <td className="py-3 px-4">
+                          <td className="py-3 px-4 whitespace-nowrap">
                             <StatusBadge active={isActive} />
                           </td>
                         </>
                       )}
 
                       {/* Cột thao tác */}
-                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                      <td className="py-3 px-4 text-right whitespace-nowrap qk7-sticky-action-td">
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             type="button"
                             onClick={() => openEdit(row)}
-                            className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition cursor-pointer active:scale-95 shadow-2xs"
+                            className="p-1.5 qk7-ipad-action-icon rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition cursor-pointer active:scale-95 shadow-2xs"
                             title="Chỉnh sửa bản ghi"
                           >
                             <Pencil className="w-3.5 h-3.5" />
@@ -660,7 +660,7 @@ export const LectureCatalogsPage: React.FC<Props> = ({ catalogType }) => {
                           <button
                             type="button"
                             onClick={() => setDeleteItem(row)}
-                            className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 dark:text-rose-400 transition cursor-pointer active:scale-95 shadow-2xs"
+                            className="p-1.5 qk7-ipad-action-icon rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 dark:text-rose-400 transition cursor-pointer active:scale-95 shadow-2xs"
                             title="Xóa khỏi danh mục"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1208,7 +1208,7 @@ const FormInput: React.FC<FormInputProps> = ({
 const StatusBadge: React.FC<{ active: boolean }> = ({ active }) => {
   if (active) {
     return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30">
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-bold whitespace-nowrap bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30">
         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.8)] shrink-0 inline-block" />
         <span>Đang dùng</span>
       </span>
@@ -1216,7 +1216,7 @@ const StatusBadge: React.FC<{ active: boolean }> = ({ active }) => {
   }
 
   return (
-    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-bold bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700">
+    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-bold whitespace-nowrap bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700">
       <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0 inline-block" />
       <span>Đã ẩn</span>
     </span>

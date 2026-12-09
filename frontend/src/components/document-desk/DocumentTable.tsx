@@ -54,35 +54,36 @@ export const DocumentTable: React.FC<DocumentTableProps> = ({
   const { user, hasPermission } = useAuth();
   const tbodyRef = usePageTransition<HTMLTableSectionElement>(currentPage, { mode: 'row' });
   const isAdminUser = (user?.roles || []).includes('ROL-01');
+  // Mã hóa màu 5 cấp độ mật chuẩn DESIGN.md §2.2 (Cấp 1 Slate, Cấp 2 Emerald, Cấp 3 Amber, Cấp 4 Orange, Cấp 5 Đỏ Quân Kỳ #b91c1c)
   const getLevelBadgeClass = (lv: number) => {
     switch (lv) {
       case 5:
-        return 'bg-red-500/15 text-red-700 dark:text-red-400 border-red-500/30';
+        return 'bg-red-700/15 text-[#b91c1c] dark:bg-red-500/20 dark:text-red-400 border-red-700/35';
       case 4:
-        return 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30';
+        return 'bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/35';
       case 3:
-        return 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30';
+        return 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/35';
       case 2:
-        return 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30';
+        return 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-600/30';
       default:
-        return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30';
+        return 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-300 dark:border-slate-600';
     }
   };
 
   return (
     <div className="bg-white dark:bg-[#111827] rounded-xl overflow-hidden border border-slate-200 dark:border-white/[0.08] flex flex-col transition-colors duration-200">
       <div className="overflow-x-auto" style={{ WebkitOverflowScrolling: 'touch' }}>
-        <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300 min-w-[800px]">
+        <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300 min-w-[980px]">
           <thead className="bg-slate-50/80 dark:bg-white/[0.02] text-slate-500 dark:text-slate-400 text-xs font-semibold border-b border-slate-200 dark:border-white/[0.06]">
             <tr>
-              <th className="py-3 px-4">Số hiệu</th>
-              <th className="py-3 px-4">Trích yếu nội dung</th>
-              <th className="py-3 px-4">Thể loại</th>
-              <th className="py-3 px-4">Đơn vị ban hành</th>
-              <th className="py-3 px-4">Ngày BH</th>
-              <th className="py-3 px-4">Độ mật</th>
-              <th className="py-3 px-4">Tệp đính kèm</th>
-              <th className="py-3 px-4 text-right">Thao tác</th>
+              <th className="py-3 px-4 whitespace-nowrap">Số hiệu</th>
+              <th className="py-3 px-4 min-w-[240px]">Trích yếu nội dung</th>
+              <th className="py-3 px-4 whitespace-nowrap">Thể loại</th>
+              <th className="py-3 px-4 whitespace-nowrap">Đơn vị ban hành</th>
+              <th className="py-3 px-4 whitespace-nowrap">Ngày BH</th>
+              <th className="py-3 px-4 whitespace-nowrap">Độ mật</th>
+              <th className="py-3 px-4 whitespace-nowrap">Tệp đính kèm</th>
+              <th className="py-3 px-4 text-right whitespace-nowrap qk7-sticky-action-th">Thao tác</th>
             </tr>
           </thead>
           <tbody ref={tbodyRef} className="divide-y divide-slate-100 dark:divide-slate-800/60 font-medium">
@@ -90,13 +91,13 @@ export const DocumentTable: React.FC<DocumentTableProps> = ({
               Array.from({ length: 6 }).map((_, idx) => (
                 <tr key={`table-skeleton-${idx}`} className="border-b border-slate-100 dark:border-white/[0.04]">
                   <td className="py-3 px-4"><Skeleton.Button active size="small" style={{ width: 80, height: 20, borderRadius: 4 }} /></td>
-                  <td className="py-3 px-4"><Skeleton.Input active size="small" style={{ width: '85%', minWidth: 160, height: 20, borderRadius: 4 }} /></td>
+                  <td className="py-3 px-4 min-w-[240px]"><Skeleton.Input active size="small" style={{ width: '85%', minWidth: 160, height: 20, borderRadius: 4 }} /></td>
                   <td className="py-3 px-4"><Skeleton.Button active size="small" style={{ width: 90, height: 20, borderRadius: 4 }} /></td>
                   <td className="py-3 px-4"><Skeleton.Button active size="small" style={{ width: 100, height: 20, borderRadius: 4 }} /></td>
                   <td className="py-3 px-4"><Skeleton.Button active size="small" style={{ width: 75, height: 20, borderRadius: 4 }} /></td>
                   <td className="py-3 px-4"><Skeleton.Button active size="small" style={{ width: 65, height: 20, borderRadius: 4 }} /></td>
                   <td className="py-3 px-4"><Skeleton.Button active size="small" style={{ width: 55, height: 20, borderRadius: 4 }} /></td>
-                  <td className="py-3 px-4 text-right"><Skeleton.Button active size="small" style={{ width: 70, height: 26, borderRadius: 6 }} /></td>
+                  <td className="py-3 px-4 text-right qk7-sticky-action-td"><Skeleton.Button active size="small" style={{ width: 70, height: 26, borderRadius: 6 }} /></td>
                 </tr>
               ))
             ) : documents.length === 0 ? (
@@ -126,7 +127,7 @@ export const DocumentTable: React.FC<DocumentTableProps> = ({
                         {doc.document_code || '—'}
                       </span>
                     </td>
-                    <td className="py-3 px-4">
+                    <td className="py-3 px-4 min-w-[240px]">
                       <div className="font-semibold text-slate-900 dark:text-white max-w-xs sm:max-w-md line-clamp-2">
                         {doc.title}
                       </div>
@@ -162,7 +163,7 @@ export const DocumentTable: React.FC<DocumentTableProps> = ({
                         </span>
                       </div>
                     </td>
-                    <td className="py-3 px-4 text-right whitespace-nowrap">
+                    <td className="py-3 px-4 text-right whitespace-nowrap qk7-sticky-action-td">
                       {isRestricted ? (
                         <span
                           className="inline-flex items-center gap-1 text-[11px] text-rose-600 dark:text-rose-400 bg-rose-500/10 px-2 py-1 rounded"
@@ -171,8 +172,9 @@ export const DocumentTable: React.FC<DocumentTableProps> = ({
                           <Lock className="w-3 h-3" /> Giới hạn
                         </span>
                       ) : (
-                        <div className="inline-flex items-center space-x-1">
+                        <div className="inline-flex items-center gap-1.5">
                           <button
+                            type="button"
                             onClick={() => {
                             try {
                               if (typeof window !== 'undefined' && !window.document.fullscreenElement) {
@@ -181,8 +183,9 @@ export const DocumentTable: React.FC<DocumentTableProps> = ({
                             } catch (_) {}
                             onPreview(doc);
                           }}
-                            className="p-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-transparent rounded-lg transition cursor-pointer"
+                            className="qk7-ipad-action-icon p-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-transparent rounded-lg transition cursor-pointer"
                             title="Xem trước tài liệu"
+                            aria-label="Xem trước tài liệu"
                           >
                             <Eye className="w-3.5 h-3.5" />
                           </button>
@@ -208,9 +211,11 @@ export const DocumentTable: React.FC<DocumentTableProps> = ({
                           {onEdit && (() => {
                             return (
                               <button
+                                type="button"
                                 onClick={() => onEdit(doc)}
-                                className="p-1.5 bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 dark:bg-blue-950/50 dark:hover:bg-blue-900/60 dark:text-blue-400 dark:border-transparent rounded-lg transition cursor-pointer"
+                                className="qk7-ipad-action-icon p-1.5 bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 dark:bg-blue-950/50 dark:hover:bg-blue-900/60 dark:text-blue-400 dark:border-transparent rounded-lg transition cursor-pointer"
                                 title="Chỉnh sửa văn bản"
+                                aria-label="Chỉnh sửa văn bản"
                               >
                                 <Pencil className="w-3.5 h-3.5" />
                               </button>
@@ -234,7 +239,7 @@ export const DocumentTable: React.FC<DocumentTableProps> = ({
                                   type="button"
                                   onClick={() => onDelete(doc)}
                                   aria-label={needsApproval ? 'Yêu cầu phê duyệt xóa văn bản' : 'Xóa văn bản'}
-                                  className={`p-1.5 rounded-lg transition-all duration-200 ease-[cubic-bezier(.34,1.45,.64,1)] cursor-pointer active:scale-95 btn-tactile ${
+                                  className={`qk7-ipad-action-icon p-1.5 rounded-lg transition-all duration-200 ease-[cubic-bezier(.34,1.45,.64,1)] cursor-pointer active:scale-95 btn-tactile ${
                                     needsApproval
                                       ? 'bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-500 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-400 dark:border-slate-700 hover:text-amber-600 dark:hover:text-amber-400'
                                       : 'bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 dark:bg-rose-950/50 dark:hover:bg-rose-900/60 dark:text-rose-400 dark:border-transparent'

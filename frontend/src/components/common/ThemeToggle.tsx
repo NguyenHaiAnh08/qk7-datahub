@@ -20,7 +20,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
   const sizeClasses = {
     sm: 'w-8 h-8 rounded-lg text-xs',
     md: 'w-9 h-9 rounded-xl text-sm',
-    lg: 'w-10 h-10 rounded-xl text-base'
+    lg: 'w-11 h-11 rounded-xl text-base'
   }[size];
 
   const pixelSize = {

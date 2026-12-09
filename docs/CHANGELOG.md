@@ -4,6 +4,18 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.63-ipad-dual-platform-pwa-and-ui-polish] — 2026-12-09
+
+### 1. Hỗ Trợ PWA Web App & Tối Ưu Toàn Diện Giao Diện Kép (Desktop PC / iPad Air M4)
+- **PWA Manifest & Biểu tượng ứng dụng ([`frontend/index.html`](../frontend/index.html), [`manifest.webmanifest`](../frontend/public/manifest.webmanifest), `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`):**
+  - Bổ sung manifest và icon chuẩn Apple Touch/PWA tại `frontend/public/` và `backend/public/` cho phép cài đặt Web App trực tiếp lên màn hình chính iPadOS.
+- **Tối ưu trải nghiệm iPadOS, Touch UI & Zoom-Proof (60+ tệp giao diện):**
+  - Tinh chỉnh [`Header.tsx`](../frontend/src/components/common/Header.tsx), [`Sidebar.tsx`](../frontend/src/components/common/Sidebar.tsx), [`DeviceModeSwitch.tsx`](../frontend/src/components/common/DeviceModeSwitch.tsx), [`index.css`](../frontend/src/index.css), [`DefaultPasswordPrompt.tsx`](../frontend/src/components/auth/DefaultPasswordPrompt.tsx) / [`.css`](../frontend/src/components/auth/DefaultPasswordPrompt.css).
+  - Nâng cấp khả năng cảm ứng, cuộn, phòng đọc 3D & trình xem PDF trên Tablet (`LibraryBookReader.tsx`/`.css`, `LibraryFlipbookStage.tsx`, `PdfPagesViewer.tsx`, `DocumentPreviewModal.tsx`, `useAntiScreenshot.ts`, `SecurityScreenShield.tsx`).
+  - Đồng bộ hóa khoảng cách, kích thước chạm `>= 44px` và bảng dữ liệu trên toàn bộ các phân hệ (`AdminDashboardPage`, `UserTable`, `LecturesPage`, `LibraryPage`, `DocumentDeskPage`, `PortalPage`, `MyUnitPage`, `TrashPage`, `OcrProgressPage`...).
+
+---
+
 ## [v1.8.62-kiem-theo-doan] — 2026-12-09
 - **Cửa sổ so sánh:** chữ bên phải và ô sửa dùng Times New Roman; kiểm và sửa theo từng đoạn (mỗi dòng scan một dòng trong ô sửa).
 - **Sửa lỗi:** giao diện lưu chữ thiếu `Content-Type` nên mọi lần lưu đều bị từ chối.

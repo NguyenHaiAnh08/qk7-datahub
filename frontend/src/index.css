@@ -953,21 +953,27 @@ html, body, #root {
 }
 
 /* Khi html[data-device-mode="ipad"]:
-   1. Chống Safari/Chrome/Cốc Cốc tự động phóng to làm lệch layout khi focus input bằng font 16px
-   2. Touch targets tối thiểu 38px - 40px cho các nút bấm
+   1. Chống Safari/Chrome/Cốc Cốc tự động phóng to khi focus ô nhập liệu bằng font 16px (chỉ áp cho ô gõ chữ, không phá chiều cao thẻ/select)
+   2. Giữ chuẩn chạm cho Ant Design button tiêu chuẩn, tuyệt đối không ép min-height lên toàn bộ <button> (tránh làm méo dot stepper, switch, pill nhỏ)
 */
-html[data-device-mode="ipad"] input,
-html[data-device-mode="ipad"] select,
+html[data-device-mode="ipad"] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html[data-device-mode="ipad"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
 html[data-device-mode="ipad"] textarea,
 html[data-device-mode="ipad"] .ant-input,
-html[data-device-mode="ipad"] .ant-select-selection-search-input,
-html[data-device-mode="ipad"] .ant-select-selection-item {
+html[data-device-mode="ipad"] .ant-select-selection-search-input {
   font-size: 16px !important;
 }
 
-html[data-device-mode="ipad"] button,
-html[data-device-mode="ipad"] .ant-btn {
-  min-height: 38px;
+html[data-device-mode="ipad"] select,
+html[data-device-mode="ipad"] .ant-select-selection-item {
+  font-size: 14px;
+}
+
+html[data-device-mode="ipad"] .ant-btn:not(.ant-btn-sm):not(.ant-btn-circle):not(.ant-btn-icon-only) {
+  min-height: 40px;
 }
 
 /* Hỗ trợ vuốt chạm cảm ứng ngang 1 ngón tay trên iPad */
@@ -1106,7 +1112,11 @@ html.dark select option:checked,
 /* Drawer navigation trên iPad */
 .qk7-sidebar-drawer .ant-drawer-body {
   padding: 0 !important;
-  background-color: #111827;
+  background-color: #ffffff !important;
+}
+html.dark .qk7-sidebar-drawer .ant-drawer-body,
+[data-theme='dark'] .qk7-sidebar-drawer .ant-drawer-body {
+  background-color: #0f172a !important;
 }
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -2419,6 +2429,223 @@ html:not(.dark) .tactical-overlay-hud .overlay-btn-datahub:hover * {
   --u025-accent: #3b82f6;
   --u025-ink-2: #60a5fa;
   --u025-mint: #3b82f6;
+}
+
+/* Ẩn toàn bộ nội dung khi gọi In/Xuất PDF từ trình duyệt (bảo mật QK7) */
+@media print {
+  html, body, #root, .lbr-root {
+    display: none !important;
+    visibility: hidden !important;
+  }
+}
+
+/* =========================================================================
+   Native CSS Container Queries (hoạt động độc lập không phụ thuộc plugin TW3)
+   & Sticky Table Action Column + iPad Touch Target Ergonomics (>= 44px)
+   ========================================================================= */
+.qk7-cq {
+  container-type: inline-size;
+}
+
+/* Lưới 4 thẻ KPI tự nhận diện chiều rộng thực của vùng chứa (tránh bóp chữ ở 1280px có Sidebar 240px) */
+.qk7-kpi-grid-4 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.875rem;
+}
+
+@container (min-width: 560px) {
+  .qk7-kpi-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 1100px) {
+  .qk7-kpi-grid-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+[data-device-mode="ipad"] .qk7-kpi-grid-4 {
+  grid-template-columns: minmax(0, 1fr);
+}
+@container (min-width: 560px) {
+  [data-device-mode="ipad"] .qk7-kpi-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.qk7-donut-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: center;
+}
+
+.qk7-donut-ring {
+  width: 176px;
+  height: 176px;
+}
+
+@container (min-width: 390px) {
+  .qk7-donut-grid {
+    grid-template-columns: 164px minmax(0, 1fr);
+    gap: 1rem;
+  }
+  .qk7-donut-ring {
+    width: 164px;
+    height: 164px;
+  }
+}
+
+@container (min-width: 490px) {
+  .qk7-donut-grid {
+    grid-template-columns: 204px minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+  .qk7-donut-ring {
+    width: 204px;
+    height: 204px;
+  }
+}
+
+.qk7-monitor-buildings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+@container (min-width: 480px) {
+  .qk7-monitor-buildings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 820px) {
+  .qk7-monitor-buildings {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.qk7-monitor-rooms {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+@container (min-width: 520px) {
+  .qk7-monitor-rooms {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 860px) {
+  .qk7-monitor-rooms {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Ghim cột Thao tác ở mép phải các bảng rộng trên iPad & màn hình hẹp; trên PC rộng dùng đường ngăn mảnh gọn */
+.qk7-sticky-action-th {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  background-color: #f8fafc;
+  box-shadow: inset 1px 0 0 rgba(226, 232, 240, 0.75);
+}
+html.dark .qk7-sticky-action-th {
+  background-color: #0f172a;
+  box-shadow: inset 1px 0 0 rgba(30, 41, 59, 0.85);
+}
+
+.qk7-sticky-action-td {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  background-color: #ffffff;
+  box-shadow: inset 1px 0 0 rgba(226, 232, 240, 0.65);
+}
+tr:hover > .qk7-sticky-action-td {
+  background-color: #f8fafc;
+}
+html.dark .qk7-sticky-action-td {
+  background-color: #111827;
+  box-shadow: inset 1px 0 0 rgba(30, 41, 59, 0.75);
+}
+html.dark tr:hover > .qk7-sticky-action-td {
+  background-color: #1e293b;
+}
+
+@media (max-width: 1279px) {
+  .qk7-sticky-action-th {
+    box-shadow: -8px 0 12px -8px rgba(15, 23, 42, 0.14);
+  }
+  html.dark .qk7-sticky-action-th {
+    box-shadow: -8px 0 14px -6px rgba(0, 0, 0, 0.55);
+  }
+  .qk7-sticky-action-td {
+    box-shadow: -8px 0 12px -8px rgba(15, 23, 42, 0.12);
+  }
+  html.dark .qk7-sticky-action-td {
+    box-shadow: -8px 0 14px -6px rgba(0, 0, 0, 0.55);
+  }
+}
+
+[data-device-mode="ipad"] .qk7-sticky-action-th {
+  box-shadow: -8px 0 12px -8px rgba(15, 23, 42, 0.14);
+}
+html.dark[data-device-mode="ipad"] .qk7-sticky-action-th {
+  box-shadow: -8px 0 14px -6px rgba(0, 0, 0, 0.55);
+}
+[data-device-mode="ipad"] .qk7-sticky-action-td {
+  box-shadow: -8px 0 12px -8px rgba(15, 23, 42, 0.12);
+}
+html.dark[data-device-mode="ipad"] .qk7-sticky-action-td {
+  box-shadow: -8px 0 14px -6px rgba(0, 0, 0, 0.55);
+}
+
+/* Chuẩn hóa vùng chạm cảm ứng >= 44px cho các control tương tác trên iPad Mode */
+[data-device-mode="ipad"] .qk7-ipad-touch-btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+[data-device-mode="ipad"] .qk7-ipad-touch-row {
+  min-height: 44px;
+}
+[data-device-mode="ipad"] .qk7-ipad-action-icon {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+[data-device-mode="ipad"] .u416 .u416-tab,
+[data-device-mode="ipad"] .u416.u416-md .u416-tab,
+[data-device-mode="ipad"] .u416.u416-xs .u416-tab {
+  min-height: 44px;
+}
+[data-device-mode="ipad"] .u416.u416-icon .u416-tab {
+  min-width: 44px;
+  min-height: 44px;
+}
+[data-device-mode="ipad"] .u004-btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+[data-device-mode="ipad"] .u030-trigger {
+  min-height: 44px;
+  padding-left: 12px;
+  padding-right: 12px;
+}
+[data-device-mode="ipad"] .u030-popover button {
+  min-height: 36px;
+}
+[data-device-mode="ipad"] .ant-modal-close {
+  width: 44px !important;
+  height: 44px !important;
+  top: 8px !important;
+  inset-inline-end: 8px !important;
 }
 
 

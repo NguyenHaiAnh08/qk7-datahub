@@ -795,10 +795,18 @@ export const ProtectedPermissionsConfigPage: React.FC = () => {
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
 
-            {/* Vùng thanh cuộn chứa các Phân hệ Pills */}
+            {/* Vùng thanh cuộn chứa các Phân hệ Pills — min-w-0 & fade mềm tránh cắt sát mũi tên */}
             <div
               ref={pillsContainerRef}
-              className="flex items-center gap-1.5 overflow-x-auto py-1 scroll-smooth no-scrollbar flex-1"
+              className="flex items-center gap-1.5 overflow-x-auto py-1 scroll-smooth no-scrollbar flex-1 min-w-0 pr-2"
+              style={
+                canScrollLeft || canScrollRight
+                  ? {
+                      maskImage: `linear-gradient(to right, ${canScrollLeft ? 'transparent 0, black 18px' : 'black 0'}, ${canScrollRight ? 'black calc(100% - 22px), transparent 100%' : 'black 100%'})`,
+                      WebkitMaskImage: `linear-gradient(to right, ${canScrollLeft ? 'transparent 0, black 18px' : 'black 0'}, ${canScrollRight ? 'black calc(100% - 22px), transparent 100%' : 'black 100%'})`,
+                    }
+                  : undefined
+              }
             >
               <button
                 type="button"

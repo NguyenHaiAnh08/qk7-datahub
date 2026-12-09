@@ -372,8 +372,8 @@ export const LibraryPage: React.FC = () => {
     <div className="min-h-screen bg-slate-200 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans selection:bg-emerald-500 selection:text-white transition-colors duration-200">
       <Header activeNav="library" title="Trường Quân Sự Quân Khu 7" subtitle="Trung tâm dữ liệu số" />
 
-      <main className="flex-1 min-w-0 p-3.5 sm:p-5 lg:p-6 max-w-[1360px] w-full mx-auto space-y-4">
-        <div className="bg-white dark:bg-[#111827] rounded-xl border border-slate-200 dark:border-white/[0.08] border-l-4 border-l-emerald-700 dark:border-l-emerald-500 px-4 py-3.5 sm:px-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+      <main className="flex-1 min-w-0 p-3.5 sm:p-5 lg:p-6 pb-20 max-w-[1360px] w-full mx-auto space-y-4">
+        <div className="bg-white dark:bg-[#111827] rounded-xl border border-slate-200 dark:border-white/[0.08] border-l-4 border-l-emerald-700 dark:border-l-emerald-500 px-4 py-3.5 sm:px-5 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <span className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/80 dark:border-emerald-500/25 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
               <Library className="w-5 h-5" />
@@ -453,10 +453,10 @@ export const LibraryPage: React.FC = () => {
 
         <section className="bg-white dark:bg-[#111827] rounded-xl border border-slate-200 dark:border-white/[0.08] overflow-hidden">
           {view === 'items' ? (
-            <div className="p-3 flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-white/[0.08]">
+            <div className="p-3 grid grid-cols-1 sm:grid-cols-12 lg:flex lg:flex-nowrap items-center gap-2 border-b border-slate-200 dark:border-white/[0.08]">
               <Input
                 allowClear
-                className={`!flex-1 !min-w-[240px] ${touch ? '!min-h-[44px]' : ''}`}
+                className={`sm:col-span-12 lg:!flex-1 lg:!min-w-[220px] ${touch ? '!min-h-[44px]' : ''}`}
                 prefix={<Search className="w-4 h-4 text-slate-400" />}
                 placeholder="Tìm tên tài liệu, tác giả, mã, nhà xuất bản"
                 aria-label="Tìm trong thư viện"
@@ -467,7 +467,7 @@ export const LibraryPage: React.FC = () => {
               <TreeSelect
                 allowClear
                 showSearch={{ treeNodeFilterProp: 'name' }}
-                className={`w-full sm:!w-[230px] ${touch ? '!min-h-[44px]' : ''}`}
+                className={`w-full sm:col-span-4 lg:!w-[220px] lg:shrink-0 ${touch ? '!min-h-[44px]' : ''}`}
                 placeholder="Tất cả đơn vị"
                 aria-label="Lọc theo đơn vị quản lý"
                 value={unit}
@@ -477,7 +477,7 @@ export const LibraryPage: React.FC = () => {
               />
               <Select
                 allowClear
-                className={`w-full sm:!w-[140px] ${touch ? '!min-h-[44px]' : ''}`}
+                className={`w-full sm:col-span-3 lg:!w-[135px] lg:shrink-0 ${touch ? '!min-h-[44px]' : ''}`}
                 placeholder="Tất cả năm"
                 aria-label="Lọc theo năm xuất bản"
                 value={year}
@@ -485,7 +485,7 @@ export const LibraryPage: React.FC = () => {
                 options={(stats?.by_year || []).filter((y) => y.year !== null).map((y) => ({ value: y.year as number, label: `Năm ${y.year}` }))}
               />
               <Select<LibrarySort>
-                className={`w-full sm:!w-[170px] ${touch ? '!min-h-[44px]' : ''}`}
+                className={`w-full sm:col-span-3 lg:!w-[165px] lg:shrink-0 ${touch ? '!min-h-[44px]' : ''}`}
                 aria-label="Sắp xếp tài liệu"
                 value={sort}
                 onChange={(v) => { setSort(v); setPage(1); }}
@@ -496,7 +496,7 @@ export const LibraryPage: React.FC = () => {
                   { value: 'title_asc', label: 'Tên A → Z' },
                 ]}
               />
-              <Button className={toolbarButton} icon={<RotateCw className="w-4 h-4" />} onClick={refresh}>Tải lại</Button>
+              <Button className={`w-full sm:col-span-2 lg:w-auto lg:shrink-0 ${toolbarButton}`} icon={<RotateCw className="w-4 h-4" />} onClick={refresh}>Tải lại</Button>
             </div>
           ) : (
             <div className="p-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-white/[0.08]">

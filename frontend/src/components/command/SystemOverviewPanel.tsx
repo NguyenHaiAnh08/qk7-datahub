@@ -37,6 +37,7 @@ import { LibraryMonitorSection } from './LibraryMonitorSection';
 import { commandService, CommandOverview } from '../../services/commandService';
 import { ROUTE_PATHS } from '../../routes/routePaths';
 import { useAuth } from '../../hooks/useAuth';
+import { useDeviceMode } from '../../contexts/DeviceModeContext';
 
 const REFRESH_MS = 8_000;
 const COLLAPSE_KEY = 'qk7_overview_collapsed';
@@ -111,14 +112,21 @@ const readCollapsed = (): boolean => {
 export interface SystemOverviewPanelProps {
   /** Đổi giá trị này để buộc tải lại (vd: nút Làm mới của trang chứa) */
   refreshSignal?: number;
+  /** Ẩn nút Làm mới riêng khi trang chứa đã có nút đồng bộ chung */
+  hideRefresh?: boolean;
 }
 
 /**
  * Tổng quan toàn hệ thống cho chỉ huy/quản lý (chỉ đọc).
  * Chỉ nên render khi người dùng có quyền COMMAND_VIEW; backend cũng kiểm tra lại.
  */
-export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({ refreshSignal = 0 }) => {
+export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({
+  refreshSignal = 0,
+  hideRefresh = false,
+}) => {
   const { user, hasPermission } = useAuth();
+  const { deviceMode } = useDeviceMode();
+  const isIPad = deviceMode === 'ipad';
   const [data, setData] = useState<CommandOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -305,22 +313,24 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({ refres
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => load({ forceTick: true })}
-            disabled={loading}
-            className="inline-flex items-center gap-2 px-3 min-h-[44px] sm:min-h-[36px] rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/[0.04] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.08] disabled:opacity-60 transition-colors cursor-pointer"
-          >
-            <RotateCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Làm mới
-          </button>
+          {!hideRefresh && (
+            <button
+              type="button"
+              onClick={() => load({ forceTick: true })}
+              disabled={loading}
+              className={`inline-flex items-center gap-2 px-3 ${isIPad ? 'min-h-[44px]' : 'min-h-[44px] sm:min-h-[36px]'} rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/[0.04] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.08] disabled:opacity-60 transition-colors cursor-pointer`}
+            >
+              <RotateCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              Làm mới
+            </button>
+          )}
           <button
             type="button"
             onClick={toggle}
             aria-expanded={!collapsed}
-            className="inline-flex items-center gap-1.5 px-3 min-h-[44px] sm:min-h-[36px] rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/[0.04] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
+            className={`inline-flex items-center gap-1.5 px-3 ${isIPad ? 'min-h-[44px]' : 'min-h-[44px] sm:min-h-[36px]'} rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/[0.04] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors cursor-pointer`}
           >
-            <ChevronDown className={`w-3.5 h-3.5 transition-transform ${collapsed ? '-rotate-90' : ''}`} />
+            <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${collapsed ? 'rotate-0' : 'rotate-180'}`} />
             {collapsed ? 'Mở rộng' : 'Thu gọn'}
           </button>
         </div>
@@ -351,7 +361,7 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({ refres
           )}
 
           {/* ── 4 THẺ KPI CHỦ CHỐT TOÀN HỆ THỐNG ── */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div className={`grid grid-cols-1 sm:grid-cols-2 ${isIPad ? '' : 'lg:grid-cols-4'} gap-3.5`}>
             <EditorialKpiCard
               tone="emerald"
               label="Tài liệu số"
@@ -540,7 +550,7 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({ refres
               to={ROUTE_PATHS.MY_UNIT}
               toLabel="Mở tài liệu đơn vị"
             />
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {/* Cột 1: Biểu đồ cột đứng 5 cấp độ mật */}
               <div className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-white/[0.08] p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-3 min-w-0">
                 <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-white/[0.06]">
@@ -612,8 +622,8 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({ refres
                 )}
               </div>
 
-              {/* Cột 3: Donut loại văn bản */}
-              <div className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-white/[0.08] p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col gap-3 min-w-0">
+              {/* Cột 3: Donut loại văn bản (span trọn hàng trên màn 2 cột md để không để lại hố trắng 50%) */}
+              <div className="md:col-span-2 lg:col-span-1 bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-white/[0.08] p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col gap-3 min-w-0">
                 <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-white/[0.06]">
                   <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                     <Layers className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
@@ -703,7 +713,7 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({ refres
           )}
 
           {/* ── KHỐI 3: HUẤN LUYỆN & AN NINH TRONG NGÀY ── */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className={`grid grid-cols-1 ${isIPad ? 'xl:grid-cols-2' : 'lg:grid-cols-2'} gap-4`}>
             {/* Trái: Bài giảng số & ca dạy */}
             <div className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-white/[0.08] p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-3.5">
               <SectionTitle

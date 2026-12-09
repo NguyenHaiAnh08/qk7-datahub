@@ -87,7 +87,7 @@ export const DeviceModeSwitch: React.FC<DeviceModeSwitchProps> = ({
               e.stopPropagation();
               resetToAutoDetect();
             }}
-            className="w-full flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow-xs transition cursor-pointer"
+            className="w-full min-h-[40px] qk7-ipad-touch-row flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow-xs transition cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5 text-emerald-200" />
             <span>Bật lại Tự động nhận diện</span>
@@ -117,7 +117,13 @@ export const DeviceModeSwitch: React.FC<DeviceModeSwitchProps> = ({
       }}
     >
       <div
-        className={`inline-flex items-center p-0.5 sm:p-1 rounded-xl transition-all select-none ${
+        className={`inline-flex items-center rounded-xl transition-all select-none ${
+          compact
+            ? isIPad
+              ? 'h-11 px-1 gap-0.5'
+              : 'h-9 px-1 gap-0.5'
+            : 'p-0.5 sm:p-1'
+        } ${
           isDark
             ? 'bg-slate-900 border border-slate-800 shadow-xs'
             : 'bg-slate-100 border border-slate-200/80 shadow-xs'
@@ -127,7 +133,13 @@ export const DeviceModeSwitch: React.FC<DeviceModeSwitchProps> = ({
         <button
           type="button"
           onClick={() => setManualDeviceMode('pc')}
-          className={`flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-lg text-xs font-semibold transition-all duration-200 active:scale-95 cursor-pointer ${
+          className={`flex items-center rounded-lg text-xs font-semibold transition-all duration-200 active:scale-95 cursor-pointer ${
+            compact
+              ? isIPad
+                ? 'justify-center h-9 w-9 px-0'
+                : 'justify-center h-7 w-8 px-0'
+              : 'gap-1.5 px-2 sm:px-2.5 py-1'
+          } ${
             isPC
               ? isDark
                 ? 'bg-emerald-600/25 text-emerald-300 shadow-xs border border-emerald-500/40'
@@ -138,7 +150,7 @@ export const DeviceModeSwitch: React.FC<DeviceModeSwitchProps> = ({
           }`}
           aria-label="Chế độ Máy tính"
         >
-          <Monitor className={`w-3.5 h-3.5 flex-shrink-0 transition-transform duration-200 ${isPC ? 'scale-110' : ''}`} />
+          <Monitor className={`w-4 h-4 flex-shrink-0 transition-transform duration-200 ${isPC ? 'scale-110' : ''}`} />
           {!compact && <span>Máy tính</span>}
         </button>
 
@@ -146,7 +158,13 @@ export const DeviceModeSwitch: React.FC<DeviceModeSwitchProps> = ({
         <button
           type="button"
           onClick={() => setManualDeviceMode('ipad')}
-          className={`flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-lg text-xs font-semibold transition-all duration-200 active:scale-95 cursor-pointer ${
+          className={`flex items-center rounded-lg text-xs font-semibold transition-all duration-200 active:scale-95 cursor-pointer ${
+            compact
+              ? isIPad
+                ? 'justify-center h-9 w-9 px-0'
+                : 'justify-center h-7 w-8 px-0'
+              : 'gap-1.5 px-2 sm:px-2.5 py-1'
+          } ${
             isIPad
               ? isDark
                 ? 'bg-emerald-600/25 text-emerald-300 shadow-xs border border-emerald-500/40'
@@ -157,19 +175,19 @@ export const DeviceModeSwitch: React.FC<DeviceModeSwitchProps> = ({
           }`}
           aria-label="Chế độ iPad Air M4"
         >
-          <Tablet className={`w-3.5 h-3.5 flex-shrink-0 transition-transform duration-200 ${isIPad ? 'scale-110' : ''}`} />
+          <Tablet className={`w-4 h-4 flex-shrink-0 transition-transform duration-200 ${isIPad ? 'scale-110' : ''}`} />
           {!compact && <span>iPad Air</span>}
         </button>
 
         {/* Huy hiệu trạng thái Auto / Tay */}
         <div
-          className={`ml-1 pl-1 border-l flex items-center ${
+          className={`${compact ? 'ml-0.5 pl-1' : 'ml-1 pl-1'} border-l flex items-center ${
             isDark ? 'border-slate-800' : 'border-slate-300'
           }`}
         >
           {isAutoDetected ? (
             <span
-              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold ${
+              className={`inline-flex items-center gap-1 ${isIPad && compact ? 'h-8 px-1.5' : 'h-6 px-1.5'} rounded-md text-[10px] leading-none font-bold ${
                 isDark
                   ? 'text-emerald-400 bg-emerald-950/40 border border-emerald-500/30'
                   : 'text-emerald-700 bg-white border border-emerald-300 shadow-2xs'
@@ -177,21 +195,22 @@ export const DeviceModeSwitch: React.FC<DeviceModeSwitchProps> = ({
               title="Đang tự động nhận diện theo tỉ lệ khung hình & User-Agent"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span className={compact ? 'hidden sm:inline' : ''}>Auto</span>
+              <span className={compact ? 'hidden lg:inline' : ''}>Auto</span>
             </span>
           ) : (
             <button
               type="button"
               onClick={resetToAutoDetect}
-              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold transition cursor-pointer active:scale-95 ${
+              className={`inline-flex items-center justify-center gap-1 ${isIPad && compact ? 'h-9 min-w-[36px] px-2' : 'h-6 px-1.5'} rounded-md text-[10px] leading-none font-bold transition cursor-pointer active:scale-95 ${
                 isDark
                   ? 'text-amber-300 bg-amber-950/40 border border-amber-500/30 hover:bg-amber-900/50'
                   : 'text-amber-700 bg-white border border-amber-300 hover:bg-amber-50 shadow-2xs'
               }`}
               title="Đang gạt tay thủ công. Bấm để trở về chế độ Tự động"
+              aria-label="Chuyển về tự động nhận diện thiết bị"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-              <span className={compact ? 'hidden sm:inline' : ''}>Tay</span>
+              <span className={compact ? 'hidden lg:inline' : ''}>Tay</span>
             </button>
           )}
         </div>

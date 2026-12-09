@@ -307,9 +307,9 @@ const canUpload = hasPermission('DOC_UPLOAD');
       />
 
       {/* Main Container */}
-      <main className="flex-1 min-w-0 p-3.5 sm:p-5 lg:p-6 xl:p-8 max-w-7xl w-full mx-auto space-y-6">
+      <main className="flex-1 min-w-0 p-3.5 sm:p-5 lg:p-6 xl:p-8 pb-20 max-w-7xl w-full mx-auto space-y-6">
         {/* Top Action & Title Bar */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3.5">
           <div>
             <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2.5">
               <FileCheck className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
@@ -322,11 +322,12 @@ const canUpload = hasPermission('DOC_UPLOAD');
 
         <div className="flex items-center gap-2.5 flex-wrap">
           <button
+            type="button"
             onClick={() => {
               loadPendingProposals();
               setProposalsModalOpen(true);
             }}
-            className="px-3.5 py-2.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 font-semibold rounded-lg text-xs flex items-center gap-2 border border-amber-500/30 transition-colors cursor-pointer shrink-0 active:scale-[0.98]"
+            className="qk7-ipad-touch-btn px-3.5 py-2.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 font-semibold rounded-lg text-xs flex items-center gap-2 border border-amber-500/30 transition-colors cursor-pointer shrink-0 active:scale-[0.98]"
             title="Xem và xét duyệt các đề xuất chỉnh sửa văn bản"
           >
             <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400" />
@@ -340,11 +341,12 @@ const canUpload = hasPermission('DOC_UPLOAD');
 
           {canUpload && (
             <button
+              type="button"
               onClick={() => {
                 setEditingDoc(null);
                 setUploadModalOpen(true);
               }}
-              className="px-4 py-2.5 bg-[#166534] hover:bg-[#15803d] text-white font-semibold rounded-lg text-xs flex items-center gap-2 border border-emerald-600/40 transition-colors cursor-pointer shrink-0 active:scale-[0.98]"
+              className="qk7-ipad-touch-btn px-4 py-2.5 bg-[#166534] hover:bg-[#15803d] text-white font-semibold rounded-lg text-xs flex items-center gap-2 border border-emerald-600/40 transition-colors cursor-pointer shrink-0 active:scale-[0.98]"
             >
               <Plus className="w-4 h-4" />
               <span>Tiếp Nhận Văn Bản Mới</span>

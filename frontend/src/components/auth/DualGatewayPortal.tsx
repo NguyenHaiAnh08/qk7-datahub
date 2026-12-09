@@ -1,5 +1,5 @@
 /* <!-- Dual-Gateway Sliding Login Portal · Trường Quân Sự Quân Khu 7 --> */
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ShieldCheck,
@@ -18,6 +18,7 @@ import { User } from '../../types/user';
 import { LoginForm } from './LoginForm';
 import { TrainingLoginForm } from './TrainingLoginForm';
 import { SegmentedTabs } from '../common/SegmentedTabs';
+import { useDeviceMode } from '../../contexts/DeviceModeContext';
 import './DualGatewayPortal.css';
 
 export interface DualGatewayPortalProps {
@@ -57,6 +58,24 @@ export const DualGatewayPortal: React.FC<DualGatewayPortalProps> = ({
   onToast,
   onOpenTrainingSupport,
 }) => {
+  const { deviceMode, orientation } = useDeviceMode();
+  const isIPadPortrait = deviceMode === 'ipad' && orientation === 'portrait';
+  const [isNarrowViewport, setIsNarrowViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 1023px)').matches : false
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const mq = window.matchMedia('(max-width: 1023px)');
+    const onChange = (e: MediaQueryListEvent) => setIsNarrowViewport(e.matches);
+    setIsNarrowViewport(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  // Chỉ mount duy nhất 1 nhánh bố cục tương ứng để tránh trùng DOM ID / label htmlFor của form đăng nhập
+  const showSingleCard = isIPadPortrait || isNarrowViewport;
+
   const switchPortal = (
     e: React.MouseEvent<HTMLButtonElement>,
     target: 'datahub' | 'training'
@@ -69,90 +88,92 @@ export const DualGatewayPortal: React.FC<DualGatewayPortalProps> = ({
   return (
     <div className="w-full flex flex-col items-center justify-center">
       {/* ══════════════════════════════════════════════════════════════════
-          1. MORPHING PILL SELECTOR CHO MOBILE & MÀN HÌNH NHỎ (< 768px)
+          1 & 2. SINGLE CARD VIEW (IPAD PORTRAIT & < 1024px)
           ══════════════════════════════════════════════════════════════════ */}
-      <div className="md:hidden w-full max-w-sm mb-3">
-        <SegmentedTabs
-          ariaLabel="Chọn cổng đăng nhập"
-          size="md"
-          surface="card"
-          fullWidth
-          value={activePortal}
-          onChange={onPortalChange}
-          items={[
-            {
-              value: 'datahub',
-              label: 'Dữ Liệu Số',
-              icon: <ShieldCheck className="w-3.5 h-3.5" />,
-              activeTone: 'emerald',
-            },
-            {
-              value: 'training',
-              label: 'Quản Lý Đào Tạo',
-              icon: <GraduationCap className="w-3.5 h-3.5" />,
-              activeTone: 'navy',
-            },
-          ]}
-        />
-      </div>
+      {showSingleCard && (
+        <>
+          <div className={`w-full ${isIPadPortrait ? 'max-w-[460px]' : 'max-w-sm'} mb-3.5`}>
+            <SegmentedTabs
+              ariaLabel="Chọn cổng đăng nhập"
+              size="md"
+              surface="card"
+              fullWidth
+              value={activePortal}
+              onChange={onPortalChange}
+              items={[
+                {
+                  value: 'datahub',
+                  label: 'Dữ Liệu Số',
+                  icon: <ShieldCheck className="w-3.5 h-3.5" />,
+                  activeTone: 'emerald',
+                },
+                {
+                  value: 'training',
+                  label: 'Quản Lý Đào Tạo',
+                  icon: <GraduationCap className="w-3.5 h-3.5" />,
+                  activeTone: 'navy',
+                },
+              ]}
+            />
+          </div>
+
+          <div className={`relative w-full ${isIPadPortrait ? 'max-w-[460px] p-6' : 'max-w-sm p-5'} bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl overflow-hidden`}>
+            <div
+              className={`absolute top-0 left-0 right-0 h-1 ${
+                activePortal === 'training'
+                  ? 'bg-gradient-to-r from-[#1e3a8a] via-[#d4af37] to-[#2563eb]'
+                  : 'bg-gradient-to-r from-[#14532d] via-[#10b981] to-[#d4af37]'
+              }`}
+            />
+            <AnimatePresence mode="wait">
+              {activePortal === 'datahub' ? (
+                <motion.div
+                  key="mobile-datahub"
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: 20 }}
+                  transition={{ duration: 0.25 }}
+                >
+                  <div className="text-center mb-4">
+                    <img
+                      src="/Logo_QSQK7.png"
+                      alt="Logo Trường Quân Sự Quân Khu 7"
+                      className="h-14 w-auto object-contain mx-auto drop-shadow-md mb-2"
+                    />
+                    <h1 className="text-lg font-black text-slate-900 dark:text-white tracking-tight">
+                      Trung Tâm Dữ Liệu Số
+                    </h1>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      Hệ Thống Quản Lý Dữ Liệu Tập Trung
+                    </p>
+                  </div>
+                  <LoginForm onSuccess={onLoginSuccess} onToast={onToast} compact={true} />
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="mobile-training"
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -20 }}
+                  transition={{ duration: 0.25 }}
+                >
+                  <TrainingLoginForm
+                    onSuccess={onLoginSuccess}
+                    onToast={onToast}
+                    onForgotPassword={onOpenTrainingSupport}
+                  />
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </>
+      )}
 
       {/* ══════════════════════════════════════════════════════════════════
-          2. MOBILE CARD VIEW (< 768px): HIỂN THỊ FORM TƯƠNG ỨNG
+          3. DESKTOP & IPAD LANDSCAPE: THE DOUBLE-SLIDER CONTAINER (>= 1024px)
           ══════════════════════════════════════════════════════════════════ */}
-      <div className="md:hidden relative w-full max-w-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-2xl overflow-hidden">
-        <div
-          className={`absolute top-0 left-0 right-0 h-1 ${
-            activePortal === 'training'
-              ? 'bg-gradient-to-r from-[#1e3a8a] via-[#d4af37] to-[#2563eb]'
-              : 'bg-gradient-to-r from-[#14532d] via-[#10b981] to-[#d4af37]'
-          }`}
-        />
-        <AnimatePresence mode="wait">
-          {activePortal === 'datahub' ? (
-            <motion.div
-              key="mobile-datahub"
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 20 }}
-              transition={{ duration: 0.25 }}
-            >
-              <div className="text-center mb-4">
-                <img
-                  src="/Logo_QSQK7.png"
-                  alt="Logo Trường Quân Sự Quân Khu 7"
-                  className="h-14 w-auto object-contain mx-auto drop-shadow-md mb-2"
-                />
-                <h1 className="text-lg font-black text-slate-900 dark:text-white tracking-tight">
-                  Trung Tâm Dữ Liệu Số
-                </h1>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                  Hệ Thống Quản Lý Dữ Liệu Tập Trung
-                </p>
-              </div>
-              <LoginForm onSuccess={onLoginSuccess} onToast={onToast} compact={true} />
-            </motion.div>
-          ) : (
-            <motion.div
-              key="mobile-training"
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -20 }}
-              transition={{ duration: 0.25 }}
-            >
-              <TrainingLoginForm
-                onSuccess={onLoginSuccess}
-                onToast={onToast}
-                onForgotPassword={onOpenTrainingSupport}
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-
-      {/* ══════════════════════════════════════════════════════════════════
-          3. DESKTOP & TABLET: THE DOUBLE-SLIDER CONTAINER (>= 768px)
-          ══════════════════════════════════════════════════════════════════ */}
-      <div className="hidden md:block relative w-full max-w-[980px] h-[624px] rounded-[28px] overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.2)] border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900">
+      {!showSingleCard && (
+      <div className="relative w-full max-w-[980px] h-[624px] rounded-[28px] overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.2)] border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900">
         {/* ── FORM BÊN TRÁI: TRUNG TÂM DỮ LIỆU SỐ ── */}
         <div
           className={`absolute top-0 left-0 w-1/2 h-full p-6 sm:p-7 flex flex-col justify-center overflow-y-auto no-scrollbar bg-white dark:bg-slate-900 transition-all duration-500 ease-[cubic-bezier(0.25,1,0.5,1)] ${
@@ -399,6 +420,7 @@ export const DualGatewayPortal: React.FC<DualGatewayPortalProps> = ({
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 };

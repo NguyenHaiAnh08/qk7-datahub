@@ -1,5 +1,5 @@
 /* <!-- Lucian UX/UI Prompt #025 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#025 --> */
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Lock,
@@ -29,6 +29,7 @@ export interface LoginFormProps {
 }
 
 export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess, onToast, isSplitDeck = false, compact = false }) => {
+  const uid = useId();
   const navigate = useNavigate();
   const { continueAsGuest: authContinueAsGuest, saveUserSession } = useAuth(); 
   const quick = useQuickAccounts();
@@ -259,7 +260,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess, onToast, isSpli
 
               {/* Input Tài khoản quân nhân */}
               <NotchedInput
-                id="username-split"
+                id={`${uid}-username-split`}
                 name="username"
                 autoComplete="username"
                 label="Tài khoản quân nhân"
@@ -274,7 +275,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess, onToast, isSpli
 
               {/* Input Mật khẩu */}
               <NotchedInput
-                id="password-split"
+                id={`${uid}-password-split`}
                 name="password"
                 autoComplete="current-password"
                 label="Mật khẩu"
@@ -286,10 +287,10 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess, onToast, isSpli
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                    className="w-9 h-9 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
                     title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                   >
-                    {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 }
                 errorMessage={passwordError}
@@ -321,7 +322,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess, onToast, isSpli
               <button
                 type="button"
                 onClick={handleContinueAsGuest}
-                className="w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800/60 dark:hover:bg-slate-800 dark:text-slate-300 font-medium text-xs border border-slate-200 dark:border-slate-700/60 transition cursor-pointer"
+                className="w-full py-2.5 px-3 qk7-ipad-touch-row rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800/60 dark:hover:bg-slate-800 dark:text-slate-300 font-medium text-xs border border-slate-200 dark:border-slate-700/60 transition cursor-pointer"
               >
                 Đại biểu tham quan (Thư viện số QK7)
               </button>
@@ -357,7 +358,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess, onToast, isSpli
         <input type="hidden" name="_csrf" value="qk7_csrf_token_protected" />
         {/* Input Tài khoản quân nhân */}
         <NotchedInput
-          id="username-vertical"
+          id={`${uid}-username-vertical`}
           name="username"
           autoComplete="username"
           label="Tài khoản quân nhân"
@@ -372,7 +373,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess, onToast, isSpli
 
         {/* Input Mật khẩu */}
         <NotchedInput
-          id="password-vertical"
+          id={`${uid}-password-vertical`}
           name="password"
           autoComplete="current-password"
           label="Mật khẩu"
@@ -384,7 +385,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess, onToast, isSpli
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+              className="w-9 h-9 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
               title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
             >
               {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -427,7 +428,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess, onToast, isSpli
         <button
           type="button"
           onClick={handleContinueAsGuest}
-          className="w-full py-2 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800/60 dark:hover:bg-slate-800 dark:text-slate-300 dark:hover:text-white font-medium text-xs border border-slate-200 dark:border-slate-700/60 transition-colors cursor-pointer"
+          className="w-full py-2.5 px-4 qk7-ipad-touch-row rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800/60 dark:hover:bg-slate-800 dark:text-slate-300 dark:hover:text-white font-medium text-xs border border-slate-200 dark:border-slate-700/60 transition-colors cursor-pointer"
         >
           Đại biểu tham quan (Thư viện số QK7)
         </button>

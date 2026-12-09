@@ -4,6 +4,25 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.62-kiem-theo-doan] — 2026-12-09
+- **Cửa sổ so sánh:** chữ bên phải và ô sửa dùng Times New Roman; kiểm và sửa theo từng đoạn (mỗi dòng scan một dòng trong ô sửa).
+- **Sửa lỗi:** giao diện lưu chữ thiếu `Content-Type` nên mọi lần lưu đều bị từ chối.
+- **API:** `PUT /api/ai/ocr-progress/:fileId/pages/:page` nhận `{ edits: [{ index, before, text }] }`, lưu hết hoặc không lưu gì.
+- **Khác:** nút "Đo hiệu năng" kéo thả được. Cần build giao diện và khởi động lại backend. Không đổi CSDL.
+
+## [v1.8.61-sua-chu-ocr] — 2026-12-08
+
+### 1. Màn so sánh: đánh dấu chỗ nghi ngờ và sửa tay
+- Dòng máy nghi ngờ tô vàng (rê chuột xem lý do), từ không phải tiếng Việt tô đỏ; bấm dòng để sửa, khung tương ứng trên PDF sáng lên; nút "Lỗi tiếp theo".
+- API mới `PUT /api/ai/ocr-progress/:fileId/pages/:page` (quyền `AI_SYNC`, cùng giới hạn như xem so sánh, ghi nhật ký `OCR_SUA_CHU`); 60 giây sau lần sửa cuối thì gửi lại tài liệu sang kho AI.
+- Trang đã sửa tay không bị đọc ngầm ghi đè (thay tệp thì đọc lại từ đầu như trước).
+- CSDL: `ALTER TABLE dbo.DOCUMENT_PAGE ADD ocr_content NVARCHAR(MAX) NULL, edited_by VARCHAR(50) NULL, edited_at DATETIME2(0) NULL;` Phải thêm cột này mới sửa được.
+
+### 2. Dọn rác OCR quanh tiêu đề
+- `ocr-nang-cao`: bỏ ký tự thừa trước "Điều N.", quanh "Chương", "Mục".
+
+---
+
 ## [v1.8.60-so-sanh-dung-vi-tri] — 2026-12-08
 
 ### 1. Màn so sánh đặt chữ đúng vị trí

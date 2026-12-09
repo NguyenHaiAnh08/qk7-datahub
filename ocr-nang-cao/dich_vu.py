@@ -56,7 +56,9 @@ def layout_of(page, result):
     """Vị trí từng dòng chữ (point), để dựng lại trang đúng khổ khi so sánh. Trang có lớp chữ lấy thẳng từ PDF."""
     if result["source"] == "ocr":
         w, h = result["size"]
-        items = [{"b": [round(float(v), 1) for v in e["b"]], "t": e["t"], **({"cell": True} if e.get("cell") else {})}
+        # "k": lý do dòng cần người kiểm, "x": các từ không phải tiếng Việt
+        items = [{"b": [round(float(v), 1) for v in e["b"]], "t": e["t"], **({"cell": True} if e.get("cell") else {}),
+                  **({"k": e["why"]} if e.get("why") else {}), **({"x": e["odd"]} if e.get("odd") else {})}
                  for e in result["items"] if e["t"].strip() or e.get("cell")]
     else:
         w, h = page.rect.width, page.rect.height

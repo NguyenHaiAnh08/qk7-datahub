@@ -2433,3 +2433,9 @@ html:not(.dark) .tactical-overlay-hud .overlay-btn-datahub:hover * {
 
 
 
+
+/* Chữ OCR trong cửa sổ so sánh dùng Times New Roman như văn bản gốc (đè quy tắc font chung) */
+.qk7-times,
+.qk7-times * {
+  font-family: 'Times New Roman', Times, serif !important;
+}

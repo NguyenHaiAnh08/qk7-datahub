@@ -372,6 +372,16 @@ def known_lines(model, items, known):
         entry["f"] = known[" ".join(entry["t"].split())]
 
 
+# rác máy đọc từ vết bẩn, mép giấy quanh tiêu đề: "; Điều 14. Trình", "Ti Điều 15. Trình", "- Chương III -"
+HEADING_TAIL = re.compile(r"^([^\w|\n]*(?:Chương[ \t]+[IVXLC]+|Mục[ \t]+\d+))(?:[ \t]*[\-–—.:;_]|[ \t]+[A-Z](?!\w))+[ \t]*$", re.M)
+HEADING_HEAD = re.compile(r"^[ \t\-–—;:.,_'*~•]*(?:[A-ZĐ][a-z]?[ \t]+)?"
+                          r"(?=Điều[ \t]+\d+[ \t]*[.:][ \t]+[A-ZĐÂĂÊÔƠƯ]|(?:Chương[ \t]+[IVXLC]+|Mục[ \t]+\d+)[ \t]*$)", re.M)
+
+
+def clean_headings(text):
+    return HEADING_HEAD.sub("", HEADING_TAIL.sub(r"\1", text))
+
+
 def run(page, dpi=300, beams=4, min_left=0.0):
     """Trả về {"text", "source": "text" | "ocr", "grade", "valid" (0-100), "marks", "issues", "review", "items", "size"}.
 
@@ -422,8 +432,10 @@ def run(page, dpi=300, beams=4, min_left=0.0):
     model.rejected.clear()
     model.refused.clear()
     corrected = sua_chu.correct_markdown(model, markdown(blocks, dpi), beams)
-    fixed = corrected["fixed"]
+    fixed = clean_headings(corrected["fixed"])
     known_lines(model, items, corrected["known"])
+    for entry in items:
+        entry["f"] = clean_headings(entry["f"])
 
     review = []
     for entry in items:
@@ -468,7 +480,8 @@ def run(page, dpi=300, beams=4, min_left=0.0):
         grade = "tốt"
     result = {"text": fixed, "source": "ocr", "grade": grade, "valid": round(100 * share, 1),
               "marks": marks, "issues": issues, "review": review, "size": [target.rect.width, target.rect.height],
-              "items": [{"b": e["b"], "t": e.get("f", e["t"]), "flag": bool(e.get("k")), "cell": bool(e.get("cell"))}
+              "items": [{"b": e["b"], "t": e.get("f", e["t"]), "flag": bool(e.get("k")), "cell": bool(e.get("cell")),
+                         "why": e.get("k"), "odd": sua_chu.strange_words(e.get("f", e["t"]))}
                         for e in items],
               # trang đã được xoay khi tiền xử lý: nơi hiển thị xoay trang gốc theo cho khớp tọa độ
               "turn": 0 if target is page else next((int(p[5:-1]) for p in done.split(", ") if p.startswith("xoay ")), 0)}

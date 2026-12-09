@@ -15,11 +15,13 @@
   color: #166534;
   font: 600 13px 'Be Vietnam Pro', system-ui, sans-serif;
   box-shadow: 0 6px 18px rgba(15, 23, 42, 0.18);
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
   transition: transform 0.25s cubic-bezier(.34, 1.45, .64, 1);
 }
 .qk7perf-launch:hover { transform: translateY(-1px); }
-.qk7perf-launch:active { transform: scale(0.97); }
+.qk7perf-launch:active { transform: scale(0.97); cursor: grabbing; }
 .qk7perf-launch:focus-visible { outline: 2px solid #d97706; outline-offset: 2px; }
 .dark .qk7perf-launch { background: #111827; color: #10b981; border-color: rgba(16, 185, 129, 0.35); }
 @media (max-width: 640px) { .qk7perf-launch span { display: none; } }

@@ -82,6 +82,7 @@ function holdForeground() {
 }
 
 let hasLayout = false;
+let hasEdit = false; // có cột sửa tay: trang người đã sửa thì đọc lại không được ghi đè
 
 async function init(options) {
   deps = options;
@@ -99,6 +100,8 @@ async function init(options) {
     // Cột tọa độ có thể chưa được thêm: thiếu thì vẫn đọc và lưu chữ như thường
     const column = await pool.request().query(`/*OCRQ:layoutcol*/ SELECT COL_LENGTH(N'dbo.DOCUMENT_PAGE', N'layout') AS n`);
     hasLayout = Boolean(column.recordset[0]?.n);
+    const edit = await pool.request().query(`/*OCRQ:editcol*/ SELECT COL_LENGTH(N'dbo.DOCUMENT_PAGE', N'edited_at') AS n`);
+    hasEdit = Boolean(edit.recordset[0]?.n);
     // Máy tắt giữa chừng: việc đang chạy của chính máy này, hoặc quá 15 phút không cập nhật, trả về hàng đợi
     await pool.request()
       .input('worker', sql.VarChar(100), `${os.hostname()}:%`)
@@ -474,12 +477,14 @@ async function savePage(job, total, item) {
     .query(`/*OCRQ:savepage*/ DECLARE @st VARCHAR(12) = (SELECT status FROM OCR_JOB WHERE job_id = @j);
             IF @st = 'running'
             BEGIN
+              ${hasEdit ? 'IF NOT EXISTS (SELECT 1 FROM DOCUMENT_PAGE WHERE file_id = @f AND page_no = @p AND edited_at IS NOT NULL) BEGIN' : ''}
               UPDATE DOCUMENT_PAGE SET content = @c, source = @s, confidence = @cf, seconds = @sec, updated_at = SYSDATETIME()
                WHERE file_id = @f AND page_no = @p;
               IF @@ROWCOUNT = 0
                 INSERT INTO DOCUMENT_PAGE (file_id, page_no, content, source, confidence, seconds)
                 VALUES (@f, @p, @c, @s, @cf, @sec);
               ${hasLayout ? 'UPDATE DOCUMENT_PAGE SET layout = @l WHERE file_id = @f AND page_no = @p;' : ''}
+              ${hasEdit ? 'END' : ''}
               UPDATE OCR_JOB SET done_pages = @p, total_pages = @t, attempts = 0, last_error = NULL,
                      locked_at = SYSDATETIME(), updated_at = SYSDATETIME()
                WHERE job_id = @j;
@@ -717,6 +722,28 @@ async function pushToAI(fileId) {
   }
 }
 
+const editTimers = new Map();
+
+/** Người vừa sửa tay: đợi ngừng sửa một lúc rồi mới gửi lại cả tài liệu sang kho AI. */
+async function onTextEdited(fileId) {
+  if (!enabled) return;
+  const { sql, getPool } = deps;
+  const pool = await getPool();
+  await pool.request().input('f', sql.VarChar(50), fileId)
+    .query(`/*OCRQ:edited*/ UPDATE OCR_JOB SET ai_synced_at = NULL WHERE file_id = @f AND status = 'done'`);
+  const later = () => {
+    clearTimeout(editTimers.get(fileId));
+    const t = setTimeout(() => {
+      if (pushing.has(fileId)) return later();
+      editTimers.delete(fileId);
+      pushToAI(fileId).catch(() => {});
+    }, 60000);
+    if (t.unref) t.unref();
+    editTimers.set(fileId, t);
+  };
+  later();
+}
+
 /** Chuyển các tài liệu đã đọc đủ mà chưa vào kho AI (kho AI tắt lúc đó, vừa được duyệt, đổi cấp mật...). */
 async function sweepAI() {
   if (!enabled) return;
@@ -734,4 +761,4 @@ async function sweepAI() {
   }
 }
 
-module.exports = { init, stop, isEnabled, enqueue, onDocumentChanged, backfill, recheck, recheckAll, holdForeground, pushToAI, sweepAI };
+module.exports = { onTextEdited, init, stop, isEnabled, enqueue, onDocumentChanged, backfill, recheck, recheckAll, holdForeground, pushToAI, sweepAI };

@@ -12,6 +12,8 @@ const { foldText, findDocCodes } = require('./doc-code');
 // ❌ ĐÃ XÓA fallback hardcode:
 // const JWT_SECRET = process.env.JWT_SECRET || 'qk7-secret-key-change-in-production-2026';
 
+const { replaceLine } = require('./ocr-edit');
+
 module.exports = function createAIRoutes({ requirePermission, writeAccessLog, getClientIp, JWT_SECRET: passedSecret, ocrQueue, docViewGate }) {
   // ✅ BẮT BUỘC truyền secret, fail-fast nếu thiếu
   if (!passedSecret || typeof passedSecret !== 'string' || passedSecret.length < 32) {
@@ -540,24 +542,32 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
 
   // Chữ đã lưu theo từng trang, để so sánh 1-1 với tệp PDF. Chỉ văn bản cấp 1-2:
   // cấp 3+ đòi vân tay/PIN khi xem, đường này không làm bước đó nên không trả nội dung.
+  // Văn bản được xem/sửa chữ ở màn so sánh: Văn bản số cấp 1-2 trong phạm vi cấp mật, và qua khóa xem
+  const comparableDoc = async (req, res, fileId) => {
+    const pool = await getPool();
+    const doc = (await pool.request()
+      .input('f', sql.VarChar(50), fileId)
+      .query(`SELECT security_level_id FROM DOCUMENT
+              WHERE file_id = @f AND deleted_at IS NULL AND stored_path LIKE 'uploads/van-ban-so/%'`)).recordset[0];
+    if (!doc) { res.status(404).json({ error: 'Không tìm thấy tài liệu' }); return null; }
+    if (doc.security_level_id > Math.min(2, Number(req.user.clearance_level_id) || 0)) {
+      res.status(403).json({ error: 'Chỉ so sánh được văn bản cấp 1-2 trong phạm vi cấp mật của bạn' });
+      return null;
+    }
+    if (!(await docViewGate(req, res, 'DOC_VIEW'))) return null;
+    return pool;
+  };
+
   router.get('/ocr-progress/:fileId/pages', requirePermission('AI_SYNC'), async (req, res) => {
     try {
       const fileId = String(req.params.fileId || '').slice(0, 50);
-      const pool = await getPool();
-      const doc = (await pool.request()
-        .input('f', sql.VarChar(50), fileId)
-        .query(`SELECT security_level_id FROM DOCUMENT
-                WHERE file_id = @f AND deleted_at IS NULL AND stored_path LIKE 'uploads/van-ban-so/%'`)).recordset[0];
-      if (!doc) return res.status(404).json({ error: 'Không tìm thấy tài liệu' });
-      if (doc.security_level_id > Math.min(2, Number(req.user.clearance_level_id) || 0)) {
-        return res.status(403).json({ error: 'Chỉ so sánh được văn bản cấp 1-2 trong phạm vi cấp mật của bạn' });
-      }
-      // Quyền xem văn bản đang bị khóa bảo vệ thì cũng phải qua duyệt như khi mở tệp
-      if (!(await docViewGate(req, res, 'DOC_VIEW'))) return;
+      const pool = await comparableDoc(req, res, fileId);
+      if (!pool) return;
       const pages = (await pool.request()
         .input('f', sql.VarChar(50), fileId)
         .query(`DECLARE @q NVARCHAR(400) = N'SELECT page_no, content, source, confidence'
                   + CASE WHEN COL_LENGTH(N'dbo.DOCUMENT_PAGE', N'layout') IS NULL THEN N'' ELSE N', layout' END
+                  + CASE WHEN COL_LENGTH(N'dbo.DOCUMENT_PAGE', N'edited_at') IS NULL THEN N'' ELSE N', edited_at' END
                   + N' FROM DOCUMENT_PAGE WHERE file_id = @f ORDER BY page_no';
                 EXEC sp_executesql @q, N'@f VARCHAR(50)', @f = @f;`)).recordset;
       await writeAccessLog({ userId: req.user.user_id, fileId, action: 'VIEW', ip: getClientIp(req), note: 'So sánh chữ OCR với tệp PDF' });
@@ -565,6 +575,69 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
     } catch (err) {
       console.error('[ocr-pages]', err.message);
       res.status(500).json({ error: 'Không đọc được chữ đã lưu' });
+    }
+  });
+
+  // Sửa tay một đoạn chữ OCR, gửi theo từng dòng (hoặc xác nhận đoạn đó đúng). Lưu hết hoặc không lưu gì. Bản máy đọc được giữ lại để đối chiếu.
+  router.put('/ocr-progress/:fileId/pages/:page', requirePermission('AI_SYNC'), async (req, res) => {
+    try {
+      const fileId = String(req.params.fileId || '').slice(0, 50);
+      const pageNo = Number.parseInt(req.params.page, 10);
+      const edits = req.body?.edits;
+      const valid = (e) => e && Number.isInteger(e.index) && typeof e.before === 'string' && typeof e.text === 'string'
+        && e.text.length <= 2000 && !/[\r\n]/.test(e.text);
+      if (!(pageNo > 0) || !Array.isArray(edits) || !edits.length || edits.length > 200 || !edits.every(valid)
+          || new Set(edits.map((e) => e.index)).size !== edits.length) {
+        return res.status(400).json({ error: 'Nội dung sửa không hợp lệ' });
+      }
+      // '|' ngăn ô bảng trong chữ của trang: giữ nguyên dòng thì được, sửa dòng thì phải bỏ vạch
+      if (edits.some((e) => e.text.includes('|') && e.text.trim() !== e.before)) {
+        return res.status(400).json({ error: 'Hãy xóa ký tự | (vạch đứng) rồi lưu lại' });
+      }
+      const pool = await comparableDoc(req, res, fileId);
+      if (!pool) return;
+      const key = () => pool.request().input('f', sql.VarChar(50), fileId).input('p', sql.Int, pageNo);
+      const row = (await key().query('SELECT content, layout FROM DOCUMENT_PAGE WHERE file_id = @f AND page_no = @p')).recordset[0];
+      const layout = row?.layout ? JSON.parse(row.layout) : null;
+      if (edits.some((e) => layout?.items?.[e.index]?.t !== e.before)) {
+        return res.status(409).json({ error: 'Trang này vừa được thay đổi, hãy đóng và mở lại' });
+      }
+      let content = row.content || '';
+      const changes = [];
+      for (const [i, { index, before, text }] of edits.entries()) {
+        const item = layout.items[index];
+        const value = text.trim();
+        if (value !== before) {
+          const nth = layout.items.slice(0, index).filter((x) => x.t === before).length;
+          const replaced = replaceLine(content, before, value, nth);
+          // Dòng chỉ toàn ký hiệu rác không có trong chữ của trang thì chỉ sửa trên bản dựng
+          if (replaced === null && /[\p{L}\p{N}]/u.test(before)) {
+            return res.status(422).json({ error: `Không xác định được vị trí dòng ${i + 1} trong chữ của trang nên chưa lưu` });
+          }
+          content = replaced ?? content;
+          item.o = item.o ?? before;
+          item.t = value;
+          changes.push(`"${before.slice(0, 80)}" -> "${value.slice(0, 80)}"`);
+        }
+        delete item.k;
+        delete item.x;
+        item.ok = true;
+      }
+      const saved = await key()
+        .input('c', sql.NVarChar(sql.MAX), content)
+        .input('l', sql.NVarChar(sql.MAX), JSON.stringify(layout))
+        .input('prev', sql.NVarChar(sql.MAX), row.layout)
+        .input('u', sql.VarChar(50), req.user.user_id)
+        .query(`UPDATE DOCUMENT_PAGE SET ocr_content = ISNULL(ocr_content, content), content = @c, layout = @l,
+                       edited_by = @u, edited_at = SYSDATETIME(), updated_at = SYSDATETIME()
+                WHERE file_id = @f AND page_no = @p AND layout = @prev`);
+      if (!saved.rowsAffected[0]) return res.status(409).json({ error: 'Trang này vừa được thay đổi, hãy đóng và mở lại' });
+      await logAudit(req, 'OCR_SUA_CHU', `Trang ${pageNo}: ${changes.length ? changes.join('; ').slice(0, 900) : `xác nhận ${edits.length} dòng đúng`}`, fileId);
+      if (changes.length && ocrQueue) await ocrQueue.onTextEdited(fileId);
+      res.json({ content, layout: JSON.stringify(layout) });
+    } catch (err) {
+      console.error('[ocr-edit]', err.message);
+      res.status(500).json({ error: 'Không lưu được chữ đã sửa' });
     }
   });
 

@@ -15,7 +15,9 @@ Tài liệu hướng dẫn cách lắp ráp màn hình nghiệp vụ nhất quá
   - Không dùng viền kẻ dọc chằng chịt; chỉ dùng đường phân cách hàng ngang mảnh (`#f1f5f9` Light / `#1e293b` Dark) và hover hàng nhẹ (`rgba(22,101,52,0.06)` Light / `rgba(16,185,129,0.12)` Dark).
   - Các cột **Mã hiệu, IP, Thời gian, Dung lượng, Số lượng** dùng `Be Vietnam Pro` kết hợp `tabular-nums` và căn lề nhất quán (cột số căn phải hoặc giữa theo chuẩn cột; cột văn bản căn trái), không dùng font monospace lập trình.
   - Dữ liệu `User-Agent` tại `SessionsPage` được phân tích gọn thành `HĐH • Trình duyệt` kèm icon thiết bị, không đổ nguyên chuỗi thô làm xô cột.
-- **Phân trang:** Toàn bộ bảng/lưới phân trang dùng thống nhất [`PaginationBar.tsx`](../../frontend/src/components/common/PaginationBar.tsx) kết hợp `PageTransitionStage.tsx` khi chuyển trang.
+- **Phân trang cố định toàn hệ thống (Lucian UX/UI Prompt #449 + #043):**
+  - Toàn bộ bảng, lưới thẻ, kệ sách và danh sách có phân trang trên mọi trang/modal/drawer **BẮT BUỘC** dùng duy nhất [`PaginationBar.tsx`](../../frontend/src/components/common/PaginationBar.tsx) (cửa sổ trượt tối đa 7 khe `1 2 3 4 5 ... N`, cuộn chữ số `#449`, viên thuốc trượt kéo giãn `#043`, neo vị trí cuộn chống nhảy trang) kết hợp [`PageTransitionStage.tsx`](../../frontend/src/components/common/PageTransitionStage.tsx) (`usePageTransition`) cho hiệu ứng sóng chuyển trang.
+  - Khi dùng Ant Design `<Table>`, bắt buộc đặt `pagination={false}` và gắn `PaginationBar` ở chân bảng. **Nghiêm cấm** tự tạo nút `Trước / Sau` thủ công hay dùng `<Pagination>` mặc định của Ant Design.
 
 ---
 

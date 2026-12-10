@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { ROUTE_PATHS } from '../routes/routePaths';
 import {
-  MonitorPlay, Plus, Search, RefreshCw, RotateCw, LayoutGrid, List,
+  MonitorPlay, Plus, Search, RefreshCw, RotateCw,
   BookOpen, Radio, Clock, CheckCircle2, FileText, X,
   Shield, AlertTriangle, Layers, HelpCircle, Sparkles
 } from 'lucide-react';
@@ -23,7 +23,8 @@ import { RejectReasonModal } from '../components/lectures/RejectReasonModal';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { TacticalEmptyState } from '../components/common/TacticalEmptyState';
 import { PaginationBar } from '../components/common/PaginationBar';
-import { SegmentedTabs } from '../components/common/SegmentedTabs';
+import { FilterReflowChips, useFilterReflow } from '../components/common/FilterReflowGallery';
+import { GridListToggle, useGridListMorph } from '../components/common/GridListMorph';
 import { usePageTransition } from '../components/common/PageTransitionStage';
 import { FingerprintScanModal } from '../components/users/FingerprintScanModal';
 import { Lecture, LectureStatus, Subject, TeachingSchedule, reviewStageOf } from '../types/lecture';
@@ -312,6 +313,19 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
     return filteredLectures.slice(start, start + PAGE_SIZE);
   }, [filteredLectures, currentPage]);
 
+  // Lucian #292 Filter-and-reflow cho lưới bài giảng & Lucian #308 Grid-to-List morph
+  const pagedLectureIdsKey = useMemo(() => pagedLectures.map((l) => l.lecture_id).join(','), [pagedLectures]);
+  useFilterReflow<HTMLDivElement>(
+    pagedLectureIdsKey,
+    `${mode}|${statusFilter}|${subjectFilter}|${searchQuery}`,
+    { externalRef: lecturesListRef, enabled: viewMode === 'grid', page: currentPage },
+  );
+  const { stageRef: morphStageRef, captureBeforeMorph } = useGridListMorph<HTMLDivElement>(viewMode === 'table');
+  const handleViewModeChange = (next: 'grid' | 'table') => {
+    if (next !== viewMode) captureBeforeMorph();
+    setViewMode(next);
+  };
+
   // ── Actions ──
   const handleSubmit = async (lec: Lecture) => {
     try {
@@ -597,71 +611,41 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
                     ))}
                   </select>
 
-                  {/* Nút chuyển chế độ Lưới / Bảng */}
-                  <SegmentedTabs
+                  {/* Nút chuyển chế độ Lưới / Danh sách (Lucian #308) */}
+                  <GridListToggle
                     ariaLabel="Chế độ hiển thị bài giảng"
-                    size={isIPad ? 'sm' : 'xs'}
-                    iconOnly
                     value={viewMode}
-                    onChange={setViewMode}
+                    gridValue="grid"
+                    listValue="table"
+                    gridLabel="Hiển thị dạng lưới"
+                    listLabel="Hiển thị dạng danh sách"
+                    touch={isIPad}
+                    onChange={handleViewModeChange}
                     className="shrink-0 ml-auto lg:ml-0"
-                    items={[
-                      {
-                        value: 'grid',
-                        icon: <LayoutGrid className="w-4 h-4" />,
-                        title: 'Hiển thị dạng lưới tác chiến',
-                        ariaLabel: 'Hiển thị dạng lưới tác chiến',
-                        activeTone: 'emerald',
-                      },
-                      {
-                        value: 'table',
-                        icon: <List className="w-4 h-4" />,
-                        title: 'Hiển thị dạng bảng danh mục',
-                        ariaLabel: 'Hiển thị dạng bảng danh mục',
-                        activeTone: 'emerald',
-                      },
-                    ]}
                   />
                 </div>
               </div>
 
-              {mode === 'compose' && (<>
-              {/* Quick Filter Chips: Lọc nhanh 1 chạm theo trạng thái (tự xuống dòng gọn trên iPad) */}
-              <div className={`flex items-center text-xs select-none ${isIPad ? 'gap-2 flex-wrap' : 'gap-1.5 overflow-x-auto pb-1'}`}>
-                <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 mr-1 shrink-0">
-                  Lọc nhanh:
-                </span>
-                {[
-                  { key: '', label: 'Tất cả', count: stats.total },
-                  { key: 'PENDING_FACULTY', label: 'Chờ Khoa duyệt', count: stats.pendingFaculty },
-                  { key: 'PENDING_TRAINING', label: 'Chờ BGH duyệt', count: stats.pendingTraining },
-                  { key: 'REJECTED', label: 'Cần hiệu chỉnh', count: stats.rejected },
-                  { key: 'DRAFT', label: 'Bản nháp', count: stats.draftOnly },
-                  { key: 'PUBLISHED', label: 'Đã xuất bản', count: stats.published },
-                ].map(chip => {
-                  const active = statusFilter === chip.key;
-                  return (
-                    <button
-                      key={chip.key || 'ALL'}
-                      type="button"
-                      onClick={() => setStatusFilter(chip.key as any)}
-                      className={`${isIPad ? 'px-3.5 min-h-[44px] py-2 rounded-xl' : 'px-2.5 py-1 rounded-lg'} font-medium transition cursor-pointer whitespace-nowrap flex items-center gap-1.5 border ${
-                        active
-                          ? 'bg-[#166534] text-white border-[#166534] shadow-2xs font-semibold'
-                          : 'bg-white dark:bg-[#111827] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20'
-                      }`}
-                    >
-                      <span>{chip.label}</span>
-                      <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono tabular-nums ${
-                        active ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
-                      }`}>
-                        {chip.count}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              </>)}
+              {mode === 'compose' && (
+                <FilterReflowChips
+                  ariaLabel="Lọc nhanh bài giảng theo trạng thái"
+                  labelPrefix="Lọc nhanh:"
+                  value={statusFilter}
+                  onChange={(next) => setStatusFilter(next as any)}
+                  showingCount={filteredLectures.length}
+                  countPrefix="Hiển thị"
+                  countSuffix="bài giảng"
+                  touch={isIPad}
+                  items={[
+                    { value: '', label: 'Tất cả', count: stats.total },
+                    { value: 'PENDING_FACULTY', label: 'Chờ Khoa duyệt', count: stats.pendingFaculty, tone: 'amber' },
+                    { value: 'PENDING_TRAINING', label: 'Chờ BGH duyệt', count: stats.pendingTraining, tone: 'amber' },
+                    { value: 'REJECTED', label: 'Cần hiệu chỉnh', count: stats.rejected, tone: 'rose' },
+                    { value: 'DRAFT', label: 'Bản nháp', count: stats.draftOnly },
+                    { value: 'PUBLISHED', label: 'Đã xuất bản', count: stats.published, tone: 'emerald' },
+                  ]}
+                />
+              )}
 
               {/* Danh sách bài giảng */}
               {loading && allLectures.length === 0 ? (
@@ -692,45 +676,47 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
                   />
                 </div>
               ) : (
-                <div
-                  ref={lecturesListRef}
-                  className={viewMode === 'grid'
-                    ? (isIPad ? 'u043 grid grid-cols-1 sm:grid-cols-2 gap-4' : 'u043 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4')
-                    : 'u043 space-y-2.5'}
-                >
-                  {pagedLectures.map(lec => (
-                    <LectureCard
-                      key={lec.lecture_id}
-                      lecture={lec}
-                      mode={mode === 'compose' ? 'compose' : 'list'}
-                      viewMode={viewMode}
-                      currentUserId={user?.user_id}
-                      isAdmin={isAdmin}
-                      canApprove={canApprove}
-                      isFinalApprover={isFinalApprover}
-                      canArchive={canArchive}
-                      canDelete={hasPermission('LECTURE_DELETE')}
-                      canStartSchedule={canStartSchedule}
-                      canEdit={canCreate}
-                      onSubmit={() => handleSubmit(lec)}
-                      onApprove={() => handleApprove(lec)}
-                      onReject={() => handleRejectClick(lec)}
-                      onSoftDelete={() => handleSoftDelete(lec)}
-                      onEdit={() => handleEditClick(lec)}
-                      onView={() => setViewingLecture(lec)}
-                      onRead={() => handleRequestReadLecture(lec)}
-                      onStartSession={() => {
-                        // KIỂM TRA CẤP ĐỘ BẢO MẬT
-                        if (lec.security_level_id >= 3) {
-                          // Nếu Cấp 3+ -> Bắt buộc quét vân tay trước
-                          setVerifySessionLecture(lec);
-                        } else {
-                          // Nếu Cấp 1, 2 -> Mở ca dạy bình thường
-                          setStartSessionLecture(lec);
-                        }
-                      }}
-                    />
-                  ))}
+                <div ref={morphStageRef} className="u308-stage">
+                  <div
+                    ref={lecturesListRef}
+                    className={viewMode === 'grid'
+                      ? (isIPad ? 'u043 grid grid-cols-1 sm:grid-cols-2 gap-4' : 'u043 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4')
+                      : 'u043 space-y-2.5'}
+                  >
+                    {pagedLectures.map(lec => (
+                      <LectureCard
+                        key={lec.lecture_id}
+                        lecture={lec}
+                        mode={mode === 'compose' ? 'compose' : 'list'}
+                        viewMode={viewMode}
+                        currentUserId={user?.user_id}
+                        isAdmin={isAdmin}
+                        canApprove={canApprove}
+                        isFinalApprover={isFinalApprover}
+                        canArchive={canArchive}
+                        canDelete={hasPermission('LECTURE_DELETE')}
+                        canStartSchedule={canStartSchedule}
+                        canEdit={canCreate}
+                        onSubmit={() => handleSubmit(lec)}
+                        onApprove={() => handleApprove(lec)}
+                        onReject={() => handleRejectClick(lec)}
+                        onSoftDelete={() => handleSoftDelete(lec)}
+                        onEdit={() => handleEditClick(lec)}
+                        onView={() => setViewingLecture(lec)}
+                        onRead={() => handleRequestReadLecture(lec)}
+                        onStartSession={() => {
+                          // KIỂM TRA CẤP ĐỘ BẢO MẬT
+                          if (lec.security_level_id >= 3) {
+                            // Nếu Cấp 3+ -> Bắt buộc quét vân tay trước
+                            setVerifySessionLecture(lec);
+                          } else {
+                            // Nếu Cấp 1, 2 -> Mở ca dạy bình thường
+                            setStartSessionLecture(lec);
+                          }
+                        }}
+                      />
+                    ))}
+                  </div>
                 </div>
               )}
 

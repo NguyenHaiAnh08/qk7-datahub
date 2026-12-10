@@ -184,7 +184,7 @@ Kỹ sư bắt buộc tái sử dụng các thành phần đã chuẩn hóa dư�
 | Thành phần | Tệp mã nguồn | Vai trò thực tế |
 | :--- | :--- | :--- |
 | **Điều hướng & Khung** | `Layout.tsx`, `Header.tsx`, `Sidebar.tsx`, `MainNavBar.tsx` | Khung ứng dụng 3 tầng responsive, tự ẩn sidebar khi rỗng. |
-| **Bảng & Phân trang** | `DataTable.tsx`, `PaginationBar.tsx`, `PageTransitionStage.tsx`, `DateRangePicker.tsx` | Bảng mật độ cao, phân trang 7 khe thống nhất, bộ lọc ngày. |
+| **Bảng & Phân trang** | `DataTable.tsx`, `PaginationBar.tsx`, `PageTransitionStage.tsx`, `DateRangePicker.tsx` | Bảng mật độ cao; phân trang cố định toàn hệ thống chuẩn **Lucian #449 + #043** (cửa sổ trượt 7 khe `1 2 3 4 5 ... N`, cuộn số & viên thuốc kéo giãn + sóng chuyển trang `usePageTransition`); bộ lọc ngày. |
 | **Phản hồi & Hộp thoại** | `Toast.tsx`, `ConfirmDialog.tsx`, `TacticalEmptyState.tsx`, `LoadingSpinner.tsx` | Thông báo xếp tầng có đếm ngược & throttle 403, modal xác nhận 2 bước, trạng thái trống có hướng dẫn. |
 | **Nghiệp vụ & Số liệu** | `ApprovalStepper.tsx`, `RollingNumber.tsx`, `CompactDownloadButton.tsx`, `DocumentReadingRing.tsx` | Tiến trình duyệt 2 tầng, số liệu đồng hồ `tabular-nums`, nút tải tiến trình, vòng đọc tài liệu. |
 | **Bảo mật & Sinh trắc** | `TouchIDFingerprint.tsx`, `VerificationCodeInput.tsx`, `DynamicWatermark.tsx`, `SecurityScreenShield.tsx`, `ProtectedRoute.tsx` | Modal quét ZK9500 (React Portal), mã PIN 6 số, watermark 45° không italic, lá chắn chống lệch giờ. |
@@ -201,7 +201,7 @@ Kỹ sư bắt buộc tái sử dụng các thành phần đã chuẩn hóa dư�
 | **Bảng màu** | Sót màu tím AI mặc định (`#722ED1`), dùng gradient cầu vồng hoặc glow neon trên thẻ dữ liệu. | Tuân thủ Triad Quân đội (`#166534` / `#10b981`, `#d97706` / `#fbbf24`, `#b91c1c` / `#f87171`) và bề mặt trung tính sạch. |
 | **Bề mặt & Viền** | Phủ `backdrop-blur` lên mọi card trong bảng dài; đổ bóng nặng ở trạng thái nghỉ. | Phân tầng bằng sắc độ nền + viền `1px`; chỉ đổ bóng/mờ cho thành phần thực sự nổi (modal, drawer, menu). |
 | **Typography** | Dùng `JetBrains Mono` hoặc font lập trình monospace (số `0` chấm giữa, dấu tiếng Việt thô cứng kiểu AI/terminal). | Thống nhất `Be Vietnam Pro` thân thiện tiếng Việt cho toàn hệ thống, kèm `tabular-nums lining-nums` (tắt `zero`) cho số liệu, mã hiệu, IP, timestamp, SHA-256. |
-| **Phân trang & Cột** | Tự viết nút chuyển trang riêng lẻ ở từng màn hình; để chuỗi `User-Agent` thô làm lệch bảng. | Dùng `PaginationBar` thống nhất; tóm gọn `HĐH • Trình duyệt` kèm icon và căn cột rõ ràng. |
+| **Phân trang & Cột** | Tự viết nút `Trước / Sau` riêng lẻ hoặc bật phân trang mặc định của AntD `<Table>` / `<Pagination>`; để chuỗi `User-Agent` thô làm lệch bảng. | **Cố định bắt buộc** dùng `PaginationBar` (Lucian #449 + #043, 7 khe `1 2 3 4 5 ... N`) kết hợp `usePageTransition` (#043) cho mọi danh sách/bảng/lưới có phân trang; tóm gọn `HĐH • Trình duyệt` kèm icon và căn cột rõ ràng. |
 | **Thông báo & Lỗi** | Dùng `window.alert()`, toast đứng yên che nút bấm, hoặc để toast lỗi `403` bắn liên tục. | Dùng `ToastProvider` (`Toast.tsx`) với throttle 2s cho lỗi `403`; thông báo lỗi form đặt ngay dưới ô nhập. |
 | **Hành động nguy hiểm** | Xóa vĩnh viễn chỉ bằng 1 cú click hoặc xác nhận sơ sài. | Hộp thoại `ConfirmDialog` màu Đỏ Quân Kỳ, nêu rõ hậu quả và yêu cầu xác nhận 2 bước. |
 | **Sắp xếp thứ tự** | Bắt người dùng gõ số thứ tự thủ công gây trùng lặp. | Kéo-thả trực quan với tay cầm `GripVertical` và cập nhật tức thì (như tab Cấu hình Quyền). |

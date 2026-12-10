@@ -1,9 +1,9 @@
 // ==============================================================================
 // backend/src/ca-portal.js — Cổng Tự Phục Vụ Cài Đặt Chứng Chỉ Gốc Nội Bộ (/ca)
 // ==============================================================================
-// Mục đích (Phương Án 2 — Cấp Đơn Vị / Trường Quân Sự & iPad Air M4):
+// Mục đích ( Cấp Đơn Vị / Trường Quân Sự & iPad Air M4):
 //   - Cho phép mọi máy tính Windows & iPad Air M4 mới kết nối mạng LAN/Wi-Fi truy cập
-//     http://trungtamdulieuso.tqs.com/ca (hoặc http://<SERVER_IP>/ca) TRƯỚC KHI tin cậy
+//     http://trungtamdulieuso.tqsqk7.edu/ca (hoặc http://<SERVER_IP>/ca) TRƯỚC KHI tin cậy
 //     HTTPS để tải về chứng chỉ gốc CÔNG KHAI (Root CA) và hồ sơ .mobileconfig.
 //   - TUYỆT ĐỐI CHỈ phục vụ chứng chỉ gốc công khai (rootCA.pem), xác minh không bao giờ
 //     chứa Private Key trước khi gửi ra mạng.
@@ -17,6 +17,7 @@ const crypto = require('crypto');
 
 const CERTS_DIR = path.resolve(__dirname, '..', 'certs');
 const ROOT_CA_PEM_PATH = path.join(CERTS_DIR, 'rootCA.pem');
+const CLIENT_BAT_TEMPLATE_PATH = path.resolve(__dirname, '..', '..', 'scripts', 'cai-dat-may-con.bat');
 
 /**
  * Đọc và kiểm định nghiêm ngặt tệp chứng chỉ gốc CÔNG KHAI (rootCA.pem).
@@ -154,166 +155,23 @@ ${wrappedB64}
 }
 
 /**
- * Cơ chế chốt chặn tuyệt đối chống sinh tệp rác 0 byte (vd: "192.168.1.229)") trong file .bat:
- * Loại bỏ mọi ký tự chuyển hướng (> hoặc <) trên các dòng title/echo trước khi xuất cho máy con.
+ * Tạo bộ cài 1-click cho máy con Windows dựa trên mẫu chuẩn scripts/cai-dat-may-con.bat,
+ * tự động điền địa chỉ IP máy chủ và tên miền nội bộ hiện tại.
+ * Tách riêng file .bat khỏi .js để tránh phần mềm diệt virus (Kaspersky) nhận diện nhầm.
  */
-function sanitizeBatLines(lines) {
-  return lines.map((line) => {
-    if (/^\s*(title|echo)\b/i.test(line)) {
-      return line.replace(/[<>]/g, '');
-    }
-    return line;
-  });
-}
-
-const PS_MARKER = '#QK7PS#';
-
-function buildWindowsInstallerBat(hostname, serverIp, requestHost, pem) {
+function buildWindowsInstallerBat(hostname, serverIp, requestHost) {
+  if (!fs.existsSync(CLIENT_BAT_TEMPLATE_PATH)) {
+    return null;
+  }
   const cleanIp = (serverIp && serverIp !== '127.0.0.1' && serverIp !== 'localhost')
     ? serverIp
     : (requestHost && /^\d+\.\d+\.\d+\.\d+$/.test(requestHost) ? requestHost : '192.168.1.229');
-  // Chỉ nhận tên miền hợp lệ để không thể chèn ký tự phá chuỗi PowerShell/cmd
   const safeDomain = /^[a-zA-Z0-9.-]+$/.test(hostname) ? hostname : 'trungtamdulieuso.tqsqk7.edu';
-  hostname = safeDomain;
 
-  // Chứng chỉ gốc được NHÚNG THẲNG vào file (không tải lại qua HTTP thường → không bị tráo giữa đường),
-  // kèm mã SHA-256 để script tự kiểm tra trước khi nạp vào kho tin cậy của máy.
-  const certB64 = extractDerBase64FromPem(pem);
-  const fpHex = getCertSha256Fingerprint(pem).replace(/:/g, '');
-  const fpPretty = getCertSha256Fingerprint(pem);
-
-  // Kịch bản PowerShell đặt ở CUỐI file .bat (sau dấu PS_MARKER), được chính file đọc lại và chạy.
-  // Không dùng -EncodedCommand vì dòng lệnh dài quá giới hạn 8191 ký tự của cmd.exe.
-  const psScript = [
-    "$ErrorActionPreference = 'Stop'",
-    `$srvIp = '${cleanIp}'`,
-    `$dom = '${hostname}'`,
-    `$certB64 = '${certB64}'`,
-    `$expectedFp = '${fpHex}'`,
-    // Tự động dọn sạch tệp rác 0 byte dạng "192.168.1.229)" nếu máy con từng chạy bản cũ
-    "$scanDirs = @((Get-Location).Path, $env:QK7_BAT_DIR) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -Unique",
-    "foreach ($d in $scanDirs) {",
-    "  Get-ChildItem -Path $d -File -ErrorAction SilentlyContinue | Where-Object { $_.Length -eq 0 -and $_.Name -match '^\\d{1,3}(\\.\\d{1,3}){3}\\)$' } | Remove-Item -Force -ErrorAction SilentlyContinue",
-    "}",
-    "$tmpCa = Join-Path $env:TEMP 'QK7-DataHub-RootCA.crt'",
-    "Write-Host '[1/3] Dang kiem tra va nap chung chi goc Root CA (nhung san trong file)...' -ForegroundColor Cyan",
-    "$caBytes = [Convert]::FromBase64String($certB64)",
-    "$sha = [System.Security.Cryptography.SHA256]::Create()",
-    "$actualFp = ($sha.ComputeHash($caBytes) | ForEach-Object { $_.ToString('X2') }) -join ''",
-    "if ($actualFp -ne $expectedFp) { Write-Host '      [LOI] Chung chi trong file bi sai lech ma SHA-256 - KHONG cai. Hay tai lai file tu Quan tri vien.' -ForegroundColor Red; exit 3 }",
-    "$caObj = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2(,$caBytes)",
-    "$bc = $caObj.Extensions | Where-Object { $_.Oid.Value -eq '2.5.29.19' } | Select-Object -First 1",
-    "if (-not $bc -or -not $bc.CertificateAuthority) { Write-Host '      [LOI] Tep khong phai chung chi goc (CA) - KHONG cai.' -ForegroundColor Red; exit 3 }",
-    "Write-Host \"      Chu the  : $($caObj.Subject)\"",
-    `Write-Host '      SHA-256 : ${fpPretty}' -ForegroundColor Yellow`,
-    "Write-Host '      -> Doi chieu ma SHA-256 nay voi ma Quan tri vien cong bo (trang /ca) truoc khi tin cay.' -ForegroundColor Yellow",
-    "[System.IO.File]::WriteAllBytes($tmpCa, $caBytes)",
-    "Import-Certificate -FilePath $tmpCa -CertStoreLocation Cert:\\LocalMachine\\Root | Out-Null",
-    "Remove-Item $tmpCa -Force -ErrorAction SilentlyContinue",
-    "Write-Host '      [OK] Da nap chung chi QK7 DataHub Root CA vao Windows!' -ForegroundColor Green",
-    "Write-Host \"[2/3] Dang cap nhat ten mien ($dom = $srvIp)...\" -ForegroundColor Cyan",
-    "$hostsPath = Join-Path $env:SystemRoot 'System32\\drivers\\etc\\hosts'",
-    "$rawLines = @(Get-Content -Path $hostsPath -ErrorAction SilentlyContinue)",
-    "$cleanLines = New-Object System.Collections.Generic.List[string]",
-    "foreach ($ln in $rawLines) {",
-    "  if ($ln -match 'trungtamdulieuso\\.tqs\\.com|trungtamdulieuso\\.tqsqk7\\.edu|tqsqk7\\.cntt') { continue }",
-    "  $cleanLines.Add($ln)",
-    "}",
-    "$cleanLines.Add(\"$srvIp  $dom\")",
-    "$cleanLines.Add(\"$srvIp  tqsqk7.cntt\")",
-    "$hostsWritten = $false",
-    "try {",
-    "  & attrib -r -h -s $hostsPath 2>$null | Out-Null",
-    "  [System.IO.File]::WriteAllLines($hostsPath, $cleanLines, (New-Object System.Text.ASCIIEncoding))",
-    "  $hostsWritten = $true",
-    "} catch {",
-    "  try {",
-    "    & icacls $hostsPath /grant '*S-1-5-32-544:(M)' 2>$null | Out-Null",
-    "    & attrib -r -h -s $hostsPath 2>$null | Out-Null",
-    "    Set-Content -Path $hostsPath -Value $cleanLines -Encoding ASCII -Force",
-    "    $hostsWritten = $true",
-    "  } catch {",
-    "    Write-Host '      [CANH BAO] File hosts dang bi khoa (thuong do phan mem diet virus/bao ve hosts).' -ForegroundColor Yellow",
-    "  }",
-    "}",
-    "if ($hostsWritten) {",
-    "  Write-Host \"      [OK] Da ghi $dom = $srvIp vao file hosts!\" -ForegroundColor Green",
-    "} else {",
-    "  Write-Host \"      [DU PHONG] Dang kiem tra May chu DNS noi bo tai ${srvIp}:53 ...\" -ForegroundColor Cyan",
-    "  $dnsReady = $false",
-    "  try {",
-    "    $tcp = New-Object System.Net.Sockets.TcpClient",
-    "    $iar = $tcp.BeginConnect($srvIp, 53, $null, $null)",
-    "    if ($iar.AsyncWaitHandle.WaitOne(1500)) { $tcp.EndConnect($iar); $dnsReady = $true }",
-    "    $tcp.Close()",
-    "  } catch {}",
-    "  if ($dnsReady) {",
-    "    $route = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Sort-Object RouteMetric | Select-Object -First 1",
-    "    if ($route) {",
-    "      $gw = $route.NextHop",
-    "      $dnsList = if ($gw -and $gw -ne $srvIp -and $gw -ne '0.0.0.0') { @($srvIp, $gw) } else { @($srvIp) }",
-    "      Set-DnsClientServerAddress -InterfaceIndex $route.ifIndex -ServerAddresses $dnsList",
-    "      Write-Host \"      [OK] Da chuyen sang DNS Noi Bo ($($dnsList -join ', ')) - khong can sua file hosts!\" -ForegroundColor Green",
-    "    }",
-    "  } else {",
-    "    Write-Host ''",
-    "    Write-Host '      [KHAC PHUC] File hosts bi phan mem diet virus (BKAV/Kaspersky/Defender/MiAV) khoa:' -ForegroundColor Red",
-    "    Write-Host \"        - Cach 1 (Khuyen dung): Tren may chu $srvIp chay scripts\\start-dns.bat roi chay lai file nay.\" -ForegroundColor Yellow",
-    "    Write-Host '        - Cach 2: Tam tat tinh nang Bao ve file hosts trong phan mem diet virus roi chay lai.' -ForegroundColor Yellow",
-    "    exit 2",
-    "  }",
-    "}",
-    "& ipconfig /flushdns | Out-Null",
-    "Write-Host \"[3/3] Dang xac minh phan giai ten mien $dom...\" -ForegroundColor Cyan",
-    "$resolved = @()",
-    "try { $resolved = @([System.Net.Dns]::GetHostAddresses($dom) | ForEach-Object { $_.IPAddressToString }) } catch {}",
-    "if ($resolved -contains $srvIp) {",
-    "  Write-Host \"      [OK] Xac minh thanh cong: $dom = $srvIp\" -ForegroundColor Green",
-    "} else {",
-    "  Write-Warning \"      [CANH BAO] Chua phan giai duoc $dom = $srvIp (hien tai: $($resolved -join ', ')).\"",
-    "}",
-  ].join('\r\n');
-
-  // Lệnh ngắn: đọc chính file .bat, lấy phần sau dấu PS_MARKER rồi chạy. Chuỗi marker trong lệnh
-  // được tách đôi ('#QK7'+'PS#') để IndexOf không khớp nhầm vào chính dòng lệnh này.
-  const half = Math.floor(PS_MARKER.length / 2);
-  const runPs = 'powershell -NoProfile -ExecutionPolicy Bypass -Command "$s=[IO.File]::ReadAllText($env:QK7_BAT_FILE);'
-    + ` $m='${PS_MARKER.slice(0, half)}'+'${PS_MARKER.slice(half)}'; $i=$s.IndexOf($m);`
-    + ' if ($i -lt 0) { exit 9 }; iex $s.Substring($i + $m.Length)"';
-
-  const lines = sanitizeBatLines([
-    '@echo off',
-    `title QK7 DataHub - Cai Dat 1-Click May Con (${hostname} - ${cleanIp})`,
-    'set "QK7_BAT_DIR=%~dp0"',
-    'set "QK7_BAT_FILE=%~f0"',
-    'net session >nul 2>&1',
-    'if %errorlevel% neq 0 (',
-    '    echo [ADMIN] Dang xin quyen Administrator de nap chung chi bao mat va ten mien noi bo...',
-    '    powershell -NoProfile -Command "Start-Process -FilePath \'%~f0\' -Verb RunAs"',
-    '    exit /b',
-    ')',
-    'echo ====================================================================',
-    'echo   QK7 DATAHUB - CAI DAT TU DONG MAY CON',
-    `echo   Ten mien : https://${hostname}`,
-    `echo   May chu  : ${cleanIp}`,
-    'echo ====================================================================',
-    'echo.',
-    runPs,
-    'if %errorlevel% neq 0 (',
-    '    echo.',
-    '    echo [LOI] Qua trinh cai dat chua hoan tat. Xem dong huong dan mau vang/do o tren.',
-    '    pause',
-    '    exit /b 1',
-    ')',
-    'echo.',
-    `echo [HOAN TAT] Dang mo trinh duyet truy cap https://${hostname} ...`,
-    'echo (Luu y: Neu trinh duyet dang mo san, hay dong het tab cu roi mo lai!)',
-    `start "" "https://${hostname}"`,
-    'pause',
-    'exit /b 0',
-  ]);
-  // cmd.exe dừng ở "exit /b 0" nên không bao giờ đọc tới phần PowerShell bên dưới
-  return lines.join('\r\n') + '\r\n' + PS_MARKER + '\r\n' + psScript + '\r\n';
+  const tpl = fs.readFileSync(CLIENT_BAT_TEMPLATE_PATH, 'utf8');
+  return tpl
+    .replace(/if "%SRV_IP%"=="" set "SRV_IP=[^"]*"/, `if "%SRV_IP%"=="" set "SRV_IP=${cleanIp}"`)
+    .replace(/set "DOM=[^"]*"/, `set "DOM=${safeDomain}"`);
 }
 
 function escapeHtml(str) {
@@ -618,7 +476,12 @@ function handleCaPortalRequest(req, res, { serverDomain, serverIp } = {}) {
   }
 
   if (rawUrl === '/ca/cai-dat-windows.bat') {
-    const bat = buildWindowsInstallerBat(hostname, ip, reqHostHeader, pem);
+    const bat = buildWindowsInstallerBat(hostname, ip, reqHostHeader);
+    if (!bat) {
+      res.writeHead(404, { ...baseHeaders, 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Không tìm thấy tệp mẫu scripts/cai-dat-may-con.bat trên máy chủ.');
+      return true;
+    }
     res.writeHead(200, {
       ...baseHeaders,
       'Content-Type': 'application/octet-stream',

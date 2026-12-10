@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Skeleton } from 'antd';
 import { DocumentItem } from '../../types';
 import { DocumentCard } from './DocumentCard';
 import { TacticalEmptyState } from '../common/TacticalEmptyState';
 import { PaginationBar } from '../common/PaginationBar';
 import { usePageTransition } from '../common/PageTransitionStage';
+import { useFilterReflow } from '../common/FilterReflowGallery';
 import { useDeviceMode } from '../../contexts/DeviceModeContext';
 
 export interface PortalDocumentListProps {
@@ -39,6 +40,12 @@ export const PortalDocumentList: React.FC<PortalDocumentListProps> = ({
   const { deviceMode } = useDeviceMode();
   const isIPad = deviceMode === 'ipad';
   const gridRef = usePageTransition<HTMLDivElement>(currentPage, { cols: isIPad ? 2 : 3, mode: 'grid' });
+  const docIdsKey = useMemo(() => documents.map((d) => d.file_id).join(','), [documents]);
+  useFilterReflow<HTMLDivElement>(docIdsKey, `${searchQuery || ''}|${totalItems}`, {
+    externalRef: gridRef,
+    enabled: !loading && documents.length > 0,
+    page: currentPage,
+  });
 
   if (loading) {
     return (
@@ -84,6 +91,7 @@ export const PortalDocumentList: React.FC<PortalDocumentListProps> = ({
         {documents.map((doc, idx) => (
           <div
             key={doc.file_id}
+            data-u292-id={doc.file_id}
             id={idx === 0 ? 'tour-document-card' : undefined}
             data-tour={idx === 0 ? 'document-card' : undefined}
             className="h-full"

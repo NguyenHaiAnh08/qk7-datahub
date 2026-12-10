@@ -19,6 +19,8 @@ import {
 import { Header } from '../components/common/Header';
 import { toast } from '../components/common/Toast';
 import { PaginationBar } from '../components/common/PaginationBar';
+import { ConfirmDialog } from '../components/common/ConfirmDialog';
+import { TypeConfirmPurgeModal } from '../components/common/TypeConfirmPurgeModal';
 import { usePageTransition } from '../components/common/PageTransitionStage';
 import { TacticalEmptyState } from '../components/common/TacticalEmptyState';
 import { SegmentedTabs } from '../components/common/SegmentedTabs';
@@ -812,116 +814,65 @@ export const TrashPage: React.FC<TrashPageProps> = ({ embedded = false }) => {
   // ═══════════════════════════════════════════════════════════
   // 4. MODAL CẢNH BÁO NGUY HIỂM: XÓA VĨNH VIỄN (ĐỎ QUÂN KỲ #b91c1c)
   // ═══════════════════════════════════════════════════════════
-  const dangerPurgeModal = (
-    <AnimatePresence>
-      {purgeModal.open && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200"
-          onClick={() => setPurgeModal({ open: false, doc: null, mode: 'single' })}
-        >
-          <motion.div
-            initial={{ opacity: 0, scale: 0.94, y: 12 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 8, transition: { duration: 0.15 } }}
-            transition={{ type: 'spring', stiffness: 380, damping: 28 }}
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-white dark:bg-[#0c1420] border border-rose-300 dark:border-rose-500/40 rounded-2xl p-6 shadow-2xl relative text-left"
-          >
-            <div className="flex items-start justify-between gap-3 mb-4">
-              <div className="flex items-start gap-3 min-w-0">
-                <div className="w-11 h-11 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 flex items-center justify-center text-[#b91c1c] dark:text-rose-400 shrink-0">
-                  <ShieldAlert className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="font-bold text-base text-[#b91c1c] dark:text-rose-400 tracking-tight">
-                    {purgeModal.mode === 'all'
-                      ? 'Dọn Rỗng Toàn Bộ Thùng Rác'
-                      : purgeModal.mode === 'selected'
-                      ? `Xóa Vĩnh Viễn ${selectedDocs.length} Tài Liệu Đã Chọn`
-                      : 'Xác Nhận Xóa Vĩnh Viễn'}
-                  </h3>
-                  <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 block mt-0.5">
-                    SEC-PURGE-CONFIRM
-                  </span>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPurgeModal({ open: false, doc: null, mode: 'single' })}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-                aria-label="Đóng hộp thoại"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+  const purgeDialogTitle =
+    purgeModal.mode === 'all'
+      ? 'Dọn Rỗng Toàn Bộ Thùng Rác'
+      : purgeModal.mode === 'selected'
+      ? `Xóa Vĩnh Viễn ${selectedDocs.length} Tài Liệu Đã Chọn`
+      : 'Xác Nhận Xóa Vĩnh Viễn';
 
-            <div className="bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-500/30 rounded-xl p-3.5 mb-4 text-xs text-rose-800 dark:text-rose-300 leading-relaxed space-y-1.5">
-              <p className="font-bold flex items-center gap-1.5">
-                <AlertCircle className="w-4 h-4 shrink-0 text-[#b91c1c] dark:text-rose-400" />
-                <span>{isAdminUser ? 'Hành động không thể hoàn tác' : 'Gửi yêu cầu phê duyệt'}</span>
-              </p>
-              <p>
-                {!isAdminUser ? (
-                  requiresDoubleConfirm
-                    ? `Yêu cầu xóa vĩnh viễn ${purgeTargetsCount} tài liệu sẽ được gửi tới Quản trị viên tối cao phê duyệt. Dữ liệu hiện chưa bị xóa.`
-                    : `Yêu cầu xóa vĩnh viễn văn bản "${purgeModal.doc?.title}" (${purgeModal.doc?.document_code || purgeModal.doc?.file_id}) sẽ được gửi tới Quản trị viên tối cao phê duyệt.`
-                ) : requiresDoubleConfirm ? (
-                  `Toàn bộ ${purgeTargetsCount} tài liệu cùng các tệp PDF gốc trên máy chủ sẽ bị xóa vĩnh viễn và không thể khôi phục.`
-                ) : (
-                  `Tệp PDF vật lý và bản ghi của văn bản "${purgeModal.doc?.title}" (${purgeModal.doc?.document_code || purgeModal.doc?.file_id}) sẽ bị xóa vĩnh viễn khỏi máy chủ.`
-                )}
-              </p>
-            </div>
+  const purgeDialogWarningTitle = isAdminUser ? 'Hành động không thể hoàn tác' : 'Gửi yêu cầu phê duyệt';
 
-            {requiresDoubleConfirm && (
-              <div className="mb-5 space-y-1.5">
-                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                  Nhập chính xác <span className="font-mono text-[#b91c1c] dark:text-rose-400 font-bold">XAC NHAN XOA</span> để xác nhận:
-                </label>
-                <input
-                  type="text"
-                  value={confirmKeyword}
-                  onChange={(e) => setConfirmKeyword(e.target.value)}
-                  placeholder="XAC NHAN XOA"
-                  className="w-full min-h-[38px] px-3 py-2 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:border-[#b91c1c] focus:ring-2 focus:ring-rose-500/20"
-                />
-              </div>
-            )}
+  const purgeDialogDescription = !isAdminUser
+    ? requiresDoubleConfirm
+      ? `Yêu cầu xóa vĩnh viễn ${purgeTargetsCount} tài liệu sẽ được gửi tới Quản trị viên tối cao phê duyệt. Dữ liệu hiện chưa bị xóa.`
+      : `Yêu cầu xóa vĩnh viễn văn bản "${purgeModal.doc?.title}" (${purgeModal.doc?.document_code || purgeModal.doc?.file_id}) sẽ được gửi tới Quản trị viên tối cao phê duyệt.`
+    : requiresDoubleConfirm
+    ? `Toàn bộ ${purgeTargetsCount} tài liệu cùng các tệp PDF gốc trên máy chủ sẽ bị xóa vĩnh viễn và không thể khôi phục.`
+    : `Tệp PDF vật lý và bản ghi của văn bản "${purgeModal.doc?.title}" (${purgeModal.doc?.document_code || purgeModal.doc?.file_id}) sẽ bị xóa vĩnh viễn khỏi máy chủ.`;
 
-            <div className="flex justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setPurgeModal({ open: false, doc: null, mode: 'single' })}
-                className="min-h-[38px] px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold transition cursor-pointer"
-              >
-                Hủy bỏ
-              </button>
-              <button
-                type="button"
-                disabled={requiresDoubleConfirm && confirmKeyword.trim() !== 'XAC NHAN XOA'}
-                onClick={handlePurgeConfirm}
-                className="min-h-[38px] px-4 py-2 bg-[#b91c1c] hover:bg-[#991b1b] dark:bg-rose-600 dark:hover:bg-rose-500 text-white font-semibold rounded-xl text-xs shadow-xs transition disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer active:scale-[0.98]"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>
-                  {purgeModal.mode === 'all'
-                    ? isAdminUser
-                      ? 'Dọn rỗng vĩnh viễn'
-                      : 'Gửi yêu cầu dọn rỗng'
-                    : purgeModal.mode === 'selected'
-                    ? isAdminUser
-                      ? `Xóa vĩnh viễn (${selectedDocs.length})`
-                      : 'Gửi yêu cầu xóa'
-                    : isAdminUser
-                    ? 'Xóa vĩnh viễn'
-                    : 'Gửi yêu cầu xóa'}
-                </span>
-              </button>
-            </div>
-          </motion.div>
-        </div>
-      )}
-    </AnimatePresence>
+  const purgeConfirmBtnText =
+    purgeModal.mode === 'all'
+      ? isAdminUser
+        ? 'Dọn rỗng vĩnh viễn'
+        : 'Gửi yêu cầu dọn rỗng'
+      : purgeModal.mode === 'selected'
+      ? isAdminUser
+        ? `Xóa vĩnh viễn (${selectedDocs.length})`
+        : 'Gửi yêu cầu xóa'
+      : isAdminUser
+      ? 'Xóa vĩnh viễn'
+      : 'Gửi yêu cầu xóa';
+
+  const dangerPurgeModal = requiresDoubleConfirm ? (
+    <TypeConfirmPurgeModal
+      open={purgeModal.open}
+      title={purgeDialogTitle}
+      codeLabel="SEC-PURGE-CONFIRM"
+      warningTitle={purgeDialogWarningTitle}
+      warningDescription={purgeDialogDescription}
+      confirmPhrase="XAC NHAN XOA"
+      confirmText={purgeConfirmBtnText}
+      cancelText="Hủy bỏ"
+      value={confirmKeyword}
+      onChange={setConfirmKeyword}
+      onCancel={() => {
+        setPurgeModal({ open: false, doc: null, mode: 'single' });
+        setConfirmKeyword('');
+      }}
+      onConfirm={handlePurgeConfirm}
+    />
+  ) : (
+    <ConfirmDialog
+      open={purgeModal.open}
+      title={purgeDialogTitle}
+      message={purgeDialogDescription}
+      confirmText={purgeConfirmBtnText}
+      cancelText="Hủy bỏ"
+      confirmVariant="danger"
+      onCancel={() => setPurgeModal({ open: false, doc: null, mode: 'single' })}
+      onConfirm={handlePurgeConfirm}
+    />
   );
 
   // ═══════════════════════════════════════════════════════════

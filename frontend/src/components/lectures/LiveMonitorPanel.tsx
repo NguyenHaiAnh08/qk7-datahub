@@ -3,7 +3,7 @@ import {
   Radio, RefreshCw, AlertTriangle, Clock, Users, Building2, User,
   Square, Monitor, CheckCircle2,
   X, Wrench, Calendar, ShieldCheck,
-  LayoutGrid, List, School, ArrowRight
+  LayoutGrid, List, School, ArrowRight, Maximize2
 } from 'lucide-react';
 import { lectureService } from '../../services/lectureService';
 import { toast } from '../common/Toast';
@@ -20,6 +20,8 @@ import { PaginationBar } from '../common/PaginationBar';
 import { SegmentedTabs } from '../common/SegmentedTabs';
 import { ClusteredColumnChart, EditorialKpiCard, SegmentedStackedBar } from '../common/EditorialKpiPrimitives';
 import { usePageTransition } from '../common/PageTransitionStage';
+import { FilterReflowChips, useFilterReflow } from '../common/FilterReflowGallery';
+import { ClassroomInspectorDrawer } from './ClassroomInspectorDrawer';
 import { useAuth } from '../../hooks/useAuth';
 import { useDeviceMode } from '../../contexts/DeviceModeContext';
 
@@ -60,7 +62,9 @@ export const LiveMonitorPanel: React.FC<Props> = ({
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  const isDesktop = windowWidth >= 1200;
+  // Chỉ ghim cột chi tiết bên cạnh trên PC màn hình rất rộng (>= 1440px, không ở chế độ iPad);
+  // các độ phân giải khác hoặc chế độ iPad mở ngăn kéo trượt Lucian #240 (hỗ trợ nửa màn / toàn màn hình).
+  const isDesktop = !isIPad && windowWidth >= 1440;
 
   // View mode: 'radar' (Sơ đồ mặt bằng) | 'list' (Danh sách ca dạy)
   const [viewMode, setViewMode] = useState<'radar' | 'list'>('radar');
@@ -316,24 +320,71 @@ export const LiveMonitorPanel: React.FC<Props> = ({
     return roomDetail?.current_session;
   }, [activeRoom, sessions, roomDetail]);
 
-  // Reset trang khi đổi khu giảng đường
+  // Bộ lọc trạng thái phòng chuẩn Lucian #292 (Tất cả / Đang dạy / Trống / Bảo trì)
+  const [roomStatusFilter, setRoomStatusFilter] = useState<'ALL' | 'IN_SESSION' | 'AVAILABLE' | 'MAINTENANCE'>('ALL');
+
+  // Reset trang & bộ lọc khi đổi khu giảng đường
   useEffect(() => {
     setRoomPage(1);
+    setRoomStatusFilter('ALL');
   }, [selectedBuilding]);
+
+  useEffect(() => {
+    setRoomPage(1);
+  }, [roomStatusFilter]);
 
   // Reset trang lịch sử hôm nay khi chọn phòng khác
   useEffect(() => {
     setTodayPage(1);
   }, [selectedRoomId]);
 
+  const getRoomLiveStatus = useCallback((room: RadarClassroom) => {
+    const session = sessions.find((s) =>
+      (room.current_session?.schedule_id && s.schedule_id === room.current_session.schedule_id) ||
+      (s.room_id && s.room_id === room.room_id) ||
+      (s.venue_name && room.room_name && s.venue_name.trim().toLowerCase() === room.room_name.trim().toLowerCase())
+    ) || room.current_session;
+    return session ? 'IN_SESSION' : room.computed_status;
+  }, [sessions]);
+
+  const roomStatusCounts = useMemo(() => {
+    let busy = 0;
+    let available = 0;
+    let maintenance = 0;
+    floorRooms.forEach((r) => {
+      const st = getRoomLiveStatus(r);
+      if (st === 'IN_SESSION' || st === 'ALERT') busy += 1;
+      else if (st === 'MAINTENANCE') maintenance += 1;
+      else available += 1;
+    });
+    return { total: floorRooms.length, busy, available, maintenance };
+  }, [floorRooms, getRoomLiveStatus]);
+
+  const filteredFloorRooms = useMemo(() => {
+    if (roomStatusFilter === 'ALL') return floorRooms;
+    return floorRooms.filter((r) => {
+      const st = getRoomLiveStatus(r);
+      if (roomStatusFilter === 'IN_SESSION') return st === 'IN_SESSION' || st === 'ALERT';
+      if (roomStatusFilter === 'MAINTENANCE') return st === 'MAINTENANCE';
+      return st !== 'IN_SESSION' && st !== 'ALERT' && st !== 'MAINTENANCE';
+    });
+  }, [floorRooms, roomStatusFilter, getRoomLiveStatus]);
+
   // Tính toán phân trang phòng học Sơ đồ giảng đường (tối đa 30 phòng / trang)
-  const totalRoomPages = Math.max(1, Math.ceil(floorRooms.length / ROOMS_PAGE_SIZE));
+  const totalRoomPages = Math.max(1, Math.ceil(filteredFloorRooms.length / ROOMS_PAGE_SIZE));
   const currentRoomPage = Math.min(roomPage, totalRoomPages);
   const roomsGridRef = usePageTransition<HTMLDivElement>(currentRoomPage, { cols: 3, mode: 'grid' });
   const pagedRooms = useMemo(() => {
     const start = (currentRoomPage - 1) * ROOMS_PAGE_SIZE;
-    return floorRooms.slice(start, start + ROOMS_PAGE_SIZE);
-  }, [floorRooms, currentRoomPage]);
+    return filteredFloorRooms.slice(start, start + ROOMS_PAGE_SIZE);
+  }, [filteredFloorRooms, currentRoomPage]);
+
+  const pagedRoomIdsKey = useMemo(() => pagedRooms.map((r) => r.room_id).join(','), [pagedRooms]);
+  useFilterReflow<HTMLDivElement>(pagedRoomIdsKey, `${selectedBuilding || ''}|${roomStatusFilter}`, {
+    externalRef: roomsGridRef,
+    enabled: Boolean(currentBuilding && pagedRooms.length > 0),
+    page: currentRoomPage,
+  });
 
   // Tính toán phân trang lịch sử dạy học hôm nay của phòng (tối đa 30 ca / trang)
   const todaySchedulesList = useMemo(() => roomDetail?.today_schedules || [], [roomDetail]);
@@ -741,19 +792,6 @@ export const LiveMonitorPanel: React.FC<Props> = ({
                       </p>
                     </div>
                   </div>
-
-                  {/* Status Legends */}
-                  <div className="flex items-center gap-3 flex-wrap text-xs font-bold text-slate-800 dark:text-slate-200">
-                    <span className="flex items-center gap-1.5 font-black text-rose-600 dark:text-rose-400">
-                      <span className="w-2.5 h-2.5 rounded-full bg-rose-600 animate-pulse" /> Đang dạy
-                    </span>
-                    <span className="flex items-center gap-1.5 font-bold text-slate-700 dark:text-slate-300">
-                      <span className="w-2.5 h-2.5 rounded-full bg-slate-400 dark:bg-slate-600" /> Trống
-                    </span>
-                    <span className="flex items-center gap-1.5 font-bold text-slate-700 dark:text-slate-300">
-                      <span className="w-2.5 h-2.5 rounded-full bg-amber-500 border border-amber-600" /> Bảo trì
-                    </span>
-                  </div>
                 </div>
 
                 {/* CHỌN KHU GIẢNG ĐƯỜNG — mỗi khu hiện tổng phòng / trống / đang dạy */}
@@ -806,17 +844,39 @@ export const LiveMonitorPanel: React.FC<Props> = ({
                   })}
                 </div>
 
+                {/* Bộ lọc trạng thái phòng chuẩn Lucian #292 + số đếm cuộn */}
+                {currentBuilding && floorRooms.length > 0 && (
+                  <div className="mt-4 pt-3 border-t border-slate-100 dark:border-white/[0.06]">
+                    <FilterReflowChips<'ALL' | 'IN_SESSION' | 'AVAILABLE' | 'MAINTENANCE'>
+                      ariaLabel="Lọc giảng đường theo trạng thái"
+                      value={roomStatusFilter}
+                      onChange={setRoomStatusFilter}
+                      showingCount={filteredFloorRooms.length}
+                      countPrefix="Hiển thị"
+                      countSuffix="phòng"
+                      touch={isIPad}
+                      items={[
+                        { value: 'ALL', label: 'Tất cả', count: roomStatusCounts.total },
+                        { value: 'IN_SESSION', label: 'Đang dạy', count: roomStatusCounts.busy, dotClass: 'bg-rose-500', tone: 'rose' },
+                        { value: 'AVAILABLE', label: 'Trống', count: roomStatusCounts.available, dotClass: 'bg-emerald-500', tone: 'emerald' },
+                        { value: 'MAINTENANCE', label: 'Bảo trì', count: roomStatusCounts.maintenance, dotClass: 'bg-amber-500', tone: 'amber' },
+                      ]}
+                    />
+                  </div>
+                )}
+
                 {/* GRID CÁC PHÒNG HỌC (SƠ ĐỒ MẶT BẰNG GIẢNG ĐƯỜNG) */}
                 {!currentBuilding ? (
                   <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
                     Chọn một khu giảng đường ở trên để xem sơ đồ các phòng.
                   </div>
-                ) : floorRooms.length === 0 ? (
+                ) : filteredFloorRooms.length === 0 ? (
                   <div className="py-12">
                     <TacticalEmptyState
-                      title="Không có phòng học nào trong khu này"
-                      description="Chưa cấu hình phòng học nào thuộc khu vực hiện tại."
+                      title={roomStatusFilter === 'ALL' ? 'Không có phòng học nào trong khu này' : 'Không có phòng khớp trạng thái đã chọn'}
+                      description={roomStatusFilter === 'ALL' ? 'Chưa cấu hình phòng học nào thuộc khu vực hiện tại.' : 'Bấm "Tất cả" để xem lại toàn bộ phòng học trong khu này.'}
                       icon={<School className="w-10 h-10 text-slate-400" />}
+                      onClearFilters={roomStatusFilter !== 'ALL' ? () => setRoomStatusFilter('ALL') : undefined}
                       onRefresh={loadFloorPlan}
                     />
                   </div>
@@ -863,6 +923,7 @@ export const LiveMonitorPanel: React.FC<Props> = ({
                       return (
                         <div
                           key={room.room_id}
+                          data-u292-id={room.room_id}
                           onClick={() => handleSelectRoom(room.room_id)}
                           className={`rounded-2xl border-2 p-4 sm:p-4.5 transition-all duration-200 flex flex-col justify-between cursor-pointer relative group ${cardSurfaceCls} ${cardBorderCls}`}
                         >
@@ -1003,7 +1064,7 @@ export const LiveMonitorPanel: React.FC<Props> = ({
                 {totalRoomPages > 1 && (
                   <div className="mt-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 bg-white dark:bg-[#111827] p-3.5 rounded-2xl border border-slate-200 dark:border-white/[0.08] shadow-xs">
                     <div>
-                      Đang hiển thị phòng <strong className="text-slate-800 dark:text-slate-200 font-bold">{(currentRoomPage - 1) * ROOMS_PAGE_SIZE + 1} - {Math.min(currentRoomPage * ROOMS_PAGE_SIZE, floorRooms.length)}</strong> / {floorRooms.length}
+                      Đang hiển thị phòng <strong className="text-slate-800 dark:text-slate-200 font-bold">{(currentRoomPage - 1) * ROOMS_PAGE_SIZE + 1} - {Math.min(currentRoomPage * ROOMS_PAGE_SIZE, filteredFloorRooms.length)}</strong> / {filteredFloorRooms.length}
                       {' '}— Khu <strong className="text-emerald-700 dark:text-emerald-400 font-bold">{currentBuilding?.building_name || selectedBuilding}</strong> (Trang {currentRoomPage}/{totalRoomPages})
                     </div>
                     <PaginationBar
@@ -1016,8 +1077,8 @@ export const LiveMonitorPanel: React.FC<Props> = ({
               </div>
             </div>
 
-            {/* ── COLUMN 3: INSPECTOR (DOCK PANEL ON >= 1200PX) ── */}
-            {isDesktop && activeRoom && (
+            {/* ── COLUMN 3: INSPECTOR (DOCK PANEL ON >= 1440PX PC) ── */}
+            {isDesktop && !drawerOpen && activeRoom && (
               <div className="w-[21rem] lg:w-[23rem] xl:w-96 shrink-0 sticky top-[calc(7.75rem+env(safe-area-inset-top,0px))] self-start z-10 space-y-3">
                 <div className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-white/[0.08] p-4 sm:p-5 shadow-xs space-y-4 max-h-[calc(100dvh-8.75rem-env(safe-area-inset-top,0px))] overflow-y-auto animate-in fade-in slide-in-from-right-4 duration-200">
                   {/* Header */}
@@ -1039,6 +1100,17 @@ export const LiveMonitorPanel: React.FC<Props> = ({
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0">
+                      {/* Pop out to Lucian #240 half/full-screen side drawer */}
+                      <button
+                        type="button"
+                        onClick={() => setDrawerOpen(true)}
+                        className="p-1.5 rounded-xl text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:text-emerald-300 dark:hover:bg-emerald-500/10 transition cursor-pointer"
+                        title="Mở rộng sang ngăn kéo trượt"
+                        aria-label="Mở rộng sang ngăn kéo trượt"
+                      >
+                        <Maximize2 className="w-4 h-4" />
+                      </button>
+
                       {/* Maintenance Toggle Button */}
                       {canManageMaintenance && (
                         <button
@@ -1186,31 +1258,18 @@ export const LiveMonitorPanel: React.FC<Props> = ({
                           ))}
                         </div>
 
-                        {/* Phân trang chuẩn Lịch sử dạy học hôm nay (tối đa 30 ca / trang, sang ca 31 là trang 2) */}
+                        {/* Phân trang chuẩn Lucian #449 + #043 cho Lịch sử dạy học hôm nay */}
                         {totalTodayPages > 1 && (
-                          <div className="flex items-center justify-between text-[11px] text-slate-500 pt-2 mt-2 border-t border-slate-100 dark:border-white/[0.04]">
-                            <span>Trang <strong className="text-slate-800 dark:text-slate-200 font-bold">{currentTodayPage}</strong>/{totalTodayPages} ({todaySchedulesList.length} ca)</span>
-                            <div className="flex items-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => setTodayPage(Math.max(1, currentTodayPage - 1))}
-                                disabled={currentTodayPage <= 1}
-                                className="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold cursor-pointer"
-                              >
-                                Trước
-                              </button>
-                              <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400 px-1">
-                                {currentTodayPage}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => setTodayPage(Math.min(totalTodayPages, currentTodayPage + 1))}
-                                disabled={currentTodayPage >= totalTodayPages}
-                                className="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold cursor-pointer"
-                              >
-                                Sau
-                              </button>
-                            </div>
+                          <div className="flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-500 pt-2.5 mt-2 border-t border-slate-100 dark:border-white/[0.04]">
+                            <span className="tabular-nums">
+                              Trang <strong className="text-slate-800 dark:text-slate-200 font-bold">{currentTodayPage}</strong>/{totalTodayPages} ({todaySchedulesList.length} ca)
+                            </span>
+                            <PaginationBar
+                              currentPage={currentTodayPage}
+                              totalPages={totalTodayPages}
+                              onPageChange={(p) => setTodayPage(p)}
+                              ariaLabel="Phân trang lịch sử dạy học hôm nay"
+                            />
                           </div>
                         )}
                       </div>
@@ -1220,227 +1279,174 @@ export const LiveMonitorPanel: React.FC<Props> = ({
               )}
           </div>
 
-          {/* ── INSPECTOR DRAWER FOR COMPACT (< 1200PX) ── */}
-          {!isDesktop && drawerOpen && activeRoom && (
-            <div className="fixed inset-0 z-50 overflow-hidden flex justify-end">
-              {/* Backdrop */}
-              <div
-                className="fixed inset-0 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-opacity"
-                onClick={handleCloseInspector}
-              />
+          {/* ── LUCIAN #240 SLIDING INSPECTOR DRAWER (IPAD / < 1440PX / EXPANDED) ── */}
+          <ClassroomInspectorDrawer
+            open={Boolean((!isDesktop || drawerOpen) && drawerOpen && activeRoom)}
+            room={activeRoom ?? null}
+            activeSession={activeSession ?? null}
+            canManageMaintenance={canManageMaintenance}
+            onToggleMaintenance={(room) => {
+              setMaintDialogTarget(room);
+              setMaintReason(room.maintenance_reason || '');
+            }}
+            onClose={handleCloseInspector}
+          >
+            {loadingDetail ? (
+              <div className="py-12 text-center text-slate-500 flex flex-col items-center gap-2">
+                <RefreshCw className="w-6 h-6 animate-spin text-emerald-600" />
+                <span className="text-xs">Đang tải dữ liệu giảng đường...</span>
+              </div>
+            ) : activeSession && activeRoom ? (
+              <div className="space-y-4">
+                <div className="p-4 rounded-2xl bg-rose-50/80 dark:bg-rose-950/40 border-2 border-rose-400/80 dark:border-rose-700/60 space-y-3 shadow-sm">
+                  <div className="flex items-center justify-between text-xs font-black text-rose-900 dark:text-rose-300">
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
+                      ĐANG GIẢNG BÀI
+                    </span>
+                    <span className="font-mono text-rose-700 dark:text-rose-400 font-bold">
+                      Đã dạy {activeSession.duration_minutes || 0} phút
+                    </span>
+                  </div>
 
-              {/* Drawer Container */}
-              <div
-                className="relative w-full max-w-md bg-white dark:bg-[#111827] h-full shadow-2xl flex flex-col z-10 animate-in slide-in-from-right duration-200 border-l border-slate-200 dark:border-slate-800 ml-auto"
-                onClick={(e) => e.stopPropagation()}
-              >
-                {/* Drawer Header */}
-                <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-900/50">
-                  <div className="flex items-center gap-2.5 min-w-0 pr-2">
-                    <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center font-bold shrink-0">
-                      <Building2 className="w-5 h-5" />
+                  <div
+                    className="font-black text-base text-slate-950 dark:text-white line-clamp-2 [overflow-wrap:anywhere] [word-break:break-word]"
+                    title={activeSession.lecture_title}
+                  >
+                    {activeSession.lecture_title}
+                  </div>
+
+                  <div className="space-y-2 pt-2 border-t border-rose-200/80 dark:border-rose-800/60 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-700 dark:text-slate-300 font-bold">Giảng viên:</span>
+                      <strong className="text-slate-950 dark:text-white font-black text-right">
+                        {activeSession.presenter_rank ? `${activeSession.presenter_rank} ` : ''}
+                        {activeSession.presenter_name}
+                      </strong>
                     </div>
-                    <div className="min-w-0">
-                      <h3 className="font-extrabold text-base text-slate-900 dark:text-white truncate">
-                        {activeRoom.room_name}
-                      </h3>
-                      <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                        {activeRoom.building_name} • Tầng {activeRoom.floor_number} • {activeRoom.capacity} HV
-                      </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-700 dark:text-slate-300 font-bold">Lớp học:</span>
+                      <strong className="text-slate-950 dark:text-white font-black text-right">
+                        {activeSession.class_name}
+                      </strong>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-700 dark:text-slate-300 font-bold">Sĩ số học viên:</span>
+                      <strong className="font-mono text-rose-700 dark:text-rose-400 font-black">
+                        {activeSession.student_count || 0} học viên
+                      </strong>
                     </div>
                   </div>
 
+                  {renderLectureProgressBox(activeSession)}
+                </div>
+
+                {isAdministrator && (
                   <button
                     type="button"
-                    onClick={handleCloseInspector}
-                    className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer shrink-0"
-                    title="Đóng bảng chi tiết"
+                    onClick={() => {
+                      const s = activeSession;
+                      setConfirmTarget({
+                        scheduleId: s.schedule_id,
+                        lectureTitle: s.lecture_title || '',
+                        presenterName: s.presenter_name || '',
+                        venueName: activeRoom.room_name,
+                        isForce: true,
+                      });
+                    }}
+                    disabled={endingId === activeSession.schedule_id}
+                    className="w-full py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 dark:bg-rose-950/30 dark:hover:bg-rose-900/40 dark:text-rose-300 dark:border-rose-800/40 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer disabled:opacity-50"
                   >
-                    <X className="w-5 h-5" />
+                    <Square className="w-4 h-4 fill-current" />
+                    <span>Kết thúc ca giảng dạy (Quyền Admin)</span>
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-white/[0.06] text-center space-y-3">
+                <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto" />
+                <div className="font-bold text-base text-slate-800 dark:text-slate-200">
+                  Phòng học đang trống
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto">
+                  Giảng đường sẵn sàng tiếp nhận ca giảng dạy mới theo kế hoạch đào tạo của Quân khu.
+                </p>
+              </div>
+            )}
+
+            {canManageMaintenance && activeRoom && (
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-white/[0.06] bg-slate-50/50 dark:bg-slate-900/20 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                    <Wrench className="w-4 h-4 text-slate-500" />
+                    Trạng thái bảo trì
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMaintDialogTarget(activeRoom);
+                      setMaintReason(activeRoom.maintenance_reason || '');
+                    }}
+                    className="px-3 py-1 rounded-lg text-xs font-bold bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition cursor-pointer"
+                  >
+                    {activeRoom.is_maintenance ? 'Gỡ bảo trì' : 'Bật bảo trì'}
                   </button>
                 </div>
-
-                {/* Drawer Body */}
-                <div className="p-5 flex-1 overflow-y-auto space-y-4">
-                  {loadingDetail ? (
-                    <div className="py-12 text-center text-slate-500 flex flex-col items-center gap-2">
-                      <RefreshCw className="w-6 h-6 animate-spin text-emerald-600" />
-                      <span className="text-xs">Đang tải dữ liệu giảng đường...</span>
-                    </div>
-                  ) : activeSession ? (
-                    <div className="space-y-4">
-                      {/* Active Session Card */}
-                      <div className="p-4 rounded-2xl bg-rose-50/80 dark:bg-rose-950/40 border-2 border-rose-400/80 dark:border-rose-700/60 space-y-3 shadow-sm">
-                        <div className="flex items-center justify-between text-xs font-black text-rose-900 dark:text-rose-300">
-                          <span className="flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
-                            ĐANG GIẢNG BÀI
-                          </span>
-                          <span className="font-mono text-rose-700 dark:text-rose-400 font-bold">
-                            Đã dạy {activeSession.duration_minutes || 0} phút
-                          </span>
-                        </div>
-
-                        <div
-                          className="font-black text-base text-slate-950 dark:text-white line-clamp-2 [overflow-wrap:anywhere] [word-break:break-word]"
-                          title={activeSession.lecture_title}
-                        >
-                          {activeSession.lecture_title}
-                        </div>
-
-                        {/* Details */}
-                        <div className="space-y-2 pt-2 border-t border-rose-200/80 dark:border-rose-800/60 text-xs">
-                          <div className="flex items-center justify-between">
-                            <span className="text-slate-700 dark:text-slate-300 font-bold">Giảng viên:</span>
-                            <strong className="text-slate-950 dark:text-white font-black">
-                              {activeSession.presenter_rank ? `${activeSession.presenter_rank} ` : ''}
-                              {activeSession.presenter_name}
-                            </strong>
-                          </div>
-                          <div className="flex items-center justify-between">
-                            <span className="text-slate-700 dark:text-slate-300 font-bold">Lớp học:</span>
-                            <strong className="text-slate-950 dark:text-white font-black">
-                              {activeSession.class_name}
-                            </strong>
-                          </div>
-                          <div className="flex items-center justify-between">
-                            <span className="text-slate-700 dark:text-slate-300 font-bold">Sĩ số học viên:</span>
-                            <strong className="font-mono text-rose-700 dark:text-rose-400 font-black">
-                              {activeSession.student_count || 0} học viên
-                            </strong>
-                          </div>
-                        </div>
-
-                        {/* 🆕 TIẾN ĐỘ BÀI GIẢNG ĐẲNG CẤP TRÊN DRAWER */}
-                        {renderLectureProgressBox(activeSession)}
-                      </div>
-
-                      {/* End button for admin */}
-                      {isAdministrator && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const s = activeSession;
-                            setConfirmTarget({
-                              scheduleId: s.schedule_id,
-                              lectureTitle: s.lecture_title || '',
-                              presenterName: s.presenter_name || '',
-                              venueName: activeRoom.room_name,
-                              isForce: true,
-                            });
-                          }}
-                          disabled={endingId === activeSession.schedule_id}
-                          className="w-full py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 dark:bg-rose-950/30 dark:hover:bg-rose-900/40 dark:text-rose-300 dark:border-rose-800/40 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer disabled:opacity-50"
-                        >
-                          <Square className="w-4 h-4 fill-current" />
-                          <span>Kết thúc ca giảng dạy (Quyền Admin)</span>
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-white/[0.06] text-center space-y-3">
-                      <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto" />
-                      <div className="font-bold text-base text-slate-800 dark:text-slate-200">
-                        Phòng học đang trống
-                      </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto">
-                        Giảng đường sẵn sàng tiếp nhận ca giảng dạy mới theo kế hoạch đào tạo của Quân khu.
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Maintenance Setting */}
-                  {canManageMaintenance && (
-                    <div className="p-4 rounded-xl border border-slate-200 dark:border-white/[0.06] bg-slate-50/50 dark:bg-slate-900/20 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                          <Wrench className="w-4 h-4 text-slate-500" />
-                          Trạng thái bảo trì
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMaintDialogTarget(activeRoom);
-                            setMaintReason(activeRoom.maintenance_reason || '');
-                          }}
-                          className="px-3 py-1 rounded-lg text-xs font-bold bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition"
-                        >
-                          {activeRoom.is_maintenance ? 'Gỡ bảo trì' : 'Bật bảo trì'}
-                        </button>
-                      </div>
-                      {activeRoom.is_maintenance && activeRoom.maintenance_reason && (
-                        <p className="text-xs text-slate-500 mt-1">
-                          Lý do: {activeRoom.maintenance_reason}
-                        </p>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Today Timeline */}
-                  {roomDetail?.today_schedules && roomDetail.today_schedules.length > 0 && (
-                    <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
-                      <h5 className="text-xs font-bold text-slate-700 dark:text-slate-300 mb-2 flex items-center gap-1.5">
-                        <Calendar className="w-4 h-4 text-slate-400" />
-                        <span>Lịch sử dạy học hôm nay ({roomDetail.today_schedules.length})</span>
-                      </h5>
-                      <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                        {pagedTodaySchedules.map((ts) => (
-                          <div
-                            key={ts.schedule_id}
-                            className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/80 dark:border-white/[0.04] text-xs flex items-center justify-between"
-                          >
-                            <div className="truncate mr-2">
-                              <div className="font-semibold text-slate-800 dark:text-slate-200 truncate">
-                                {ts.lecture_title}
-                              </div>
-                              <div className="text-[11px] text-slate-500">
-                                {ts.presenter_name} • {ts.class_name}
-                              </div>
-                            </div>
-                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 border ${
-                              ts.status === 'ONGOING'
-                                ? 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/80 dark:text-rose-300 dark:border-rose-700/60 font-black animate-pulse'
-                                : 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/80 dark:text-emerald-300 dark:border-emerald-700/60 font-black'
-                            }`}>
-                              {ts.status === 'ONGOING' ? 'Đang dạy' : 'Đã xong'}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-
-                      {/* Phân trang chuẩn Lịch sử dạy học hôm nay trong Drawer */}
-                      {totalTodayPages > 1 && (
-                        <div className="flex items-center justify-between text-[11px] text-slate-500 pt-2 mt-2 border-t border-slate-100 dark:border-white/[0.04]">
-                          <span>Trang <strong className="text-slate-800 dark:text-slate-200 font-bold">{currentTodayPage}</strong>/{totalTodayPages} ({todaySchedulesList.length} ca)</span>
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => setTodayPage(Math.max(1, currentTodayPage - 1))}
-                              disabled={currentTodayPage <= 1}
-                              className="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold cursor-pointer"
-                            >
-                              Trước
-                            </button>
-                            <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400 px-1">
-                              {currentTodayPage}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => setTodayPage(Math.min(totalTodayPages, currentTodayPage + 1))}
-                              disabled={currentTodayPage >= totalTodayPages}
-                              className="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold cursor-pointer"
-                            >
-                              Sau
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
+                {activeRoom.is_maintenance && activeRoom.maintenance_reason && (
+                  <p className="text-xs text-slate-500 mt-1">
+                    Lý do: {activeRoom.maintenance_reason}
+                  </p>
+                )}
               </div>
-            </div>
-          )}
+            )}
+
+            {roomDetail?.today_schedules && roomDetail.today_schedules.length > 0 && (
+              <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
+                <h5 className="text-xs font-bold text-slate-700 dark:text-slate-300 mb-2 flex items-center gap-1.5">
+                  <Calendar className="w-4 h-4 text-slate-400" />
+                  <span>Lịch sử dạy học hôm nay ({roomDetail.today_schedules.length})</span>
+                </h5>
+                <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                  {pagedTodaySchedules.map((ts) => (
+                    <div
+                      key={ts.schedule_id}
+                      className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/80 dark:border-white/[0.04] text-xs flex items-center justify-between"
+                    >
+                      <div className="truncate mr-2">
+                        <div className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                          {ts.lecture_title}
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          {ts.presenter_name} • {ts.class_name}
+                        </div>
+                      </div>
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 border ${
+                        ts.status === 'ONGOING'
+                          ? 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/80 dark:text-rose-300 dark:border-rose-700/60 font-black animate-pulse'
+                          : 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/80 dark:text-emerald-300 dark:border-emerald-700/60 font-black'
+                      }`}>
+                        {ts.status === 'ONGOING' ? 'Đang dạy' : 'Đã xong'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                {totalTodayPages > 1 && (
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-500 pt-2.5 mt-2 border-t border-slate-100 dark:border-white/[0.04]">
+                    <span className="tabular-nums">
+                      Trang <strong className="text-slate-800 dark:text-slate-200 font-bold">{currentTodayPage}</strong>/{totalTodayPages} ({todaySchedulesList.length} ca)
+                    </span>
+                    <PaginationBar
+                      currentPage={currentTodayPage}
+                      totalPages={totalTodayPages}
+                      onPageChange={(p) => setTodayPage(p)}
+                      ariaLabel="Phân trang lịch sử dạy học hôm nay"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+          </ClassroomInspectorDrawer>
         </div>
       )}
 

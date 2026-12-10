@@ -30,6 +30,7 @@ import {
   SCREENSHOT_SWITCH_EVENT, canUseScreenshotSwitch, isScreenshotAllowed, setScreenshotAllowed,
 } from '../../utils/screenshotSwitch';
 import { http } from '../../services/http';
+import { authService } from '../../services/authService';
 import { toast } from './Toast';
 import { useAuth } from '../../hooks/useAuth';
 import { useDeviceMode } from '../../contexts/DeviceModeContext';
@@ -153,6 +154,16 @@ export const Header: React.FC<HeaderProps> = ({
   mobileMenuActiveLabel,
 }) => {
   const { user, isAdmin, logout, hasPermission, hasRole } = useAuth();
+  const currentPortal = useMemo(() => authService.getCurrentPortal(), [user]);
+  const isTrainingPortal = currentPortal === 'training';
+  const resolvedSubtitle = useMemo(() => {
+    const raw = (subtitle || '').trim();
+    if (!raw || raw.toLowerCase() === 'trung tâm dữ liệu số') {
+      return isTrainingPortal ? 'Hệ thống quản lý đào tạo' : 'Trung tâm dữ liệu số';
+    }
+    return raw;
+  }, [subtitle, isTrainingPortal]);
+  const isDatahubSubtitle = resolvedSubtitle.trim().toLowerCase() === 'trung tâm dữ liệu số';
   const isSuperAdmin = hasRole('ROL-01');
   const { deviceMode, orientation } = useDeviceMode();
   const { isOnline, checkConnection } = useNetworkStatus();
@@ -738,11 +749,17 @@ export const Header: React.FC<HeaderProps> = ({
                   {title}
                 </span>
                 <span
-                  className={`block text-slate-500 dark:text-slate-400 font-semibold tracking-wide uppercase whitespace-nowrap ${
+                  className={`block tracking-wide uppercase whitespace-nowrap ${
+                    isTrainingPortal
+                      ? 'text-blue-600 dark:text-blue-400 font-bold'
+                      : isDatahubSubtitle
+                      ? 'text-emerald-700 dark:text-emerald-400 font-bold'
+                      : 'text-slate-500 dark:text-slate-400 font-semibold'
+                  } ${
                     isIPadPortrait ? 'text-[8.5px]' : 'text-[9.5px] lg:text-[10px]'
                   }`}
                 >
-                  {subtitle}
+                  {resolvedSubtitle}
                 </span>
               </div>
             </div>
@@ -921,8 +938,16 @@ export const Header: React.FC<HeaderProps> = ({
                   {title}
                 </span>
               </div>
-              <span className="block text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 font-medium -mt-0.5 tracking-wider uppercase whitespace-nowrap">
-                {subtitle}
+              <span
+                className={`block text-[10px] sm:text-[11px] -mt-0.5 tracking-wider uppercase whitespace-nowrap ${
+                  isTrainingPortal
+                    ? 'text-blue-600 dark:text-blue-400 font-bold'
+                    : isDatahubSubtitle
+                    ? 'text-emerald-700 dark:text-emerald-400 font-bold'
+                    : 'text-slate-500 dark:text-slate-400 font-medium'
+                }`}
+              >
+                {resolvedSubtitle}
               </span>
             </div>
           </div>

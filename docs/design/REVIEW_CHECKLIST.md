@@ -16,6 +16,7 @@ Mọi thay đổi liên quan đến giao diện trong `frontend/src/` phải vư
 - [ ] **Ngôn ngữ tiếng Việt chuẩn hành chính-quân sự:** Ngắn gọn, tự nhiên, không văn phong dịch máy, đúng thuật ngữ QK7 DataHub.
 - [ ] **Thống nhất bo góc (`6px` / `8px` / `12px`)** theo `App.tsx ConfigProvider`, không trộn lẫn các bán kính ngẫu nhiên.
 - [ ] **Kỷ luật chuyển động (`150–250ms` cho thao tác thường):** Không có hiệu ứng tự chạy cản trở thao tác vào trang hoặc `transition: linear`.
+- [ ] **Phân trang chuẩn cố định (Lucian #449 + #043):** Mọi bảng/lưới/danh sách có phân trang bắt buộc sử dụng `PaginationBar.tsx` (7 khe trượt `1 2 3 4 5 ... N`) kèm `usePageTransition` (`PageTransitionStage.tsx`); không dùng `<Pagination>` AntD hoặc nút `Trước / Sau` tự chế.
 
 ---
 

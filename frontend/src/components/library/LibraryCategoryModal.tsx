@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { Button, Input, InputNumber, Modal, Popconfirm, Switch, Tooltip } from 'antd';
+import { Button, Input, InputNumber, Modal, Switch, Tooltip } from 'antd';
 import { Pencil, Trash2 } from 'lucide-react';
 import { libraryService } from '../../services/libraryService';
 import { isApprovalRequired } from '../../utils/approvalUtils';
 import { toast } from '../common/Toast';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 import type { LibraryCategory } from '../../types/library';
 
 const EMPTY = { name: '', description: '', sort_order: 100, active: true };
@@ -19,6 +20,7 @@ export const LibraryCategoryModal: React.FC<LibraryCategoryModalProps> = ({ open
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState(EMPTY);
   const [busy, setBusy] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<LibraryCategory | null>(null);
 
   const reset = () => {
     setEditingId(null);
@@ -67,7 +69,7 @@ export const LibraryCategoryModal: React.FC<LibraryCategoryModalProps> = ({ open
         <div className="grid grid-cols-1 sm:grid-cols-[1fr_120px] gap-2">
           <Input placeholder="Tên thể loại" maxLength={150} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
           <Tooltip title="Số nhỏ đứng trước">
-            <InputNumber className="!w-full" min={0} max={100000} precision={0} value={draft.sort_order} onChange={(v) => setDraft({ ...draft, sort_order: v ?? 100 })} aria-label="Thứ tự hiển thị" />
+            <InputNumber controls={false} className="!w-full" min={0} max={100000} precision={0} value={draft.sort_order} onChange={(v) => setDraft({ ...draft, sort_order: v ?? 100 })} aria-label="Thứ tự hiển thị" />
           </Tooltip>
         </div>
         <Input placeholder="Mô tả (không bắt buộc)" maxLength={500} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
@@ -102,19 +104,35 @@ export const LibraryCategoryModal: React.FC<LibraryCategoryModalProps> = ({ open
                 setDraft({ name: c.name, description: c.description || '', sort_order: c.sort_order, active: c.active });
               }}
             />
-            <Popconfirm
-              title="Xóa thể loại này?"
-              description="Chỉ xóa được thể loại chưa có tài liệu."
-              okText="Xóa"
-              cancelText="Hủy"
-              okButtonProps={{ danger: true }}
-              onConfirm={() => run(() => libraryService.deleteCategory(c.category_id), 'Đã xóa thể loại')}
-            >
-              <Button danger aria-label={`Xóa thể loại ${c.name}`} icon={<Trash2 className="w-3.5 h-3.5" />} />
-            </Popconfirm>
+            <Button
+              danger
+              aria-label={`Xóa thể loại ${c.name}`}
+              icon={<Trash2 className="w-3.5 h-3.5" />}
+              onClick={() => setDeleteTarget(c)}
+            />
           </li>
         ))}
       </ul>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Xác nhận xóa thể loại?"
+        message={
+          deleteTarget
+            ? `Xóa thể loại "${deleteTarget.name}" khỏi danh mục Thư viện số? Chỉ xóa được thể loại chưa có tài liệu.`
+            : ''
+        }
+        confirmText="Xác nhận xóa"
+        cancelText="Hủy"
+        confirmVariant="danger"
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          const target = deleteTarget;
+          setDeleteTarget(null);
+          await run(() => libraryService.deleteCategory(target.category_id), 'Đã xóa thể loại');
+        }}
+      />
     </Modal>
   );
 };

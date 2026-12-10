@@ -6,11 +6,59 @@
   overflow-x: clip;
 }
 
+/* Bộ đếm số trang trượt dọc kiểu Lucian #043 đồng bộ hệ màu Quân đội QK7 */
+.u043-cnt {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.u043-num {
+  position: relative;
+  display: inline-block;
+  min-width: 28px;
+  height: 24px;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+
+.u043-num span {
+  position: absolute;
+  inset: 0;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 800;
+  letter-spacing: -.04em;
+  text-align: right;
+  color: #166534;
+  transition: transform .5s cubic-bezier(.34, 1.45, .64, 1), opacity .3s ease;
+}
+
+html.dark .u043-num span,
+[data-theme='dark'] .u043-num span {
+  color: #34d399;
+}
+
+.u043-cnt em {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 700;
+  color: #64748b;
+}
+
+html.dark .u043-cnt em,
+[data-theme='dark'] .u043-cnt em {
+  color: #94a3b8;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .u043,
   .u043 *,
   .u043 *::before,
-  .u043 *::after {
+  .u043 *::after,
+  .u043-num span {
     animation-duration: .001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: .001ms !important;

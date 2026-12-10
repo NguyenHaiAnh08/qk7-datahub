@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search, RotateCw, Eraser, Calendar, Building,
-  LayoutGrid, List, BarChart2, ChevronDown, Clock,
+  BarChart2, ChevronDown, Clock,
 } from 'lucide-react';
 import { Header } from '../components/common/Header';
 import { toast } from '../components/common/Toast';
@@ -13,7 +13,8 @@ import { DocumentPreviewModal } from '../components/document-desk/DocumentPrevie
 import { PendingProposalsModal, PendingProposalItem } from '../components/document-desk/PendingProposalsModal';
 import { isUserAdmin, isUserManager } from '../contexts/AuthContext';
 import { DateRangePicker } from '../components/common/DateRangePicker';
-import { SegmentedTabs } from '../components/common/SegmentedTabs';
+import { FilterReflowCount } from '../components/common/FilterReflowGallery';
+import { GridListToggle, useGridListMorph } from '../components/common/GridListMorph';
 import { documentsApi } from '../services/documentsApi';
 import { dashboardApi } from '../services/dashboardApi';
 import { useDebounce } from '../hooks/useDebounce';
@@ -108,6 +109,11 @@ export const MyUnitPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
+  const { stageRef: morphStageRef, captureBeforeMorph } = useGridListMorph<HTMLDivElement>(viewMode === 'table');
+  const handleViewModeChange = (next: 'grid' | 'table') => {
+    if (next !== viewMode) captureBeforeMorph();
+    setViewMode(next);
+  };
 
   const [previewDoc, setPreviewDoc] = useState<DocumentItem | null>(null);
 
@@ -639,28 +645,14 @@ export const MyUnitPage: React.FC = () => {
             </div>
 
             <div className="flex items-center space-x-2 justify-end">
-              <SegmentedTabs
+              <GridListToggle
                 ariaLabel="Chế độ hiển thị tài liệu đơn vị"
-                size="xs"
-                iconOnly
                 value={viewMode}
-                onChange={setViewMode}
-                items={[
-                  {
-                    value: 'grid',
-                    icon: <LayoutGrid className="w-3.5 h-3.5" />,
-                    title: 'Dạng lưới',
-                    ariaLabel: 'Hiển thị dạng lưới',
-                    activeTone: 'emerald',
-                  },
-                  {
-                    value: 'table',
-                    icon: <List className="w-3.5 h-3.5" />,
-                    title: 'Dạng bảng',
-                    ariaLabel: 'Hiển thị dạng bảng',
-                    activeTone: 'emerald',
-                  },
-                ]}
+                gridValue="grid"
+                listValue="table"
+                gridLabel="Dạng lưới"
+                listLabel="Dạng bảng"
+                onChange={handleViewModeChange}
               />
               <button
                 type="button"
@@ -733,44 +725,46 @@ export const MyUnitPage: React.FC = () => {
               >
                 Xóa tất cả
               </button>
-              <span className="ml-auto text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-                Khớp <strong className="text-emerald-700 dark:text-emerald-400">{filteredDocuments.length}</strong> văn bản
-              </span>
+              <div className="u292 ml-auto">
+                <FilterReflowCount count={filteredDocuments.length} prefix="Khớp" suffix="văn bản" />
+              </div>
             </div>
           )}
         </div>
 
-        {viewMode === 'grid' ? (
-          <PortalDocumentList
-            documents={paginatedDocs}
-            userClearanceLevel={user?.clearance_level_id || 1}
-            loading={loading}
-            currentPage={currentPage}
-            totalPages={totalPages}
-            totalItems={filteredDocuments.length}
-            searchQuery={searchQuery}
-            onClearFilters={handleResetFilters}
-            onPageChange={setCurrentPage}
-            onPreview={(doc) => setPreviewDoc(doc)}
-            onDownload={handleDownload}
-            onCancelDownload={handleCancelDownload}
-          />
-        ) : (
-          <DocumentTable
-            documents={paginatedDocs}
-            userClearanceLevel={user?.clearance_level_id || 1}
-            loading={loading}
-            currentPage={currentPage}
-            totalPages={totalPages}
-            totalItems={filteredDocuments.length}
-            searchQuery={searchQuery}
-            onClearFilters={handleResetFilters}
-            onPageChange={setCurrentPage}
-            onPreview={(doc) => setPreviewDoc(doc)}
-            onDownload={handleDownload}
-            onCancelDownload={handleCancelDownload}
-          />
-        )}
+        <div ref={morphStageRef} className="u308-stage">
+          {viewMode === 'grid' ? (
+            <PortalDocumentList
+              documents={paginatedDocs}
+              userClearanceLevel={user?.clearance_level_id || 1}
+              loading={loading}
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={filteredDocuments.length}
+              searchQuery={searchQuery}
+              onClearFilters={handleResetFilters}
+              onPageChange={setCurrentPage}
+              onPreview={(doc) => setPreviewDoc(doc)}
+              onDownload={handleDownload}
+              onCancelDownload={handleCancelDownload}
+            />
+          ) : (
+            <DocumentTable
+              documents={paginatedDocs}
+              userClearanceLevel={user?.clearance_level_id || 1}
+              loading={loading}
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={filteredDocuments.length}
+              searchQuery={searchQuery}
+              onClearFilters={handleResetFilters}
+              onPageChange={setCurrentPage}
+              onPreview={(doc) => setPreviewDoc(doc)}
+              onDownload={handleDownload}
+              onCancelDownload={handleCancelDownload}
+            />
+          )}
+        </div>
       </main>
 
       <DocumentPreviewModal

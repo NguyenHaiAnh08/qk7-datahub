@@ -123,11 +123,14 @@ export const DocumentTable: React.FC<DocumentTableProps> = ({
                     className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
                   >
                     <td className="py-3 px-4 whitespace-nowrap">
-                      <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded text-amber-800 bg-amber-500/10 border border-amber-600/25 dark:text-amber-400 dark:bg-amber-500/10 dark:border-amber-500/25">
+                      <span
+                        data-u308-ph={doc.file_id}
+                        className="inline-block font-mono text-xs font-semibold px-2 py-0.5 rounded text-amber-800 bg-amber-500/10 border border-amber-600/25 dark:text-amber-400 dark:bg-amber-500/10 dark:border-amber-500/25"
+                      >
                         {doc.document_code || '—'}
                       </span>
                     </td>
-                    <td className="py-3 px-4 min-w-[240px]">
+                    <td data-u308-tx={doc.file_id} className="py-3 px-4 min-w-[240px]">
                       <div className="font-semibold text-slate-900 dark:text-white max-w-xs sm:max-w-md line-clamp-2">
                         {doc.title}
                       </div>
@@ -137,7 +140,7 @@ export const DocumentTable: React.FC<DocumentTableProps> = ({
                         </div>
                       )}
                     </td>
-                    <td className="py-3 px-4 whitespace-nowrap text-slate-600 dark:text-slate-300">
+                    <td data-u308-tx={doc.file_id} className="py-3 px-4 whitespace-nowrap text-slate-600 dark:text-slate-300">
                       {doc.doc_type_name || doc.type_name || '—'}
                     </td>
                     <td className="py-3 px-4 whitespace-nowrap text-slate-600 dark:text-slate-300">

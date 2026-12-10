@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, Input, Select, TreeSelect } from 'antd';
-import { BookOpenCheck, Clock, LayoutGrid, Library, List, Plus, RotateCw, Search, Trash2 } from 'lucide-react';
+import { BookOpenCheck, Clock, Library, Plus, RotateCw, Search, Trash2 } from 'lucide-react';
 import { Header } from '../components/common/Header';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { PaginationBar } from '../components/common/PaginationBar';
 import { SegmentedTabs } from '../components/common/SegmentedTabs';
+import { GridListToggle, useGridListMorph } from '../components/common/GridListMorph';
 import { toast } from '../components/common/Toast';
 import { PendingProposalsModal, PendingProposalItem } from '../components/document-desk/PendingProposalsModal';
 import { LibraryTable } from '../components/library/LibraryTable';
@@ -77,6 +78,11 @@ export const LibraryPage: React.FC = () => {
   const [readingList, setReadingList] = useState<LibraryReadingItem[]>([]);
   const navigate = useNavigate();
   const [page, setPage] = useState(1);
+  const [loadedPage, setLoadedPage] = useState(1);
+  const [shelfTransitionKey, setShelfTransitionKey] = useState('1::::newest::');
+  const loadedPageRef = useRef(1);
+  loadedPageRef.current = loadedPage;
+  const hasItemsRef = useRef(false);
 
   const [items, setItems] = useState<LibraryItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -101,7 +107,10 @@ export const LibraryPage: React.FC = () => {
   );
   const canApprove = !isGuest && (direct || hasPermission('APPROVAL_VALIDATE'));
 
+  const { stageRef: morphStageRef, captureBeforeMorph } = useGridListMorph<HTMLDivElement>(displayMode === 'table');
+
   const changeDisplayMode = (mode: DisplayMode) => {
+    if (mode !== displayMode) captureBeforeMorph();
     setDisplayMode(mode);
     try {
       localStorage.setItem(DISPLAY_MODE_KEY, mode);
@@ -164,25 +173,41 @@ export const LibraryPage: React.FC = () => {
         if (request !== requestRef.current) return;
         setTrashItems(res.items || []);
       } else {
-        const res = await libraryService.list({
-          q: q.trim() || undefined,
-          category,
-          unit,
-          include_children: unit ? 1 : undefined,
-          year,
-          sort,
-          favorite_only: favoriteOnly ? 1 : undefined,
-          page,
-          page_size: PAGE_SIZE,
-        });
+        // Khi đang chuyển trang và trên kệ đã có sách: giữ nhịp sóng rời đi ~185ms chuẩn Lucian #043 ngay cả trên mạng LAN siêu nhanh
+        const isPageSwitching = hasItemsRef.current && loadedPageRef.current !== page;
+        const reducedMotion =
+          typeof window !== 'undefined' &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const exitBeatPromise =
+          isPageSwitching && !reducedMotion
+            ? new Promise<void>((resolve) => window.setTimeout(resolve, 185))
+            : Promise.resolve();
+
+        const [res] = await Promise.all([
+          libraryService.list({
+            q: q.trim() || undefined,
+            category,
+            unit,
+            include_children: unit ? 1 : undefined,
+            year,
+            sort,
+            favorite_only: favoriteOnly ? 1 : undefined,
+            page,
+            page_size: PAGE_SIZE,
+          }),
+          exitBeatPromise,
+        ]);
         if (request !== requestRef.current) return;
         // Vừa xóa dòng cuối của trang cuối → lùi về trang trước
         if (!res.items.length && res.total > 0 && page > 1) {
           setPage(Math.ceil(res.total / PAGE_SIZE));
           return;
         }
+        hasItemsRef.current = (res.items || []).length > 0;
         setItems(res.items || []);
         setTotal(res.total || 0);
+        setLoadedPage(page);
+        setShelfTransitionKey(`${page}:${category || ''}:${favoriteOnly ? '1' : '0'}:${sort}:${unit || ''}:${year || ''}:${q.trim()}`);
       }
     } catch (err: any) {
       if (request !== requestRef.current) return;
@@ -436,16 +461,16 @@ export const LibraryPage: React.FC = () => {
 
           {view === 'items' && (
             <div className="flex items-center gap-2 flex-wrap">
-              <SegmentedTabs<DisplayMode>
-                ariaLabel="Chuyển giao diện kệ sách hoặc bảng quản trị"
-                surface="card"
-                size={touch ? 'md' : 'sm'}
+              <GridListToggle<DisplayMode, DisplayMode>
+                ariaLabel="Chuyển giao diện kệ sách hoặc danh sách"
                 value={displayMode}
+                gridValue="shelf"
+                listValue="table"
+                gridLabel="Kệ sách"
+                listLabel="Danh sách"
+                showLabels
+                touch={touch}
                 onChange={changeDisplayMode}
-                items={[
-                  { value: 'shelf', label: 'Kệ sách', icon: <LayoutGrid className="w-4 h-4" />, activeTone: 'emerald' },
-                  { value: 'table', label: 'Dạng bảng', icon: <List className="w-4 h-4" />, activeTone: 'emerald' },
-                ]}
               />
             </div>
           )}
@@ -513,6 +538,7 @@ export const LibraryPage: React.FC = () => {
             <LibraryCategoryShelf
               categories={categories}
               totalCount={stats?.total ?? total}
+              showingCount={total}
               selectedCategory={category}
               favoriteOnly={favoriteOnly}
               favoriteCount={!isGuest ? (stats?.my_favorites ?? null) : null}
@@ -529,58 +555,67 @@ export const LibraryPage: React.FC = () => {
             </div>
           )}
 
-          {view === 'items' && displayMode === 'shelf' ? (
-            <LibraryShelfGrid
-              items={items}
-              loading={loading}
-              page={page}
-              activeSort={sort}
-              touch={touch}
-              readingByFileId={readingByFileId}
-              emptyTitle={hasFilters ? 'Không có tài liệu khớp bộ lọc' : 'Thư viện chưa có tài liệu'}
-              emptyDescription={
-                hasFilters
-                  ? 'Thử đổi từ khóa hoặc xóa bớt tiêu chí lọc.'
-                  : can('LIB_UPLOAD')
-                    ? 'Bấm "Đăng tải tài liệu" để thêm tài liệu đầu tiên.'
-                    : 'Chưa có tài liệu nào được đưa vào thư viện.'
-              }
-              onClearFilters={hasFilters ? clearFilters : undefined}
-              onSelect={(item) => setDetailBook(item)}
-              onRead={openReader}
-              onToggleFavorite={handleToggleFavorite}
-              onDownload={download}
-              onEdit={can('LIB_EDIT') ? (item) => { setEditing(item); setFormOpen(true); } : undefined}
-              onDelete={can('LIB_DELETE') ? (item) => setConfirm({ kind: 'delete', item }) : undefined}
-              onUpload={can('LIB_UPLOAD') && !hasFilters && page === 1 ? () => { setEditing(null); setFormOpen(true); } : undefined}
-            />
-          ) : (
-            <LibraryTable
-              items={view === 'trash' ? trashItems : items}
-              loading={loading}
-              trashMode={view === 'trash'}
-              touch={touch}
-              emptyTitle={view === 'trash' ? 'Thùng rác trống' : hasFilters ? 'Không có tài liệu khớp bộ lọc' : 'Thư viện chưa có tài liệu'}
-              emptyDescription={
-                view === 'trash' ? 'Tài liệu bị xóa hoặc bị từ chối duyệt sẽ nằm ở đây.'
-                  : hasFilters ? 'Thử đổi từ khóa hoặc xóa bớt tiêu chí lọc.'
-                    : can('LIB_UPLOAD') ? 'Bấm "Đăng tải tài liệu" để thêm tài liệu đầu tiên.'
+          <div ref={morphStageRef} className="u308-stage">
+            {view === 'items' && displayMode === 'shelf' ? (
+              <LibraryShelfGrid
+                items={items}
+                loading={loading && items.length === 0}
+                fetching={loading && items.length > 0}
+                page={loadedPage}
+                pendingPage={page}
+                transitionKey={shelfTransitionKey}
+                activeSort={sort}
+                touch={touch}
+                readingByFileId={readingByFileId}
+                emptyTitle={hasFilters ? 'Không có tài liệu khớp bộ lọc' : 'Thư viện chưa có tài liệu'}
+                emptyDescription={
+                  hasFilters
+                    ? 'Thử đổi từ khóa hoặc xóa bớt tiêu chí lọc.'
+                    : can('LIB_UPLOAD')
+                      ? 'Bấm "Đăng tải tài liệu" để thêm tài liệu đầu tiên.'
                       : 'Chưa có tài liệu nào được đưa vào thư viện.'
-              }
-              onClearFilters={view === 'items' && hasFilters ? clearFilters : undefined}
-              onPreview={openReader}
-              onToggleFavorite={view === 'items' ? handleToggleFavorite : undefined}
-              onDownload={download}
-              onEdit={can('LIB_EDIT') ? (item) => { setEditing(item); setFormOpen(true); } : undefined}
-              onDelete={can('LIB_DELETE') ? (item) => setConfirm({ kind: 'delete', item }) : undefined}
-              onRestore={can('LIB_RESTORE') ? (item) => runAction(() => libraryService.restore(item.file_id), 'Đã khôi phục tài liệu.') : undefined}
-              onPurge={can('LIB_PURGE') ? (item) => setConfirm({ kind: 'purge', item }) : undefined}
-            />
-          )}
+                }
+                onClearFilters={hasFilters ? clearFilters : undefined}
+                onSelect={(item) => setDetailBook(item)}
+                onRead={openReader}
+                onToggleFavorite={handleToggleFavorite}
+                onDownload={download}
+                onEdit={can('LIB_EDIT') ? (item) => { setEditing(item); setFormOpen(true); } : undefined}
+                onDelete={can('LIB_DELETE') ? (item) => setConfirm({ kind: 'delete', item }) : undefined}
+                onUpload={can('LIB_UPLOAD') && !hasFilters && page === 1 ? () => { setEditing(null); setFormOpen(true); } : undefined}
+              />
+            ) : (
+              <LibraryTable
+                items={view === 'trash' ? trashItems : items}
+                loading={view === 'trash' ? loading : loading && items.length === 0}
+                fetching={view === 'items' && loading && items.length > 0}
+                page={view === 'items' ? loadedPage : 1}
+                pendingPage={view === 'items' ? page : 1}
+                transitionKey={view === 'items' ? shelfTransitionKey : 'trash'}
+                trashMode={view === 'trash'}
+                touch={touch}
+                emptyTitle={view === 'trash' ? 'Thùng rác trống' : hasFilters ? 'Không có tài liệu khớp bộ lọc' : 'Thư viện chưa có tài liệu'}
+                emptyDescription={
+                  view === 'trash' ? 'Tài liệu bị xóa hoặc bị từ chối duyệt sẽ nằm ở đây.'
+                    : hasFilters ? 'Thử đổi từ khóa hoặc xóa bớt tiêu chí lọc.'
+                      : can('LIB_UPLOAD') ? 'Bấm "Đăng tải tài liệu" để thêm tài liệu đầu tiên.'
+                        : 'Chưa có tài liệu nào được đưa vào thư viện.'
+                }
+                onClearFilters={view === 'items' && hasFilters ? clearFilters : undefined}
+                onPreview={openReader}
+                onToggleFavorite={view === 'items' ? handleToggleFavorite : undefined}
+                onDownload={download}
+                onEdit={can('LIB_EDIT') ? (item) => { setEditing(item); setFormOpen(true); } : undefined}
+                onDelete={can('LIB_DELETE') ? (item) => setConfirm({ kind: 'delete', item }) : undefined}
+                onRestore={can('LIB_RESTORE') ? (item) => runAction(() => libraryService.restore(item.file_id), 'Đã khôi phục tài liệu.') : undefined}
+                onPurge={can('LIB_PURGE') ? (item) => setConfirm({ kind: 'purge', item }) : undefined}
+              />
+            )}
+          </div>
 
           {view === 'items' && total > 0 && (
-            <div className="p-3 border-t border-slate-200 dark:border-white/[0.08] flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
-              <span className="tabular-nums">
+            <div className="p-3 sm:px-4 border-t border-slate-200 dark:border-white/[0.08] flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
+              <span className="tabular-nums font-medium">
                 {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} trong {total} tài liệu
               </span>
               {totalPages > 1 && <PaginationBar currentPage={page} totalPages={totalPages} onPageChange={setPage} />}

@@ -1,0 +1,417 @@
+/* Lucian UX/UI Prompt #470 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#470
+ * Chuyển hóa sang chuẩn hệ màu Quân đội QK7 DataHub (Light / Dark Mode + Xanh rêu #166534) */
+
+.u470-stage {
+  --ux-ease: cubic-bezier(.2, .8, .2, 1);
+  --ux-spring: cubic-bezier(.34, 1.45, .64, 1);
+  --u470-surface: #ffffff;
+  --u470-surface-2: #f1f5f9;
+  --u470-line: rgba(15, 23, 42, .08);
+  --u470-ink: #0f172a;
+  --u470-ink-3: #64748b;
+  --u470-danger: #dc2626;
+  --u470-accent: #166534;
+  --u470-shadow: rgba(15, 23, 42, .12);
+  --u470-shadow-strong: rgba(15, 23, 42, .24);
+}
+
+html.dark .u470-stage,
+[data-theme='dark'] .u470-stage {
+  --u470-surface: #111827;
+  --u470-surface-2: rgba(255, 255, 255, .045);
+  --u470-line: rgba(255, 255, 255, .08);
+  --u470-ink: #f8fafc;
+  --u470-ink-3: #94a3b8;
+  --u470-danger: #fb7185;
+  --u470-accent: #34d399;
+  --u470-shadow: rgba(0, 0, 0, .42);
+  --u470-shadow-strong: rgba(0, 0, 0, .7);
+}
+
+.u470-cd {
+  padding: 8px;
+  border-radius: 20px;
+  background: var(--u470-surface);
+  box-shadow:
+    0 0 0 1px var(--u470-line),
+    0 22px 44px -26px var(--u470-shadow-strong),
+    0 2px 6px -2px var(--u470-shadow);
+  transition: background-color .2s ease, box-shadow .2s ease;
+}
+
+.u470-ls {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.u470-r {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows .42s cubic-bezier(.65, 0, .35, 1) .12s;
+}
+
+.u470-r > div {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.u470-in {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 12px 12px 14px;
+  border-radius: 14px;
+  transition:
+    transform .32s var(--ux-ease),
+    opacity .22s var(--ux-ease),
+    background-color .2s ease;
+}
+
+@media (min-width: 768px) {
+  .u470-in {
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+  }
+}
+
+.u470-in:hover {
+  background: var(--u470-surface-2);
+}
+
+.u470-r + .u470-r .u470-in::before {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 0;
+  height: 1px;
+  background: var(--u470-line);
+  transition: opacity .2s ease;
+}
+
+.u470-r.is-gone {
+  grid-template-rows: 0fr;
+  pointer-events: none;
+}
+
+.u470-r.is-gone .u470-in {
+  transform: translateX(-46px) scale(.96);
+  opacity: 0;
+}
+
+.u470-r.is-gone + .u470-r .u470-in::before {
+  opacity: 0;
+}
+
+.u470-r.is-back {
+  transition: grid-template-rows .4s cubic-bezier(.2, .8, .2, 1);
+}
+
+.u470-r.is-back .u470-in {
+  transition:
+    transform .62s cubic-bezier(.34, 1.56, .64, 1) .08s,
+    opacity .3s var(--ux-ease) .08s,
+    background-color .2s ease;
+}
+
+/* Nút xóa kèm hoạt ảnh mở nắp thùng rác Lucian #470 */
+.u470-del {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: var(--u470-ink-3);
+  cursor: pointer;
+  transition:
+    background-color .2s ease,
+    border-color .2s ease,
+    color .2s ease,
+    transform .35s var(--ux-spring);
+}
+
+.u470-del--touch {
+  width: 44px;
+  height: 44px;
+}
+
+.u470-del:hover {
+  background: rgba(220, 38, 38, .1);
+  border-color: rgba(220, 38, 38, .22);
+  color: var(--u470-danger);
+}
+
+html.dark .u470-del:hover,
+[data-theme='dark'] .u470-del:hover {
+  background: rgba(251, 113, 133, .14);
+  border-color: rgba(251, 113, 133, .28);
+}
+
+.u470-del:active {
+  transform: scale(.88);
+}
+
+.u470-del:focus-visible {
+  outline: 2px solid var(--u470-accent);
+  outline-offset: 2px;
+}
+
+.u470-del svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  overflow: visible;
+}
+
+.u470-del .lid {
+  transform-origin: 17px 6.5px;
+  transition: transform .35s cubic-bezier(.34, 1.8, .5, 1);
+}
+
+.u470-del:hover .lid {
+  transform: translateY(-1.5px) rotate(14deg);
+}
+
+/* Trạng thái rỗng mở mượt khi toàn bộ dòng đã xóa */
+.u470-em {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows .4s var(--ux-ease);
+}
+
+.u470-em > div {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.u470-em.is-on {
+  grid-template-rows: 1fr;
+}
+
+/* Thanh pill Hoàn tác nổi ở đáy màn hình kèm vòng đếm ngược 5 giây — hài hòa Light / Dark Mode */
+.u470-undo {
+  position: fixed;
+  left: 50%;
+  bottom: max(22px, env(safe-area-inset-bottom, 0px));
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  max-width: calc(100vw - 24px);
+  padding: 6px 14px 6px 12px;
+  border: 1px solid rgba(22, 101, 52, .24);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .96);
+  backdrop-filter: blur(12px);
+  color: #0f172a;
+  font-size: 13.5px;
+  font-weight: 650;
+  cursor: pointer;
+  box-shadow:
+    0 18px 36px -14px rgba(22, 101, 52, .24),
+    0 4px 12px -2px rgba(15, 23, 42, .08);
+  transform: translate(-50%, 26px) scale(.86);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    transform .45s var(--ux-ease),
+    opacity .25s var(--ux-ease),
+    visibility 0s .45s,
+    background-color .2s ease,
+    border-color .2s ease;
+}
+
+.u470-undo:hover {
+  background: #f0fdf4;
+  border-color: rgba(22, 101, 52, .42);
+}
+
+html.dark .u470-undo,
+[data-theme='dark'] .u470-undo {
+  background: rgba(17, 24, 39, .95);
+  color: #f8fafc;
+  border-color: rgba(52, 211, 153, .32);
+  box-shadow:
+    0 18px 38px -12px rgba(0, 0, 0, .75),
+    0 4px 12px -2px rgba(0, 0, 0, .45);
+}
+
+html.dark .u470-undo:hover,
+[data-theme='dark'] .u470-undo:hover {
+  background: #1e293b;
+  border-color: rgba(52, 211, 153, .5);
+}
+
+.u470-undo.is-on {
+  transform: translate(-50%, 0) scale(var(--u470-k, 1));
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    transform .55s cubic-bezier(.34, 1.56, .64, 1),
+    opacity .2s var(--ux-ease),
+    visibility 0s,
+    background-color .2s ease,
+    border-color .2s ease;
+}
+
+.u470-undo.is-on:hover {
+  --u470-k: 1.03;
+}
+
+.u470-undo.is-on:active {
+  --u470-k: .95;
+  transition-duration: .12s;
+}
+
+.u470-undo:focus-visible {
+  outline: 2px solid #166534;
+  outline-offset: 3px;
+}
+
+.u470-rg {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+
+.u470-rg svg {
+  position: absolute;
+  inset: 0;
+  width: 26px;
+  height: 26px;
+  transform: rotate(-90deg);
+}
+
+.u470-rg circle {
+  fill: none;
+  stroke-width: 2.4;
+}
+
+.u470-rg .bg {
+  stroke: #166534;
+  opacity: .16;
+}
+
+html.dark .u470-rg .bg,
+[data-theme='dark'] .u470-rg .bg {
+  stroke: #34d399;
+  opacity: .22;
+}
+
+.u470-rg .fg {
+  stroke: #166534;
+  stroke-linecap: round;
+}
+
+html.dark .u470-rg .fg,
+[data-theme='dark'] .u470-rg .fg {
+  stroke: #34d399;
+}
+
+.u470-rg b {
+  font-size: 10.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: #166534;
+}
+
+html.dark .u470-rg b,
+[data-theme='dark'] .u470-rg b {
+  color: #34d399;
+}
+
+.u470-undo-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.u470-undo-title {
+  max-width: min(210px, 42vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  color: #475569;
+  font-size: 12.5px;
+}
+
+html.dark .u470-undo-title,
+[data-theme='dark'] .u470-undo-title {
+  color: #cbd5e1;
+}
+
+.u470-undo-action {
+  color: #166534;
+  background: rgba(22, 101, 52, .1);
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+html.dark .u470-undo-action,
+[data-theme='dark'] .u470-undo-action {
+  color: #34d399;
+  background: rgba(52, 211, 153, .14);
+}
+
+.u470-ar {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  fill: none;
+  stroke: #166534;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform .5s var(--ux-spring);
+}
+
+html.dark .u470-ar,
+[data-theme='dark'] .u470-ar {
+  stroke: #34d399;
+}
+
+.u470-undo:hover .u470-ar {
+  transform: rotate(-40deg);
+}
+
+.u470-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .u470-stage *,
+  .u470-stage *::before,
+  .u470-stage *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+  }
+}

@@ -871,7 +871,7 @@ export const LibraryCategoriesAdminPanel: React.FC = () => {
                           onChange={(e) =>
                             setForm((f) => ({ ...f, sort_order: Number(e.target.value) || 0 }))
                           }
-                          className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-[#166534]"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-[#166534]"
                         />
                       </div>
                     </div>

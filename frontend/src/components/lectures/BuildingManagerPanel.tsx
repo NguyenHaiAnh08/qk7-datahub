@@ -9,8 +9,6 @@ import {
   RotateCw,
   Search,
   X,
-  LayoutGrid,
-  List,
   Info,
   ShieldCheck,
   Layers,
@@ -22,7 +20,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { createPortal } from 'react-dom';
 import { Tooltip } from 'antd';
 import { lectureService } from '../../services/lectureService';
-import { SegmentedTabs } from '../common/SegmentedTabs';
+import { FilterReflowChips, useFilterReflow } from '../common/FilterReflowGallery';
+import { GridListToggle, useGridListMorph } from '../common/GridListMorph';
 import { ClassroomBuilding } from '../../types/lecture';
 import { toast } from '../common/Toast';
 import { ConfirmDialog } from '../common/ConfirmDialog';
@@ -319,6 +318,19 @@ export const BuildingManagerPanel: React.FC<Props> = ({ canManage = true, onChan
     return filteredItems.slice(start, start + PAGE_SIZE);
   }, [filteredItems, currentPage]);
 
+  // Lucian #292 Filter-and-reflow & Lucian #308 Grid-to-List morph
+  const pagedIdsKey = useMemo(() => pagedItems.map((b) => b.building_code).join(','), [pagedItems]);
+  useFilterReflow<HTMLDivElement>(pagedIdsKey, `${statusFilter}|${searchQuery}`, {
+    externalRef: gridRef,
+    enabled: viewMode === 'grid',
+    page: currentPage,
+  });
+  const { stageRef: morphStageRef, captureBeforeMorph } = useGridListMorph<HTMLDivElement>(viewMode === 'table');
+  const handleViewModeChange = (next: 'grid' | 'table') => {
+    if (next !== viewMode) captureBeforeMorph();
+    setViewMode(next);
+  };
+
   const handleOpenCreate = () => {
     setEditingBuilding(null);
     setModalOpen(true);
@@ -424,45 +436,33 @@ export const BuildingManagerPanel: React.FC<Props> = ({ canManage = true, onChan
             )}
           </div>
 
-          {/* Chips Lọc Trạng Thái */}
-          <SegmentedTabs
+          {/* Chips Lọc Trạng Thái chuẩn Lucian #292 kèm số đếm cuộn */}
+          <FilterReflowChips<'all' | 'active' | 'inactive'>
             ariaLabel="Lọc theo trạng thái khu giảng đường"
             value={statusFilter}
             onChange={setStatusFilter}
+            showingCount={filteredItems.length}
+            countPrefix="Hiển thị"
+            countSuffix="khu"
             className="shrink-0"
             items={[
-              { value: 'all', label: 'Tất cả', count: kpis.total, activeTone: 'neutral' },
-              { value: 'active', label: 'Đang dùng', count: kpis.activeCount, activeTone: 'emerald' },
-              { value: 'inactive', label: 'Đã tắt', count: kpis.inactiveCount, activeTone: 'amber' },
+              { value: 'all', label: 'Tất cả', count: kpis.total },
+              { value: 'active', label: 'Đang dùng', count: kpis.activeCount, tone: 'emerald' },
+              { value: 'inactive', label: 'Đã tắt', count: kpis.inactiveCount, tone: 'amber' },
             ]}
           />
         </div>
 
-        {/* Nút View Mode, Làm mới, Thêm khu */}
+        {/* Nút View Mode (Lucian #308), Làm mới, Thêm khu */}
         <div className="flex items-center gap-2 shrink-0 self-end md:self-center">
-          {/* View mode toggle */}
-          <SegmentedTabs
+          <GridListToggle
             ariaLabel="Chế độ hiển thị khu giảng đường"
-            size="xs"
-            iconOnly
             value={viewMode}
-            onChange={setViewMode}
-            items={[
-              {
-                value: 'table',
-                icon: <List className="w-4 h-4" />,
-                title: 'Dạng bảng chi tiết',
-                ariaLabel: 'Hiển thị dạng bảng chi tiết',
-                activeTone: 'emerald-text',
-              },
-              {
-                value: 'grid',
-                icon: <LayoutGrid className="w-4 h-4" />,
-                title: 'Dạng thẻ khu trực quan',
-                ariaLabel: 'Hiển thị dạng thẻ khu trực quan',
-                activeTone: 'emerald-text',
-              },
-            ]}
+            gridValue="grid"
+            listValue="table"
+            gridLabel="Dạng thẻ khu trực quan"
+            listLabel="Dạng bảng chi tiết"
+            onChange={handleViewModeChange}
           />
 
           <button
@@ -516,24 +516,30 @@ export const BuildingManagerPanel: React.FC<Props> = ({ canManage = true, onChan
             onRefresh={load}
           />
         </div>
-      ) : viewMode === 'grid' ? (
-        /* ── DẠNG THẺ KHU (GRID CARDS) — HIỆN ĐẠI, TRỰC QUAN ── */
-        <div ref={gridRef} className="u043 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-          {pagedItems.map((b) => (
-            <div
-              key={b.building_code}
-              className={`rounded-2xl border-2 p-5 flex flex-col justify-between transition-all duration-200 bg-white dark:bg-[#111827] shadow-xs hover:shadow-md ${
-                b.active
-                  ? 'border-slate-300 dark:border-slate-700/80 hover:border-emerald-500/60'
-                  : 'border-slate-200 dark:border-slate-800/80 opacity-75 bg-slate-50/50 dark:bg-slate-900/30'
-              }`}
-            >
-              <div>
-                {/* Header Card: Mã khu & Badge Trạng thái */}
-                <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-white/[0.08]">
-                  <span className="font-mono font-black text-sm px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-950 dark:text-white border border-slate-300 dark:border-slate-700 shadow-2xs">
-                    {b.building_code}
-                  </span>
+      ) : (
+        <div ref={morphStageRef} className="u308-stage">
+          {viewMode === 'grid' ? (
+            /* ── DẠNG THẺ KHU (GRID CARDS) — HIỆN ĐẠI, TRỰC QUAN ── */
+            <div ref={gridRef} className="u043 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+              {pagedItems.map((b) => (
+                <div
+                  key={b.building_code}
+                  data-u292-id={b.building_code}
+                  className={`rounded-2xl border-2 p-5 flex flex-col justify-between transition-all duration-200 bg-white dark:bg-[#111827] shadow-xs hover:shadow-md ${
+                    b.active
+                      ? 'border-slate-300 dark:border-slate-700/80 hover:border-emerald-500/60'
+                      : 'border-slate-200 dark:border-slate-800/80 opacity-75 bg-slate-50/50 dark:bg-slate-900/30'
+                  }`}
+                >
+                  <div>
+                    {/* Header Card: Mã khu & Badge Trạng thái */}
+                    <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-white/[0.08]">
+                      <span
+                        data-u308-ph={b.building_code}
+                        className="font-mono font-black text-sm px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-950 dark:text-white border border-slate-300 dark:border-slate-700 shadow-2xs"
+                      >
+                        {b.building_code}
+                      </span>
 
                   <span
                     className={`px-2.5 py-0.5 rounded-full text-[10px] font-black border flex items-center gap-1.5 shadow-2xs ${
@@ -635,13 +641,16 @@ export const BuildingManagerPanel: React.FC<Props> = ({ canManage = true, onChan
                   >
                     {/* Mã khu */}
                     <td className="py-3.5 px-4 font-mono font-black text-xs">
-                      <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-950 dark:text-white border border-slate-300 dark:border-slate-700 shadow-2xs">
+                      <span
+                        data-u308-ph={b.building_code}
+                        className="inline-block px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-950 dark:text-white border border-slate-300 dark:border-slate-700 shadow-2xs"
+                      >
                         {b.building_code}
                       </span>
                     </td>
 
                     {/* Tên khu */}
-                    <td className="py-3.5 px-4">
+                    <td data-u308-tx={b.building_code} className="py-3.5 px-4">
                       <div className="font-extrabold text-sm text-slate-950 dark:text-white">
                         {b.building_name}
                       </div>
@@ -651,7 +660,7 @@ export const BuildingManagerPanel: React.FC<Props> = ({ canManage = true, onChan
                     </td>
 
                     {/* Số phòng */}
-                    <td className="py-3.5 px-4 text-center">
+                    <td data-u308-tx={b.building_code} className="py-3.5 px-4 text-center">
                       <span className="font-mono font-black text-xs px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/60 inline-flex items-center gap-1 shadow-2xs">
                         <Building2 className="w-3.5 h-3.5" />
                         <span>{b.room_count} phòng</span>
@@ -712,6 +721,8 @@ export const BuildingManagerPanel: React.FC<Props> = ({ canManage = true, onChan
               </tbody>
             </table>
           </div>
+        </div>
+          )}
         </div>
       )}
 

@@ -1,0 +1,122 @@
+/* Lucian UX/UI Prompt #308 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#308 */
+
+.u308-vs {
+  --ux-surface: #ffffff;
+  --ux-surface-2: #f1f5f9;
+  --ux-ink: #166534;
+  --ux-ink-3: #64748b;
+  --ux-line: rgba(15, 23, 42, 0.1);
+  --ux-accent: #166534;
+
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--ux-surface-2);
+  box-shadow: inset 0 0 0 1px var(--ux-line);
+}
+
+html.dark .u308-vs,
+:root[data-theme='dark'] .u308-vs {
+  --ux-surface: #1e293b;
+  --ux-surface-2: rgba(255, 255, 255, 0.06);
+  --ux-ink: #34d399;
+  --ux-ink-3: #94a3b8;
+  --ux-line: rgba(255, 255, 255, 0.1);
+  --ux-accent: #10b981;
+}
+
+.u308-v {
+  height: 30px;
+  min-width: 34px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: transparent;
+  color: var(--ux-ink-3);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), color 0.22s ease, box-shadow 0.22s ease, transform 0.16s ease;
+}
+
+.u308-v.is-icon-only {
+  width: 34px;
+  padding: 0;
+}
+
+.u308-v.is-touch {
+  height: 38px;
+  min-width: 40px;
+}
+
+.u308-v.is-touch.is-icon-only {
+  width: 40px;
+}
+
+.u308-v:hover:not([aria-pressed='true']) {
+  color: var(--ux-ink);
+}
+
+.u308-v:active {
+  transform: scale(0.95);
+}
+
+.u308-v[aria-pressed='true'] {
+  background: var(--ux-surface);
+  color: var(--ux-ink);
+  box-shadow:
+    0 0 0 1px var(--ux-line),
+    0 2px 6px -2px rgba(15, 23, 42, 0.12);
+}
+
+.u308-v:focus-visible {
+  outline: 2px solid var(--ux-accent);
+  outline-offset: 2px;
+}
+
+.u308-v svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Morph stage helper: prevent CSS transition contention and clipping while FLIP runs */
+.u308-stage {
+  position: relative;
+}
+
+.u308-stage.is-morphing {
+  overflow: visible !important;
+}
+
+.u308-stage.is-morphing [data-u308-card] {
+  overflow: visible !important;
+  transition: none !important;
+  will-change: transform, opacity;
+}
+
+.u308-stage.is-morphing [data-u308-ph] {
+  transform-origin: 0 0;
+  transition: none !important;
+  will-change: transform;
+  position: relative;
+  z-index: 6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .u308-v {
+    transition-duration: 0.001ms !important;
+  }
+}

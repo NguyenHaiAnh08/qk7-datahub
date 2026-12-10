@@ -4,6 +4,19 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.64-ui-components-ca-portal-and-pagination-std] — 2026-12-10
+
+### 1. Chuẩn hóa Bộ Thành Phần Giao Diện Mới & Trải Nghiệm Tương Tác
+- **Thành phần dùng chung mới (`frontend/src/components/common/`):** Bổ sung `FilterReflowGallery.tsx`/`.css`, `GridListMorph.tsx`/`.css`, `TypeConfirmPurgeModal.tsx`/`.css`, `ConfirmDialog.css`, nâng cấp `ConfirmDialog.tsx` và `PageTransitionStage.tsx`/`.css`.
+- **Phân hệ Thư viện số & Phòng đọc (`frontend/src/components/library/`, `frontend/src/pages/`):** Bổ sung `LibraryPdfDropzone.tsx`/`.css`, `LibraryYearDrumPicker.tsx`/`.css`, `LibraryFormModal.css`, `LibraryReadingPage.css`; nâng cấp `LibraryFormModal.tsx`, `LibraryCategoryModal.tsx`, `LibraryShelfGrid.tsx`, `LibraryTable.tsx`, `LibraryPage.tsx`, `LibraryReadingPage.tsx`.
+- **Phân hệ Bài giảng, Giảng đường & Văn bản:** Bổ sung `ClassroomInspectorDrawer.tsx`/`.css`; tối ưu `LiveMonitorPanel.tsx`, `BuildingManagerPanel.tsx`, `LectureCard.tsx`, `LectureTrashPanel.tsx`, `LecturesPage.tsx`, `DocumentTable.tsx`, `DocumentCard.tsx`, `PortalDocumentList.tsx`, `PortalPage.tsx`, `MyUnitPage.tsx`, `TrashPage.tsx`, `Header.tsx` và `PerfMonitorGate.tsx`.
+
+### 2. Cổng Chứng Chỉ Nội Bộ (`backend/src/ca-portal.js`) & Tài Liệu Thiết Kế
+- **`ca-portal.js`:** Chuyển bộ tạo trình cài đặt Windows 1-click sang đọc từ mẫu chuẩn `scripts/cai-dat-may-con.bat` (tránh nhúng script PowerShell trực tiếp trong `.js` gây nhận diện nhầm từ phần mềm diệt virus) và đồng bộ tên miền nội bộ `trungtamdulieuso.tqsqk7.edu`.
+- **Tài liệu thiết kế (`docs/design/`):** Cập nhật quy chuẩn phân trang thống nhất Lucian `#449 + #043` (`PaginationBar` + `usePageTransition`) trong `DESIGN.md`, `COMPONENTS_AND_PATTERNS.md`, `REVIEW_CHECKLIST.md`.
+
+---
+
 ## [v1.8.63-ipad-dual-platform-pwa-and-ui-polish] — 2026-12-09
 
 ### 1. Hỗ Trợ PWA Web App & Tối Ưu Toàn Diện Giao Diện Kép (Desktop PC / iPad Air M4)

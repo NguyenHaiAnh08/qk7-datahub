@@ -19,6 +19,7 @@ import { CompactDownloadButton } from '../common/CompactDownloadButton';
 import { HeartBurstButton } from '../common/HeartBurstButton';
 import { TacticalEmptyState } from '../common/TacticalEmptyState';
 import { usePageTransition } from '../common/PageTransitionStage';
+import { FilterReflowCount, useFilterReflow } from '../common/FilterReflowGallery';
 import { libraryService } from '../../services/libraryService';
 import { isNewLibraryBook } from '../../utils/libraryPreview';
 import type { LibraryCategory, LibraryItem, LibraryReadingItem, LibrarySort } from '../../types/library';
@@ -84,6 +85,7 @@ function useHorizontalPager(itemCount: number, stepGapPx = 12) {
 export interface LibraryCategoryShelfProps {
   categories: LibraryCategory[];
   totalCount: number;
+  showingCount?: number;
   selectedCategory?: string;
   favoriteOnly?: boolean;
   favoriteCount?: number | null;
@@ -100,6 +102,7 @@ export interface LibraryCategoryShelfProps {
 export const LibraryCategoryShelf: React.FC<LibraryCategoryShelfProps> = ({
   categories,
   totalCount,
+  showingCount,
   selectedCategory,
   favoriteOnly = false,
   favoriteCount,
@@ -298,6 +301,12 @@ export const LibraryCategoryShelf: React.FC<LibraryCategoryShelfProps> = ({
           )}
         </>
       )}
+
+      {typeof showingCount === 'number' && (
+        <div className="u292 hidden md:flex items-center pl-2 border-l border-slate-200 dark:border-white/10 shrink-0">
+          <FilterReflowCount count={showingCount} prefix="Hiển thị" suffix="cuốn" />
+        </div>
+      )}
     </div>
   );
 };
@@ -305,7 +314,13 @@ export const LibraryCategoryShelf: React.FC<LibraryCategoryShelfProps> = ({
 export interface LibraryShelfGridProps {
   items: LibraryItem[];
   loading: boolean;
+  /** Đang tải trang mới trong lúc giữ sách cũ để chạy hiệu ứng sóng Lucian #043 */
+  fetching?: boolean;
   page?: number;
+  /** Trang đích người dùng vừa bấm (phục vụ pha trượt đi trước khi trang mới xuất hiện) */
+  pendingPage?: number;
+  /** Khóa ngữ cảnh lọc/sắp xếp để kích hoạt hiệu ứng sóng khi đổi thể loại */
+  transitionKey?: string | number;
   activeSort?: LibrarySort;
   touch?: boolean;
   readingByFileId?: Map<string, LibraryReadingItem>;
@@ -331,7 +346,10 @@ export interface LibraryShelfGridProps {
 export const LibraryShelfGrid: React.FC<LibraryShelfGridProps> = ({
   items,
   loading,
+  fetching = false,
   page = 1,
+  pendingPage,
+  transitionKey,
   activeSort = 'newest',
   touch = false,
   readingByFileId,
@@ -346,11 +364,24 @@ export const LibraryShelfGrid: React.FC<LibraryShelfGridProps> = ({
   onDelete,
   onUpload,
 }) => {
-  const gridRef = usePageTransition<HTMLDivElement>(page, { cols: 5, mode: 'grid' });
+  const gridRef = usePageTransition<HTMLDivElement>(page, {
+    cols: touch ? 3 : 5,
+    mode: 'grid',
+    pendingPage,
+    fetching,
+  });
 
-  if (loading) {
+  // Lucian #292 Filter-and-reflow khi đổi thể loại / yêu thích / sắp xếp (cùng trang, không tranh chấp với sóng chuyển trang #043)
+  const itemsKey = useMemo(() => items.map((i) => i.file_id).join(','), [items]);
+  useFilterReflow<HTMLDivElement>(itemsKey, String(transitionKey ?? ''), {
+    externalRef: gridRef,
+    enabled: !fetching && (!pendingPage || pendingPage === page),
+    page,
+  });
+
+  if (loading && items.length === 0) {
     return (
-      <div className="p-4 sm:p-5 bg-slate-100/75 dark:bg-[#0b1220]/70 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+      <div className={`p-4 sm:p-5 bg-slate-100/75 dark:bg-[#0b1220]/70 grid ${touch ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'} gap-4`}>
         {Array.from({ length: 10 }).map((_, idx) => (
           <div
             key={idx}
@@ -390,7 +421,11 @@ export const LibraryShelfGrid: React.FC<LibraryShelfGridProps> = ({
 
   return (
     <div className="p-4 sm:p-5 bg-slate-100/75 dark:bg-[#0b1220]/70">
-      <div ref={gridRef} className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+      <div
+        ref={gridRef}
+        aria-live="polite"
+        className={`u043 grid ${touch ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'} gap-4`}
+      >
         {items.map((item) => {
           const progress = readingByFileId?.get(item.file_id);
           const pct = progress
@@ -405,6 +440,7 @@ export const LibraryShelfGrid: React.FC<LibraryShelfGridProps> = ({
           return (
             <article
               key={item.file_id}
+              data-u292-id={item.file_id}
               onClick={() => onSelect(item)}
               role="button"
               tabIndex={0}
@@ -417,7 +453,10 @@ export const LibraryShelfGrid: React.FC<LibraryShelfGridProps> = ({
               className="group rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111827] shadow-[0_2px_8px_-4px_rgba(15,23,42,0.12)] dark:shadow-[0_4px_14px_-6px_rgba(0,0,0,0.65)] hover:border-emerald-700/55 dark:hover:border-emerald-400/55 hover:shadow-[0_14px_28px_-12px_rgba(15,23,42,0.28)] dark:hover:shadow-[0_16px_30px_-10px_rgba(0,0,0,0.85)] hover:-translate-y-1.5 transition-all duration-200 flex flex-col cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600"
             >
               {/* Khung ảnh bìa sách vật lý: nếp gáy trái + viền xấp giấy phải + Tem MỚI + Số trang (không đè nhãn thể loại lên bìa) */}
-              <div className="relative aspect-[2/2.82] rounded-t-[11px] bg-slate-100 dark:bg-slate-800 overflow-hidden border-b border-slate-200/90 dark:border-slate-700/80">
+              <div
+                data-u308-ph={item.file_id}
+                className="relative aspect-[2/2.82] rounded-t-[11px] bg-slate-100 dark:bg-slate-800 overflow-hidden border-b border-slate-200/90 dark:border-slate-700/80"
+              >
                 <LibraryCover
                   url={libraryService.coverUrl(item.file_id, item.cover_version)}
                   alt={`Bìa ${item.title}`}

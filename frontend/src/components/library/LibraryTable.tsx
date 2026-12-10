@@ -4,6 +4,7 @@ import { Bookmark, BookOpen, Eye, Heart, Pencil, RotateCcw, Trash2 } from 'lucid
 import { CompactDownloadButton } from '../common/CompactDownloadButton';
 import { HeartBurstButton } from '../common/HeartBurstButton';
 import { TacticalEmptyState } from '../common/TacticalEmptyState';
+import { usePageTransition } from '../common/PageTransitionStage';
 import { formatDate } from '../../utils/dateUtils';
 import { formatFileSize } from '../../utils/formatFileSize';
 import { LibraryCover } from './LibraryCover';
@@ -14,6 +15,10 @@ import type { LibraryItem } from '../../types/library';
 export interface LibraryTableProps {
   items: LibraryItem[];
   loading: boolean;
+  fetching?: boolean;
+  page?: number;
+  pendingPage?: number;
+  transitionKey?: string | number;
   trashMode?: boolean;
   touch?: boolean;
   emptyTitle: string;
@@ -29,9 +34,16 @@ export interface LibraryTableProps {
 }
 
 export const LibraryTable: React.FC<LibraryTableProps> = ({
-  items, loading, trashMode = false, touch = false, emptyTitle, emptyDescription, onClearFilters,
+  items, loading, fetching = false, page = 1, pendingPage, transitionKey, trashMode = false, touch = false, emptyTitle, emptyDescription, onClearFilters,
   onPreview, onToggleFavorite, onDownload, onEdit, onDelete, onRestore, onPurge,
 }) => {
+  const tbodyRef = usePageTransition<HTMLTableSectionElement>(page, {
+    cols: 1,
+    mode: 'row',
+    pendingPage,
+    fetching,
+    transitionKey,
+  });
   const action = `inline-flex items-center justify-center rounded-lg border transition-colors cursor-pointer active:scale-95 ${touch ? 'w-11 h-11' : 'w-8 h-8'}`;
   const neutral = 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-transparent';
   const danger = 'bg-rose-50 hover:bg-rose-100 border-rose-200 text-rose-700 dark:bg-rose-950/50 dark:hover:bg-rose-900/60 dark:text-rose-400 dark:border-transparent';
@@ -56,8 +68,8 @@ export const LibraryTable: React.FC<LibraryTableProps> = ({
             <th className="py-3 px-3 lg:px-4 text-right">Thao tác</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
-          {loading ? (
+        <tbody ref={tbodyRef} className="u043 divide-y divide-slate-100 dark:divide-slate-800/70">
+          {loading && items.length === 0 ? (
             Array.from({ length: 5 }).map((_, row) => (
               <tr key={row}>
                 {Array.from({ length: columns }).map((__, col) => (
@@ -84,12 +96,14 @@ export const LibraryTable: React.FC<LibraryTableProps> = ({
               <tr key={item.file_id} className="hover:bg-emerald-800/[0.04] dark:hover:bg-emerald-400/[0.08] transition-colors">
                 <td className="py-3 px-3 lg:px-4 max-w-[420px]">
                   <div className="flex items-center gap-3">
-                    <LibraryCover
-                      url={libraryService.coverUrl(item.file_id, item.cover_version)}
-                      authenticated={trashMode}
-                      alt={`Bìa ${item.title}`}
-                    />
-                    <div className="min-w-0">
+                    <div data-u308-ph={item.file_id} className="shrink-0 rounded-md overflow-hidden">
+                      <LibraryCover
+                        url={libraryService.coverUrl(item.file_id, item.cover_version)}
+                        authenticated={trashMode}
+                        alt={`Bìa ${item.title}`}
+                      />
+                    </div>
+                    <div data-u308-tx={item.file_id} className="min-w-0">
                       <Tooltip title={item.title} mouseEnterDelay={0.5}>
                         <div className="font-semibold text-slate-900 dark:text-white line-clamp-2 flex items-center gap-1.5 flex-wrap">
                           <span>{item.title}</span>
@@ -124,12 +138,12 @@ export const LibraryTable: React.FC<LibraryTableProps> = ({
                     </div>
                   </div>
                 </td>
-                <td className="py-3 px-3 lg:px-4">{item.category_name}</td>
-                <td className="py-3 px-3 lg:px-4">
+                <td data-u308-tx={item.file_id} className="py-3 px-3 lg:px-4">{item.category_name}</td>
+                <td data-u308-tx={item.file_id} className="py-3 px-3 lg:px-4">
                   <div className="tabular-nums">{item.publish_year || '—'}</div>
                   {item.publisher && <div className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1 max-w-[180px]">{item.publisher}</div>}
                 </td>
-                <td className={`py-3 px-3 lg:px-4 ${trashMode ? '' : 'hidden lg:table-cell'}`}>
+                <td data-u308-tx={item.file_id} className={`py-3 px-3 lg:px-4 ${trashMode ? '' : 'hidden lg:table-cell'}`}>
                   {trashMode ? (
                     <>
                       <div className="tabular-nums">{formatDate(item.deleted_at || undefined)}</div>

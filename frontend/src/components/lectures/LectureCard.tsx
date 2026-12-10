@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   FileText, Layers, FileCode, Send, Check, X,
-  Play, Trash2, Hash, User, AlertTriangle, Edit, Eye,
+  Play, Trash2, Presentation, User, AlertTriangle, Edit, Eye,
   HelpCircle, Shield, CheckCircle2, Clock, BookOpen
 } from 'lucide-react';
 import { Lecture, ContentType, LectureStatus, reviewStageOf } from '../../types/lecture';
@@ -206,12 +206,19 @@ export const LectureCard: React.FC<LectureCardProps> = ({
   // ── TABLE VIEW ──
   if (viewMode === 'table') {
     return (
-      <div className="bg-white dark:bg-[#111827] p-3 sm:p-3.5 rounded-xl border border-slate-200 dark:border-white/[0.08] flex flex-col md:flex-row md:items-center justify-between gap-3 hover:border-emerald-500/40 hover:shadow-xs transition-all">
+      <div
+        data-u292-id={lecture.lecture_id}
+        data-u308-card={lecture.lecture_id}
+        className="bg-white dark:bg-[#111827] p-3 sm:p-3.5 rounded-xl border border-slate-200 dark:border-white/[0.08] flex flex-col md:flex-row md:items-center justify-between gap-3 hover:border-emerald-500/40 hover:shadow-xs transition-colors"
+      >
         <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
-          <div className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300/40 dark:border-emerald-700/40 flex items-center justify-center shrink-0 text-emerald-700 dark:text-emerald-400 font-bold mt-0.5 sm:mt-0">
-            <Hash className="w-4 h-4" />
+          <div
+            data-u308-ph={lecture.lecture_id}
+            className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-50 to-emerald-100/80 dark:from-emerald-950/80 dark:to-emerald-900/50 border border-emerald-300/60 dark:border-emerald-700/50 flex items-center justify-center shrink-0 text-emerald-700 dark:text-emerald-300 shadow-2xs mt-0.5 sm:mt-0"
+          >
+            <Presentation className="w-4 h-4" />
           </div>
-          <div className="min-w-0 flex-1 space-y-1">
+          <div data-u308-tx={lecture.lecture_id} className="min-w-0 flex-1 space-y-1">
             {/* Header dòng 1: Tiêu đề + Cấp bảo mật + Trạng thái (Đã xuất bản / Lưu trữ nằm kế cấp bảo mật) */}
             <div className="flex items-start gap-2 flex-wrap min-w-0">
               <span
@@ -239,8 +246,8 @@ export const LectureCard: React.FC<LectureCardProps> = ({
 
             {/* Dòng trên: Mã bài giảng & Môn học (in đậm giá trị) */}
             <div className="flex items-center flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400 min-w-0">
-              <span className="font-mono text-emerald-700 dark:text-emerald-400 font-bold bg-emerald-50 dark:bg-emerald-950/50 px-1.5 py-0.5 rounded text-[11px]">
-                #{lecture.lecture_code}
+              <span className="font-mono text-emerald-700 dark:text-emerald-400 font-bold bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded-md text-[11px] border border-emerald-200/70 dark:border-emerald-800/50">
+                {lecture.lecture_code}
               </span>
               <span>Môn: <strong className="text-slate-900 dark:text-slate-100 font-bold">{lecture.subject_name || '—'}</strong></span>
             </div>
@@ -257,7 +264,7 @@ export const LectureCard: React.FC<LectureCardProps> = ({
         </div>
 
         {/* Nút thao tác ở bên phải */}
-        <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+        <div data-u308-tx={lecture.lecture_id} className="flex items-center gap-1.5 shrink-0 flex-wrap">
           {actions.map((a, i) => {
             const I = a.icon;
             return (
@@ -279,17 +286,27 @@ export const LectureCard: React.FC<LectureCardProps> = ({
 
   // ── GRID VIEW (TACTICAL COMMAND CARD) ──
   return (
-    <div className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-white/[0.08] p-4 flex flex-col gap-3 hover:border-emerald-500/40 hover:shadow-md transition-all h-full relative group min-w-0 overflow-hidden">
+    <div
+      data-u292-id={lecture.lecture_id}
+      data-u308-card={lecture.lecture_id}
+      className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-white/[0.08] p-4 flex flex-col gap-3 hover:border-emerald-500/40 hover:shadow-md transition-colors h-full relative group min-w-0 overflow-hidden"
+    >
       
-      {/* 1. Header Card: Mã bài giảng nổi bật (tự thu gọn khi dài) + Cấp độ & Trạng thái */}
+      {/* 1. Header Card: Biểu tượng bài giảng (đồng tỷ lệ FLIP #308) + Mã bài giảng + Cấp độ & Trạng thái */}
       <div className="flex items-center justify-between gap-2 min-w-0 flex-wrap gap-y-1.5">
-        {/* Mã danh sách bài giảng nổi bật — co giãn an toàn không đẩy badge trạng thái */}
-        <div
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300/70 dark:border-emerald-700/60 font-mono text-xs font-bold text-emerald-800 dark:text-emerald-300 shadow-2xs tracking-wide min-w-0 max-w-[58%] overflow-hidden"
-          title={lecture.lecture_code}
-        >
-          <Hash className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-          <span className="truncate">{lecture.lecture_code}</span>
+        <div className="flex items-center gap-2 min-w-0 max-w-[60%]">
+          <div
+            data-u308-ph={lecture.lecture_id}
+            className="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-50 to-emerald-100/80 dark:from-emerald-950/80 dark:to-emerald-900/50 border border-emerald-300/60 dark:border-emerald-700/50 flex items-center justify-center shrink-0 text-emerald-700 dark:text-emerald-300 shadow-2xs"
+          >
+            <Presentation className="w-4 h-4" />
+          </div>
+          <div
+            className="px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300/70 dark:border-emerald-700/60 font-mono text-xs font-bold text-emerald-800 dark:text-emerald-300 shadow-2xs tracking-wide min-w-0 overflow-hidden"
+            title={lecture.lecture_code}
+          >
+            <span className="block truncate">{lecture.lecture_code}</span>
+          </div>
         </div>
 
         {/* Cụm Cấp độ bảo mật & Trạng thái xuất bản */}

@@ -8,8 +8,6 @@ import {
   Calendar,
   Shield,
   Building,
-  LayoutGrid,
-  List,
   AlertTriangle,
   X,
   FileCheck,
@@ -22,7 +20,8 @@ import { PortalDocumentList } from '../components/portal/PortalDocumentList';
 import { DocumentTable } from '../components/document-desk/DocumentTable';
 import { DocumentPreviewModal } from '../components/document-desk/DocumentPreviewModal';
 import { DateRangePicker } from '../components/common/DateRangePicker';
-import { SegmentedTabs } from '../components/common/SegmentedTabs';
+import { FilterReflowCount } from '../components/common/FilterReflowGallery';
+import { GridListToggle, useGridListMorph } from '../components/common/GridListMorph';
 import { SpotlightTour } from '../components/common/SpotlightTour';
 import { documentsApi } from '../services/documentsApi';
 import { dashboardApi } from '../services/dashboardApi';
@@ -64,6 +63,11 @@ export const PortalPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
+  const { stageRef: morphStageRef, captureBeforeMorph } = useGridListMorph<HTMLDivElement>(viewMode === 'table');
+  const handleViewModeChange = (next: 'grid' | 'table') => {
+    if (next !== viewMode) captureBeforeMorph();
+    setViewMode(next);
+  };
 
   // Modals
   const [previewDoc, setPreviewDoc] = useState<DocumentItem | null>(null);
@@ -494,31 +498,17 @@ export const PortalPage: React.FC = () => {
                 )}
               </div>
 
-              {/* Nút điều khiển & chuyển chế độ xem */}
+              {/* Nút điều khiển & chuyển chế độ xem (Lucian #308) */}
               <div className="flex items-center gap-2 justify-end shrink-0 ml-auto">
-                <SegmentedTabs
+                <GridListToggle
                   ariaLabel="Chế độ hiển thị văn bản"
-                  size="xs"
-                  iconOnly
                   value={viewMode}
-                  onChange={setViewMode}
+                  gridValue="grid"
+                  listValue="table"
+                  gridLabel="Dạng lưới thẻ"
+                  listLabel="Dạng bảng chi tiết"
+                  onChange={handleViewModeChange}
                   className="shrink-0"
-                  items={[
-                    {
-                      value: 'grid',
-                      icon: <LayoutGrid className="w-3.5 h-3.5" />,
-                      title: 'Dạng lưới thẻ',
-                      ariaLabel: 'Hiển thị dạng lưới thẻ',
-                      activeTone: 'emerald',
-                    },
-                    {
-                      value: 'table',
-                      icon: <List className="w-3.5 h-3.5" />,
-                      title: 'Dạng bảng chi tiết',
-                      ariaLabel: 'Hiển thị dạng bảng chi tiết',
-                      activeTone: 'emerald',
-                    },
-                  ]}
                 />
 
                 <button
@@ -603,15 +593,15 @@ export const PortalPage: React.FC = () => {
               >
                 Xóa tất cả
               </button>
-              <span className="ml-auto text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-                Khớp <strong className="text-emerald-700 dark:text-emerald-400">{documents.length}</strong> văn bản
-              </span>
+              <div className="u292 ml-auto">
+                <FilterReflowCount count={documents.length} prefix="Khớp" suffix="văn bản" />
+              </div>
             </div>
           )}
         </div>
 
-        {/* Document Content View */}
-        <div id="tour-document-list">
+        {/* Document Content View (Lucian #308 Grid ↔ List Morph) */}
+        <div id="tour-document-list" ref={morphStageRef} className="u308-stage">
           {viewMode === 'grid' ? (
             <PortalDocumentList
               documents={paginatedDocs}

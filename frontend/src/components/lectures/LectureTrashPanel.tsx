@@ -3,6 +3,7 @@ import { RefreshCw, RotateCcw, Trash2, AlertTriangle, Search, X, CheckCircle2 } 
 import { toast } from '../common/Toast';
 import { TacticalEmptyState } from '../common/TacticalEmptyState';
 import { PaginationBar } from '../common/PaginationBar';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 import { lectureService } from '../../services/lectureService';
 import { Lecture } from '../../types/lecture';
 
@@ -239,45 +240,22 @@ export const LectureTrashPanel: React.FC = () => {
         )}
       </div>
 
-      {confirm && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200"
-          onClick={() => setConfirm(null)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-white dark:bg-[#0c1420] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-2xl text-left"
-          >
-            <h3 className={`font-bold text-base mb-3 ${confirm.kind === 'purge' ? 'text-[#b91c1c] dark:text-rose-400' : 'text-slate-900 dark:text-white'}`}>
-              {confirm.kind === 'restore' ? 'Khôi phục bài giảng' : 'Xác nhận xóa vĩnh viễn bài giảng'}
-            </h3>
-            <p className="text-xs text-slate-600 dark:text-slate-300 mb-5 leading-relaxed">
-              {confirm.kind === 'restore'
-                ? `Khôi phục bài giảng "${confirm.lec.title}" về trạng thái Bản nháp để giảng viên tiếp tục hiệu chỉnh?`
-                : `Xóa vĩnh viễn bài giảng "${confirm.lec.title}", toàn bộ gói học liệu SCORM/HTML5 và câu hỏi Quiz khỏi ổ cứng máy chủ. Thao tác này KHÔNG THỂ HOÀN TÁC.`}
-            </p>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setConfirm(null)}
-                className="min-h-[36px] px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold cursor-pointer"
-              >
-                Hủy
-              </button>
-              <button
-                type="button"
-                disabled={busyId !== null}
-                onClick={runConfirmed}
-                className={`min-h-[36px] px-4 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer disabled:opacity-50 ${
-                  confirm.kind === 'restore' ? 'bg-[#166534] hover:bg-[#14532d] dark:bg-emerald-600 dark:hover:bg-emerald-500' : 'bg-[#b91c1c] hover:bg-[#991b1b] dark:bg-rose-600 dark:hover:bg-rose-500'
-                }`}
-              >
-                {confirm.kind === 'restore' ? 'Khôi phục' : 'Xóa vĩnh viễn'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        open={Boolean(confirm)}
+        title={confirm?.kind === 'restore' ? 'Khôi phục bài giảng' : 'Xác nhận xóa vĩnh viễn bài giảng'}
+        message={
+          confirm?.kind === 'restore'
+            ? `Khôi phục bài giảng "${confirm.lec.title}" về trạng thái Bản nháp để giảng viên tiếp tục hiệu chỉnh?`
+            : confirm
+              ? `Xóa vĩnh viễn bài giảng "${confirm.lec.title}", toàn bộ gói học liệu SCORM/HTML5 và câu hỏi Quiz khỏi ổ cứng máy chủ. Thao tác này KHÔNG THỂ HOÀN TÁC.`
+              : ''
+        }
+        confirmText={confirm?.kind === 'restore' ? 'Khôi phục' : 'Xóa vĩnh viễn'}
+        cancelText="Hủy"
+        confirmVariant={confirm?.kind === 'restore' ? 'primary' : 'danger'}
+        onCancel={() => setConfirm(null)}
+        onConfirm={runConfirmed}
+      />
     </div>
   );
 };

@@ -4,6 +4,17 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.65-ocr-guard-and-sql-service-autodetect] — 2026-12-10
+
+### 1. Chống lỗi nhận dạng vùng ảnh nhỏ trong `ocr-nang-cao/quy_trinh.py`
+- Tắt `Global.use_preprocess_img` khi khởi tạo RapidOCR PP-OCRv6.
+- Bổ sung kiểm tra kích thước vùng ảnh (`ndim < 2` hoặc cạnh nhỏ nhất `< 4px`) và bọc `try/except` ghi cảnh báo trong `recognize(crop)` thay vì làm gián đoạn quá trình đọc trang.
+
+### 2. Tự động nhận diện dịch vụ SQL Server trong `scripts/cai-quyen-sql.ps1`
+- Tự dò tên dịch vụ `MSSQLSERVER` hoặc `MSSQL$*`; trường hợp máy có nhiều phiên bản SQL Server thì tự đối chiếu theo cổng `DB_PORT` khai báo trong `.env` / `backend/.env` (mặc định `1433`).
+
+---
+
 ## [v1.8.64-ui-components-ca-portal-and-pagination-std] — 2026-12-10
 
 ### 1. Chuẩn hóa Bộ Thành Phần Giao Diện Mới & Trải Nghiệm Tương Tác

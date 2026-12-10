@@ -168,7 +168,7 @@ export const OwnerReviewSection: React.FC<{ onChanged?: () => void; onCount?: (n
         okButtonProps={{ danger: true, loading: busyId === rejecting?.proposal_id }}
         onOk={confirmReject}
         onCancel={() => setRejecting(null)}
-        destroyOnClose
+        destroyOnHidden
       >
         <p className="text-xs text-slate-500 mb-2">Lý do sẽ được gửi tới người đề xuất.</p>
         <Input.TextArea

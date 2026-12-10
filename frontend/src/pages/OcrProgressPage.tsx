@@ -490,7 +490,9 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
         description={rereading ? `${rereading.document_code || rereading.title || rereading.file_id}: ${rereadEstimate(rereading)}, chưa kể thời gian chờ đến lượt. Chữ cũ vẫn dùng được cho tới khi từng trang được đọc đè. Trang đã sửa tay được giữ nguyên. Đã xếp hàng thì không hủy được trên trang này.` : ''}
         confirmText="Đọc lại" confirmVariant="warning"
         cancelText="Thôi"
-        onConfirm={() => rereading && reread(rereading)}
+        onConfirm={() => {
+          if (rereading) return reread(rereading);
+        }}
         onCancel={() => setRereading(null)}
       />
 

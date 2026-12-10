@@ -83,6 +83,7 @@ export const DeviceModeSwitch: React.FC<DeviceModeSwitchProps> = ({
       {!isAutoDetected && (
         <div className={`pt-2 border-t mt-1 ${isDark ? 'border-slate-700/80' : 'border-slate-200'}`}>
           <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation();
               resetToAutoDetect();
@@ -103,17 +104,19 @@ export const DeviceModeSwitch: React.FC<DeviceModeSwitchProps> = ({
       placement="bottom"
       trigger={['hover', 'click']}
       arrow={{ pointAtCenter: true }}
-      overlayStyle={{ width: 'auto', maxWidth: 'none' }}
-      overlayInnerStyle={{
-        padding: '12px 14px',
-        borderRadius: '16px',
-        backgroundColor: isDark ? '#0f172a' : '#ffffff',
-        border: isDark ? '1px solid rgba(16, 185, 129, 0.4)' : '1px solid rgba(22, 101, 52, 0.25)',
-        boxShadow: isDark
-          ? '0 20px 25px -5px rgba(0, 0, 0, 0.6), 0 8px 10px -6px rgba(0, 0, 0, 0.5)'
-          : '0 20px 25px -5px rgba(22, 101, 52, 0.12), 0 8px 10px -6px rgba(0, 0, 0, 0.05)',
-        width: '320px',
-        maxWidth: '340px',
+      styles={{
+        root: { width: 'auto', maxWidth: 'none' },
+        container: {
+          padding: '12px 14px',
+          borderRadius: '16px',
+          backgroundColor: isDark ? '#0f172a' : '#ffffff',
+          border: isDark ? '1px solid rgba(16, 185, 129, 0.4)' : '1px solid rgba(22, 101, 52, 0.25)',
+          boxShadow: isDark
+            ? '0 20px 25px -5px rgba(0, 0, 0, 0.6), 0 8px 10px -6px rgba(0, 0, 0, 0.5)'
+            : '0 20px 25px -5px rgba(22, 101, 52, 0.12), 0 8px 10px -6px rgba(0, 0, 0, 0.05)',
+          width: '320px',
+          maxWidth: '340px',
+        },
       }}
     >
       <div

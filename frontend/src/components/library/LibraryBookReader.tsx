@@ -1111,12 +1111,13 @@ export const LibraryBookReader: React.FC<LibraryBookReaderProps> = ({
           try {
             const page = await pdfDoc.getPage(p);
             const tc = await page.getTextContent();
-            text = (tc.items || [])
+            const extracted = (tc.items || [])
               .map((it: any) => (typeof it?.str === 'string' ? it.str : ''))
               .join(' ')
               .replace(/\s+/g, ' ')
               .trim();
-            pageTextCacheRef.current.set(p, text);
+            text = extracted;
+            pageTextCacheRef.current.set(p, extracted);
           } catch {
             text = '';
           }

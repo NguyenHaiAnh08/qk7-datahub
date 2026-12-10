@@ -151,7 +151,7 @@ export const SchoolOverviewSection: React.FC<SchoolOverviewSectionProps> = ({
               d.issuing_unit_id === 'TQS' ||
               d.issuing_unit_id === 'TQS-QK7' ||
               d.issuing_unit_id === 'U-TQS' ||
-              descendantIds.has(d.issuing_unit_id) ||
+              Boolean(d.issuing_unit_id && descendantIds.has(d.issuing_unit_id)) ||
               (d.unit_name &&
                 (d.unit_name.toLowerCase().includes('ban giám hiệu') ||
                   d.unit_name.toLowerCase().includes('trường quân sự')))
@@ -159,7 +159,7 @@ export const SchoolOverviewSection: React.FC<SchoolOverviewSectionProps> = ({
           }
           if (d.issuing_unit_id === unit.unit_id) return true;
           if (d.unit_name && d.unit_name.toLowerCase() === unit.name.toLowerCase()) return true;
-          return descendantIds.has(d.issuing_unit_id);
+          return Boolean(d.issuing_unit_id && descendantIds.has(d.issuing_unit_id));
         });
 
         const count = unitDocs.length;

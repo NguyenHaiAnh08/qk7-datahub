@@ -312,7 +312,7 @@ export const LibraryFormModal: React.FC<LibraryFormModalProps> = ({
       footer={null}
       closable={false}
       onCancel={() => !saving && onClose()}
-      maskClosable={false}
+      mask={{ closable: false }}
       destroyOnHidden
       rootClassName="qk7-lib-form-modal"
       styles={{

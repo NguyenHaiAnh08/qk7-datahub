@@ -827,8 +827,10 @@ export const Header: React.FC<HeaderProps> = ({
               placement="bottomRight"
               zIndex={45}
               arrow={{ pointAtCenter: true }}
-              overlayStyle={{ maxWidth: 'none', zIndex: 45 }}
-              overlayInnerStyle={{ padding: 0 }}
+              styles={{
+                root: { maxWidth: 'none', zIndex: 45 },
+                container: { padding: 0 },
+              }}
             >
               <button
                 type="button"
@@ -1026,8 +1028,10 @@ export const Header: React.FC<HeaderProps> = ({
               placement="bottomRight"
               zIndex={45}
               arrow={{ pointAtCenter: true }}
-              overlayStyle={{ maxWidth: 'none', zIndex: 45 }}
-              overlayInnerStyle={{ padding: 0 }}
+              styles={{
+                root: { maxWidth: 'none', zIndex: 45 },
+                container: { padding: 0 },
+              }}
             >
               <button
                 type="button"

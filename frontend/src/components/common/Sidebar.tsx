@@ -236,19 +236,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
               }
               placement="right"
               mouseEnterDelay={0.08}
-              overlayClassName="qk7-sidebar-tooltip"
+              classNames={{ root: 'qk7-sidebar-tooltip' }}
               color={isDark ? '#0f172a' : '#ffffff'}
-              overlayInnerStyle={{
-                backgroundColor: isDark ? '#0f172a' : '#ffffff',
-                border: isDark ? '1px solid rgba(255, 255, 255, 0.12)' : '1px solid #e2e8f0',
-                borderRadius: 10,
-                padding: '8px 12px',
-                boxShadow: isDark
-                  ? '0 16px 36px -4px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.05)'
-                  : '0 12px 28px -4px rgba(15, 23, 42, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.05)',
+              styles={{
+                container: {
+                  backgroundColor: isDark ? '#0f172a' : '#ffffff',
+                  border: isDark ? '1px solid rgba(255, 255, 255, 0.12)' : '1px solid #e2e8f0',
+                  borderRadius: 10,
+                  padding: '8px 12px',
+                  boxShadow: isDark
+                    ? '0 16px 36px -4px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.05)'
+                    : '0 12px 28px -4px rgba(15, 23, 42, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.05)',
+                },
               }}
             >
               <button
+                type="button"
                 onClick={onToggleCollapse}
                 className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition cursor-pointer group"
                 title={!collapsed ? 'Thu gọn danh mục quản trị' : undefined}
@@ -391,18 +394,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         return (
                           <Tooltip
                             key={item.id}
-                            overlayClassName="qk7-sidebar-tooltip"
+                            classNames={{ root: 'qk7-sidebar-tooltip' }}
                             color={isDark ? '#0f172a' : '#ffffff'}
                             mouseEnterDelay={0.06}
                             placement="right"
-                            overlayInnerStyle={{
-                              backgroundColor: isDark ? '#0f172a' : '#ffffff',
-                              border: isDark ? '1px solid rgba(255, 255, 255, 0.12)' : '1px solid #e2e8f0',
-                              borderRadius: 10,
-                              padding: '8px 12px',
-                              boxShadow: isDark
-                                ? '0 16px 36px -4px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.05)'
-                                : '0 12px 28px -4px rgba(15, 23, 42, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.05)',
+                            styles={{
+                              container: {
+                                backgroundColor: isDark ? '#0f172a' : '#ffffff',
+                                border: isDark ? '1px solid rgba(255, 255, 255, 0.12)' : '1px solid #e2e8f0',
+                                borderRadius: 10,
+                                padding: '8px 12px',
+                                boxShadow: isDark
+                                  ? '0 16px 36px -4px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.05)'
+                                  : '0 12px 28px -4px rgba(15, 23, 42, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.05)',
+                              },
                             }}
                             title={
                               <div className="text-left py-0.5 select-none min-w-[125px]">

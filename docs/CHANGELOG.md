@@ -4,6 +4,18 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.66-ui-refinement-and-ps1-hardening] — 2026-12-10
+
+### 1. Tinh chỉnh Giao diện, PWA Meta & Khử cảnh báo AntD
+- **PWA & Điều hướng (`frontend/index.html`, `DeviceModeSwitch.tsx`, `Header.tsx`, `Sidebar.tsx`, `ProtectedRoute.tsx`):** Bổ sung thẻ meta `mobile-web-app-capable`, chuẩn hóa thuộc tính `styles` thay cho prop cũ, thêm `type="button"` và bảo vệ null-safe (`user?.clearance_level_id`) tại `ProtectedRoute.tsx`.
+- **Tinh chỉnh lưới & bộ lọc (`FilterReflowGallery.tsx`/`.css`, `LibraryShelfGrid.tsx`, `LibraryPage.tsx`, `PortalDocumentList.tsx`, `DocumentPreviewModal.tsx`, `LibraryBookReader.tsx`, `LibraryFormModal.tsx`, `OwnerReviewSection.tsx`, `SchoolOverviewSection.tsx`, `MyUnitPage.tsx`, `OcrProgressPage.tsx`, `PortalPage.tsx`):** Cải thiện hiệu ứng reflow, bố cục kệ sách và tương thích giao diện trên các phân hệ.
+
+### 2. Sửa lỗi escape & tương thích mã hóa kịch bản PowerShell (`scripts/`)
+- **`scripts/cai-quyen-sql.ps1`:** Sửa escape ký tự `$` trong bộ lọc `LIKE 'MSSQL\`$%'` và bao ngoặc kép chuẩn cho tham số `-Service` khi tự nâng quyền `RunAs`.
+- **`scripts/rescan_check.ps1` & `scripts/security-scan.ps1`:** Chuẩn hóa chuỗi hiển thị console sang ASCII thuần tránh lỗi font/ký tự trên Windows PowerShell 5.1.
+
+---
+
 ## [v1.8.65-ocr-guard-and-sql-service-autodetect] — 2026-12-10
 
 ### 1. Chống lỗi nhận dạng vùng ảnh nhỏ trong `ocr-nang-cao/quy_trinh.py`

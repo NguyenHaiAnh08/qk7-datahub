@@ -79,7 +79,9 @@ export const LibraryPage: React.FC = () => {
   const navigate = useNavigate();
   const [page, setPage] = useState(1);
   const [loadedPage, setLoadedPage] = useState(1);
-  const [shelfTransitionKey, setShelfTransitionKey] = useState('1::::newest::');
+  const filterContextKey = `${category || ''}:${favoriteOnly ? '1' : '0'}:${sort}:${unit || ''}:${year || ''}:${q.trim()}`;
+  const [shelfFilterKey, setShelfFilterKey] = useState(filterContextKey);
+  const loadedFilterKeyRef = useRef(filterContextKey);
   const loadedPageRef = useRef(1);
   loadedPageRef.current = loadedPage;
   const hasItemsRef = useRef(false);
@@ -173,13 +175,17 @@ export const LibraryPage: React.FC = () => {
         if (request !== requestRef.current) return;
         setTrashItems(res.items || []);
       } else {
-        // Khi đang chuyển trang và trên kệ đã có sách: giữ nhịp sóng rời đi ~185ms chuẩn Lucian #043 ngay cả trên mạng LAN siêu nhanh
-        const isPageSwitching = hasItemsRef.current && loadedPageRef.current !== page;
+        // Chỉ kích hoạt nhịp rời đi của chuyển trang (#043) khi bấm qua lại số trang trên cùng 1 bộ lọc;
+        // nếu đổi thể loại / bộ lọc thì nhường hoàn toàn cho hiệu ứng lọc & sắp xếp lại (#292).
+        const isPurePageSwitching =
+          hasItemsRef.current &&
+          loadedPageRef.current !== page &&
+          loadedFilterKeyRef.current === filterContextKey;
         const reducedMotion =
           typeof window !== 'undefined' &&
           window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         const exitBeatPromise =
-          isPageSwitching && !reducedMotion
+          isPurePageSwitching && !reducedMotion
             ? new Promise<void>((resolve) => window.setTimeout(resolve, 185))
             : Promise.resolve();
 
@@ -204,10 +210,11 @@ export const LibraryPage: React.FC = () => {
           return;
         }
         hasItemsRef.current = (res.items || []).length > 0;
+        loadedFilterKeyRef.current = filterContextKey;
         setItems(res.items || []);
         setTotal(res.total || 0);
         setLoadedPage(page);
-        setShelfTransitionKey(`${page}:${category || ''}:${favoriteOnly ? '1' : '0'}:${sort}:${unit || ''}:${year || ''}:${q.trim()}`);
+        setShelfFilterKey(filterContextKey);
       }
     } catch (err: any) {
       if (request !== requestRef.current) return;
@@ -562,8 +569,8 @@ export const LibraryPage: React.FC = () => {
                 loading={loading && items.length === 0}
                 fetching={loading && items.length > 0}
                 page={loadedPage}
-                pendingPage={page}
-                transitionKey={shelfTransitionKey}
+                pendingPage={shelfFilterKey !== filterContextKey ? loadedPage : page}
+                transitionKey={shelfFilterKey}
                 activeSort={sort}
                 touch={touch}
                 readingByFileId={readingByFileId}
@@ -591,7 +598,7 @@ export const LibraryPage: React.FC = () => {
                 fetching={view === 'items' && loading && items.length > 0}
                 page={view === 'items' ? loadedPage : 1}
                 pendingPage={view === 'items' ? page : 1}
-                transitionKey={view === 'items' ? shelfTransitionKey : 'trash'}
+                transitionKey={view === 'items' ? shelfFilterKey : 'trash'}
                 trashMode={view === 'trash'}
                 touch={touch}
                 emptyTitle={view === 'trash' ? 'Thùng rác trống' : hasFilters ? 'Không có tài liệu khớp bộ lọc' : 'Thư viện chưa có tài liệu'}

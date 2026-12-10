@@ -47,7 +47,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     return <Navigate to={ROUTE_PATHS.PORTAL} replace />;
   }
 
-  if (minClearance && minClearance > 1 && (user.clearance_level_id || 1) < minClearance) {
+  if (minClearance && minClearance > 1 && (user?.clearance_level_id || 1) < minClearance) {
     return <Navigate to={ROUTE_PATHS.PORTAL} replace />;
   }
 

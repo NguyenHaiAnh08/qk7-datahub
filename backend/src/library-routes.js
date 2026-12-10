@@ -39,6 +39,7 @@ const COVER_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 // Nhận tệp PDF ("file") và ảnh bìa tùy chọn ("cover")
 const mediaUpload = multer({
+  defParamCharset: 'utf8', // tên tệp tiếng Việt: mặc định đọc latin1 nên bị lỗi chữ
   storage: multer.memoryStorage(),
   limits: { fileSize: 50 * 1024 * 1024, files: 2 },
   fileFilter: (req, file, cb) => {
@@ -1420,7 +1421,7 @@ function createLibraryRouter(deps) {
         if (file) await removeUnreferenced(item.stored_path);
         if (cover) await removeCoverIfUnused(item.cover_path);
         await log(req, fileId, 'UPDATE', file ? `Thư viện: sửa thông tin + thay tệp ${file.originalName}` : `Thư viện: sửa thông tin ${f.title}`);
-        syncToAI('ingest', aiDoc(fileId, f, file?.relPath || item.stored_path));
+        syncToAI('ingest', { ...aiDoc(fileId, f, file?.relPath || item.stored_path), replaced: Boolean(file) });
         return res.json({ success: true, file_id: fileId, replaced_file: Boolean(file) });
       }
       await log(req, fileId, 'PROPOSAL_CREATED', `Đề xuất chỉnh sửa tài liệu thư viện ${fileId}: ${f.title}`);

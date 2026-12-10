@@ -3,6 +3,7 @@ chỉnh hướng và chỉnh nghiêng.
 
 Ảnh giữ ở dạng xám (không nhị phân hóa) để không làm mất dấu tiếng Việt. Không sửa tệp gốc.
 """
+from loc_canh_bao import loc_canh_bao
 import re
 
 import cv2
@@ -97,7 +98,8 @@ def readable(gray, dpi, tessdata):
     small = cv2.resize(band, None, fx=130 / dpi, fy=130 / dpi, interpolation=cv2.INTER_AREA)
     with to_page(small, 130) as doc:
         page = doc[0]
-        textpage = page.get_textpage_ocr(language="vie", dpi=130, full=True, tessdata=tessdata)
+        with loc_canh_bao():
+            textpage = page.get_textpage_ocr(language="vie", dpi=130, full=True, tessdata=tessdata)
         words = re.findall(r"\w{2,}", page.get_text("text", textpage=textpage).lower())
     return sum(w in COMMON for w in words), len(words)
 

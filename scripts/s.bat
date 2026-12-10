@@ -35,7 +35,7 @@ echo.
 
 REM --- Kiem tra va giai phong port 8000, 8001, 8002 neu bi chiem ---
 echo [0/3] Kiem tra va giai phong port %PORT_BACKEND%, 8001, %PORT_OCR%, 8003...
-powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $pids = (Get-NetTCPConnection -LocalPort %PORT_BACKEND%,8001,%PORT_OCR%,8003 -ErrorAction SilentlyContinue).OwningProcess | Where-Object { $_ -gt 0 } | Select-Object -Unique; if ($pids) { Write-Host ('[CANH BAO] Phat hien port dang bi chiem boi PID: ' + ($pids -join ', ') + '. Dang giai phong...'); Stop-Process -Id $pids -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 800; Write-Host '[OK] Da giai phong port thanh cong.' } else { Write-Host '[OK] Cac port dang san sang.' } } catch { Write-Host '[OK] Cac port dang san sang.' }; exit 0"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $pids = (Get-NetTCPConnection -LocalPort 8099,%PORT_BACKEND%,8001,%PORT_OCR%,8003 -ErrorAction SilentlyContinue).OwningProcess | Where-Object { $_ -gt 0 } | Select-Object -Unique; if ($pids) { Write-Host ('[CANH BAO] Phat hien port dang bi chiem boi PID: ' + ($pids -join ', ') + '. Dang giai phong...'); Stop-Process -Id $pids -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 800; Write-Host '[OK] Da giai phong port thanh cong.' } else { Write-Host '[OK] Cac port dang san sang.' } } catch { Write-Host '[OK] Cac port dang san sang.' }; exit 0"
 echo.
 
 REM --- 1. Backend ---
@@ -84,6 +84,12 @@ if errorlevel 1 (
     echo [OK] Da goi DNS noi bo - bam Yes o hop thoai Administrator neu duoc hoi.
 ) else (
     echo [CANH BAO] Khong tim thay scripts\start-dns.bat
+)
+
+REM --- 5. Bo giam sat: dich vu sap hoac treo thi tu khoi dong lai (bo cu da dong o buoc 0) ---
+if exist "%~dp0giam-sat.bat" (
+    start "QK7 Giam sat" cmd /c ""%~dp0giam-sat.bat""
+    echo [OK] Da mo bo giam sat dich vu.
 )
 
 echo.

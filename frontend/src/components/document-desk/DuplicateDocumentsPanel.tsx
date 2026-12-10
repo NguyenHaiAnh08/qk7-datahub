@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Copy, RefreshCw, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Copy, RefreshCw, CheckCircle2, AlertCircle, Trash2 } from 'lucide-react';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 import { documentsApi } from '../../services/documentsApi';
 import type { DuplicateReport, DuplicateDocumentRef } from '../../services/documentService';
 import { PaginationBar } from '../common/PaginationBar';
@@ -16,12 +17,38 @@ const STATE_BADGE: Record<DuplicateDocumentRef['state'], { label: string; cls: s
   TRASH: { label: 'Trong thùng rác', cls: 'bg-slate-100 text-slate-600 border-slate-300 dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700' },
 };
 
-/** Báo cáo tài liệu trùng nội dung — chỉ xem, không xóa hay sửa dữ liệu */
+// Phân hệ suy từ thư mục lưu tệp
+const MODULE_NAMES: Record<string, string> = {
+  'van-ban-so': 'Văn bản số',
+  'thu-vien-so': 'Thư viện số',
+};
+const moduleOf = (path?: string | null) => MODULE_NAMES[String(path || '').split(/[\\/]/)[1]] || 'Khác';
+
+/** Báo cáo tài liệu trùng nội dung. Quản trị viên chọn bản thừa để xóa vĩnh viễn. */
 export const DuplicateDocumentsPanel: React.FC = () => {
   const [report, setReport] = useState<DuplicateReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [page, setPage] = useState(1);
+  const [target, setTarget] = useState<DuplicateDocumentRef | null>(null);
+
+  const remove = async () => {
+    if (!target) return;
+    const doc = target;
+    setTarget(null);
+    setError('');
+    try {
+      // Máy chủ chỉ xóa vĩnh viễn bản đã ở Thùng rác: bản đang dùng thì đưa vào đó trước
+      if (doc.state === 'ACTIVE') await documentsApi.deleteDocument(doc.file_id, 'Tài liệu trùng');
+      await documentsApi.purgeDocument(doc.file_id);
+      const keep = page;
+      setReport(await documentsApi.getDuplicates());
+      setPage(keep);
+    } catch (err: any) {
+      setError(err?.message || 'Không xóa được tài liệu');
+      setReport(await documentsApi.getDuplicates().catch(() => report));
+    }
+  };
 
   const load = async () => {
     setLoading(true);
@@ -138,20 +165,22 @@ export const DuplicateDocumentsPanel: React.FC = () => {
               </header>
 
               <div className="overflow-x-auto">
-                <table className="w-full text-xs text-left min-w-[860px]">
+                <table className="w-full text-xs text-left min-w-[980px]">
                   <thead className="text-[11px] uppercase tracking-wider font-bold text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800/80">
                     <tr>
                       <th className="py-2 px-4 w-40">Số hiệu</th>
+                      <th className="py-2 px-4 w-32">Phân hệ</th>
                       <th className="py-2 px-4">Trích yếu</th>
                       <th className="py-2 px-4 w-44">Người đăng</th>
                       <th className="py-2 px-4 w-44">Ngày đăng</th>
                       <th className="py-2 px-4 w-36">Trạng thái</th>
+                      <th className="py-2 px-4 w-24"><span className="sr-only">Thao tác</span></th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
                     {g.documents.length === 0 && (
                       <tr>
-                        <td colSpan={5} className="py-3 px-4 text-slate-500">
+                        <td colSpan={7} className="py-3 px-4 text-slate-500">
                           Không có văn bản nào dùng các tệp này (xem danh sách tệp bên dưới).
                         </td>
                       </tr>
@@ -161,6 +190,7 @@ export const DuplicateDocumentsPanel: React.FC = () => {
                         <td className="py-2.5 px-4 font-mono tabular-nums font-bold text-amber-600 dark:text-amber-400">
                           {d.document_code || d.file_id}
                         </td>
+                        <td className="py-2.5 px-4 whitespace-nowrap font-semibold text-slate-700 dark:text-slate-200">{moduleOf(d.stored_path)}</td>
                         <td className="py-2.5 px-4 text-slate-900 dark:text-white">
                           <span className="line-clamp-2" title={d.title}>{d.title}</span>
                           {d.unit_name && <span className="block text-slate-400">{d.unit_name}</span>}
@@ -175,6 +205,19 @@ export const DuplicateDocumentsPanel: React.FC = () => {
                           </span>
                           {d.file_missing && (
                             <span className="block mt-1 text-[10px] font-semibold text-rose-600 dark:text-rose-400">Thiếu tệp</span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                          {d.state !== 'PENDING' && (
+                            <button
+                              type="button"
+                              onClick={() => setTarget(d)}
+                              disabled={d.state === 'ACTIVE' && g.active_count < 2}
+                              title={d.state === 'ACTIVE' && g.active_count < 2 ? 'Đây là bản đang dùng duy nhất của nhóm này' : 'Xóa vĩnh viễn bản này'}
+                              className="inline-flex items-center gap-1 min-h-[32px] px-2.5 rounded-lg border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-400 font-semibold cursor-pointer hover:bg-rose-50 dark:hover:bg-rose-500/10 disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" /> Xóa
+                            </button>
                           )}
                         </td>
                       </tr>
@@ -209,6 +252,14 @@ export const DuplicateDocumentsPanel: React.FC = () => {
           )}
         </div>
       )}
+    <ConfirmDialog
+        open={Boolean(target)}
+        title="Xóa vĩnh viễn bản này?"
+        message={target ? `${target.document_code || target.file_id} — ${target.title}. Người đăng: ${target.uploader_name || 'không rõ'}, ngày ${target.created_at ? new Date(target.created_at).toLocaleString('vi-VN') : 'không rõ'}. KHÔNG khôi phục được: bản ghi, chữ đã OCR và dữ liệu trong kho AI của bản này bị xóa.` : ''}
+        confirmText="Xóa vĩnh viễn"
+        onConfirm={remove}
+        onCancel={() => setTarget(null)}
+      />
     </div>
   );
 };

@@ -155,13 +155,6 @@ export const MainNavBar: React.FC<MainNavBarProps> = ({ activeNav: explicitActiv
             ],
       },
       {
-        key: 'classrooms',
-        label: 'Giám sát',
-        icon: Gauge,
-        to: ROUTE_PATHS.CLASSROOMS,
-        visible: canMonitor,
-      },
-      {
         key: 'library',
         label: 'Thư viện số',
         icon: Library,
@@ -185,6 +178,13 @@ export const MainNavBar: React.FC<MainNavBarProps> = ({ activeNav: explicitActiv
             isActive: (p) => p.startsWith(ROUTE_PATHS.LIBRARY_READING),
           },
         ],
+      },
+      {
+        key: 'classrooms',
+        label: 'Giám sát',
+        icon: Gauge,
+        to: ROUTE_PATHS.CLASSROOMS,
+        visible: canMonitor,
       },
       {
         key: 'admin',

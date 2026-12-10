@@ -33,6 +33,7 @@ module.exports = function createScormPackageRoutes({ requireAuth, requirePermiss
   });
 
   const upload = multer({
+    defParamCharset: 'utf8', // tên tệp tiếng Việt: mặc định đọc latin1 nên bị lỗi chữ
     storage: diskStorage,
     limits: { fileSize: 300 * 1024 * 1024 }, // Nâng lên 300MB
     fileFilter: (req, file, cb) => {
@@ -44,6 +45,7 @@ module.exports = function createScormPackageRoutes({ requireAuth, requirePermiss
   });
 
   const uploadPdf = multer({
+    defParamCharset: 'utf8', // tên tệp tiếng Việt: mặc định đọc latin1 nên bị lỗi chữ
     storage: diskStorage,
     limits: { fileSize: 150 * 1024 * 1024 }, // 150MB cho tệp PDF giáo án
     fileFilter: (req, file, cb) => {

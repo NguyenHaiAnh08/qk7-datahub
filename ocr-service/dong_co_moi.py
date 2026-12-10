@@ -28,6 +28,7 @@ logger = logging.getLogger("ocr-service")
 _session = requests.Session()
 _session.trust_env = False  # chỉ gọi trong máy, không đi qua proxy
 _checked = (0.0, False)
+_phien_ban = None
 
 
 def san_sang() -> bool:
@@ -46,6 +47,20 @@ def san_sang() -> bool:
         logger.info("[OCR] Động cơ mới %s", "sẵn sàng" if now else "chưa sẵn sàng, dùng động cơ cũ")
     _checked = (time.time(), now)
     return now
+
+
+def phien_ban():
+    """Số phiên bản của động cơ mới. Đang bận đọc nên trả lời chậm thì dùng số biết lần trước."""
+    global _phien_ban
+    if not URL:
+        return None
+    try:
+        response = _session.get(f"{URL}/health", timeout=2)
+        if response.status_code == 200:
+            _phien_ban = response.json().get("version")
+    except (requests.RequestException, ValueError):
+        pass
+    return _phien_ban
 
 
 def cho_quet_nhanh() -> bool:

@@ -26,6 +26,9 @@ PORT = int(os.environ.get("OCR_NC_PORT", "8003"))
 DPI = int(os.environ.get("OCR_NC_DPI", "300"))  # quy trình được chỉnh cho 300; bỏ qua dpi bên gọi gửi
 BEAMS = int(os.environ.get("OCR_NC_BEAMS", "4"))
 MAX_BYTES = 200 * 1024 * 1024
+# TĂNG SỐ NÀY mỗi khi nâng cấp làm chữ đọc ra khác đi (model, tiền xử lý, ghép dòng). Trang Tiến độ đọc toàn văn
+# dựa vào đó để báo tài liệu nào đọc bằng bản cũ. Sửa việc vặt (log, cảnh báo) thì giữ nguyên.
+PHIEN_BAN = "1.0.0"
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("ocr-nang-cao")
@@ -49,7 +52,7 @@ def load_models():
 def health():
     if not ready.is_set():
         return JSONResponse({"status": "loading"}, status_code=503)  # backend dùng OCR thường trong lúc chờ
-    return {"status": "ok", "engine": "ocr-nang-cao"}
+    return {"status": "ok", "engine": "ocr-nang-cao", "version": PHIEN_BAN}
 
 
 def layout_of(page, result):
@@ -110,7 +113,7 @@ async def pages(file: UploadFile = File(...), pages: str = Form("[1]"), dpi: int
     started = time.time()
 
     def reply(success, total=0, results=(), error=None):
-        return {"success": success, "total_pages": total, "results": list(results),
+        return {"success": success, "total_pages": total, "results": list(results), "engine_version": PHIEN_BAN,
                 "elapsed_seconds": round(time.time() - started, 2), "error": error}
 
     if not ready.is_set():

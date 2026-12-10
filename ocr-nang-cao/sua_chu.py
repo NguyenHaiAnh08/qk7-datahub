@@ -104,6 +104,7 @@ class Corrector:
     def __init__(self, batch_size=8, num_beams=4):
         import torch
         from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
+        from transformers.utils import logging as transformers_logging
 
         sys.path.insert(0, str(MODEL_DIR))
         sys.dont_write_bytecode = True
@@ -112,6 +113,7 @@ class Corrector:
         self.torch = torch
         self.keep_source = keep_source
         self.rules = PhraseRules(MODEL_DIR / "phrase_rules.json")
+        transformers_logging.set_verbosity_error()  # chỉ báo lỗi, bỏ lời nhắc add_prefix_space lúc nạp
         self.tokenizer = AutoTokenizer.from_pretrained(MODEL_DIR)
         self.model = AutoModelForSeq2SeqLM.from_pretrained(MODEL_DIR).eval()
         self.batch_size = batch_size

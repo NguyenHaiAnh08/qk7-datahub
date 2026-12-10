@@ -3,6 +3,7 @@
 
 Tách từ ocr-protonx (web/quy_trinh.py), chỉ giữ phần nhận dạng. Chỗ máy không chắc được đánh dấu, không đoán.
 """
+from loc_canh_bao import loc_canh_bao
 import os
 import re
 import unicodedata
@@ -16,6 +17,7 @@ import pymupdf
 
 import bang
 import sap_dong
+import lop_chu
 import sua_chu
 import tien_xu_ly
 
@@ -40,7 +42,7 @@ def paddle():
 
     if not (PPOCR / "PP-OCRv6_rec_medium.onnx").exists():
         raise RuntimeError(f"thiếu model PP-OCRv6 trong {PPOCR}")  # không để thư viện tự lên mạng tải
-    return RapidOCR(params={"Global.model_root_dir": str(PPOCR),
+    return RapidOCR(params={"Global.log_level": "warning", "Global.model_root_dir": str(PPOCR),
                             "Det.ocr_version": OCRVersion.PPOCRV6, "Det.model_type": ModelType.MEDIUM,
                             "Rec.ocr_version": OCRVersion.PPOCRV6, "Rec.model_type": ModelType.MEDIUM})
 
@@ -137,7 +139,8 @@ def read(page, dpi):
     tables = bang.find_tables(gray, dpi)
     scale = 72 / dpi
     areas = [pymupdf.Rect(x, y, x + w, y + h) * scale for (x, y, w, h), _ in tables]
-    textpage = page.get_textpage_ocr(language="vie+eng", dpi=dpi, full=True, tessdata=TESSDATA)
+    with loc_canh_bao():
+        textpage = page.get_textpage_ocr(language="vie+eng", dpi=dpi, full=True, tessdata=TESSDATA)
     found_words = sap_dong.ocr_words(page, textpage)
     words = [(*(pymupdf.Rect(w[:4]) * page.rotation_matrix), w[4]) for w in found_words]
     outside = [item(box, text) for box, text in sap_dong.segments(page, found_words, areas)]
@@ -437,9 +440,17 @@ def run(page, dpi=300, beams=4, min_left=0.0):
     for entry in items:
         entry["f"] = clean_headings(entry["f"])
 
+    # lớp chữ ẩn có sẵn trong PDF scan: chỗ hai bên đọc khác nhau thì đánh dấu để người kiểm tra
+    turned = target is not page and any(part.startswith("xoay ") for part in done.split(", "))
+    layer_notes = lop_chu.compare([e.get("f", e["t"]) for e in items], [e["b"] for e in items],
+                                  lop_chu.layer_words(page), use_y=not turned)
+    if layer_notes:
+        issues.append(f"lớp chữ trong PDF khác OCR ở {sum(len(v) for v in layer_notes.values())} chỗ")
+
     review = []
-    for entry in items:
+    for position, entry in enumerate(items):
         reasons = [entry["k"]] if entry.get("k") else []
+        reasons += layer_notes.get(position, [])
         final = entry.get("f", entry["t"])
         if NUMBER.findall(entry["t"]) != NUMBER.findall(final):
             reasons.append("ProtonX đã đổi số")

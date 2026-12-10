@@ -8,6 +8,22 @@ const path = require('path');
 // ═══════════════════════════════════════════════════════════════
 const CONFIG_PATH = path.join(__dirname, 'config', 'parser-patterns.json');
 
+// Số hiệu của chính văn bản: nằm ở phần đầu và không đứng ngay sau tên một văn bản khác ("Luật", "Nghị định"...)
+const CITED_BEFORE = /(Luật|Bộ luật|Pháp lệnh|Nghị định|Nghị quyết|Thông tư|Quyết định|Chỉ thị|Hiến pháp|Công văn|Kế hoạch|Điều lệ|Quy chế|Hướng dẫn|Thông báo)[^\n]{0,80}$/i;
+function findOwnCode(text) {
+    const lines = text.split('\n');
+    const stop = lines.findIndex((l, i) => i > 0 && /^\s*(Căn cứ|Kính gửi|Theo đề nghị|Xét đề nghị|Thực hiện)/i.test(l));
+    const head = lines.slice(0, stop > 0 ? stop : 25).join('\n');
+    const pattern = new RegExp(COMPILED.codeStandard.source, 'gi');
+    let m;
+    while ((m = pattern.exec(head))) {
+        const before = head.slice(Math.max(0, m.index - 100), m.index);
+        if (CITED_BEFORE.test(before.split('\n').pop())) continue;
+        return m;
+    }
+    return null;
+}
+
 // [PATCH 3 — 4.1]
 // ═══════════════════════════════════════════════════════════════
 // [v4.3] CONFIG MẶC ĐỊNH — Chỉ là fallback an toàn khi thiếu file JSON.
@@ -833,12 +849,18 @@ function extractMetadata(rawText, catalog = null) {
     // ═══════════════════════════════════════════════════════════════
     // Số hiệu — Dùng COMPILED.codeStandard
     // ═══════════════════════════════════════════════════════════════
-    const codeMatch = text.match(COMPILED.codeStandard);
+    // Chỉ tìm ở phần đầu (trước "Căn cứ", "Kính gửi"...) và bỏ số của văn bản được trích dẫn ("Luật ... số 36/2018/QH14").
+    // Nếu không thấy số hiệu thật thì để trống cho người đăng nhập, không lấy số của đoạn dưới.
+    const codeMatch = findOwnCode(text);
     if (codeMatch) {
         const num = (codeMatch[1] || '').trim();
         const sep = codeMatch[2] || '/';
         const rawSuffix = (codeMatch[3] || '').replace(/\s*([\/\-])\s*/g, '$1').trim().toUpperCase();
 
+        if (!num && codeMatch[2] && rawSuffix) {
+            // Chỉ thấy phần đuôi ("Số: /QĐ-BQP"): số viết tay bị mất, để bước đọc lại vùng đầu trang bù vào
+            result.document_code = `${sep}${rawSuffix}`;
+        }
         if (num) {
             result.document_number = num;
             result.document_code = `${num}${sep}${rawSuffix}`;

@@ -4,8 +4,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { ChevronLeft, ChevronRight, Loader2, X } from 'lucide-react';
-import { http } from '../../services/http';
-import { fileService } from '../../services/fileService';
+import { http, getAuthHeaders } from '../../services/http';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
@@ -25,9 +24,11 @@ interface Item {
   x?: string[]; // từ không phải tiếng Việt
   o?: string; // bản máy đọc, trước khi sửa tay
   ok?: boolean; // người đã kiểm
+  g?: number; // số đoạn đã lưu cùng văn bản
+  img?: boolean; // máy không đọc được: hiện bằng ảnh cắt từ PDF
 }
 
-const suspect = (item: Item) => Boolean(item.k || item.x?.length);
+const suspect = (item: Item) => !item.img && Boolean(item.k || item.x?.length);
 
 /** Tô đỏ các từ không phải tiếng Việt trong dòng */
 const marked = (item: Item): React.ReactNode =>
@@ -51,23 +52,58 @@ const parseLayout = (raw?: string | null): Layout | null => {
   }
 };
 
-/** Gom các dòng thành đoạn (mỗi đoạn là danh sách vị trí dòng). Dòng được nối vào đoạn trên khi nằm sát ngay dưới,
-    không thụt đầu dòng và dòng trên chạy tới lề phải. Mỗi ô bảng là một đoạn riêng. */
+/** Gom các dòng thành đoạn (mỗi đoạn là danh sách vị trí dòng), theo các luật của bộ OCR2DOCX:
+    - Tiêu đề căn giữa, dòng thụt sang phải (ngày tháng, chức danh ký) và ô bảng luôn đứng riêng.
+    - Dòng đầu mục (1. a) - •) và dòng Điều/Chương/Mục/Phần luôn mở đoạn mới.
+    - Nối vào đoạn trên khi nằm sát ngay dưới, không thụt đầu dòng, và dòng trên chạy gần hết bề ngang
+      hoặc chưa kết thúc câu (không có dấu . : ; ! ?). */
+const BULLET = /^(?:[•–-]\s?|(?:\d+|[a-zA-Zđ])[.)]\s)/;
+const HEADING = /^(?:Điều|Chương|Mục|Phần|[IVX]+\.)\s/;
+const SENTENCE_END = /[.:;!?]["”)]?$/;
+
 const paragraphs = (layout: Layout): number[][] => {
+  if (layout.items.every((i) => typeof i.g === 'number')) { // đoạn đã được lưu cùng văn bản
+    const stored = new Map<number, number[]>();
+    layout.items.forEach((i, index) => stored.set(i.g!, [...(stored.get(i.g!) || []), index]));
+    return [...stored.values()];
+  }
   const at = (values: number[], q: number) => values.sort((a, b) => a - b)[Math.floor(q * (values.length - 1))] || 0;
   const lines = layout.items.filter((i) => !i.cell);
   const wide = lines.filter((i) => i.b[2] - i.b[0] > layout.w * 0.4);
   const left = at((wide.length ? wide : lines).map((i) => i.b[0]), 0.1);
   const right = at(lines.map((i) => i.b[2]), 0.95);
+  const span = Math.max(1, right - left);
   const unit = at(lines.map((i) => i.b[3] - i.b[1]), 0.5) || 12;
+  const centre = layout.w / 2;
+  const blockCentre = (left + right) / 2;
+
+  /** Dòng đứng riêng: tiêu đề căn giữa hoặc dòng ngắn nằm hẳn bên phải */
+  const alone = (item: Item) => {
+    const width = item.b[2] - item.b[0];
+    const mid = (item.b[0] + item.b[2]) / 2;
+    const letters = item.t.replace(/[^\p{L}]/gu, '');
+    const caps = letters.length >= 3 && letters === letters.toUpperCase();
+    const centred = width < span * 0.89
+      && (Math.abs(mid - centre) < Math.max(10, width * 0.035) || Math.abs(mid - blockCentre) < Math.max(9, width * 0.027))
+      && (item.b[0] - left > unit * 1.1 || caps);
+    const right_side = item.b[0] > Math.max(layout.w * 0.47, left + 70) && item.t.length <= 92 && item.b[2] < right - unit * 3; // chạy tới lề phải thì là dòng nối tiếp, không phải dòng ký
+    return centred || right_side;
+  };
+
   const groups: number[][] = [];
   layout.items.forEach((item, index) => {
     const last = groups[groups.length - 1];
     const prev = last && layout.items[last[last.length - 1]];
+    const text = item.t.trim();
+    const prevText = prev ? prev.t.trim() : '';
+    const reachesRight = prev ? prev.b[2] >= left + span * 0.76 : false;
     const joins = prev && !item.cell && !prev.cell
       && item.b[1] - prev.b[3] < unit * 0.9 && item.b[1] > prev.b[1] + unit * 0.4
-      && item.b[0] < left + unit * 1.5 && prev.b[2] > right - unit * 3
-      && item.b[2] > prev.b[0]; // hai cột (nơi nhận, chữ ký) không nối vào nhau
+      && item.b[0] < left + unit * 1.2
+      && item.b[2] > prev.b[0] // hai cột (nơi nhận, chữ ký) không nối vào nhau
+      && !BULLET.test(text) && !HEADING.test(text)
+      && !alone(item) && !alone(prev)
+      && (reachesRight || (!SENTENCE_END.test(prevText) && !HEADING.test(prevText) && prev.b[2] > right - unit * 8));
     if (joins) last.push(index);
     else groups.push([index]);
   });
@@ -75,7 +111,7 @@ const paragraphs = (layout: Layout): number[][] => {
 };
 
 /** Đặt từng dòng đúng khung đã đọc được; chữ co giãn ngang cho khớp bề rộng dòng */
-const LayoutSheet: React.FC<{ layout: Layout; width: number; selected: number[]; onSelect: (index: number) => void }> = ({ layout, width, selected, onSelect }) => {
+const LayoutSheet: React.FC<{ layout: Layout; width: number; selected: number[]; image: string; onSelect: (index: number) => void }> = ({ layout, width, selected, image, onSelect }) => {
   const heights = layout.items.filter((i) => !i.cell).map((i) => i.b[3] - i.b[1]).sort((a, b) => a - b);
   const body = Math.min(14, Math.max(7, heights[heights.length >> 1] || 11));
   const measure = document.createElement('canvas').getContext('2d')!;
@@ -95,6 +131,18 @@ const LayoutSheet: React.FC<{ layout: Layout; width: number; selected: number[];
             <rect x={x0} y={y0} width={Math.max(0, w)} height={Math.max(0, h)} fill={fill} />
           </>
         );
+        if (item.img) {
+          return (
+            <g key={index} className="cursor-pointer" onClick={() => onSelect(index)}>
+              <title>Máy không đọc được chỗ này, đang hiện ảnh gốc. Bấm để gõ chữ.</title>
+              {/* cắt đúng vùng này từ ảnh trang PDF */}
+              <svg x={x0} y={y0} width={Math.max(0, w)} height={Math.max(0, h)} viewBox={`${x0} ${y0} ${Math.max(0.1, w)} ${Math.max(0.1, h)}`} preserveAspectRatio="none">
+                {image && <image href={image} x={0} y={0} width={layout.w} height={layout.h} preserveAspectRatio="none" />}
+              </svg>
+              <rect x={x0} y={y0} width={Math.max(0, w)} height={Math.max(0, h)} fill={selected.includes(index) ? '#93c5fd' : 'transparent'} fillOpacity={0.5} />
+            </g>
+          );
+        }
         if (item.cell) {
           const size = Math.max(3, Math.min(body, h * 0.8, unit ? (w - 3) / unit : body));
           return (
@@ -148,6 +196,43 @@ const TextSheet: React.FC<{ text: string; width: number; height: number }> = ({ 
   );
 };
 
+interface Similar { page: number; index: number; before: string; after: string }
+
+const escapeRe = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Tìm các dòng khác trong tài liệu chứa đúng cụm vừa sửa (kèm tối đa 2 từ hai bên) để sửa giống như vậy.
+    Không khớp từ lẻ lẻ một mình: "to" ở chỗ khác có thể đúng. Dòng đã kiểm và dòng có dấu | bị bỏ qua. */
+const similarLines = (changes: { before: string; after: string }[], pages: Map<number, OcrPage>): Similar[] => {
+  const rules: { pattern: RegExp; to: string }[] = [];
+  for (const { before, after } of changes) {
+    const a = before.trim().split(/\s+/);
+    const b = after.trim().split(/\s+/);
+    let i = 0;
+    while (i < a.length && i < b.length && a[i] === b[i]) i += 1;
+    let j = 0;
+    while (j < a.length - i && j < b.length - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j += 1;
+    const from = a.slice(i, a.length - j);
+    const to = b.slice(i, b.length - j);
+    const left = a.slice(Math.max(0, i - 2), i);
+    const right = a.slice(a.length - j, a.length - j + 2);
+    if (!from.length || !to.length || left.length + from.length + right.length < 3) continue;
+    rules.push({
+      pattern: new RegExp(`(^|\\s)${[...left, ...from, ...right].map(escapeRe).join('\\s+')}(?=\\s|$)`, 'g'),
+      to: [...left, ...to, ...right].join(' '),
+    });
+  }
+  const found: Similar[] = [];
+  [...pages.values()].sort((x, y) => x.page_no - y.page_no).forEach((p) => {
+    parseLayout(p.layout)?.items.forEach((it, index) => {
+      if (it.ok || it.img) return;
+      let text = it.t;
+      for (const rule of rules) text = text.replace(rule.pattern, (_m, lead: string) => lead + rule.to);
+      if (text !== it.t && !text.includes('|')) found.push({ page: p.page_no, index, before: it.t, after: text });
+    });
+  });
+  return found;
+};
+
 export const OcrCompareModal: React.FC<{ fileId: string; title: string; onClose: () => void }> = ({ fileId, title, onClose }) => {
   const [doc, setDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
   const [pages, setPages] = useState<Map<number, OcrPage>>(new Map());
@@ -159,16 +244,21 @@ export const OcrCompareModal: React.FC<{ fileId: string; title: string; onClose:
   const [draft, setDraft] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const [similar, setSimilar] = useState<{ list: Similar[]; chosen: Set<string>; next?: { page: number; index: number } } | null>(null);
+  const [applying, setApplying] = useState(false);
   const paneRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [pageImage, setPageImage] = useState(''); // ảnh trang đang xem, để cắt các vùng máy không đọc được
 
   useEffect(() => {
     let cancelled = false;
     let task: pdfjsLib.PDFDocumentLoadingTask | null = null;
     (async () => {
       try {
-        // Lấy tệp qua đường xem tài liệu để máy chủ kiểm tra quyền, cấp mật và ghi nhật ký
-        const { blob } = await fileService.fetchFileBlobWithMeta(fileId);
+        // Đường riêng cho so sánh: máy chủ kiểm tra quyền, cấp mật (Admin xem được mọi cấp) và ghi nhật ký
+        const res = await fetch(`/api/ai/ocr-progress/${encodeURIComponent(fileId)}/file`, { headers: getAuthHeaders() });
+        if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || `Lỗi HTTP ${res.status}`);
+        const blob = await res.blob();
         const saved = await http<{ pages: OcrPage[] }>(`/api/ai/ocr-progress/${encodeURIComponent(fileId)}/pages`, { skipErrorNotification: true });
         if (cancelled) return;
         task = pdfjsLib.getDocument({ data: await blob.arrayBuffer() });
@@ -214,7 +304,9 @@ export const OcrCompareModal: React.FC<{ fileId: string; title: string; onClose:
       canvas.height = viewport.height;
       setSize({ width, height: Math.round(viewport.height / ratio) });
       render = pdfPage.render({ canvasContext: canvas.getContext('2d')!, viewport });
+      setPageImage('');
       await render.promise;
+      if (!cancelled) setPageImage(canvas.toDataURL('image/jpeg', 0.85));
     })().catch((err) => {
       if (!cancelled && err?.name !== 'RenderingCancelledException') setError('Không vẽ được trang này');
     });
@@ -286,15 +378,55 @@ export const OcrCompareModal: React.FC<{ fileId: string; title: string; onClose:
         body: JSON.stringify({ edits: chosen.map((index, i) => ({ index, before: items[i].t, text: typed[i] })) }),
         skipErrorNotification: true,
       });
-      setPages((old) => new Map(old).set(page, { ...old.get(page)!, ...saved }));
+      const merged = new Map(pages).set(page, { ...pages.get(page)!, ...saved });
+      setPages(merged);
       const next = items.some(suspect) ? nextAfter(selected) : undefined;
-      if (next) select(next.page, next.index);
+      const changes = items.map((it, i) => ({ before: it.t, after: typed[i].trim() })).filter((c) => c.before !== c.after);
+      const list = changes.length ? similarLines(changes, merged) : [];
+      if (list.length) {
+        // có chỗ giống nhau: hỏi người dùng trước, chưa chuyển sang lỗi tiếp theo
+        setSimilar({ list, chosen: new Set(list.map((s) => `${s.page}#${s.index}`)), next });
+        setSelected(null);
+      } else if (next) select(next.page, next.index);
       else setSelected(null);
     } catch (err: any) {
       setSaveError(err?.message || 'Không lưu được');
     } finally {
       setSaving(false);
     }
+  };
+  const finishSimilar = () => {
+    const next = similar?.next;
+    setSimilar(null);
+    setSaveError('');
+    if (next) select(next.page, next.index);
+    else setSelected(null);
+  };
+
+  const applySimilar = async () => {
+    if (!similar || applying) return;
+    setApplying(true);
+    setSaveError('');
+    const byPage = new Map<number, Similar[]>();
+    similar.list.filter((s) => similar.chosen.has(`${s.page}#${s.index}`)).forEach((s) => byPage.set(s.page, [...(byPage.get(s.page) || []), s]));
+    const failed: string[] = [];
+    for (const [pageNo, list] of byPage) {
+      try {
+        const saved = await http<{ content: string; layout: string }>(`/api/ai/ocr-progress/${encodeURIComponent(fileId)}/pages/${pageNo}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ edits: list.map((s) => ({ index: s.index, before: s.before, text: s.after })) }),
+          skipErrorNotification: true,
+        });
+        setPages((old) => new Map(old).set(pageNo, { ...old.get(pageNo)!, ...saved }));
+        setSimilar((cur) => cur && { ...cur, list: cur.list.filter((s) => s.page !== pageNo || !list.includes(s)) });
+      } catch (err: any) {
+        failed.push(`trang ${pageNo}: ${err?.message || 'lỗi'}`);
+      }
+    }
+    setApplying(false);
+    if (failed.length) setSaveError(`Chưa sửa được ${failed.join('; ')}`);
+    else finishSimilar();
   };
   const btn = 'p-2 min-w-[40px] min-h-[40px] rounded-lg border border-slate-300 dark:border-slate-700 flex items-center justify-center cursor-pointer disabled:opacity-30';
 
@@ -353,7 +485,7 @@ export const OcrCompareModal: React.FC<{ fileId: string; title: string; onClose:
             {current && !layout && (
               <div className="text-[11px] mb-2 text-amber-700 dark:text-amber-400">Trang này chưa có tọa độ nên chữ xếp liền từ trên xuống.</div>
             )}
-            {size && layout && <LayoutSheet layout={layout} width={size.width} selected={chosen} onSelect={(i) => select(page, groups.findIndex((g) => g.includes(i)))} />}
+            {size && layout && <LayoutSheet layout={layout} width={size.width} selected={chosen} image={pageImage} onSelect={(i) => select(page, groups.findIndex((g) => g.includes(i)))} />}
             {doc && size && !layout && (
               <TextSheet
                 text={current ? current.content || '(Trang này không có chữ)' : '(Trang này chưa được đọc)'}
@@ -364,6 +496,47 @@ export const OcrCompareModal: React.FC<{ fileId: string; title: string; onClose:
           </div>
         </div>
       </div>
+
+      {similar && (
+        <div className="px-4 py-3 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800">
+          <div className="text-sm font-bold mb-1">
+            Tìm thấy {similar.list.length} dòng khác có đúng cụm vừa sửa, ở {new Set(similar.list.map((s) => s.page)).size} trang. Bỏ tick chỗ không muốn sửa.
+          </div>
+          <div className="max-h-52 overflow-y-auto border border-slate-200 dark:border-slate-700 rounded-lg divide-y divide-slate-200 dark:divide-slate-700 qk7-times text-base">
+            {similar.list.map((s) => {
+              const key = `${s.page}#${s.index}`;
+              return (
+                <label key={key} className="flex items-start gap-2 px-2 py-1 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    className="mt-1.5"
+                    checked={similar.chosen.has(key)}
+                    onChange={() => setSimilar((cur) => {
+                      if (!cur) return cur;
+                      const chosen = new Set(cur.chosen);
+                      if (chosen.has(key)) chosen.delete(key); else chosen.add(key);
+                      return { ...cur, chosen };
+                    })}
+                  />
+                  <span className="font-mono text-[11px] text-slate-500 mt-1.5 whitespace-nowrap">Tr.{s.page}</span>
+                  <span className="min-w-0">
+                    <span className="line-through text-red-600 dark:text-red-400 break-words">{s.before}</span>
+                    <br />
+                    <span className="text-emerald-700 dark:text-emerald-400 break-words">{s.after}</span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+          <div className="flex items-center gap-2 mt-2">
+            <button type="button" onClick={applySimilar} disabled={applying || !similar.chosen.size} className="min-h-[40px] px-4 rounded-lg bg-emerald-700 text-white text-sm font-bold cursor-pointer disabled:opacity-50">
+              {applying ? 'Đang sửa…' : `Sửa ${similar.chosen.size} chỗ đã chọn`}
+            </button>
+            <button type="button" onClick={finishSimilar} disabled={applying} className="min-h-[40px] px-3 rounded-lg border border-slate-300 dark:border-slate-700 text-sm cursor-pointer">Bỏ qua</button>
+          </div>
+          {saveError && <div className="text-xs mt-1 text-red-600 dark:text-red-400">{saveError}</div>}
+        </div>
+      )}
 
       {items.length > 0 && (
         <div className="px-4 py-3 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800">

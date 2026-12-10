@@ -406,6 +406,7 @@ app.get('/', (req, res) => {
 // HELPERS
 // ═══════════════════════════════════════════════════════════════
 const upload = multer({
+  defParamCharset: 'utf8', // tên tệp tiếng Việt: mặc định đọc latin1 nên bị lỗi chữ
   storage: multer.memoryStorage(),
   limits: { fileSize: 50 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
@@ -4078,14 +4079,21 @@ app.delete('/api/documents/:fileId/purge', requireAuth, requirePermission('DOC_P
       return res.status(409).json({ error: 'Văn bản đang chờ duyệt, không thể xóa vĩnh viễn. Hãy Từ chối trước.', code: 'PENDING_APPROVAL' });
     }
 
-    if (validateStoredPath(doc.stored_path)) {
+    // Bản trùng có thể dùng chung một tệp: còn bản ghi hay đề xuất khác dùng thì giữ tệp
+    const others = (await pool.request()
+      .input('fid', sql.VarChar(50), fileId)
+      .input('p', sql.NVarChar(500), doc.stored_path)
+      .query(`SELECT (SELECT COUNT(*) FROM DOCUMENT WHERE stored_path = @p AND file_id <> @fid)
+                   + (SELECT COUNT(*) FROM DOCUMENT_REVISION_PROPOSAL WHERE new_stored_path = @p AND file_id <> @fid) AS n`)).recordset[0].n;
+
+    await pool.request().input('fid', sql.VarChar(50), fileId).query(`DELETE FROM DOCUMENT WHERE file_id = @fid`);
+
+    if (!others && validateStoredPath(doc.stored_path)) {
       const abs = safePathJoin(ROOT_DIR, doc.stored_path);
       if (abs && fs.existsSync(abs)) {
         try { fs.unlinkSync(abs); } catch (e) { console.warn('[purge] unlink:', e.message); }
       }
     }
-
-    await pool.request().input('fid', sql.VarChar(50), fileId).query(`DELETE FROM DOCUMENT WHERE file_id = @fid`);
 
     // Đồng bộ gỡ hoàn toàn khỏi kho Vector
     syncToAI('delete', { file_id: fileId });
@@ -4738,10 +4746,17 @@ app.use('/api/ai', requireAuth, aiLimiter, require('./src/ai-routes')({
 
 // Gắn lecture-extended-routes TRƯỚC lecture-routes để route tĩnh /schedules/monitor
 // không bị route động /schedules/:id chặn (Route Shadowing).
+// Tình trạng dịch vụ do bộ giám sát (scripts/giam-sat.js) ghi ra
+app.use('/api/system/services', require('./src/giam-sat-routes')({ requirePermission, writeAccessLog, getClientIp }));
 app.use('/api/library', createLibraryRouter({
   upload, validateUploadedPdf, validateStoredPath, safePathJoin, rootDir: ROOT_DIR,
   requireAuth, requirePermission, getUserPermissions, resolveUserRoles,
-  writeAccessLog, getClientIp, isPermissionLocked, ownerFlowReady, syncToAI, unitExists,
+  writeAccessLog, getClientIp, isPermissionLocked, ownerFlowReady, unitExists,
+  // Sách đăng/sửa: đưa vào hàng đợi đọc toàn văn rồi mới sang kho AI; hàng đợi tắt thì dùng luồng cũ
+  syncToAI: async (action, doc) => {
+    if (action === 'ingest' && (await ocrQueue.onDocumentChanged(doc.file_id, { replaced: Boolean(doc.replaced) }))) return;
+    await syncToAI(action, doc);
+  },
   parseHandler: handleParsePdf, parseLimiter,
 }));
 app.use('/api/lectures', require('./src/lecture-extended-routes')({

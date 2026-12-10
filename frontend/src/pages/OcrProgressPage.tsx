@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { RefreshCw, FileSearch, AlertTriangle, Columns2 } from 'lucide-react';
+import { RefreshCw, FileSearch, AlertTriangle, Columns2, RotateCcw } from 'lucide-react';
 import { Header } from '../components/common/Header';
 import { toast } from '../components/common/Toast';
 import { http } from '../services/http';
 import { OcrCompareModal } from '../components/ocr/OcrCompareModal';
+import { ConfirmDialog } from '../components/common/ConfirmDialog';
+import { ServicePanel } from '../components/common/ServiceStatus';
 
 interface OcrItem {
   file_id: string;
@@ -26,6 +28,9 @@ interface OcrItem {
   ai_synced_at: string | null;
   last_error: string | null;
   updated_at: string | null;
+  force_read?: boolean | null;
+  module: 'vanban' | 'sach';
+  ocr_version: string | null;
 }
 
 interface OcrSummary {
@@ -44,8 +49,57 @@ interface OcrSummary {
 interface OcrProgress {
   enabled: boolean;
   summary: OcrSummary | null;
+  current_version?: string | null;
+  ocr_problem?: 'service' | 'engine' | null;
   items: OcrItem[];
 }
+
+// Ước lượng theo lần đọc trước; chưa có số liệu thì lấy 30 giây mỗi trang
+const rereadEstimate = (i: OcrItem) => {
+  const pages = i.total_pages || i.saved_pages || 1;
+  const perPage = i.status === 'done' && i.busy_seconds ? i.busy_seconds / pages : 30;
+  const minutes = Math.max(1, Math.round((pages * perPage) / 60));
+  const time = minutes < 60 ? `${minutes} phút` : `${Math.floor(minutes / 60)} giờ ${minutes % 60} phút`;
+  return `${pages} trang, khoảng ${time}`;
+};
+
+const MODULES = [
+  { key: 'all', label: 'Cả hai phân hệ' },
+  { key: 'vanban', label: 'Văn bản số' },
+  { key: 'sach', label: 'Thư viện số' },
+] as const;
+
+// Số liệu tổng theo đúng phân hệ đang chọn
+const summarize = (list: OcrItem[]): OcrSummary => {
+  const count = (status: string) => list.filter((i) => i.status === status).length;
+  const total = list.reduce((a, i) => a + (i.total_pages || 0), 0);
+  const done = list.reduce((a, i) => a + (i.status === 'done' ? i.total_pages || 0 : i.done_pages), 0);
+  return {
+    documents: list.length,
+    done: count('done'),
+    running: count('running'),
+    queued: count('queued'),
+    failed: count('failed'),
+    not_queued: count('none'),
+    needs_admin: list.filter((i) => i.needs_admin).length,
+    pages_total: total,
+    pages_done: done,
+    percent: total ? Math.floor((done * 100) / total) : 0,
+  };
+};
+
+// So phiên bản đã đọc với phiên bản đang chạy; chỉ xét tài liệu đã xong, dịch vụ OCR tắt thì không kết luận
+const versionState = (i: OcrItem, current?: string | null): 'latest' | 'old' | 'unknown' | null => {
+  if (i.status !== 'done' || !current) return null;
+  if (!i.ocr_version) return 'unknown';
+  return i.ocr_version === current ? 'latest' : 'old';
+};
+
+const VERSION_LABEL = {
+  latest: ['Mới nhất', 'text-emerald-700 dark:text-emerald-400'],
+  old: ['Có bản OCR mới', 'text-amber-700 dark:text-amber-400'],
+  unknown: ['Chưa rõ phiên bản', 'text-slate-500 dark:text-slate-400'],
+} as const;
 
 const STATUS_LABEL: Record<string, string> = {
   none: 'Chưa xếp hàng',
@@ -78,6 +132,7 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
   const [data, setData] = useState<OcrProgress | null>(null);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
+  const [moduleKey, setModuleKey] = useState<(typeof MODULES)[number]['key']>('all');
   const [search, setSearch] = useState('');
   const [checking, setChecking] = useState<string | null>(null);
 
@@ -118,6 +173,22 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
     }
   };
 
+  const [rereading, setRereading] = useState<OcrItem | null>(null);
+
+  const reread = async (item: OcrItem) => {
+    setRereading(null);
+    try {
+      const r = await http<{ message: string }>(
+        `/api/ai/ocr-progress/${encodeURIComponent(item.file_id)}/reread`,
+        { method: 'POST' }
+      );
+      toast.success(r.message);
+      await load(true);
+    } catch (err: any) {
+      toast.error(err?.message || 'Không đọc lại được');
+    }
+  };
+
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
@@ -138,13 +209,14 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
   const items = useMemo(() => {
     const q = search.trim().toLowerCase();
     return (data?.items || []).filter((i) => {
+      if (moduleKey !== 'all' && i.module !== moduleKey) return false;
       if (filter !== 'all' && i.status !== filter) return false;
       if (!q) return true;
       return [i.document_code, i.title, i.original_name, i.file_id].some((v) => (v || '').toLowerCase().includes(q));
     });
-  }, [data, filter, search]);
+  }, [data, filter, search, moduleKey]);
 
-  const s = data?.summary;
+  const s = data?.enabled ? summarize(data.items.filter((i) => moduleKey === 'all' || i.module === moduleKey)) : null;
 
   return (
     <div className={embedded ? 'flex flex-col font-sans' : 'min-h-screen bg-slate-200 dark:bg-slate-950 flex flex-col font-sans transition-colors duration-200'}>
@@ -160,7 +232,7 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
               <span>Tiến độ đọc toàn văn</span>
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              Văn bản số đã được đọc bao nhiêu phần trăm. Tự làm mới sau 15 giây.
+              Văn bản số và sách Thư viện số đã được đọc bao nhiêu phần trăm. Tự làm mới sau 15 giây.
             </p>
           </div>
           <div className="flex flex-wrap gap-2 self-start sm:self-auto shrink-0">
@@ -186,6 +258,8 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
           </div>
         </div>
 
+        <ServicePanel />
+
         {data && !data.enabled && (
           <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-800 dark:text-amber-300 flex gap-2">
             <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
@@ -193,11 +267,41 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
           </div>
         )}
 
+        <div className="flex flex-wrap gap-1.5">
+          {MODULES.map((m) => (
+            <button
+              key={m.key}
+              type="button"
+              onClick={() => setModuleKey(m.key)}
+              className={`px-3.5 py-2 qk7-ipad-touch-row rounded-xl border text-xs font-bold cursor-pointer ${
+                moduleKey === m.key
+                  ? 'bg-cyan-700 text-white border-cyan-700'
+                  : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700'
+              }`}
+            >
+              {m.label} ({(data?.items || []).filter((i) => m.key === 'all' || i.module === m.key).length})
+            </button>
+          ))}
+        </div>
+
+        {/* Đang có tài liệu được đọc thì dịch vụ chỉ bận, trả lời chậm: không cảnh báo */}
+        {data?.enabled && data.ocr_problem && !data.items.some((i) => i.status === 'running') && (
+          <div role="alert" className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-800 dark:text-amber-300 flex gap-2">
+            <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+            <span>
+              {data.ocr_problem === 'service'
+                ? 'Dịch vụ OCR (cổng 8002) không phản hồi. Kiểm tra cửa sổ "QK7 OCR" trên máy chủ: nhấn Enter trong cửa sổ đó, chưa được thì khởi động lại.'
+                : 'Bộ OCR nâng cao (cổng 8003) chưa sẵn sàng. Nếu vừa khởi động thì chờ vài phút, không thì kiểm tra cửa sổ "QK7 OCR nang cao" trên máy chủ.'}
+              {' '}Tài liệu đang chờ sẽ chưa được đọc cho tới khi dịch vụ chạy lại.
+            </span>
+          </div>
+        )}
+
         {s && (
           <>
             <div className="bg-white dark:bg-slate-900/90 rounded-2xl border border-slate-200 dark:border-slate-800 p-4">
               <div className="flex items-end justify-between mb-2">
-                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Toàn hệ thống</span>
+                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{moduleKey === 'all' ? 'Toàn hệ thống' : MODULES.find((m) => m.key === moduleKey)?.label}</span>
                 <span className="font-mono tabular-nums text-sm font-bold text-slate-900 dark:text-white">
                   {s.pages_done}/{s.pages_total} trang • {s.percent}%
                 </span>
@@ -284,6 +388,7 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
                         </div>
                         <div className="font-mono tabular-nums text-[11px] text-amber-600 dark:text-amber-400 mt-0.5">
                           {i.document_code || i.file_id}
+                          {i.module === 'sach' && <span className="ml-2 font-sans text-slate-500 dark:text-slate-400">Thư viện số</span>}
                         </div>
                         {i.last_error && (
                           <div className="text-[11px] text-red-600 dark:text-red-400 mt-0.5 truncate" title={i.last_error}>
@@ -295,6 +400,13 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
                         <span className={`inline-block px-2.5 py-1 rounded-full border text-[11px] font-bold ${STATUS_STYLE[i.status] || STATUS_STYLE.none}`}>
                           {STATUS_LABEL[i.status] || i.status}
                         </span>
+                        {(() => {
+                          const v = versionState(i, data?.current_version);
+                          return v ? <div className={`text-[10px] font-bold mt-1 ${VERSION_LABEL[v][1]}`}>{VERSION_LABEL[v][0]}</div> : null;
+                        })()}
+                        {i.force_read ? (
+                          <div className="text-[10px] font-bold text-amber-700 dark:text-amber-400 mt-1">Đang đọc lại từ đầu</div>
+                        ) : null}
                         {i.interrupted ? (
                           <div className="text-[10px] font-bold text-red-600 dark:text-red-400 mt-1">Nghi bị ngắt giữa chừng</div>
                         ) : null}
@@ -334,8 +446,7 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
                           <button
                             type="button"
                             onClick={() => setComparing(i)}
-                            disabled={i.security_level_id > 2}
-                            title={i.security_level_id > 2 ? 'Văn bản cấp 3 trở lên không so sánh được tại đây' : 'Xem tệp PDF và chữ đã đọc cạnh nhau'}
+                            title="Xem tệp PDF và chữ đã đọc cạnh nhau"
                             className="mr-1.5 px-2.5 py-1.5 qk7-ipad-touch-row rounded-lg border border-emerald-600/50 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10 text-[11px] font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1"
                           >
                             <Columns2 className="w-3 h-3" />
@@ -352,6 +463,17 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
                           <RefreshCw className={`w-3 h-3 ${checking === i.file_id ? 'animate-spin' : ''}`} />
                           <span>{i.status === 'none' ? 'Đọc' : 'Kiểm tra lại'}</span>
                         </button>
+                        {(i.status === 'failed' || (i.status === 'done' && versionState(i, data?.current_version) !== 'latest')) && (
+                          <button
+                            type="button"
+                            onClick={() => setRereading(i)}
+                            title="Đọc lại từ trang 1 bằng bộ OCR hiện tại (rất lâu)"
+                            className="ml-1.5 px-2.5 py-1.5 qk7-ipad-touch-row rounded-lg border border-amber-600/50 text-amber-700 dark:text-amber-400 hover:bg-amber-500/10 text-[11px] font-bold cursor-pointer inline-flex items-center gap-1"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            <span>Đọc lại</span>
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))
@@ -361,6 +483,16 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
           </div>
         </div>
       </main>
+
+      <ConfirmDialog
+        open={Boolean(rereading)}
+        title="Đọc lại từ đầu? Việc này sẽ rất lâu"
+        description={rereading ? `${rereading.document_code || rereading.title || rereading.file_id}: ${rereadEstimate(rereading)}, chưa kể thời gian chờ đến lượt. Chữ cũ vẫn dùng được cho tới khi từng trang được đọc đè. Trang đã sửa tay được giữ nguyên. Đã xếp hàng thì không hủy được trên trang này.` : ''}
+        confirmText="Đọc lại" confirmVariant="warning"
+        cancelText="Thôi"
+        onConfirm={() => rereading && reread(rereading)}
+        onCancel={() => setRereading(null)}
+      />
 
       {comparing && createPortal(
         <OcrCompareModal

@@ -999,6 +999,7 @@ def health_check():
         "engine_configured": OCR_ENGINE,
         "engine_active": engine_name,
         "engine_full_text": "ocr-nang-cao" if dong_co_moi.san_sang() else engine_name,
+        "ocr_version": dong_co_moi.phien_ban(),
         "monkey_model": MONKEY_MODEL_ID,
         "device": _monkey_device or "n/a",
     }
@@ -1212,6 +1213,7 @@ class OcrPagesResponse(BaseModel):
     success: bool
     total_pages: int = 0
     results: List[OcrPagesItem] = []   # chỉ gồm trang đã đọc xong, theo thứ tự yêu cầu
+    engine_version: Optional[str] = None  # phiên bản động cơ mới; None = đọc bằng động cơ cũ
     elapsed_seconds: float = 0.0
     error: Optional[str] = None
 
@@ -1238,6 +1240,7 @@ async def extract_pages_with_budget(
     pages: str = Form(default="[1]"),
     dpi: int = Form(default=DEFAULT_DPI),
     budget_seconds: float = Form(default=0.0),
+    require_new: bool = Form(default=False),
 ):
     """
     Đọc lần lượt các trang yêu cầu. Trang văn bản số lấy thẳng lớp chữ (gần như không tốn thời gian);
@@ -1279,18 +1282,24 @@ async def extract_pages_with_budget(
             doc.close()
             gc.collect()
 
-    def _work_new() -> Tuple[int, List[OcrPagesItem]]:
+    def _work_new() -> Tuple[int, List[OcrPagesItem], Optional[str]]:
+        # require_new (đọc ngầm): không đọc thay bằng động cơ cũ, bên gọi chờ rồi gọi lại
+        strict = require_new and bool(dong_co_moi.URL)
+        if strict and not dong_co_moi.san_sang():
+            raise RuntimeError("NEW_ENGINE_NOT_READY")
         if dong_co_moi.san_sang():
             try:
                 data = dong_co_moi.doc_trang(content, pages, budget_seconds)
-                return data["total_pages"], [OcrPagesItem(**item) for item in data["results"]]
+                return data["total_pages"], [OcrPagesItem(**item) for item in data["results"]], data.get("engine_version")
             except Exception as err:
+                if strict:
+                    raise
                 logger.warning(f"[POST /api/ocr/pages] Động cơ mới lỗi, đọc bằng động cơ cũ: {err}")
-        return _work()
+        return (*_work(), None)
 
     try:
-        total, results = await run_in_threadpool(_work_new)
-        return OcrPagesResponse(success=True, total_pages=total, results=results,
+        total, results, version = await run_in_threadpool(_work_new)
+        return OcrPagesResponse(success=True, total_pages=total, results=results, engine_version=version,
                                 elapsed_seconds=round(time.time() - t0, 2))
     except Exception as e:
         logger.error(f"[POST /api/ocr/pages] Lỗi: {e}")

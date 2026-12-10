@@ -6,6 +6,7 @@ import cv2
 import numpy as np
 import pymupdf
 
+from loc_canh_bao import loc_canh_bao
 from sap_dong import ocr_words, rows, segments
 
 
@@ -20,7 +21,9 @@ def ocr_image(gray, tessdata, dpi, sort=True):
     rgb = cv2.cvtColor(gray, cv2.COLOR_GRAY2RGB)  # pdfocr_tobytes trả rỗng với ảnh xám
     pix = pymupdf.Pixmap(pymupdf.csRGB, w, h, rgb.tobytes(), False)
     pix.set_dpi(dpi, dpi)
-    with pymupdf.open("pdf", pix.pdfocr_tobytes(language="vie+eng", tessdata=tessdata)) as doc:
+    with loc_canh_bao():
+        data = pix.pdfocr_tobytes(language="vie+eng", tessdata=tessdata)
+    with pymupdf.open("pdf", data) as doc:
         if sort:  # sắp theo dòng Tesseract đã nhận, tránh trộn hai dòng
             text = "\n".join(rows(segments(doc[0], ocr_words(doc[0]))))
         else:

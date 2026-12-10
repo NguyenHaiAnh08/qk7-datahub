@@ -36,6 +36,7 @@ import { useDeviceMode } from '../../contexts/DeviceModeContext';
 import { useNetworkStatus } from '../../contexts/NetworkStatusContext';
 import { useAIChat } from '../../contexts/AIChatContext';
 import { ThemeToggle } from './ThemeToggle';
+import { ServiceAlert } from './ServiceStatus';
 import { MainNavBar } from './MainNavBar';
 import { DeviceModeSwitch } from './DeviceModeSwitch';
 import { ROUTE_PATHS } from '../../routes/routePaths';
@@ -418,20 +419,6 @@ export const Header: React.FC<HeaderProps> = ({
           </Link>
         )}
 
-        {hasPermission('COMMAND_VIEW') && (
-          <Link
-            to={ROUTE_PATHS.CLASSROOMS}
-            onClick={() => {
-              setUserPopoverOpen(false);
-              setDropdownOpen(false);
-            }}
-            className="flex items-center px-3 py-1.5 qk7-ipad-touch-row hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition"
-          >
-            <School className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 mr-2" />
-            <span>Giám sát</span>
-          </Link>
-        )}
-
         <Link
           to={ROUTE_PATHS.LIBRARY}
           onClick={() => {
@@ -455,6 +442,20 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <Trash2 className="w-3.5 h-3.5 text-rose-500 mr-2" />
             <span>Thùng rác tài liệu</span>
+          </Link>
+        )}
+
+        {hasPermission('COMMAND_VIEW') && (
+          <Link
+            to={ROUTE_PATHS.CLASSROOMS}
+            onClick={() => {
+              setUserPopoverOpen(false);
+              setDropdownOpen(false);
+            }}
+            className="flex items-center px-3 py-1.5 qk7-ipad-touch-row hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition"
+          >
+            <School className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 mr-2" />
+            <span>Giám sát</span>
           </Link>
         )}
 
@@ -876,6 +877,7 @@ export const Header: React.FC<HeaderProps> = ({
           </header>
 
           <MainNavBar activeNav={activeNav} canAccessAdmin={canAccessAdmin} />
+        <ServiceAlert />
         </div>
 
         {/* ✅ Modal xem PIN — render ngoài <header> để tránh bị cắt bởi overflow-hidden */}
@@ -1071,6 +1073,7 @@ export const Header: React.FC<HeaderProps> = ({
         </header>
 
         <MainNavBar activeNav={activeNav} canAccessAdmin={canAccessAdmin} />
+        <ServiceAlert />
       </div>
 
       {/* ✅ Modal xem PIN — render ngoài <header> để tránh bị cắt bởi overflow-hidden */}

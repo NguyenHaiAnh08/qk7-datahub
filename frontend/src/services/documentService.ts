@@ -134,6 +134,10 @@ export interface MyUnitDocumentParams {
 /**
  * Document Service — Quản lý tìm kiếm, tra cứu, tải lên và số hóa văn bản
  */
+// Sách Thư viện số (mã LIB-) xóa bằng đường riêng của thư viện; đường của Văn bản số trả 404
+const isLibraryId = (id: string) => /^LIB-/i.test(id);
+const libraryUrl = (id: string) => `/api/library/${encodeURIComponent(id)}`;
+
 export const documentService = {
   getDocuments: async (
     params: DocumentFilterParams = {}
@@ -237,8 +241,8 @@ export const documentService = {
     });
   },
 
-  deleteDocument: async (fileId: string): Promise<{ success: boolean; file_id: string }> => {
-    return http(API_ENDPOINTS.DOCUMENTS.DELETE(fileId), {
+  deleteDocument: async (fileId: string, reason?: string): Promise<{ success: boolean; file_id: string }> => {
+    return http(`${isLibraryId(fileId) ? libraryUrl(fileId) : API_ENDPOINTS.DOCUMENTS.DELETE(fileId)}${reason ? `?reason=${encodeURIComponent(reason)}` : ''}`, {
       method: 'DELETE',
     });
   },
@@ -270,7 +274,7 @@ export const documentService = {
   purgeDocument: async (
     fileId: string
   ): Promise<{ success: boolean; file_id: string; purged: boolean }> => {
-    return http(API_ENDPOINTS.DOCUMENTS.PURGE(fileId), {
+    return http(isLibraryId(fileId) ? `${libraryUrl(fileId)}/purge` : API_ENDPOINTS.DOCUMENTS.PURGE(fileId), {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ confirm: fileId }),

@@ -4,6 +4,8 @@
 // ============================================================
 
 const express = require('express');
+const fs = require('fs');
+const path = require('path');
 const jwt = require('jsonwebtoken');
 const { sql, getPool } = require('./db');
 const { findBlockedCitations } = require('./ai-guard');
@@ -13,6 +15,7 @@ const { foldText, findDocCodes } = require('./doc-code');
 // const JWT_SECRET = process.env.JWT_SECRET || 'qk7-secret-key-change-in-production-2026';
 
 const { replaceLine } = require('./ocr-edit');
+const soLoi = require('./ocr-so-loi');
 
 module.exports = function createAIRoutes({ requirePermission, writeAccessLog, getClientIp, JWT_SECRET: passedSecret, ocrQueue, docViewGate }) {
   // ✅ BẮT BUỘC truyền secret, fail-fast nếu thiếu
@@ -498,13 +501,15 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
         SELECT d.file_id, d.document_code, d.title, d.original_name, d.security_level_id,
                ISNULL(j.status, 'none') AS status, j.priority, j.done_pages, j.total_pages,
                j.slices, j.red_flags, j.busy_seconds, j.needs_admin, j.ai_synced_at,
-               j.last_error, j.updated_at,
+               j.last_error, j.updated_at, j.force_read, j.ocr_version,
+               CASE WHEN d.stored_path LIKE 'uploads/thu-vien-so/%' THEN 'sach' ELSE 'vanban' END AS module,
                CASE WHEN j.status = 'running' AND (j.locked_at IS NULL OR j.locked_at < DATEADD(MINUTE, -10, SYSDATETIME()))
                     THEN 1 ELSE 0 END AS interrupted,
                (SELECT COUNT(*) FROM DOCUMENT_PAGE p WHERE p.file_id = d.file_id) AS saved_pages
         FROM DOCUMENT d
         OUTER APPLY (SELECT TOP 1 * FROM OCR_JOB x WHERE x.file_id = d.file_id ORDER BY x.job_id DESC) j
-        WHERE d.deleted_at IS NULL AND d.stored_path LIKE 'uploads/van-ban-so/%'
+        WHERE d.deleted_at IS NULL
+          AND (d.stored_path LIKE 'uploads/van-ban-so/%' OR d.stored_path LIKE 'uploads/thu-vien-so/%')
         ORDER BY CASE WHEN j.status IN ('running') THEN 0 WHEN j.status = 'queued' THEN 1
                       WHEN j.status = 'failed' THEN 2 WHEN j.status IS NULL THEN 3 ELSE 4 END,
                  j.updated_at DESC
@@ -518,8 +523,11 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
       const count = (s) => items.filter((i) => i.status === s).length;
       const pagesTotal = items.reduce((a, i) => a + (i.total_pages || 0), 0);
       const pagesDone = items.reduce((a, i) => a + (i.status === 'done' ? (i.total_pages || 0) : i.done_pages), 0);
+      const ocr = await ocrQueue.serviceStatus();
       res.json({
         enabled: true,
+        current_version: ocr.version,
+        ocr_problem: ocr.problem,
         summary: {
           documents: items.length,
           done: count('done'),
@@ -540,23 +548,47 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
     }
   });
 
-  // Chữ đã lưu theo từng trang, để so sánh 1-1 với tệp PDF. Chỉ văn bản cấp 1-2:
-  // cấp 3+ đòi vân tay/PIN khi xem, đường này không làm bước đó nên không trả nội dung.
-  // Văn bản được xem/sửa chữ ở màn so sánh: Văn bản số cấp 1-2 trong phạm vi cấp mật, và qua khóa xem
+  // Chữ đã lưu theo từng trang, để so sánh 1-1 với tệp PDF. Văn bản số và sách Thư viện số.
+  // Admin (ROL-01) so sánh được mọi cấp mật, không qua vân tay/PIN (quyết định của đơn vị, mỗi lần xem đều ghi nhật ký).
+  // Người khác: chỉ cấp 1-2 trong phạm vi cấp mật; Văn bản số còn phải qua khóa xem.
   const comparableDoc = async (req, res, fileId) => {
     const pool = await getPool();
     const doc = (await pool.request()
       .input('f', sql.VarChar(50), fileId)
-      .query(`SELECT security_level_id FROM DOCUMENT
-              WHERE file_id = @f AND deleted_at IS NULL AND stored_path LIKE 'uploads/van-ban-so/%'`)).recordset[0];
+      .query(`SELECT security_level_id, stored_path FROM DOCUMENT
+              WHERE file_id = @f AND deleted_at IS NULL
+                AND (stored_path LIKE 'uploads/van-ban-so/%' OR stored_path LIKE 'uploads/thu-vien-so/%')`)).recordset[0];
     if (!doc) { res.status(404).json({ error: 'Không tìm thấy tài liệu' }); return null; }
-    if (doc.security_level_id > Math.min(2, Number(req.user.clearance_level_id) || 0)) {
-      res.status(403).json({ error: 'Chỉ so sánh được văn bản cấp 1-2 trong phạm vi cấp mật của bạn' });
+    req.compareDoc = doc;
+    if ((req.user.roles || []).includes('ROL-01')) return pool;
+    if (doc.security_level_id >= 3 || doc.security_level_id > (Number(req.user.clearance_level_id) || 0)) {
+      res.status(403).json({ error: 'Tài liệu Cấp 3 trở lên chỉ Admin được so sánh' });
       return null;
     }
-    if (!(await docViewGate(req, res, 'DOC_VIEW'))) return null;
+    const isBook = String(doc.stored_path).replace(/\\/g, '/').startsWith('uploads/thu-vien-so/');
+    if (!isBook && !(await docViewGate(req, res, 'DOC_VIEW'))) return null;
     return pool;
   };
+
+  // Tệp PDF cho màn so sánh (đường xem tài liệu thường vẫn đòi vân tay với cấp 3+, không đổi)
+  router.get('/ocr-progress/:fileId/file', requirePermission('AI_SYNC'), async (req, res) => {
+    try {
+      const fileId = String(req.params.fileId || '').slice(0, 50);
+      if (!(await comparableDoc(req, res, fileId))) return;
+      const root = path.join(__dirname, '..');
+      const abs = path.resolve(root, req.compareDoc.stored_path);
+      const stat = abs.startsWith(path.join(root, 'uploads') + path.sep) && /\.pdf$/i.test(abs)
+        ? await fs.promises.lstat(abs).catch(() => null) : null;
+      if (!stat?.isFile()) return res.status(404).json({ error: 'Không thấy tệp PDF của tài liệu trên máy chủ' });
+      await writeAccessLog({ userId: req.user.user_id, fileId, action: 'VIEW', ip: getClientIp(req),
+        note: `Mở tệp để so sánh chữ OCR (cấp ${req.compareDoc.security_level_id})` });
+      res.set('Cache-Control', 'no-store');
+      res.type('application/pdf').sendFile(abs);
+    } catch (err) {
+      console.error('[ocr-file]', err.message);
+      res.status(500).json({ error: 'Không mở được tệp' });
+    }
+  });
 
   router.get('/ocr-progress/:fileId/pages', requirePermission('AI_SYNC'), async (req, res) => {
     try {
@@ -604,10 +636,20 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
       }
       let content = row.content || '';
       const changes = [];
+      const wasImage = new Set(edits.filter((e) => layout.items[e.index].img).map((e) => e.index));
       for (const [i, { index, before, text }] of edits.entries()) {
         const item = layout.items[index];
         const value = text.trim();
-        if (value !== before) {
+        if (item.img) {
+          // vùng hình chưa có chữ trong content: người dùng gõ (hoặc xác nhận) thì thêm vào cuối trang
+          if (value) content = `${content}${content ? '\n' : ''}${value}`;
+          delete item.img;
+          if (value !== before) {
+            item.o = item.o ?? before;
+            item.t = value;
+            changes.push(`vùng hình -> "${value.slice(0, 80)}"`);
+          }
+        } else if (value !== before) {
           const nth = layout.items.slice(0, index).filter((x) => x.t === before).length;
           const replaced = replaceLine(content, before, value, nth);
           // Dòng chỉ toàn ký hiệu rác không có trong chữ của trang thì chỉ sửa trên bản dựng
@@ -633,6 +675,7 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
                 WHERE file_id = @f AND page_no = @p AND layout = @prev`);
       if (!saved.rowsAffected[0]) return res.status(409).json({ error: 'Trang này vừa được thay đổi, hãy đóng và mở lại' });
       await logAudit(req, 'OCR_SUA_CHU', `Trang ${pageNo}: ${changes.length ? changes.join('; ').slice(0, 900) : `xác nhận ${edits.length} dòng đúng`}`, fileId);
+      if (changes.length) await soLoi.learn({ pool, sql }, edits.filter((e) => !wasImage.has(e.index)), req.user.user_id);
       if (changes.length && ocrQueue) await ocrQueue.onTextEdited(fileId);
       res.json({ content, layout: JSON.stringify(layout) });
     } catch (err) {
@@ -671,6 +714,22 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
     } catch (err) {
       console.error('[ocr-recheck]', err.message);
       res.status(500).json({ error: 'Không kiểm tra lại được' });
+    }
+  });
+
+  router.post('/ocr-progress/:fileId/reread', requirePermission('AI_SYNC'), async (req, res) => {
+    try {
+      if (!ocrQueue || !ocrQueue.isEnabled()) {
+        return res.status(409).json({ error: 'Hàng đợi đọc ngầm chưa bật' });
+      }
+      const fileId = String(req.params.fileId || '').slice(0, 50);
+      const report = await ocrQueue.reread(fileId);
+      if (!report.ok) return res.status(400).json({ error: report.error });
+      await logAudit(req, 'AI_SYNC', `Yêu cầu đọc lại toàn văn từ đầu ${fileId}`);
+      res.json(report);
+    } catch (err) {
+      console.error('[ocr-reread]', err.message);
+      res.status(500).json({ error: 'Không xếp được việc đọc lại' });
     }
   });
 

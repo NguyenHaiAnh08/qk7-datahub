@@ -258,7 +258,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
         const skewSec = Math.max(1, Math.round(fileResult.clockSkewMs / 1000));
         const skewStr = skewSec >= 60 ? `${Math.round(skewSec / 60)} phút` : `${skewSec} giây`;
         setError(
-          `CẢNH BÁO AN NINH: Đồng hồ máy trạm bị sai lệch ${skewStr} so với máy chủ chuẩn QK7 (Phát hiện hành vi điều chỉnh lùi/tiến giờ hệ thống). Hệ thống từ chối mở tài liệu (${document.document_code} - Cấp ${docLevel}) để ngăn ngừa hành vi làm sai lệch bằng chứng pháp lý. Vui lòng đồng bộ lại giờ chuẩn trước khi truy cập.`
+          `CẢNH BÁO AN NINH: Đồng hồ máy trạm bị sai lệch ${skewStr} so với máy chủ chuẩn QK7 (Phát hiện hành vi điều chỉnh lùi/tiến giờ hệ thống). Hệ thống từ chối mở tài liệu (${document?.document_code || docId} - Cấp ${docLevel}) để ngăn ngừa hành vi làm sai lệch bằng chứng pháp lý. Vui lòng đồng bộ lại giờ chuẩn trước khi truy cập.`
         );
         setLoading(false);
         return;
@@ -357,24 +357,6 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
 
       // ⚠️ Không dùng blobUrl đang xem (đã watermark) để tải — luôn gọi server
       // để lấy bản stream mới với traceId riêng cho hành động DOWNLOAD.
-      if (false && blobUrl) {
-        return () => {
-          const a = window.document.createElement('a');
-          a.href = blobUrl;
-          a.download = document.original_name || `${document.document_code}.pdf`;
-          window.document.body.appendChild(a);
-          try {
-            a.click();
-          } finally {
-            a.remove();
-          }
-          toast.success(`Đã tải xuống thành công văn bản ${document.document_code}`, {
-            title: 'TẢI TỆP HOÀN TẤT',
-            badge: 'PDF-READY',
-          });
-        };
-      }
-
       const sanitizedFilename = (document.original_name || `${document.document_code}.pdf`).replace(/[\/\\?%*:|"<>]/g, '_');
       const release = await fileService.prepareDownload(
         document.file_id,

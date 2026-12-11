@@ -606,7 +606,8 @@ export const PortalPage: React.FC = () => {
             <PortalDocumentList
               documents={paginatedDocs}
               userClearanceLevel={user?.clearance_level_id || 1}
-              loading={loading}
+              loading={loading && paginatedDocs.length === 0}
+              fetching={loading && paginatedDocs.length > 0}
               currentPage={currentPage}
               totalPages={totalPages}
               totalItems={documents.length}

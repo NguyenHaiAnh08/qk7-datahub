@@ -4,6 +4,7 @@
 Tách từ ocr-protonx (web/quy_trinh.py), chỉ giữ phần nhận dạng. Chỗ máy không chắc được đánh dấu, không đoán.
 """
 from loc_canh_bao import loc_canh_bao
+import logging
 import os
 import re
 import unicodedata
@@ -23,6 +24,7 @@ import thiet_bi
 import tien_xu_ly
 
 HERE = Path(__file__).resolve().parent
+log = logging.getLogger("ocr-nang-cao")
 TESSDATA = str(HERE / "tessdata")
 PPOCR = HERE / "ppocr"
 # False: chỉ lấy số của PP-OCRv6 khi nó không rơi chữ số và không đổi dấu phân cách (mọi chỗ lệch đều được đánh dấu)
@@ -44,6 +46,7 @@ def paddle():
     if not (PPOCR / "PP-OCRv6_rec_medium.onnx").exists():
         raise RuntimeError(f"thiếu model PP-OCRv6 trong {PPOCR}")  # không để thư viện tự lên mạng tải
     params = {"Global.log_level": "warning", "Global.model_root_dir": str(PPOCR),
+              "Global.use_preprocess_img": False,
               "Det.ocr_version": OCRVersion.PPOCRV6, "Det.model_type": ModelType.MEDIUM,
               "Rec.ocr_version": OCRVersion.PPOCRV6, "Rec.model_type": ModelType.MEDIUM}
     if thiet_bi.dung_gpu():
@@ -263,7 +266,14 @@ def text_rows(crop):
 
 
 def recognize(crop):
-    result = paddle()(cv2.cvtColor(crop, cv2.COLOR_GRAY2BGR), use_det=False, use_cls=False, use_rec=True)
+    if crop.ndim < 2 or min(crop.shape[:2]) < 4:
+        return "", 0.0
+    try:
+        result = paddle()(cv2.cvtColor(crop, cv2.COLOR_GRAY2BGR), use_det=False, use_cls=False, use_rec=True)
+    except Exception as exc:
+        log.warning("PP-OCRv6 bỏ qua vùng ảnh %sx%s do lỗi tiền xử lý/nhận dạng: %s",
+                    crop.shape[1], crop.shape[0], exc)
+        return "", 0.0
     if result.txts is None or not len(result.txts):
         return "", 0.0
     return result.txts[0], float(result.scores[0])

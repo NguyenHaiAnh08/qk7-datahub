@@ -6,6 +6,12 @@ const prefersReducedMotion = (): boolean =>
   typeof window !== 'undefined' &&
   window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
+const cancelElementAnimations = (el: HTMLElement) => {
+  if (typeof el.getAnimations === 'function') {
+    el.getAnimations().forEach((a) => a.cancel());
+  }
+};
+
 /**
  * Con số đếm cuộn dọc từng chữ số (odometer roll) đi kèm thanh chip lọc Lucian #292.
  */
@@ -127,41 +133,49 @@ interface SnapshotEntry {
   clone: HTMLElement | null;
 }
 
+export interface UseFilterReflowOptions<T extends HTMLElement = HTMLDivElement> {
+  enabled?: boolean;
+  /** Khi đang tải dữ liệu lọc từ máy chủ (vd LibraryPage / PortalPage): giữ nguyên snapshot cũ cho tới khi dữ liệu mới về */
+  fetching?: boolean;
+  externalRef?: React.RefObject<T | null>;
+  page?: number;
+}
+
 /**
  * Hook FLIP + Ghost Exit chuẩn Lucian UX/UI Prompt #292 cho mọi lưới thẻ lọc & sắp xếp lại:
  * - Các thẻ không còn khớp bộ lọc thu nhỏ (scale 0.2) và mờ dần (350ms) tại đúng vị trí cũ
  * - Các thẻ còn lại trượt mượt theo thứ tự lấp đầy khoảng trống (600ms, stagger 35ms, cubic-bezier(.3, 1.25, .4, 1))
- * - Các thẻ quay trở lại bung lên (scale 0 → 1) tại vị trí mới theo đúng nhịp stagger
- *
- * Gắn ref vào container lưới và đặt `data-u292-id={itemId}` trên từng thẻ con trực tiếp.
+ * - Các thẻ quay trở lại bung lên (scale 0.18 → 1) tại vị trí mới theo đúng nhịp stagger
+ * - Chiều cao vùng lưới co giãn mượt để các thẻ ở hàng dưới không bao giờ bị cắt cụt khi thu gọn số hàng
  */
 export function useFilterReflow<T extends HTMLElement = HTMLDivElement>(
   itemIdsKey: string,
   filterSignature: string,
-  options?: { enabled?: boolean; externalRef?: React.RefObject<T | null>; page?: number },
+  options?: UseFilterReflowOptions<T>,
 ) {
   const internalRef = useRef<T | null>(null);
   const containerRef = options?.externalRef ?? internalRef;
   const enabled = options?.enabled ?? true;
+  const fetching = options?.fetching ?? false;
   const page = options?.page;
+
   const prevSnapshotsRef = useRef<Map<string, SnapshotEntry>>(new Map());
+  const prevHeightRef = useRef<number>(0);
   const prevFilterRef = useRef<string>(filterSignature);
   const prevItemIdsRef = useRef<string>(itemIdsKey);
   const prevPageRef = useRef<number | undefined>(page);
-  const wasEnabledRef = useRef<boolean>(enabled);
+  const prevContainerElRef = useRef<T | null>(null);
   const activeGhostsRef = useRef<HTMLElement[]>([]);
+  const reflowTimerRef = useRef<number>(0);
 
   const clearGhosts = useCallback(() => {
     activeGhostsRef.current.forEach((g) => g.remove());
     activeGhostsRef.current = [];
   }, []);
 
-  const captureSnapshot = useCallback((withClones: boolean) => {
-    const container = containerRef.current;
-    if (!container) return;
+  const buildSnapshotFromNodes = useCallback((container: T, nodes: HTMLElement[], withClones: boolean) => {
     const cRect = container.getBoundingClientRect();
     const map = new Map<string, SnapshotEntry>();
-    const nodes = container.querySelectorAll<HTMLElement>(':scope > [data-u292-id]');
     nodes.forEach((el) => {
       const id = el.dataset.u292Id;
       if (!id) return;
@@ -172,6 +186,8 @@ export function useFilterReflow<T extends HTMLElement = HTMLDivElement>(
         clone = el.cloneNode(true) as HTMLElement;
         clone.removeAttribute('id');
         clone.removeAttribute('data-u292-id');
+        clone.removeAttribute('data-u308-ph');
+        clone.removeAttribute('data-u308-card');
         clone.setAttribute('aria-hidden', 'true');
         clone.classList.add('u292-ghost');
       }
@@ -186,47 +202,104 @@ export function useFilterReflow<T extends HTMLElement = HTMLDivElement>(
       });
     });
     prevSnapshotsRef.current = map;
-  }, [containerRef]);
+    prevHeightRef.current = container.offsetHeight;
+  }, []);
+
+  const captureSnapshot = useCallback((withClones: boolean) => {
+    const container = containerRef.current;
+    if (!container) return;
+    const nodes = Array.from(container.querySelectorAll<HTMLElement>(':scope > [data-u292-id]'));
+    buildSnapshotFromNodes(container, nodes, withClones);
+  }, [containerRef, buildSnapshotFromNodes]);
 
   useLayoutEffect(() => {
     const container = containerRef.current;
-    if (!container) return;
+    if (!container) {
+      prevContainerElRef.current = null;
+      return;
+    }
 
+    // Đang chờ API lọc dữ liệu mới về: giữ nguyên snapshot hiện tại trên màn hình để so sánh khi dữ liệu mới commit
+    if (fetching) {
+      if (prevSnapshotsRef.current.size === 0) {
+        captureSnapshot(true);
+      }
+      return;
+    }
+
+    const containerRemounted = prevContainerElRef.current !== container;
     const filterChanged = prevFilterRef.current !== filterSignature;
     const idsChanged = prevItemIdsRef.current !== itemIdsKey;
     const pageChanged = prevPageRef.current !== page;
-    const justEnabled = !wasEnabledRef.current && enabled;
+    // Chỉ coi là chuyển trang thuần túy (#043) khi số trang đổi mà bộ lọc KHÔNG đổi; nếu đổi bộ lọc (kể cả tự lùi từ trang 2 về trang 1) vẫn chạy #292
+    const purePageNavigation = pageChanged && !filterChanged;
 
+    prevContainerElRef.current = container;
     prevFilterRef.current = filterSignature;
     prevItemIdsRef.current = itemIdsKey;
     prevPageRef.current = page;
-    wasEnabledRef.current = enabled;
 
-    if (!enabled || justEnabled || pageChanged || prefersReducedMotion() || (!filterChanged && !idsChanged)) {
+    if (!enabled || containerRemounted || purePageNavigation || prefersReducedMotion() || (!filterChanged && !idsChanged)) {
       clearGhosts();
       captureSnapshot(true);
       return;
     }
 
     const prevMap = prevSnapshotsRef.current;
-    if (prevMap.size === 0) {
+    const prevHeight = prevHeightRef.current;
+    if (prevMap.size === 0 && itemIdsKey.length > 0) {
+      // Lần đầu dữ liệu vừa tải xong từ trạng thái rỗng -> không chạy reflow giả
       captureSnapshot(true);
       return;
     }
 
     clearGhosts();
-    container.classList.add('u292-ghost-host');
+    if (reflowTimerRef.current) window.clearTimeout(reflowTimerRef.current);
+
+    container.classList.add('u292-ghost-host', 'u292-reflowing');
 
     const nodes = Array.from(container.querySelectorAll<HTMLElement>(':scope > [data-u292-id]'));
-    const currentIds = new Set<string>();
+    const nextHeight = container.offsetHeight;
 
-    // 1. Animate surviving tiles (slide to new slot) & returning tiles (pop up scale 0 -> 1)
+    // QUAN TRỌNG: Ghi nhận tọa độ nghỉ (resting layout) TRƯỚC khi khởi chạy el.animate() (vì fill: 'backwards' sẽ dịch transform ngay)
+    const cRect = container.getBoundingClientRect();
+    const restingRects = new Map<string, DOMRect>();
+    const nextSnap = new Map<string, SnapshotEntry>();
+    nodes.forEach((el) => {
+      cancelElementAnimations(el);
+      const id = el.dataset.u292Id;
+      if (!id) return;
+      const r = el.getBoundingClientRect();
+      restingRects.set(id, r);
+      if (r.width > 0 || r.height > 0) {
+        const clone = el.cloneNode(true) as HTMLElement;
+        clone.removeAttribute('id');
+        clone.removeAttribute('data-u292-id');
+        clone.removeAttribute('data-u308-ph');
+        clone.removeAttribute('data-u308-card');
+        clone.setAttribute('aria-hidden', 'true');
+        clone.classList.add('u292-ghost');
+        nextSnap.set(id, {
+          left: r.left,
+          top: r.top,
+          width: r.width,
+          height: r.height,
+          relLeft: r.left - cRect.left,
+          relTop: r.top - cRect.top,
+          clone,
+        });
+      }
+    });
+
+    const currentIds = new Set<string>(restingRects.keys());
+
+    // 1. Animate surviving tiles (slide to new slot) & returning/new tiles (pop up scale 0.18 -> 1)
     let visibleIdx = 0;
     nodes.forEach((el) => {
       const id = el.dataset.u292Id;
       if (!id) return;
-      currentIds.add(id);
-      const nextRect = el.getBoundingClientRect();
+      const nextRect = restingRects.get(id);
+      if (!nextRect) return;
       const prev = prevMap.get(id);
       const delay = Math.min(visibleIdx, 14) * 35;
       visibleIdx += 1;
@@ -237,11 +310,25 @@ export function useFilterReflow<T extends HTMLElement = HTMLDivElement>(
         if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
           el.animate(
             [
-              { transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)` },
-              { transform: 'none' },
+              { transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)` },
+              { transform: 'translate3d(0, 0, 0)' },
             ],
             {
               duration: 600,
+              delay,
+              easing: 'cubic-bezier(0.3, 1.25, 0.4, 1)',
+              fill: 'backwards',
+            },
+          );
+        } else if (filterChanged) {
+          // Thẻ giữ nguyên ô đầu hàng vẫn phản hồi lò xo tinh tế theo nhịp stagger để đồng bộ thị giác với các thẻ xung quanh
+          el.animate(
+            [
+              { transform: 'scale(0.93)', opacity: 0.82 },
+              { transform: 'scale(1)', opacity: 1 },
+            ],
+            {
+              duration: 460,
               delay,
               easing: 'cubic-bezier(0.3, 1.25, 0.4, 1)',
               fill: 'backwards',
@@ -252,7 +339,7 @@ export function useFilterReflow<T extends HTMLElement = HTMLDivElement>(
         el.animate(
           [
             { opacity: 0, transform: 'scale(0.18)' },
-            { opacity: 1, transform: 'none' },
+            { opacity: 1, transform: 'scale(1)' },
           ],
           {
             duration: 540,
@@ -264,10 +351,10 @@ export function useFilterReflow<T extends HTMLElement = HTMLDivElement>(
       }
     });
 
-    // 2. Spawn shrinking ghosts for tiles that exited (non-matching tiles shrink away)
+    // 2. Spawn shrinking ghosts for tiles that exited (non-matching tiles shrink away in place)
     let exitedCount = 0;
     prevMap.forEach((snap, id) => {
-      if (currentIds.has(id) || !snap.clone || exitedCount >= 18) return;
+      if (currentIds.has(id) || !snap.clone || exitedCount >= 20) return;
       exitedCount += 1;
       const ghost = snap.clone;
       ghost.style.left = `${snap.relLeft.toFixed(1)}px`;
@@ -294,31 +381,28 @@ export function useFilterReflow<T extends HTMLElement = HTMLDivElement>(
       };
     });
 
-    // Snapshot new layout right away (without ghosts) for the next filter change
-    const nextSnap = new Map<string, SnapshotEntry>();
-    const cRect = container.getBoundingClientRect();
-    nodes.forEach((el) => {
-      const id = el.dataset.u292Id;
-      if (!id) return;
-      const r = el.getBoundingClientRect();
-      if (r.width === 0 && r.height === 0) return;
-      const clone = el.cloneNode(true) as HTMLElement;
-      clone.removeAttribute('id');
-      clone.removeAttribute('data-u292-id');
-      clone.setAttribute('aria-hidden', 'true');
-      clone.classList.add('u292-ghost');
-      nextSnap.set(id, {
-        left: r.left,
-        top: r.top,
-        width: r.width,
-        height: r.height,
-        relLeft: r.left - cRect.left,
-        relTop: r.top - cRect.top,
-        clone,
-      });
-    });
+    // 3. Co giãn chiều cao vùng lưới mượt để không cắt cụt ghost ở hàng dưới hoặc làm giật footer
+    if (prevHeight > 0 && Math.abs(prevHeight - nextHeight) > 12) {
+      cancelElementAnimations(container);
+      container.animate(
+        [
+          { height: `${prevHeight}px` },
+          { height: `${nextHeight}px` },
+        ],
+        {
+          duration: 500,
+          easing: 'cubic-bezier(0.25, 1, 0.4, 1)',
+        },
+      );
+    }
+
     prevSnapshotsRef.current = nextSnap;
-  }, [itemIdsKey, filterSignature, enabled, page, containerRef, captureSnapshot, clearGhosts]);
+    prevHeightRef.current = nextHeight;
+
+    reflowTimerRef.current = window.setTimeout(() => {
+      container.classList.remove('u292-reflowing');
+    }, 600 + Math.min(visibleIdx, 14) * 35 + 80);
+  }, [itemIdsKey, filterSignature, enabled, fetching, page, containerRef, captureSnapshot, clearGhosts]);
 
   return { containerRef, captureSnapshot };
 }

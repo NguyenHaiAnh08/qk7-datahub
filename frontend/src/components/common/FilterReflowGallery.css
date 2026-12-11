@@ -75,8 +75,13 @@ html.dark .u292,
   font-size: 13px;
 }
 
+.u292-f.is-muted:not([aria-pressed='true']) {
+  opacity: 0.62;
+}
+
 .u292-f:hover {
   color: var(--ux-ink);
+  opacity: 1;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ux-accent) 36%, transparent);
 }
 
@@ -141,7 +146,7 @@ html.dark .u292-badge,
 
 html.dark .u292-f[aria-pressed='true']:not([data-tone='rose']):not([data-tone='amber']) .u292-badge,
 :root[data-theme='dark'] .u292-f[aria-pressed='true']:not([data-tone='rose']):not([data-tone='amber']) .u292-badge {
-  background: rgba(2, 44, 34, 0.2);
+  background: rgba(2, 44, 34, 0.22);
 }
 
 /* Rolling count indicator beside the chips */
@@ -177,16 +182,23 @@ html.dark .u292-f[aria-pressed='true']:not([data-tone='rose']):not([data-tone='a
   transition: transform 0.45s cubic-bezier(0.3, 1.25, 0.4, 1);
 }
 
-/* Ghost exit overlay for shrinking non-matching tiles */
+/* Ghost exit & reflow stage: prevent Tailwind transition-all contention while tiles glide */
 .u292-ghost-host {
   position: relative;
+}
+
+.u292-reflowing > [data-u292-id] {
+  transition: none !important;
+  will-change: transform, opacity;
+  position: relative;
+  z-index: 3;
 }
 
 .u292-ghost {
   position: absolute;
   margin: 0 !important;
   pointer-events: none;
-  z-index: 2;
+  z-index: 1;
   will-change: transform, opacity;
   transform-origin: center center;
 }

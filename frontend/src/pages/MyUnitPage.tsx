@@ -40,7 +40,7 @@ export const MyUnitPage: React.FC = () => {
   const [unitScopeFilter, setUnitScopeFilter] = useState<string>('');
   const [subtreeUnitIds, setSubtreeUnitIds] = useState<string[]>([]);
   const [canSelectUnit, setCanSelectUnit] = useState(false);
-  const [currentUnit, setCurrentUnit] = useState<{ unit_id: string; name: string; parent_id?: string; parent_name?: string } | null>(() => {
+  const [currentUnit, setCurrentUnit] = useState<{ unit_id: string; name: string; parent_id?: string | null; parent_name?: string } | null>(() => {
     if (user?.unit_id && user?.unit_name) {
       return { unit_id: user.unit_id, name: user.unit_name };
     }

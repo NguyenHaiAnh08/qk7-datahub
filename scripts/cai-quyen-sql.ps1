@@ -8,13 +8,15 @@ $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIden
 if (-not $isAdmin) {
     # Nho tai khoan dang dung truoc khi nang quyen (cua so Administrator co the la tai khoan khac)
     $me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-    Start-Process powershell.exe -Verb RunAs -ArgumentList "-NoExit -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Sid $me$(if ($Service) { " -Service $Service" })"
+    $argList = "-NoExit -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Sid $me"
+    if ($Service) { $argList += " -Service `"$Service`"" }
+    Start-Process powershell.exe -Verb RunAs -ArgumentList $argList
     exit
 }
 if (-not $Sid) { $Sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value }
 
 if (-not $Service) {
-    $all = @(Get-CimInstance Win32_Service -Filter "Name='MSSQLSERVER' OR Name LIKE 'MSSQL$%'")
+    $all = @(Get-CimInstance Win32_Service -Filter "Name='MSSQLSERVER' OR Name LIKE 'MSSQL`$%'")
     if (-not $all) {
         Write-Host "May nay khong co dich vu SQL Server. Neu CSDL nam o may khac thi chay tep nay tren may do." -ForegroundColor Yellow
         exit 1

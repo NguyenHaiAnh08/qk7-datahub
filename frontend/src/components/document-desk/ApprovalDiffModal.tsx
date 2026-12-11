@@ -17,9 +17,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Filter,
-  CheckCircle2,
-  FileCheck,
-  FileSpreadsheet,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { isUserAdmin } from '../../contexts/AuthContext';

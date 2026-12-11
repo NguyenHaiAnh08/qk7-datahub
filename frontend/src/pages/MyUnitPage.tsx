@@ -1,8 +1,13 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Search, RotateCw, Eraser, Calendar, Building,
-  BarChart2, ChevronDown, Clock,
+  Search,
+  RotateCw,
+  Eraser,
+  Building,
+  BarChart2,
+  ChevronDown,
+  Clock,
 } from 'lucide-react';
 import { Header } from '../components/common/Header';
 import { toast } from '../components/common/Toast';
@@ -39,7 +44,7 @@ export const MyUnitPage: React.FC = () => {
   const [selectedUnitId, setSelectedUnitId] = useState<string>(() => user?.unit_id || '');
   const [unitScopeFilter, setUnitScopeFilter] = useState<string>('');
   const [subtreeUnitIds, setSubtreeUnitIds] = useState<string[]>([]);
-  const [canSelectUnit, setCanSelectUnit] = useState(false);
+  const [, setCanSelectUnit] = useState(false);
   const [currentUnit, setCurrentUnit] = useState<{ unit_id: string; name: string; parent_id?: string | null; parent_name?: string } | null>(() => {
     if (user?.unit_id && user?.unit_name) {
       return { unit_id: user.unit_id, name: user.unit_name };
@@ -263,22 +268,6 @@ export const MyUnitPage: React.FC = () => {
       badge: 'CANCELLED',
       duration: 2000,
     });
-  };
-
-  const handleDirectDownload = async (doc: DocumentItem) => {
-    try {
-      const release = await handleDownload(doc);
-      if (typeof release === 'function') {
-        release();
-      }
-    } catch (err: any) {
-      if (err?.name !== 'AbortError') {
-        toast.error('Lỗi tải văn bản: ' + (err.message || 'Không có quyền truy cập'), {
-          title: 'LỖI TẢI VĂN BẢN',
-          badge: 'DOWNLOAD-ERR',
-        });
-      }
-    }
   };
 
   const userClearance = user?.clearance_level_id || 1;

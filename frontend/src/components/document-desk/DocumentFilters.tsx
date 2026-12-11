@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, RotateCw, Eraser, Calendar } from 'lucide-react';
+import { Search, RotateCw, Eraser } from 'lucide-react';
 import { DocumentType, Unit, SecurityLevel } from '../../types';
 import { getMainIssuingUnits, getSchoolDepartmentsTree, isSchoolUnitId } from '../../utils/unitTree';
 import { DateRangePicker } from '../common/DateRangePicker';

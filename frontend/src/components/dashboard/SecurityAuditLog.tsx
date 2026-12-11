@@ -2,7 +2,6 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useDebounce } from '../../hooks/useDebounce';
 import { useVirtualScroll } from '../../hooks/useVirtualScroll';
 import { SegmentedTabs } from '../common/SegmentedTabs';
-import { Skeleton } from 'antd';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Activity,
@@ -12,7 +11,6 @@ import {
   FileText,
   RotateCw,
   Search,
-  Download,
   User,
   HardDrive,
   Shield,
@@ -25,13 +23,11 @@ import {
   X,
   SlidersHorizontal,
   Archive,
-  Clock,
-  Calendar,
   CameraOff,
 } from 'lucide-react';
 import { AccessLog } from '../../types/user';
 import { dashboardApi } from '../../services/dashboardApi';
-import { exportAuditReportExcel, prepareAuditReportExcel } from '../../utils/exportAuditReportExcel';
+import { prepareAuditReportExcel } from '../../utils/exportAuditReportExcel';
 import { CompactDownloadButton } from '../common/CompactDownloadButton';
 import { PaginationBar } from '../common/PaginationBar';
 import { usePageTransition } from '../common/PageTransitionStage';
@@ -212,7 +208,7 @@ export const SecurityAuditLog: React.FC<SecurityAuditLogProps> = ({ showToast })
 
   // Bộ lọc phạm vi chu kỳ (Tháng hiện tại không giới hạn / Kho lưu trữ tháng cũ / Tất cả)
   const [scopeFilter, setScopeFilter] = useState<'active' | 'archive' | 'all'>('active');
-  const [cycleInfo, setCycleInfo] = useState<{ current_month?: string; reset_policy?: string } | null>(null);
+  const [, setCycleInfo] = useState<{ current_month?: string; reset_policy?: string } | null>(null);
 
   // Tự động làm mới (Auto-Refresh)
   const [autoRefreshInterval, setAutoRefreshInterval] = useState<number>(30); // 10s, 30s, 0 (tắt)
@@ -341,14 +337,11 @@ export const SecurityAuditLog: React.FC<SecurityAuditLogProps> = ({ showToast })
   }, [filteredLogs, currentPage, pageSize]);
 
   // Áp dụng Virtual Scroll để chỉ render các hàng trong viewport khi cuộn bảng dài
-  const isVirtualEnabled = paginatedLogs.length > 10;
-  const { containerRef, onScroll, startIndex, endIndex, topSpacer, bottomSpacer } = useVirtualScroll({
+  const { containerRef, onScroll } = useVirtualScroll({
     itemCount: paginatedLogs.length,
     itemHeight: 64,
     overscan: 4,
   });
-
-  const visibleLogs = isVirtualEnabled ? paginatedLogs.slice(startIndex, endIndex) : paginatedLogs;
 
   // Xuất file Báo cáo Excel chuẩn định dạng Quân đội (Xuất báo cáo mẫu.xlsx)
   // Cơ chế Hold & Release: Giữ file trong suốt quá trình chạy thanh tiến trình và chỉ thả file về máy khi UI đạt 'done'

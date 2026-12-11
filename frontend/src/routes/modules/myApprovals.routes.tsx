@@ -1,4 +1,3 @@
-import React from 'react';
 import { lazyWithRetry } from '../../utils/lazyWithRetry';
 import { ProtectedRoute } from '../../components/common/ProtectedRoute';
 import { ROUTE_PATHS } from '../routePaths';

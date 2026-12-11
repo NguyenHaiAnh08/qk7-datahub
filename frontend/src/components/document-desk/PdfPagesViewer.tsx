@@ -416,7 +416,6 @@ export const PdfPagesViewer: React.FC<PdfPagesViewerProps> = React.memo(({
     }
 
     let percent = 0;
-    let completed = false;
 
     // A. XỬ LÝ CHO TÀI LIỆU CÓ 1 TRANG (numPages === 1)
     // Người dùng mở tài liệu ban đầu BẮT BUỘC ở 0% (hoặc đang đọc).
@@ -428,23 +427,18 @@ export const PdfPagesViewer: React.FC<PdfPagesViewerProps> = React.memo(({
 
         if (isAtBottom) {
           percent = 100;
-          completed = true;
         } else if (scrollTop <= 15) {
           percent = 0;
-          completed = false;
         } else {
           const scrollRatio = scrollTop / maxScroll;
           percent = Math.min(99, Math.max(1, Math.round(scrollRatio * 100)));
-          completed = false;
         }
       } else {
         // Trang ngắn vừa vặn màn hình không cần thanh cuộn
         if (singlePageCompletedRef.current) {
           percent = 100;
-          completed = true;
         } else {
           percent = 0;
-          completed = false;
         }
       }
     } else {
@@ -456,16 +450,13 @@ export const PdfPagesViewer: React.FC<PdfPagesViewerProps> = React.memo(({
 
       if (isAtBottom) {
         percent = 100;
-        completed = true;
       } else if (scrollTop <= 15 && detectedPage === 1) {
         percent = 0;
-        completed = false;
       } else {
         const pageRatio = (detectedPage - 1) / Math.max(1, numPages - 1);
         const scrollRatio = maxScroll > 0 ? scrollTop / maxScroll : 0;
         const blended = pageRatio * 0.7 + scrollRatio * 0.3;
         percent = Math.min(99, Math.max(1, Math.round(blended * 100)));
-        completed = false;
       }
     }
 

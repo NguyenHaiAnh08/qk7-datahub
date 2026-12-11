@@ -1,10 +1,19 @@
 import React from 'react';
 import {
-  FileText, Layers, FileCode, Send, Check, X,
-  Play, Trash2, Presentation, User, AlertTriangle, Edit, Eye,
-  HelpCircle, Shield, CheckCircle2, Clock, BookOpen
+  FileText,
+  Send,
+  Check,
+  X,
+  Play,
+  Trash2,
+  Presentation,
+  AlertTriangle,
+  Edit,
+  Eye,
+  HelpCircle,
+  BookOpen,
 } from 'lucide-react';
-import { Lecture, ContentType, LectureStatus, reviewStageOf } from '../../types/lecture';
+import { Lecture, LectureStatus, reviewStageOf } from '../../types/lecture';
 import { ApprovalStepper } from '../common/ApprovalStepper';
 import { useDeviceMode } from '../../contexts/DeviceModeContext';
 
@@ -16,27 +25,6 @@ const STATUS_STYLES: Record<LectureStatus, { label: string; badgeCls: string; st
   REJECTED:         { label: 'Cần chỉnh sửa',     badgeCls: 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30', step: 1 },
   ARCHIVED:         { label: 'Lưu trữ',           badgeCls: 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30', step: 0 },
   DELETED:          { label: 'Đã xóa (Thùng rác)', badgeCls: 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30', step: 0 },
-};
-
-const CONTENT_CONFIG: Record<ContentType, { icon: typeof FileText; label: string; badgeCls: string; iconCls: string }> = {
-  PDF: {
-    icon: FileText,
-    label: 'Tài liệu PDF',
-    badgeCls: 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30',
-    iconCls: 'text-rose-600 dark:text-rose-400',
-  },
-  SCORM: {
-    icon: Layers,
-    label: 'Gói SCORM',
-    badgeCls: 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30',
-    iconCls: 'text-amber-600 dark:text-amber-400',
-  },
-  HTML5: {
-    icon: FileCode,
-    label: 'Gói HTML5',
-    badgeCls: 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30',
-    iconCls: 'text-emerald-600 dark:text-emerald-400',
-  },
 };
 
 // Mã hóa màu 5 cấp độ mật chuẩn DESIGN.md §2.2

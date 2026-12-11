@@ -2,9 +2,15 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { ROUTE_PATHS } from '../routes/routePaths';
 import {
-  MonitorPlay, Plus, Search, RefreshCw, RotateCw,
-  BookOpen, Radio, Clock, CheckCircle2, FileText, X,
-  Shield, AlertTriangle, Layers, HelpCircle, Sparkles
+  Plus,
+  Search,
+  RefreshCw,
+  RotateCw,
+  BookOpen,
+  Clock,
+  FileText,
+  X,
+  Shield,
 } from 'lucide-react';
 import { Header } from '../components/common/Header';
 import { useAuth } from '../hooks/useAuth';
@@ -121,15 +127,6 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
   const [currentLecture, setCurrentLecture] = useState<Lecture | null>(null);
 
   // ── Role-based access ──
-  const canMonitor = useMemo(() => {
-    if (!user) return false;
-    if (isAdmin) return true;
-    const roles = user.roles || [];
-    const pos = (user.position || '').toLowerCase();
-    if (roles.includes('ROL-02')) return true;
-    return pos.includes('trưởng bộ môn') || pos.includes('trưởng khoa') || pos.includes('trưởng phòng');
-  }, [user, isAdmin]);
-
   const canCreate        = hasPermission('LECTURE_CREATE');
   // Quyền duyệt do BẢNG QUYỀN quyết định (mặc định Admin/Chỉ huy có). Admin/Chỉ huy duyệt chính thức;
   // người khác được cấp quyền chỉ THẨM ĐỊNH, phải có Chỉ huy cấp trên xác nhận mới chính thức.
@@ -141,12 +138,6 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
     if (isAdmin) return true;
     const roles = user?.roles || [];
     return roles.includes('ROL-01') || roles.includes('ROL-02');
-  }, [user, isAdmin]);
-
-  const canForceEnd = useMemo(() => {
-    if (isAdmin) return true;
-    const roles = user?.roles || [];
-    return roles.includes('ROL-01');
   }, [user, isAdmin]);
 
   // ── Load subjects ──

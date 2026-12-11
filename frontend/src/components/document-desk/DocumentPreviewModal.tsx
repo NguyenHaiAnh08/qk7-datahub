@@ -6,13 +6,10 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { DocumentReadingRing, ReadingProgress } from '../common/DocumentReadingRing';
 import {
   X,
-  Download,
   FileText,
   Calendar,
   Building,
   Shield,
-  ShieldAlert,
-  ShieldCheck,
   Loader2,
   AlertCircle,
   RefreshCw,

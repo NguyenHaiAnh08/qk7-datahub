@@ -1,6 +1,6 @@
 /* <!-- Tactical Command Empty State & Search Reset --> */
 import React from 'react';
-import { SearchX, FilterX, RotateCcw, FileQuestion } from 'lucide-react';
+import { SearchX, FilterX, RotateCcw } from 'lucide-react';
 
 export interface TacticalEmptyStateProps {
   title?: string;

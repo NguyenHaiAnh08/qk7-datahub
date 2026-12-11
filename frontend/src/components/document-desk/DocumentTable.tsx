@@ -2,11 +2,9 @@ import React from 'react';
 import {
   FileText,
   Eye,
-  Download,
   Pencil,
   Trash2,
   Lock,
-  HardDrive
 } from 'lucide-react';
 import { Tooltip, Skeleton } from 'antd';
 import { DocumentItem } from '../../types';

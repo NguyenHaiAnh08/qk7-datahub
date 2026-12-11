@@ -1000,6 +1000,7 @@ def health_check():
         "engine_active": engine_name,
         "engine_full_text": "ocr-nang-cao" if dong_co_moi.san_sang() else engine_name,
         "ocr_version": dong_co_moi.phien_ban(),
+        "ocr_readers": dong_co_moi.so_bo_doc(),
         "monkey_model": MONKEY_MODEL_ID,
         "device": _monkey_device or "n/a",
     }

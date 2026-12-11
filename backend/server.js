@@ -2553,7 +2553,10 @@ app.get('/api/documents/:fileId', async (req, res) => {
     const r = await pool.request()
       .input('file_id', sql.VarChar(50), req.params.fileId)
       .query(`
-        SELECT d.*, dt.name AS doc_type_name, u.name AS unit_name, sl.name AS security_name
+        SELECT d.file_id, d.document_code, d.title, d.doc_type_id, d.issued_date, d.issuing_unit_id,
+               d.signer, d.summary, d.security_level_id, d.file_size, d.mime_type,
+               d.created_at, d.updated_at, d.deleted_at,
+               dt.name AS doc_type_name, u.name AS unit_name, sl.name AS security_name
         FROM DOCUMENT d
         LEFT JOIN DOCUMENT_TYPE dt ON dt.type_id = d.doc_type_id
         LEFT JOIN UNIT u ON u.unit_id = d.issuing_unit_id
@@ -4169,41 +4172,11 @@ app.get('/api/files/:fileId/view', async (req, res) => {
       .input('file_id', sql.VarChar(100), fileId)
       .query(`SELECT stored_path, original_name, mime_type, security_level_id, sha256, deleted_at, deleted_reason, uploaded_by, file_id, document_code FROM DOCUMENT WHERE file_id = @file_id`);
 
-    // Smart Document Resolver Fallback: Nếu không tìm thấy theo file_id
+    // Không thấy theo file_id thì thử đúng số hiệu. Không tìm gần đúng: dễ trả nhầm tài liệu.
     if (result.recordset.length === 0) {
-      // 1. Thử tìm theo document_code
       result = await pool.request()
         .input('file_id', sql.NVarChar(100), fileId)
         .query(`SELECT stored_path, original_name, mime_type, security_level_id, sha256, deleted_at, deleted_reason, uploaded_by, file_id, document_code FROM DOCUMENT WHERE document_code = @file_id`);
-    }
-
-    if (result.recordset.length === 0) {
-      // 2. Thử tìm theo stored_path hoặc original_name chứa fileId
-      result = await pool.request()
-        .input('file_id_pattern', sql.NVarChar(200), `%${fileId}%`)
-        .query(`SELECT stored_path, original_name, mime_type, security_level_id, sha256, deleted_at, deleted_reason, uploaded_by, file_id, document_code FROM DOCUMENT WHERE stored_path LIKE @file_id_pattern OR original_name LIKE @file_id_pattern`);
-    }
-
-    if (result.recordset.length === 0 && fileId.startsWith('PDF-')) {
-      // 3. Fallback cho synthetic ID dạng PDF-xxx: Lọc ký tự và so khớp với stored_path/document_code
-      const cleanStem = fileId.replace(/^PDF-/, '').replace(/[^a-zA-Z0-9]/g, '');
-      if (cleanStem.length >= 6) {
-        const allDocs = await pool.request().query(`
-          SELECT stored_path, original_name, mime_type, security_level_id, sha256, deleted_at, deleted_reason, uploaded_by, file_id, document_code 
-          FROM DOCUMENT WHERE deleted_at IS NULL
-        `);
-        const matched = allDocs.recordset.find((d) => {
-          const p = (d.stored_path || '').replace(/[^a-zA-Z0-9]/g, '');
-          const o = (d.original_name || '').replace(/[^a-zA-Z0-9]/g, '');
-          const c = (d.document_code || '').replace(/[^a-zA-Z0-9]/g, '');
-          return (p && (p.includes(cleanStem.slice(0, 16)) || cleanStem.includes(p.slice(-16)))) ||
-                 (o && (o.includes(cleanStem.slice(0, 16)) || cleanStem.includes(o.slice(-16)))) ||
-                 (c && cleanStem.includes(c));
-        });
-        if (matched) {
-          result = { recordset: [matched] };
-        }
-      }
     }
 
     if (result.recordset.length === 0) {

@@ -2,12 +2,16 @@
 
 Tách từ ocr-protonx (ocr_pdf.py, web/engines.py). ProtonX chỉ được thêm dấu, tách chữ; không được đổi chữ số.
 """
+import logging
 import re
 import sys
 import unicodedata
 from difflib import SequenceMatcher
 from pathlib import Path
 
+import thiet_bi
+
+log = logging.getLogger("ocr-nang-cao")
 MODEL_DIR = Path(__file__).resolve().parent / "model"
 PREFIX = "sửa câu: "
 def skeleton(text):
@@ -103,7 +107,7 @@ def merge(source, output, accept=None):
 class Corrector:
     def __init__(self, batch_size=8, num_beams=4):
         import torch
-        from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
+        from transformers import AutoModelForSeq2SeqLM, PreTrainedTokenizerFast
         from transformers.utils import logging as transformers_logging
 
         sys.path.insert(0, str(MODEL_DIR))
@@ -114,12 +118,36 @@ class Corrector:
         self.keep_source = keep_source
         self.rules = PhraseRules(MODEL_DIR / "phrase_rules.json")
         transformers_logging.set_verbosity_error()  # chỉ báo lỗi, bỏ lời nhắc add_prefix_space lúc nạp
-        self.tokenizer = AutoTokenizer.from_pretrained(MODEL_DIR)
+        # Nạp thẳng tokenizer.json: AutoTokenizer của transformers 5 dựng lại bộ tách chữ T5 từ vocab và lỗi với model này
+        self.tokenizer = PreTrainedTokenizerFast.from_pretrained(MODEL_DIR)
         self.model = AutoModelForSeq2SeqLM.from_pretrained(MODEL_DIR).eval()
+        self.device = "cpu"
+        if thiet_bi.dung_gpu():
+            try:
+                self.model.to("cuda")
+                self.device = "cuda"
+            except RuntimeError as e:  # card hết bộ nhớ hoặc bản torch không hỗ trợ đời card
+                log.warning("Không đưa được model sửa chữ lên GPU, chạy CPU: %s", e)
         self.batch_size = batch_size
         self.num_beams = num_beams
         self.rejected = []  # (chữ OCR, đề xuất của model có chỗ bị chặn)
         self.refused = {}  # chữ OCR (gộp khoảng trắng) -> đề xuất có chỗ bị chặn
+
+    def _generate(self, batch):
+        inputs = self.tokenizer([PREFIX + p for p in batch], return_tensors="pt",
+                                padding=True, truncation=True, max_length=256)
+        options = {"num_beams": self.num_beams, "max_new_tokens": 128, "do_sample": False,
+                   "early_stopping": self.num_beams > 1}
+        with self.torch.inference_mode():
+            if self.device == "cuda":
+                try:
+                    return self.model.generate(**inputs.to("cuda"), **options).cpu()
+                except RuntimeError as e:  # thường là card hết bộ nhớ vì AI khác đang dùng
+                    log.warning("GPU lỗi khi sửa chữ, chuyển sang CPU đến khi khởi động lại: %s", e)
+                    self.model.to("cpu")
+                    self.device = "cpu"
+                    self.torch.cuda.empty_cache()
+            return self.model.generate(**inputs.to("cpu"), **options)
 
     def split(self, line, limit=100):
         """Model chỉ sinh tối đa 128 token, nên cắt dòng quá dài theo từ."""
@@ -142,11 +170,7 @@ class Corrector:
         fixed = []
         for start in range(0, len(parts), self.batch_size):
             batch = parts[start:start + self.batch_size]
-            inputs = self.tokenizer([PREFIX + p for p in batch], return_tensors="pt",
-                                    padding=True, truncation=True, max_length=256)
-            with self.torch.inference_mode():
-                ids = self.model.generate(**inputs, num_beams=self.num_beams, max_new_tokens=128,
-                                          do_sample=False, early_stopping=self.num_beams > 1)
+            ids = self._generate(batch)
             for source, text in zip(batch, self.tokenizer.batch_decode(ids, skip_special_tokens=True)):
                 proposal = self.keep_source(source, text.strip())[0]
                 kept, refused = merge(source, proposal)

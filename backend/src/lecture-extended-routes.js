@@ -1,7 +1,7 @@
 // backend/src/lecture-extended-routes.js
 const express = require('express');
 const { sql, getPool } = require('./db');
-const { getLectureScope, inScope } = require('./lecture-scope');
+const { getLectureScope, inScope, canManageLecture } = require('./lecture-scope');
 
 module.exports = function createLectureExtendedRoutes({
   requireAuth, requirePermission,
@@ -13,30 +13,50 @@ module.exports = function createLectureExtendedRoutes({
   // Dùng LECTURE_QUIZ_QUESTION + LECTURE_QUIZ_ATTEMPT
   // ══════════════════════════════════════════════════════════
 
+  // Câu hỏi: phải xem được bài (cấp mật, trạng thái). Đáp án và lời giải chỉ trả cho người dạy / quản lý bài.
   router.get('/:lectureId/quiz', async (req, res) => {
     try {
       const pool = await getPool();
       const isGuest = !req.user || !req.user.is_authenticated || req.user.user_id === 'GUEST';
+      const perms = req.user?.permissions || [];
+      if (!isGuest && !perms.includes('LECTURE_VIEW')) {
+        return res.status(403).json({ error: 'Bạn không có quyền LECTURE_VIEW' });
+      }
+      const check = await pool.request()
+        .input('lid', sql.VarChar(50), req.params.lectureId)
+        .query(`SELECT status, security_level_id, author_id, faculty_unit_id
+                FROM DIGITAL_LECTURE WHERE lecture_id = @lid`);
+      const lec = check.recordset[0];
+      let withAnswers = false;
       if (isGuest) {
-        const check = await pool.request()
-          .input('lid', sql.VarChar(50), req.params.lectureId)
-          .query(`SELECT status, security_level_id FROM DIGITAL_LECTURE WHERE lecture_id = @lid`);
-        const lec = check.recordset[0];
         if (!lec || lec.status !== 'PUBLISHED' || lec.security_level_id !== 1) {
           return res.status(403).json({ error: 'Đại biểu chỉ được xem câu hỏi bài giảng công khai' });
         }
       } else {
-        const perms = req.user?.permissions || [];
-        if (!perms.includes('LECTURE_VIEW')) {
-          return res.status(403).json({ error: 'Bạn không có quyền LECTURE_VIEW' });
+        if (!lec) return res.status(404).json({ error: 'Không tìm thấy bài giảng' });
+        if (lec.security_level_id > (req.user.clearance_level_id || 1)) {
+          return res.status(403).json({ error: 'Không đủ cấp bảo mật để xem bài giảng này' });
         }
+        const roleRs = await pool.request()
+          .input('uid', sql.VarChar(50), req.user.user_id)
+          .query(`SELECT role_id FROM USER_ROLE
+                  WHERE user_id = @uid AND (expires_at IS NULL OR expires_at > GETDATE())`);
+        const roles = roleRs.recordset.map((x) => x.role_id);
+        const manage = await canManageLecture({ userId: req.user.user_id, roles, deptHead: false, lecture: lec });
+        if (lec.status === 'DELETED' ? !manage.admin : lec.status !== 'PUBLISHED' && !manage.ok) {
+          return res.status(403).json({ error: 'Bài giảng không thuộc đơn vị của bạn' });
+        }
+        withAnswers = manage.ok || perms.includes('SCHEDULE_START');
       }
       const r = await pool.request()
         .input('lid', sql.VarChar(50), req.params.lectureId)
         .query(`SELECT * FROM LECTURE_QUIZ_QUESTION
                 WHERE lecture_id = @lid AND active = 1
                 ORDER BY question_order, question_id`);
-      res.json({ total: r.recordset.length, items: r.recordset });
+      const items = withAnswers
+        ? r.recordset
+        : r.recordset.map(({ correct_answer, explanation, ...cauHoi }) => cauHoi);
+      res.json({ total: items.length, items });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 

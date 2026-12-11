@@ -3,6 +3,7 @@
 //        node scripts/perf-report.js 2026-11-25      (một ngày)
 //        node scripts/perf-report.js all             (mọi ngày)
 //        node scripts/perf-report.js --since 14:30   (từ giờ này trong ngày được chọn)
+require('./khong-dau');
 const fs = require('fs');
 const path = require('path');
 

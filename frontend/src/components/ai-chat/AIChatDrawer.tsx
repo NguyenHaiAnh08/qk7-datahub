@@ -9,13 +9,8 @@ import {
   RotateCcw,
   Sparkles,
   FileText,
-  Shield,
-  ExternalLink,
   Fingerprint,
   Maximize2,
-  Info,
-  CheckCircle2,
-  ShieldAlert,
   ShieldCheck,
   Quote,
 } from 'lucide-react';
@@ -24,7 +19,6 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAIChat } from '../../contexts/AIChatContext';
 import { aiService, AICitation } from '../../services/aiService';
-import { fileService } from '../../services/fileService';
 import { toast } from '../common/Toast';
 import { FingerprintScanModal } from '../users/FingerprintScanModal';
 import { DocumentPreviewModal } from '../document-desk/DocumentPreviewModal';

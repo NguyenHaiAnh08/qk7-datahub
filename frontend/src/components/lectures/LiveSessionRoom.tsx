@@ -1,7 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Square, Clock, Users, BookOpen, Loader2, AlertTriangle, ShieldCheck, RotateCcw,
-  GraduationCap, Building2, User, CheckCircle2, X
+  Square,
+  Clock,
+  Users,
+  BookOpen,
+  Loader2,
+  AlertTriangle,
+  RotateCcw,
+  GraduationCap,
+  Building2,
+  User,
+  CheckCircle2,
+  X,
 } from 'lucide-react';
 import { Lecture, TeachingSchedule } from '../../types/lecture';
 import { http, getAuthHeaders } from '../../services/http';

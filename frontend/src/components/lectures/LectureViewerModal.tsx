@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { installPreviewScormApi } from './previewScormApi';
-import { X, BookOpen, Shield, Maximize2, Minimize2, AlertTriangle, RefreshCw, FileText, Layers, ExternalLink } from 'lucide-react';
+import { X, Maximize2, Minimize2, AlertTriangle, RefreshCw, FileText, Layers } from 'lucide-react';
 import { Lecture } from '../../types/lecture';
 import { getAuthHeaders } from '../../services/http';
 import { PdfPagesViewer } from '../document-desk/PdfPagesViewer';

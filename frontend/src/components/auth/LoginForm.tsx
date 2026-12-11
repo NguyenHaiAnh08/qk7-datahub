@@ -1,15 +1,12 @@
 /* <!-- Lucian UX/UI Prompt #025 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#025 --> */
 import React, { useId, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import {
   Lock,
   User as UserIcon,
   Eye,
   EyeOff,
   UserCheck,
-  Zap,
   Loader2,
-  AlertCircle,
 } from 'lucide-react';
 import { authService } from '../../services/authService';
 import { useAuth } from '../../hooks/useAuth';

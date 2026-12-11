@@ -20,6 +20,7 @@ import bang
 import sap_dong
 import lop_chu
 import sua_chu
+import thiet_bi
 import tien_xu_ly
 
 HERE = Path(__file__).resolve().parent
@@ -44,10 +45,20 @@ def paddle():
 
     if not (PPOCR / "PP-OCRv6_rec_medium.onnx").exists():
         raise RuntimeError(f"thiếu model PP-OCRv6 trong {PPOCR}")  # không để thư viện tự lên mạng tải
-    return RapidOCR(params={"Global.log_level": "warning", "Global.model_root_dir": str(PPOCR),
-                            "Global.use_preprocess_img": False,
-                            "Det.ocr_version": OCRVersion.PPOCRV6, "Det.model_type": ModelType.MEDIUM,
-                            "Rec.ocr_version": OCRVersion.PPOCRV6, "Rec.model_type": ModelType.MEDIUM})
+    params = {"Global.log_level": "warning", "Global.model_root_dir": str(PPOCR),
+              "Global.use_preprocess_img": False,
+              "Det.ocr_version": OCRVersion.PPOCRV6, "Det.model_type": ModelType.MEDIUM,
+              "Rec.ocr_version": OCRVersion.PPOCRV6, "Rec.model_type": ModelType.MEDIUM}
+    if thiet_bi.dung_gpu():
+        import onnxruntime  # sau torch: dùng chung thư viện CUDA đi kèm torch
+
+        if "CUDAExecutionProvider" in onnxruntime.get_available_providers():
+            getattr(onnxruntime, "preload_dlls", lambda: None)()
+            params["EngineConfig.onnxruntime.use_cuda"] = True
+    so_luong = os.environ.get("OCR_SO_LUONG")  # đọc nhiều tài liệu cùng lúc thì mỗi bộ chỉ dùng phần nhân của mình
+    if so_luong:
+        params["EngineConfig.onnxruntime.intra_op_num_threads"] = int(so_luong)
+    return RapidOCR(params=params)
 
 
 @lru_cache(maxsize=1)

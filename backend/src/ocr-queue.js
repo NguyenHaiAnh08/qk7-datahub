@@ -57,11 +57,14 @@ const WORKER = `${os.hostname()}:${process.pid}`;
 let deps = null;      // { sql, getPool, ocrUrl, aiUrl, writeAccessLog, rootDir? }
 let enabled = false;
 let running = false;
+let soBoDoc = 1;       // số tài liệu đọc cùng lúc, hỏi từ dịch vụ OCR
+let nghiDen = 0;       // vừa có lỗi thì cả hàng đợi nghỉ tới lúc này
 let timer = null;
 let sweepTimer = null;
 let foreground = 0;   // số yêu cầu quét điền form đang chờ
 let ocrWasDown = false;
 const pushing = new Set();
+let aiTurn = Promise.resolve();
 const lostLinks = new Map(); // job_id -> số lần mất kết nối liên tiếp
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -223,7 +226,7 @@ async function backfill() {
 }
 
 /** Việc đang chạy thật trong tiến trình này (khác với dòng ghi 'running' còn sót lại sau khi máy sập). */
-let activeJobId = null;
+const activeJobs = new Set();
 const STALE_RUNNING_MIN = 10;
 
 /**
@@ -272,7 +275,7 @@ async function recheck(fileId) {
     return report;
   }
   // 2. Đang chạy thật
-  if (job && job.status === 'running' && activeJobId === job.job_id) {
+  if (job && job.status === 'running' && activeJobs.has(job.job_id)) {
     report.action = 'running';
     report.message = `Đang đọc bình thường (đã có ${prefix}/${total || '?'} trang), không bị ngắt.`;
     return report;
@@ -415,17 +418,17 @@ async function tick() {
     for (;;) {
       if (!enabled) return;
       if (foreground > 0) { schedule(FOREGROUND_POLL_MS); return; }
+      if (Date.now() < nghiDen) { schedule(nghiDen - Date.now()); return; }
       // Dịch vụ OCR chưa lên thì không nhận việc: không tốn lượt thử, chờ rồi hỏi lại
       if (!(await ocrReady())) { schedule(RETRY_DELAY_MS); return; }
+      if (activeJobs.size >= soBoDoc) return; // việc nào xong sẽ gọi lại
       const job = await takeJob();
       if (!job) {
-        if (await fillLayout()) continue; // rảnh việc: bổ sung tọa độ, mỗi vòng một trang rồi xem lại hàng đợi
+        // rảnh hẳn: bổ sung tọa độ, mỗi vòng một trang rồi xem lại hàng đợi
+        if (!activeJobs.size && await fillLayout()) continue;
         return;
       }
-      activeJobId = job.job_id;
-      let ok;
-      try { ok = await runJob(job); } finally { activeJobId = null; }
-      if (!ok) { schedule(RETRY_DELAY_MS); return; }
+      startJob(job);
     }
   } catch (err) {
     console.error('[OCR ngầm] Lỗi hàng đợi:', err.message);
@@ -433,6 +436,18 @@ async function tick() {
   } finally {
     running = false;
   }
+}
+
+/** Chạy một việc trong một làn riêng; xong thì làn đó nhận việc tiếp. */
+function startJob(job) {
+  activeJobs.add(job.job_id);
+  runJob(job)
+    .then((ok) => { if (!ok) nghiDen = Date.now() + RETRY_DELAY_MS; })
+    .catch((err) => {
+      console.error('[OCR ngầm] Lỗi hàng đợi:', err.message);
+      nghiDen = Date.now() + 15000;
+    })
+    .finally(() => { activeJobs.delete(job.job_id); schedule(0); });
 }
 
 const noLayout = new Set(); // trang không lấy được tọa độ trong lần chạy này, không thử lại liên tục
@@ -480,6 +495,12 @@ async function ocrReady() {
   try {
     const resp = await fetch(`${deps.ocrUrl}/health`, { signal: AbortSignal.timeout(5000) });
     if (!resp.ok) throw new Error(`mã ${resp.status}`);
+    // OCR_QUEUE_WORKERS đặt tay; không đặt thì theo số bộ đọc dịch vụ OCR báo
+    const health = typeof resp.json === 'function' ? await resp.json().catch(() => ({})) : {};
+    const so = Number(process.env.OCR_QUEUE_WORKERS) || Number(health.ocr_readers) || 1;
+    const moi = Math.max(1, Math.min(16, Math.floor(so)));
+    if (moi !== soBoDoc) console.log(`[OCR ngầm] Đọc cùng lúc ${moi} tài liệu.`);
+    soBoDoc = moi;
     if (ocrWasDown) { ocrWasDown = false; console.log('[OCR ngầm] Dịch vụ OCR đã sẵn sàng, đọc ngầm tiếp.'); }
     return true;
   } catch (err) {
@@ -884,6 +905,11 @@ async function pushToAI(fileId) {
     });
     if (collapsedRuns) console.log(`[OCR ngầm] ${fileId}: gập ${collapsedRuns} chuỗi từ lặp vô nghĩa trước khi chuyển sang kho AI`);
 
+    // Nạp kho AI lần lượt từng tài liệu, kể cả khi đang đọc nhiều tài liệu cùng lúc
+    const truoc = aiTurn;
+    let xong;
+    aiTurn = new Promise((resolve) => { xong = resolve; });
+    await truoc;
     const t0 = Date.now();
     const resp = await fetch(`${deps.aiUrl}/ai/ingest-pages`, {
       method: 'POST',
@@ -896,7 +922,7 @@ async function pushToAI(fileId) {
         pages: cleanPages,
       }),
       signal: AbortSignal.timeout(AI_PUSH_TIMEOUT_MS),
-    });
+    }).finally(xong);
     if (!resp.ok) throw new Error(`kho AI trả mã ${resp.status}`);
     await pool.request()
       .input('j', sql.BigInt, row.job_id)

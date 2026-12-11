@@ -9,8 +9,10 @@
  * Theo dõi: backend, OCR, OCR nâng cao, Chat AI, SQL Server (SQL cần cấp quyền một lần: scripts\cai-quyen-sql.bat).
  * Chạy: scripts\giam-sat.bat (s.bat tự mở). Tạm ngưng can thiệp: tạo tệp backend\logs\giam-sat\tam-dung.
  */
+require('./khong-dau');
 const fs = require('fs');
 const net = require('net');
+const os = require('os');
 const path = require('path');
 const http = require('http');
 const https = require('https');
@@ -31,6 +33,20 @@ const DELAYS_MIN = [1, 2, 5, 10, 15];
 const MAX_RESTARTS = DELAYS_MIN.length;
 const CPU_SAMPLE_MS = 25 * 1000;  // so CPU cách nhau ít nhất chừng này (có lượt kiểm tra chen giữa mỗi 5 giây)
 const BUSY_CPU_SECONDS = 2;       // CPU tăng quá chừng này giữa hai lần kiểm tra là đang làm việc
+
+// Cùng tệp .env và thứ tự ưu tiên như backend (gốc dự án trước, rồi backend/.env)
+const ENV = {};
+for (const file of [path.join(ROOT, '.env'), path.join(ROOT, 'backend', '.env')]) {
+  try {
+    for (const row of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+      const found = /^\s*([A-Z_]+)\s*=\s*"?([^"#]*?)"?\s*(#.*)?$/.exec(row);
+      if (found && ENV[found[1]] === undefined) ENV[found[1]] = found[2];
+    }
+  } catch { /* không có tệp này */ }
+}
+const DB_HOST = String(ENV.DB_SERVER || 'localhost').split('\\')[0].toLowerCase();
+const DB_PORT = Number(ENV.DB_PORT) || 1433;
+const DB_IS_LOCAL = ['localhost', '127.0.0.1', '.', '(local)', os.hostname().toLowerCase()].includes(DB_HOST);
 
 const SERVICES = [
   {
@@ -59,7 +75,7 @@ const SERVICES = [
   },
   {
     // CSDL là dịch vụ Windows: bật/khởi động lại bằng lệnh dịch vụ, không bao giờ ép đóng tiến trình
-    name: 'sql', label: 'SQL Server', winService: process.env.SQL_SERVICE || 'MSSQLSERVER',
+    name: 'sql', label: 'SQL Server', winService: true,
     downMs: 10 * 1000, hungMs: 15 * 60 * 1000, delays: [0.5, 0.5, 0.5, 0.5, 0.5], // CSDL dừng là web dừng: bật lại ngay như backend
   },
 ];
@@ -81,6 +97,7 @@ function loadState() {
       m.count = row.count || 0;
       m.lastRestart = row.last_restart || null;
     }
+    sqlName = saved.sql_service || null;
   } catch { /* chạy lần đầu */ }
 }
 
@@ -89,6 +106,7 @@ function saveState() {
     updated_at: new Date().toISOString(),
     paused: fs.existsSync(path.join(DIR, 'tam-dung')),
     max_restarts: MAX_RESTARTS,
+    sql_service: sqlName,
     services: SERVICES.filter(installed).map((s) => {
       const m = memory.get(s.name);
       return { name: s.name, label: s.label, state: m.state, count: m.count, last_restart: m.lastRestart };
@@ -100,8 +118,9 @@ function saveState() {
   try { fs.renameSync(`${STATE_FILE}.tmp`, STATE_FILE); } catch { /* backend đang đọc, lượt sau ghi lại */ }
 }
 
-let sqlFound = false;
-const installed = (s) => (s.winService ? sqlFound : !s.optional || fs.existsSync(s.optional));
+let sqlName = null;   // tên dịch vụ SQL của máy này, tự nhận ra (hoặc đặt SQL_SERVICE)
+let sqlSaid = '';
+const installed = (s) => (s.winService ? Boolean(sqlName) : !s.optional || fs.existsSync(s.optional));
 
 function probeOne(url) {
   return new Promise((resolve) => {
@@ -128,9 +147,9 @@ function snapshot() {
   const script = `$ErrorActionPreference='SilentlyContinue';
 $p = Get-CimInstance Win32_Process | ForEach-Object { [pscustomobject]@{ id=$_.ProcessId; parent=$_.ParentProcessId; name=$_.Name; cmd=$_.CommandLine;
   cpu=[double]($_.KernelModeTime + $_.UserModeTime)/1e7; born= if($_.CreationDate){([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds()}else{0} } };
-$l = Get-NetTCPConnection -State Listen -LocalPort ${SERVICES.map((s) => s.port).filter(Boolean).join(',')} | ForEach-Object { [pscustomobject]@{ port=$_.LocalPort; id=$_.OwningProcess } };
-$q = Get-Service -Name '${SERVICES.find((s) => s.winService).winService}';
-@{ processes=@($p); listeners=@($l); sql= if($q){$q.Status.ToString()}else{$null} } | ConvertTo-Json -Depth 3 -Compress`;
+$l = Get-NetTCPConnection -State Listen -LocalPort ${[...SERVICES.map((s) => s.port).filter(Boolean), DB_PORT].join(',')} | ForEach-Object { [pscustomobject]@{ port=$_.LocalPort; id=$_.OwningProcess } };
+$q = Get-CimInstance Win32_Service -Filter "Name='MSSQLSERVER' OR Name LIKE 'MSSQL$%'" | ForEach-Object { [pscustomobject]@{ name=$_.Name; state=$_.State; id=$_.ProcessId } };
+@{ processes=@($p); listeners=@($l); sqls=@($q) } | ConvertTo-Json -Depth 3 -Compress`;
   return new Promise((resolve, reject) => {
     execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script],
       { maxBuffer: 20 * 1024 * 1024, timeout: 60000, windowsHide: true },
@@ -165,11 +184,40 @@ function processesOf(service, snap) {
 
 const kill = (pid, tree) => new Promise((resolve) => execFile('taskkill', ['/PID', String(pid), ...(tree ? ['/T'] : []), '/F'], { windowsHide: true }, () => resolve()));
 
+/**
+ * Dịch vụ SQL của CSDL mà backend đang dùng. Một bản cài thì lấy bản đó; nhiều bản thì lấy bản đang giữ cổng DB_PORT,
+ * lúc nó đã dừng thì nhớ tên lần trước. Không chắc thì không đụng, tránh khởi động lại nhầm CSDL khác.
+ */
+function pickSql(snap) {
+  const found = snap.sqls || [];
+  const wanted = process.env.SQL_SERVICE || ENV.SQL_SERVICE;
+  let name = null;
+  let why = '';
+  if (!DB_IS_LOCAL) why = `CSDL ở máy khác (${DB_HOST}), không giám sát SQL tại đây`;
+  else if (wanted) name = found.some((q) => q.name === wanted) ? wanted : null;
+  else {
+    const owner = new Set(snap.listeners.filter((l) => l.port === DB_PORT).map((l) => l.id));
+    name = found.find((q) => owner.has(q.id))?.name
+      || (found.some((q) => q.name === sqlName) ? sqlName : null)
+      || (found.length === 1 ? found[0].name : null);
+  }
+  if (!name && !why) {
+    why = found.length
+      ? `Không rõ dịch vụ SQL nào giữ CSDL (${found.map((q) => q.name).join(', ')}). Đặt SQL_SERVICE trong backend\\.env`
+      : 'Máy này không có dịch vụ SQL Server';
+  }
+  const say = name ? `Giám sát SQL Server: dịch vụ ${name}, cổng ${DB_PORT}` : why;
+  if (say !== sqlSaid) log(say);
+  sqlSaid = say;
+  sqlName = name;
+  snap.sql = found.find((q) => q.name === name)?.state || null;
+}
+
 /** SQL có trả lời không. "Login failed" nghĩa là máy chủ CSDL vẫn đáp; máy không có sqlcmd thì chỉ thử cổng. */
 const probeSql = () => new Promise((resolve) => {
-  execFile('sqlcmd', ['-E', '-C', '-S', 'localhost', '-l', '8', '-t', '8', '-b', '-Q', 'SELECT 1'], { timeout: 20000, windowsHide: true },
+  execFile('sqlcmd', ['-E', '-C', '-S', `tcp:127.0.0.1,${DB_PORT}`, '-l', '8', '-t', '8', '-b', '-Q', 'SELECT 1'], { timeout: 20000, windowsHide: true },
     (err, out, errOut) => {
-      if (err && err.code === 'ENOENT') return listening(Number(process.env.DB_PORT) || 1433).then(resolve);
+      if (err && err.code === 'ENOENT') return listening(DB_PORT).then(resolve);
       resolve(!err || /login failed/i.test(`${out}${errOut}`));
     });
 });
@@ -215,7 +263,7 @@ async function restart(service, m, procs, snap, reason) {
   if (m.count && m.lastRestart && now - Date.parse(m.lastRestart.at) < delays[m.count] * MIN) return;
   log(`${service.label}: ${reason}, khởi động lại (lần ${m.count + 1}/${MAX_RESTARTS})`);
   if (service.winService) {
-    const failed = await controlSql(service.winService, snap.sql === 'Stopped' ? 'start' : 'restart');
+    const failed = await controlSql(sqlName, snap.sql === 'Stopped' ? 'start' : 'restart');
     const when = new Date().toISOString();
     m.count += 1;
     m.lastRestart = { at: when, reason: failed ? 'không bật lại được' : reason };
@@ -271,7 +319,7 @@ async function check(service, snap, paused) {
   m.healthySince = null;
   m.failSince = m.failSince || now;
   const procs = service.winService
-    ? snap.processes.filter((p) => /^sqlservr\.exe$/i.test(p.name))
+    ? snap.processes.filter((p) => (snap.sqls || []).some((q) => q.name === sqlName && q.id === p.id))
     : processesOf(service, snap);
   const helpers = service.busyWith ? snap.processes.filter((p) => service.busyWith.test(p.name)) : [];
   const cpu = [...procs, ...helpers].reduce((sum, p) => sum + (p.cpu || 0), 0);
@@ -328,7 +376,7 @@ async function tick() {
   try {
     const snap = await snapshot();
     const paused = fs.existsSync(path.join(DIR, 'tam-dung'));
-    sqlFound = Boolean(snap.sql);
+    pickSql(snap);
     for (const service of SERVICES.filter(installed)) await check(service, snap, paused);
     saveState();
   } catch (err) {
@@ -348,6 +396,5 @@ lock.listen(8099, '127.0.0.1', () => {
   tick();
   setInterval(tick, TICK_MS);
   // Backend và CSDL không đợi lượt 30 giây: cổng đóng là kiểm tra ngay
-  const dbPort = Number(process.env.DB_PORT) || 1433;
-  setInterval(async () => { if (!(await listening(8000)) || (sqlFound && !(await listening(dbPort)))) tick(); }, 5000);
+  setInterval(async () => { if (!(await listening(8000)) || (sqlName && !(await listening(DB_PORT)))) tick(); }, 5000);
 });

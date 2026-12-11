@@ -10,6 +10,8 @@ import logging
 import os
 import threading
 import time
+from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
 
 os.environ.setdefault("HF_HUB_OFFLINE", "1")  # mọi model đã nằm trong thư mục này, không gọi ra ngoài
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
@@ -21,6 +23,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 import quy_trinh
+import thiet_bi
 
 PORT = int(os.environ.get("OCR_NC_PORT", "8003"))
 DPI = int(os.environ.get("OCR_NC_DPI", "300"))  # quy trình được chỉnh cho 300; bỏ qua dpi bên gọi gửi
@@ -36,23 +39,67 @@ log = logging.getLogger("ocr-nang-cao")
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 ONE_AT_A_TIME = threading.Lock()
 ready = threading.Event()
+# Máy đủ mạnh thì đọc nhiều tài liệu cùng lúc, mỗi tài liệu một tiến trình riêng (PyMuPDF không chạy đa luồng được).
+# Máy yếu: so_bo = 1, đọc ngay trong tiến trình này như trước.
+so_bo = 1
+pool = None
+pool_lock = threading.Lock()
+
+
+def nap_bo_doc(so_luong=0):
+    """Nạp model trong một bộ đọc."""
+    if so_luong:
+        import torch
+
+        torch.set_num_threads(so_luong)
+    quy_trinh.corrector()
+    quy_trinh.paddle()
 
 
 def load_models():
+    global pool
     try:
-        quy_trinh.corrector()
-        quy_trinh.paddle()
+        if so_bo == 1:
+            nap_bo_doc()
+        else:
+            so_luong = max(1, thiet_bi.nhan_that() // so_bo)
+            os.environ["OCR_SO_LUONG"] = str(so_luong)  # tiến trình con thừa hưởng các biến này
+            os.environ["OMP_NUM_THREADS"] = str(so_luong)
+            os.environ["OMP_THREAD_LIMIT"] = "1"        # Tesseract: song song theo tài liệu, không theo luồng
+            moi = ProcessPoolExecutor(so_bo, initializer=nap_bo_doc, initargs=(so_luong,))
+            for viec in [moi.submit(time.sleep, 1) for _ in range(so_bo)]:
+                viec.result()  # nạp model lỗi thì báo ngay ở đây
+            pool = moi
         ready.set()
-        log.info("Đã nạp model, sẵn sàng nhận trang.")
+        log.info("Đã nạp model, sẵn sàng nhận trang (đọc cùng lúc: %d).", so_bo)
     except Exception:
         log.exception("Không nạp được model; dịch vụ báo chưa sẵn sàng.")
+
+
+def chay(ham, *args):
+    """Chạy việc đọc ở bộ đọc rảnh. Bộ đọc chết (hết RAM, lỗi thư viện) thì dựng lại cả nhóm."""
+    global pool
+    hien_tai = pool
+    if hien_tai is None:
+        return ham(*args)
+    try:
+        return hien_tai.submit(ham, *args).result()
+    except BrokenProcessPool:
+        with pool_lock:
+            if pool is hien_tai:
+                log.error("Một bộ đọc bị dừng đột ngột, đang nạp lại.")
+                ready.clear()
+                pool = None
+                hien_tai.shutdown(wait=False, cancel_futures=True)
+                threading.Thread(target=load_models, daemon=True).start()
+        raise
 
 
 @app.get("/health")
 def health():
     if not ready.is_set():
         return JSONResponse({"status": "loading"}, status_code=503)  # backend dùng OCR thường trong lúc chờ
-    return {"status": "ok", "engine": "ocr-nang-cao", "version": PHIEN_BAN}
+    return {"status": "ok", "engine": "ocr-nang-cao", "version": PHIEN_BAN, "so_bo_doc": so_bo}
 
 
 def layout_of(page, result):
@@ -123,7 +170,7 @@ async def pages(file: UploadFile = File(...), pages: str = Form("[1]"), dpi: int
         return JSONResponse(reply(False, error="tệp rỗng hoặc quá lớn"), status_code=400)
     try:
         wanted = [int(n) for n in json.loads(pages)]
-        total, results = await run_in_threadpool(read_pages, content, wanted, budget_seconds)
+        total, results = await run_in_threadpool(chay, read_pages, content, wanted, budget_seconds)
         return reply(True, total, results)
     except Exception:
         log.exception("không đọc được tệp")  # chi tiết chỉ ghi ở log máy chủ
@@ -151,12 +198,14 @@ async def image(request: Request, dpi: int = 300, min_left: float = 0.0):
     if not content or len(content) > MAX_BYTES or not 72 <= dpi <= 600:
         return JSONResponse({"success": False, "error": "ảnh không hợp lệ"}, status_code=400)
     try:
-        return {"success": True, **await run_in_threadpool(read_image, content, dpi, min_left)}
+        return {"success": True, **await run_in_threadpool(chay, read_image, content, dpi, min_left)}
     except Exception:
         log.exception("không đọc được ảnh")
         return JSONResponse({"success": False, "error": "OCR nâng cao không đọc được ảnh"}, status_code=500)
 
 
 if __name__ == "__main__":
+    so_bo = thiet_bi.so_bo_doc()
+    log.info("Phần cứng: %s. Số tài liệu đọc cùng lúc: %d.", thiet_bi.mo_ta(), so_bo)
     threading.Thread(target=load_models, daemon=True).start()
     uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning")

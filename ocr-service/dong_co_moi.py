@@ -29,6 +29,7 @@ _session = requests.Session()
 _session.trust_env = False  # chỉ gọi trong máy, không đi qua proxy
 _checked = (0.0, False)
 _phien_ban = None
+_so_bo_doc = 1
 
 
 def san_sang() -> bool:
@@ -51,16 +52,23 @@ def san_sang() -> bool:
 
 def phien_ban():
     """Số phiên bản của động cơ mới. Đang bận đọc nên trả lời chậm thì dùng số biết lần trước."""
-    global _phien_ban
+    global _phien_ban, _so_bo_doc
     if not URL:
         return None
     try:
         response = _session.get(f"{URL}/health", timeout=2)
         if response.status_code == 200:
-            _phien_ban = response.json().get("version")
+            data = response.json()
+            _phien_ban = data.get("version")
+            _so_bo_doc = int(data.get("so_bo_doc") or 1)
     except (requests.RequestException, ValueError):
         pass
     return _phien_ban
+
+
+def so_bo_doc() -> int:
+    """Số tài liệu động cơ mới đọc được cùng lúc (cập nhật khi gọi phien_ban())."""
+    return _so_bo_doc
 
 
 def cho_quet_nhanh() -> bool:

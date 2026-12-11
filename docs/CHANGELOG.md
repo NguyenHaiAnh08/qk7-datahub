@@ -4,6 +4,36 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.67-bang-chon-s-bat] — 2026-12-11
+
+- `s.bat` mở bảng chọn một cửa sổ (`scripts/menu.js`): khởi động, dừng tất cả, tình trạng, đổi chế độ, cài đặt, card đồ họa, cập nhật, công cụ. Bảng chỉ gọi lại các script sẵn có; mỗi dịch vụ vẫn mở cửa sổ riêng.
+- Chạy thẳng không hỏi: `s.bat start`, `s.bat stop`, `s.bat status`. Mở bảng không tự chạy gì; chỉ khởi động khi chọn 1.
+- Chữ in ra cửa sổ đen (bảng chọn, giám sát, hiệu năng, chỉ mục) đã bỏ dấu qua `scripts/khong-dau.js`; trang web vẫn có dấu.
+- Dừng tất cả: đóng bộ giám sát trước, rồi đóng cửa sổ dịch vụ cùng mọi tiến trình con. Không đụng Ollama, SQL Server, DNS.
+
+---
+
+## [v1.8.66-ocr-gpu-va-nhieu-bo-doc] — 2026-12-11
+
+### OCR tự nhận phần cứng
+- ProtonX và PP-OCRv6 tự chạy trên GPU NVIDIA nếu có; không có thì chạy CPU như trước. GPU lỗi hoặc hết bộ nhớ khi sửa chữ thì chuyển về CPU. Tesseract luôn chạy CPU.
+- `ocr-nang-cao/thiet_bi.py`: tính số tài liệu đọc cùng lúc theo nhân thật, RAM, bộ nhớ card. Mỗi bộ đọc là một tiến trình riêng.
+- Số bộ đọc đi từ `8003/health` (`so_bo_doc`) sang `8002/health` (`ocr_readers`) rồi tới hàng đợi backend. Nạp kho AI vẫn lần lượt.
+- Đặt tay: `OCR_THIET_BI=cpu`, `OCR_SO_BO_DOC`, `OCR_CHUA_NHAN` (dịch vụ 8003), `OCR_QUEUE_WORKERS` (backend).
+- Máy có card: chạy `ocr-nang-cao/cai-gpu.bat` (thêm `cu128` cho card Blackwell/RTX 50xx, `cpu` để quay lại).
+
+---
+
+## [v1.8.65-va-quyen-xem-va-toc-do] — 2026-12-10
+
+### Bảo mật
+- `GET /api/lectures/:id/quiz`: kiểm tra cấp mật và trạng thái bài; đáp án, lời giải chỉ trả cho người quản lý bài hoặc có quyền `SCHEDULE_START`.
+- `GET /api/documents/:fileId`: không còn trả `stored_path`, `original_name`, `uploaded_by`, `sha256` và thông tin người xóa.
+- `GET /api/files/:fileId/view`: chỉ tìm đúng `file_id` hoặc đúng số hiệu, bỏ tìm gần đúng theo tên tệp.
+
+### Tốc độ
+- `lecture-routes.js`: nhớ kết quả kiểm tra cột, không hỏi lại SQL ở mỗi yêu cầu.
+- Mới `scripts/them-chi-muc.js`: thêm chỉ mục cho `PIN_DELIVERY`, `TEACHING_SCHEDULE`; dọn chỉ mục trùng trên `USER_SESSION.token`. **Mỗi máy chạy một lần:** `node scripts/them-chi-muc.js`.
 ## [v1.8.66-ui-refinement-and-ps1-hardening] — 2026-12-10
 
 ### 1. Tinh chỉnh Giao diện, PWA Meta & Khử cảnh báo AntD
@@ -54,6 +84,8 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ## [v1.8.62-kiem-theo-doan] — 2026-12-09
 - **So sánh mọi cấp mật cho Admin:** `ROL-01` mở cửa sổ So sánh (xem tệp, xem và sửa chữ) được cả tài liệu cấp 3+ không qua vân tay/PIN, mỗi lần mở đều ghi nhật ký; đường xem tài liệu thường không đổi. Người khác chỉ cấp 1-2 (đường `GET .../pages` trước đây còn trả chữ cấp 3+ cho người đủ cấp mật, nay đã chặn). Tệp lấy qua `GET /api/ai/ocr-progress/:fileId/file`.
+- **Nâng transformers của OCR nâng cao lên 5.27.0** (bản 4.57.6 bị cảnh báo lỗ hổng): `sua_chu.py` nạp bộ tách chữ bằng `PreTrainedTokenizerFast`; máy không có mạng phải chép sẵn gói mới rồi cài vào `ocr-nang-cao/venv`.
+- **Tự nhận dịch vụ SQL:** `giam-sat.js` và `cai-quyen-sql.ps1` không gắn cứng `MSSQLSERVER` (nhận cả `MSSQL$TÊN` như SQLEXPRESS), kết nối theo `DB_SERVER`/`DB_PORT` trong `.env`; nhiều bản thì chọn bản giữ cổng CSDL, CSDL ở máy khác thì bỏ qua.
 - **Giám sát thêm Chat AI và SQL Server:** Chat AI (8001) cùng luật như OCR, Ollama bận cũng tính là đang bận và không bị đóng. SQL Server: dừng thì bật lại sau khoảng 10 giây (như backend), không trả lời 15 phút và CPU đứng yên mới khởi động lại; cần chạy `scripts/cai-quyen-sql.bat` một lần (quyền Administrator). `s.bat` tự đóng bộ giám sát cũ và mở bộ mới.
 - **Bộ giám sát dịch vụ (thử nghiệm):** `scripts/giam-sat.bat` chạy riêng với backend, theo dõi 8000, 8002, 8003: tắt thì khởi động lại sau 1 phút, đứng (không phản hồi, CPU đứng yên) sau 5 phút, tối đa 5 lần liên tiếp giãn dần (không tính theo ngày), dịch vụ trả lời lại được 5 phút thì đếm từ 0. Dịch vụ bật lại hiện cửa sổ riêng như `s.bat`; backend tắt thì bật lại sau khoảng 10 giây, treo thì sau 1 phút. Trước khi mở lại thì đóng mọi cửa sổ cũ của dịch vụ và kiểm tra đã đóng hẳn; đứng ngay lúc khởi động được phát hiện sau khoảng 5 phút. Tình trạng ở `backend/logs/giam-sat/`, `GET /api/system/services`; bảng trên trang Tiến độ đọc toàn văn, dải đỏ cho Admin khi bó tay hoặc bộ giám sát ngừng. Chưa đăng ký Task Scheduler.
 - **Cảnh báo dịch vụ OCR:** trang tiến độ hiện khung vàng khi ocr-service (8002) không phản hồi hoặc ocr-nang-cao (8003) chưa sẵn sàng và không có tài liệu nào đang đọc.

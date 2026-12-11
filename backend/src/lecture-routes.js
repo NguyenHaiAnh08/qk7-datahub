@@ -119,13 +119,20 @@ module.exports = function createLectureRoutes({
   }
 
   // Check cột có tồn tại (dùng cho fallback nếu chưa chạy migration v2)
+  // Cột đã có thì nhớ luôn; chưa có thì 30 giây sau hỏi lại (phòng khi vừa chạy migration)
+  const columnCache = new Map();
   async function hasColumn(pool, table, column) {
+    const key = `${table}.${column}`;
+    const hit = columnCache.get(key);
+    if (hit && (hit.v || Date.now() - hit.at < 30 * 1000)) return hit.v;
     const r = await pool.request()
       .input('t', sql.VarChar(100), table)
       .input('c', sql.VarChar(100), column)
       .query(`SELECT 1 AS ok FROM INFORMATION_SCHEMA.COLUMNS
               WHERE TABLE_NAME=@t AND COLUMN_NAME=@c`);
-    return r.recordset.length > 0;
+    const v = r.recordset.length > 0;
+    columnCache.set(key, { v, at: Date.now() });
+    return v;
   }
 
   // ═════════════════════════════════════════════════════════════

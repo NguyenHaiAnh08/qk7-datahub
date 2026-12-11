@@ -1,6 +1,6 @@
 --extra-index-url https://download.pytorch.org/whl/cpu
 torch==2.15.0+cpu
-transformers==4.57.6
+transformers==5.27.0
 sentencepiece==0.2.3
 protobuf==7.36.2
 pymupdf==2.2

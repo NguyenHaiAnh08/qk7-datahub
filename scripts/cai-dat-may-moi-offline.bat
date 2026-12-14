@@ -1586,6 +1586,7 @@ if ($fwSvc -and $fwSvc.Status -ne 'Running') {
     $fwSpecs = @(
         @{ Name = 'QK7 Backend 8000';        Port = '8000'; Proto = 'TCP' },
         @{ Name = 'QK7 HTTPS 443';           Port = '443';  Proto = 'TCP' },
+        @{ Name = 'QK7 Bai giang 8443';      Port = '8443'; Proto = 'TCP' },
         @{ Name = 'QK7 HTTP Redirect 80';    Port = '80';   Proto = 'TCP' },
         @{ Name = 'QK7 Internal DNS 53 UDP'; Port = '53';   Proto = 'UDP' },
         @{ Name = 'QK7 Internal DNS 53 TCP'; Port = '53';   Proto = 'TCP' }

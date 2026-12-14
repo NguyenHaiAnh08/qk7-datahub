@@ -22,7 +22,7 @@ import { TreeSelect } from 'antd';
 import { Dropzone } from './Dropzone';
 import { SegmentedTabs } from '../common/SegmentedTabs';
 import { DocumentItem, DocumentType, Unit, SecurityLevel } from '../../types';
-import { documentService, ParseDocumentResult, CheckDuplicateResult, ReviewField } from '../../services/documentService';
+import { documentService, ParseDocumentResult, CheckDuplicateResult, PendingDuplicate, ReviewField } from '../../services/documentService';
 import { buildUnitTree } from '../../utils/unitTree';
 import { PdfPagesViewer } from './PdfPagesViewer';
 import { DynamicWatermark } from '../common/DynamicWatermark';
@@ -33,6 +33,9 @@ import { fileService } from '../../services/fileService';
 import { FingerprintScanModal } from '../users/FingerprintScanModal';
 import { useAuth } from '../../hooks/useAuth';
 import { toast } from '../common/Toast';
+
+// Máy chủ không trả trích yếu của tài liệu cao hơn cấp mật người xem
+const HIDDEN_TITLE = '(trích yếu được ẩn do không đủ cấp mật)';
 
 // Máy chủ giới hạn 2 phút; cộng thêm thời gian tải tệp lên
 const PARSE_HARD_LIMIT_MS = 135_000;
@@ -135,6 +138,9 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
   const parseSeqRef = useRef(0);
   const [duplicateInfo, setDuplicateInfo] = useState<CheckDuplicateResult | null>(null);
   const [allowOverride, setAllowOverride] = useState(false);
+  // Bản trùng đang chờ duyệt: phải tích xác nhận riêng mới đăng tiếp
+  const [pendingDups, setPendingDups] = useState<PendingDuplicate[]>([]);
+  const [confirmPending, setConfirmPending] = useState(false);
   const [proposalReason, setProposalReason] = useState('Đề xuất chuẩn hóa thông tin văn bản');
 
   // ── PDF Real-time Local Preview & Split-Pane States ──
@@ -434,6 +440,8 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
       setParseError('');
       setDuplicateInfo(null);
       setAllowOverride(false);
+      setPendingDups([]);
+      setConfirmPending(false);
       return;
     }
     if (isEdit) return;
@@ -460,6 +468,8 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
     setCheckedFields([]);
     setDuplicateInfo(null);
     setAllowOverride(false);
+    setPendingDups([]);
+    setConfirmPending(false);
 
     // Trước khi gọi API: trạng thái 'classifying'
     setParseStatus('classifying');
@@ -512,6 +522,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
 
         if (parseRes.duplicate_check) {
           setDuplicateInfo(parseRes.duplicate_check);
+          setPendingDups(parseRes.duplicate_check.matches.pending ?? []);
         }
       })
       .catch((err) => {
@@ -786,6 +797,9 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
       if (allowOverride) {
         formData.append('force_upload', '1');
       }
+      if (confirmPending) {
+        formData.append('confirm_pending', '1');
+      }
 
       const saveRes: any = await onSave(formData, isEdit);
       if (onToast && !saveRes?.pending_approval) {
@@ -801,6 +815,12 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
     } catch (err: any) {
       if (import.meta.env.DEV) console.error('[DocumentUploadModal] Lỗi tiếp nhận văn bản');
       setError(err.message || 'Thao tác không thành công, vui lòng thử lại!');
+      // Máy chủ phát hiện bản trùng đang chờ (vd. vừa sửa số hiệu, hoặc người khác vừa đăng): hiện ô xác nhận
+      if (err.data?.code === 'PENDING_DUPLICATE') {
+        setPendingDups(err.data.pending ?? []);
+        setConfirmPending(false);
+        setError('');
+      }
       setShowConfirmModal(false);
     } finally {
       setSubmitting(false);
@@ -966,7 +986,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
                   <div className="text-[11px] text-rose-700 dark:text-rose-400 space-y-1 pl-6">
                     {duplicateInfo.matches.by_sha256.slice(0, 3).map((d) => (
                       <div key={d.file_id}>
-                        • <span className="font-mono font-medium">{d.document_code || d.file_id}</span> — {d.title}
+                        • <span className="font-mono font-medium">{d.document_code || d.file_id}</span> — {d.title ?? HIDDEN_TITLE}
                       </div>
                     ))}
                   </div>
@@ -991,13 +1011,43 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
                   <div className="text-[11px] text-amber-800 dark:text-amber-400 space-y-1 pl-6">
                     {duplicateInfo.matches.by_code.slice(0, 3).map((d) => (
                       <div key={d.file_id}>
-                        • <span className="font-mono font-medium">{d.document_code}</span> — {d.title}
+                        • <span className="font-mono font-medium">{d.document_code}</span> — {d.title ?? HIDDEN_TITLE}
                       </div>
                     ))}
                   </div>
                   <div className="text-[11px] text-amber-700 dark:text-amber-400 pl-6">
                     Vẫn có thể lưu nếu đây là văn bản sửa đổi / đính chính.
                   </div>
+                </div>
+              )}
+
+              {!parsing && pendingDups.length > 0 && (
+                <div role="alert" className="p-3 bg-amber-50 border border-amber-300 dark:bg-amber-500/10 dark:border-amber-500/30 rounded-xl space-y-2 shadow-2xs">
+                  <div className="flex items-center gap-2 font-semibold text-amber-800 dark:text-amber-400 text-xs">
+                    <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
+                    <span>
+                      {pendingDups.some((p) => p.same_code)
+                        ? 'Mã tài liệu này đang trong hàng chờ. Xác nhận muốn đăng tải?'
+                        : 'Tệp này đang trong hàng chờ. Xác nhận muốn đăng tải?'}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-amber-800 dark:text-amber-400 space-y-1 pl-6">
+                    {pendingDups.slice(0, 3).map((p) => (
+                      <div key={p.proposal_id}>
+                        • <span className="font-mono font-medium">{p.document_code || 'Chưa có số hiệu'}</span>
+                        {` — ${p.title ?? HIDDEN_TITLE}`}
+                      </div>
+                    ))}
+                  </div>
+                  <label className="flex items-center gap-2 text-[11px] text-amber-900 dark:text-amber-300 cursor-pointer pt-1 pl-6 font-medium">
+                    <input
+                      type="checkbox"
+                      checked={confirmPending}
+                      onChange={(e) => setConfirmPending(e.target.checked)}
+                      className="cursor-pointer"
+                    />
+                    <span>Tôi xác nhận vẫn đăng tải tài liệu này</span>
+                  </label>
                 </div>
               )}
 
@@ -1220,7 +1270,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
                 <button
                   type="button"
                   onClick={handleSubmit}
-                  disabled={!isFormValid || submitting || (duplicateInfo?.sha_duplicate && !allowOverride)}
+                  disabled={!isFormValid || submitting || (duplicateInfo?.sha_duplicate && !allowOverride) || (pendingDups.length > 0 && !confirmPending)}
                   className={`px-4 py-2 font-bold text-xs rounded-xl flex items-center gap-1.5 transition ${
                     isFormValid
                       ? 'bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#166534] hover:to-[#15803d] text-white cursor-pointer shadow-md shadow-emerald-950/20 border border-amber-500/25'

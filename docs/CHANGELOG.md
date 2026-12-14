@@ -4,6 +4,25 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.69-chan-trung-hang-cho] — 2026-12-14
+
+- **Sửa lỗi:** đăng cùng một văn bản khi bản đầu còn chờ duyệt thì không bị chặn (duyệt cả hai ra hai bản giống hệt). Bản chờ duyệt có `deleted_at` nên câu kiểm tra trùng cũ bỏ qua.
+- Đăng tải văn bản trùng tệp hoặc trùng số hiệu với bản đang chờ: máy chủ trả `409 PENDING_DUPLICATE`; giao diện hiện cảnh báo và ô tích xác nhận, chưa tích thì không lưu được. Gửi kèm `confirm_pending=1` để đăng. `/api/documents/parse` trả thêm `duplicate_check.pending_duplicate`. Trích yếu bản chờ chỉ trả về khi đủ cấp mật.
+- Cảnh báo "đã tồn tại" (đọc tệp và đăng tải) không còn trả trích yếu, người đăng, mã băm của tài liệu cao hơn cấp mật người xem.
+- Thư viện số: khi trùng với bản đang chờ duyệt thì báo đúng là "đang trong hàng chờ".
+- Bài test: cập nhật mật khẩu demo (đọc `QUICK_LOGIN_PASSWORD`, mặc định `12345678`); bài quyền khách đăng xuất sau khi chạy để không chặn bài sau.
+- **Triển khai:** build giao diện, khởi động lại backend. Không đổi CSDL.
+
+## [v1.8.68-cach-ly-goi-bai-giang] — 2026-12-11
+
+### Bảo mật
+- Gói HTML5/SCORM/ActivePresenter chạy ở cổng riêng `LECTURE_CONTENT_PORT` (mặc định 8443). Trước đây mã trong gói đọc được mã đăng nhập của người đang xem.
+- Khung bài giảng không còn nhận mã đăng nhập và mã vân tay trên đường dẫn, chỉ nhận vé mở đúng một gói (6 giờ, mất khi khởi động lại backend).
+- API từ chối yêu cầu gửi từ cổng bài giảng. Bỏ các đường `/api/lectures/:id/(scorm|html5)/(launch|assets)`; thay bằng `/content-ticket`.
+- Phòng học và màn xem trước nhận số slide, đổi chế độ, tiến độ SCORM qua `postMessage` (`backend/src/lecture-bridge.js`).
+
+### Khi cập nhật máy chủ
+- `npm run build`, khởi động lại backend, **mở cổng 8443** trên tường lửa (`scripts/doi-ip.bat` tạo sẵn quy tắc).
 ## [v1.8.68-frontend-dead-code-cleanup] — 2026-12-11
 
 ### Làm gọn Frontend (không đổi cấu trúc, logic hay API)

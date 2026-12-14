@@ -51,6 +51,7 @@ interface DuplicateInfo {
   message: string;
   existingTitle?: string;
   existingCode?: string;
+  pending?: boolean;
 }
 
 interface DockError {
@@ -272,9 +273,12 @@ export const LibraryFormModal: React.FC<LibraryFormModalProps> = ({
       if (err.data?.code === 'DUPLICATE_FILE') {
         const ex = err.data.existing;
         setDuplicate({
-          message: ex
-            ? `Tệp PDF này đã tồn tại trong thư viện với tên "${ex.title}".`
-            : 'Tệp PDF này đã có trong hệ thống.',
+          message: ex?.is_pending
+            ? `Tài liệu "${ex.title}" đang trong hàng chờ. Xác nhận muốn đăng tải?`
+            : ex
+              ? `Tệp PDF này đã tồn tại trong thư viện với tên "${ex.title}".`
+              : 'Tệp PDF này đã có trong hệ thống.',
+          pending: Boolean(ex?.is_pending),
           existingTitle: ex?.title,
           existingCode: ex?.document_code,
         });
@@ -667,7 +671,7 @@ export const LibraryFormModal: React.FC<LibraryFormModalProps> = ({
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-xs font-extrabold text-amber-950 dark:text-amber-100">
-                    Phát hiện tài liệu trùng nội dung
+                    {duplicate.pending ? 'Tài liệu đang trong hàng chờ duyệt' : 'Phát hiện tài liệu trùng nội dung'}
                   </span>
                   {duplicate.existingCode && (
                     <span className="px-1.5 py-0.5 rounded-md text-[10.5px] font-bold tabular-nums bg-amber-200/75 dark:bg-amber-500/20 text-amber-900 dark:text-amber-200">

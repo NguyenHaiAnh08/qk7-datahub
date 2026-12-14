@@ -1,5 +1,4 @@
-import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
-import { installPreviewScormApi } from './previewScormApi';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, Maximize2, Minimize2, AlertTriangle, RefreshCw, FileText, Layers } from 'lucide-react';
 import { Lecture } from '../../types/lecture';
 import { getAuthHeaders } from '../../services/http';
@@ -9,6 +8,7 @@ import { SegmentedTabs } from '../common/SegmentedTabs';
 import { useAuth } from '../../hooks/useAuth';
 import { formatUserDisplayName, formatWatermarkDateTime } from '../../hooks/useFloatingWatermark';
 import { stampWatermarkOnPdf } from '../../utils/pdfWatermark';
+import { PACKAGE_SANDBOX, usePackageMessages, usePackageSource } from './lecturePackage';
 
 interface Props {
   open: boolean;
@@ -110,12 +110,6 @@ export const LectureViewerModal: React.FC<Props> = ({ open, lecture, onClose }) 
     };
   }, [open, lecture?.lecture_id, lecture?.content_type, reloadKey]);
 
-  // API SCORM xem trước: phải có TRƯỚC khi gói bài giảng trong iframe chạy (useLayoutEffect)
-  useLayoutEffect(() => {
-    if (!open || !lecture || lecture.content_type === 'PDF') return;
-    return installPreviewScormApi();
-  }, [open, lecture?.lecture_id, lecture?.content_type, selectedFile, reloadKey]);
-
   // Nạp danh sách modes nếu là SCORM/HTML5
   useEffect(() => {
     if (!open || !lecture || lecture.content_type === 'PDF') {
@@ -150,22 +144,27 @@ export const LectureViewerModal: React.FC<Props> = ({ open, lecture, onClose }) 
     return () => { active = false; };
   }, [open, lecture?.lecture_id, lecture?.content_type]);
 
+  // Gói HTML5/SCORM mở ở cổng riêng; API SCORM xem trước nằm trong cầu nối, không ghi tiến độ
+  const isPackage = !!lecture && lecture.content_type !== 'PDF';
+  const { source: packageSource, error: packageError } = usePackageSource(
+    lecture?.lecture_id, open && isPackage, selectedFile, reloadKey,
+  );
+  usePackageMessages(packageSource?.origin, {
+    onFile: (fileName) => {
+      if (!packageSource || fileName.toLowerCase() === packageSource.file.toLowerCase()) return;
+      const matched = modes.find((m) => (m.file || '').split('/').pop()?.toLowerCase() === fileName.toLowerCase());
+      if (matched && matched.file !== selectedFile) {
+        setSelectedFile(matched.file);
+        setLoading(true);
+      }
+    },
+  });
+
   if (!open || !lecture) return null;
 
-  const buildLaunchUrl = () => {
-    const token = sessionStorage.getItem('qk7_token');
-    const fp = sessionStorage.getItem(`qk7_fp_lecture_${lecture.lecture_id}`);
-    const params = new URLSearchParams();
-    if (token) params.set('token', token);
-    if (fp) params.set('fp', fp);
-    if (selectedFile) params.set('file', selectedFile);
-    const qs = params.toString() ? `?${params.toString()}` : '';
-    const type = lecture.content_type === 'SCORM' ? 'scorm' : 'html5';
-    return `/api/lectures/${encodeURIComponent(lecture.lecture_id)}/${type}/launch${qs}`;
-  };
-
   const isPdf = lecture.content_type === 'PDF';
-  const iframeSrc = isPdf ? pdfBlobUrl : buildLaunchUrl();
+  const iframeSrc = isPdf ? pdfBlobUrl : packageSource?.url;
+  const shownError = error || packageError;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md animate-fade-in transition-colors">
@@ -276,7 +275,7 @@ export const LectureViewerModal: React.FC<Props> = ({ open, lecture, onClose }) 
             </div>
           )}
 
-          {error ? (
+          {shownError ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center gap-3">
               <div className="w-12 h-12 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-600 dark:text-rose-400">
                 <AlertTriangle className="w-6 h-6" />
@@ -285,7 +284,7 @@ export const LectureViewerModal: React.FC<Props> = ({ open, lecture, onClose }) 
                 Không thể hiển thị bài giảng
               </h4>
               <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md">
-                {error}
+                {shownError}
               </p>
               <button
                 type="button"
@@ -318,7 +317,9 @@ export const LectureViewerModal: React.FC<Props> = ({ open, lecture, onClose }) 
               className="w-full h-full border-0 bg-white dark:bg-slate-900"
               title={lecture.title}
               onLoad={() => setLoading(false)}
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              sandbox={PACKAGE_SANDBOX}
+              referrerPolicy="no-referrer"
+              allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
               allowFullScreen
             />
           ) : null}

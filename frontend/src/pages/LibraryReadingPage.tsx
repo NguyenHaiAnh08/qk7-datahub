@@ -317,7 +317,7 @@ export const LibraryReadingPage: React.FC = () => {
         ) : (
           <div className="u470-cd">
             {filter === 'favorites' ? (
-              <ul className="u470-ls" aria-label="Danh sách tài liệu yêu thích">
+              <ul key="favorites" className="u470-ls u470-ls--enter" aria-label="Danh sách tài liệu yêu thích">
                 {favoriteItems.map((item) => {
                   const prog = readingByFileId.get(item.file_id);
                   const gone = isRowGone('favorite', item.file_id);
@@ -386,7 +386,7 @@ export const LibraryReadingPage: React.FC = () => {
                 })}
               </ul>
             ) : (
-              <ul className="u470-ls" aria-label="Danh sách lịch sử đọc">
+              <ul key={filter} className="u470-ls u470-ls--enter" aria-label="Danh sách lịch sử đọc">
                 {visibleReading.map((item) => {
                   const done100 = item.completed;
                   const value = done100 ? 100 : Math.round((item.last_page / Math.max(1, item.total_pages)) * 100);

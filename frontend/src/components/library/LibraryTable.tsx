@@ -56,7 +56,7 @@ export const LibraryTable: React.FC<LibraryTableProps> = ({
   );
 
   return (
-    <div className="overflow-x-auto" style={{ WebkitOverflowScrolling: 'touch' }}>
+    <div className="u308-clip-free overflow-x-auto" style={{ WebkitOverflowScrolling: 'touch' }}>
       <table className="w-full text-left text-sm text-slate-700 dark:text-slate-300 min-w-[560px]">
         <thead className="bg-slate-50 dark:bg-slate-900 text-slate-500 dark:text-slate-400 text-xs font-semibold border-b border-slate-200 dark:border-white/[0.08]">
           <tr>
@@ -93,7 +93,11 @@ export const LibraryTable: React.FC<LibraryTableProps> = ({
             </tr>
           ) : items.map((item) => {
             return (
-              <tr key={item.file_id} className="hover:bg-emerald-800/[0.04] dark:hover:bg-emerald-400/[0.08] transition-colors">
+              <tr
+                key={item.file_id}
+                data-u308-row={item.file_id}
+                className="hover:bg-emerald-800/[0.04] dark:hover:bg-emerald-400/[0.08] transition-colors"
+              >
                 <td className="py-3 px-3 lg:px-4 max-w-[420px]">
                   <div className="flex items-center gap-3">
                     <div data-u308-ph={item.file_id} className="shrink-0 rounded-md overflow-hidden">
@@ -153,10 +157,10 @@ export const LibraryTable: React.FC<LibraryTableProps> = ({
                     </>
                   ) : (item.unit_name || '—')}
                 </td>
-                <td className="py-3 px-3 lg:px-4 text-right whitespace-nowrap tabular-nums text-slate-500 dark:text-slate-400 hidden lg:table-cell">
+                <td data-u308-tx={item.file_id} className="py-3 px-3 lg:px-4 text-right whitespace-nowrap tabular-nums text-slate-500 dark:text-slate-400 hidden lg:table-cell">
                   {formatFileSize(item.file_size)}
                 </td>
-                <td className="py-3 px-3 lg:px-4 text-right whitespace-nowrap">
+                <td data-u308-tx={item.file_id} className="py-3 px-3 lg:px-4 text-right whitespace-nowrap">
                   {trashMode ? (
                     <div className="inline-flex gap-1.5">
                       {onRestore && iconButton('Khôi phục tài liệu', <RotateCcw className="w-4 h-4" />, () => onRestore(item), neutral)}

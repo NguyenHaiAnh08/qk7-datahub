@@ -13,6 +13,7 @@ export interface PortalDocumentListProps {
   userClearanceLevel: number;
   loading?: boolean;
   fetching?: boolean;
+  filterKey?: string;
   currentPage: number;
   totalPages: number;
   totalItems: number;
@@ -29,6 +30,7 @@ export const PortalDocumentList: React.FC<PortalDocumentListProps> = ({
   userClearanceLevel,
   loading = false,
   fetching = false,
+  filterKey,
   currentPage,
   totalPages,
   totalItems,
@@ -43,7 +45,7 @@ export const PortalDocumentList: React.FC<PortalDocumentListProps> = ({
   const isIPad = deviceMode === 'ipad';
   const gridRef = usePageTransition<HTMLDivElement>(currentPage, { cols: isIPad ? 2 : 3, mode: 'grid' });
   const docIdsKey = useMemo(() => documents.map((d) => d.file_id).join(','), [documents]);
-  useFilterReflow<HTMLDivElement>(docIdsKey, `${searchQuery || ''}|${totalItems}`, {
+  useFilterReflow<HTMLDivElement>(docIdsKey, filterKey ?? `${searchQuery || ''}|${totalItems}`, {
     externalRef: gridRef,
     fetching,
     enabled: !loading,
@@ -76,12 +78,13 @@ export const PortalDocumentList: React.FC<PortalDocumentListProps> = ({
   }
 
   return (
-    <div className="space-y-6">
+    <div>
       <div ref={gridRef} className={`u043 grid grid-cols-1 md:grid-cols-2 ${isIPad ? '' : 'lg:grid-cols-3'} gap-4`}>
         {documents.map((doc, idx) => (
           <div
             key={doc.file_id}
             data-u292-id={doc.file_id}
+            data-u308-card={doc.file_id}
             id={idx === 0 ? 'tour-document-card' : undefined}
             data-tour={idx === 0 ? 'document-card' : undefined}
             className="h-full"
@@ -109,7 +112,7 @@ export const PortalDocumentList: React.FC<PortalDocumentListProps> = ({
       )}
 
       {totalPages > 1 && (
-        <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400 shadow-sm">
+        <div className="mt-6 p-3.5 rounded-2xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400 shadow-sm">
           <div>
             Đang hiển thị tài liệu{' '}
             <strong className="font-bold text-slate-900 dark:text-white">{(currentPage - 1) * 30 + 1} - {Math.min(currentPage * 30, totalItems)}</strong> /{' '}

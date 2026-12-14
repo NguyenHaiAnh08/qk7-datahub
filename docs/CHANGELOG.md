@@ -4,6 +4,19 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.70-ui-polish-debounce-and-clearance-color-std] — 2026-12-14
+
+### 1. Chuẩn hóa màu Cấp độ mật & Tối ưu tìm kiếm tức thì
+- **`docs/design/DESIGN.md`:** Tách rõ nhóm màu Cấp 2 Nội bộ (`Sky` `#0369a1` Light / `#7dd3fc` Dark) khỏi Xanh Lục Quân (`Emerald`) của mã hiệu và trạng thái `Đã xuất bản`; ghi chú màu `Emerald` riêng cho Cấp 1 trên phân hệ Văn bản số.
+- **`frontend/src/hooks/useDebounce.ts`:** Phản hồi tức thì (`0ms`) khi chuỗi tìm kiếm rỗng (xóa trắng ô tìm kiếm hoặc bấm "Xóa bộ lọc") để tránh khựng giao diện và tránh gọi API trùng lặp.
+
+### 2. Tinh chỉnh Giao diện & Trải nghiệm Đa phân hệ (`frontend/src/`)
+- **Quản lý văn bản & Cổng thông tin:** Nâng cấp `DocumentTable.tsx`, `DocumentFilters.tsx`, `DocumentPreviewModal.tsx`, `DocumentUploadModal.tsx`, `DocumentDeskPage.tsx`, `DocumentCard.tsx`, `PortalDocumentList.tsx`, `SchoolOverviewSection.tsx`, `SecurityBanner.tsx`, `UnitOverviewStrip.tsx`, `PortalPage.tsx`, `MyUnitPage.tsx`.
+- **Bài giảng, Giảng đường & Thư viện số:** Tinh chỉnh `LiveMonitorPanel.tsx`, `TeachingHistoryPanel.tsx`, `BuildingManagerPanel.tsx`, `LectureCard.tsx`, `LectureDetailModal.tsx`, `LecturesPage.tsx`, `LectureCatalogsPage.tsx`, `LibraryShelfGrid.tsx`, `LibraryTable.tsx`, `LibraryPage.tsx`, `LibraryReadingPage.tsx`/`.css`.
+- **Thành phần dùng chung:** Tinh chỉnh `FilterReflowGallery.tsx`/`.css`, `GridListMorph.tsx`/`.css`, `EditorialKpiPrimitives.tsx`, `Header.tsx`, `TacticalEmptyState.tsx`, `AIChatDrawer.tsx`, `UserTable.tsx`, `TrashPage.tsx`.
+
+---
+
 ## [v1.8.69-chan-trung-hang-cho] — 2026-12-14
 
 - **Sửa lỗi:** đăng cùng một văn bản khi bản đầu còn chờ duyệt thì không bị chặn (duyệt cả hai ra hai bản giống hệt). Bản chờ duyệt có `deleted_at` nên câu kiểm tra trùng cũ bỏ qua.

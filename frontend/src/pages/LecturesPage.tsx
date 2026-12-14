@@ -309,7 +309,7 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
   useFilterReflow<HTMLDivElement>(
     pagedLectureIdsKey,
     `${mode}|${statusFilter}|${subjectFilter}|${searchQuery}`,
-    { externalRef: lecturesListRef, enabled: viewMode === 'grid', page: currentPage },
+    { externalRef: lecturesListRef, enabled: !(loading && allLectures.length === 0), page: currentPage },
   );
   const { stageRef: morphStageRef, captureBeforeMorph } = useGridListMorph<HTMLDivElement>(viewMode === 'table');
   const handleViewModeChange = (next: 'grid' | 'table') => {
@@ -638,33 +638,11 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
                 />
               )}
 
-              {/* Danh sách bài giảng */}
+              {/* Danh sách bài giảng (luôn giữ lecturesListRef được mount để chuyển mượt 0 <-> N không bị khựng) */}
               {loading && allLectures.length === 0 ? (
                 <div className="py-20 flex flex-col items-center justify-center gap-3 bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-white/[0.08] shadow-xs">
                   <RefreshCw className="w-8 h-8 text-[#166534] dark:text-emerald-400 animate-spin" />
                   <p className="text-xs font-semibold text-slate-500">Đang đồng bộ danh mục bài giảng số...</p>
-                </div>
-              ) : filteredLectures.length === 0 ? (
-                <div className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-white/[0.08] shadow-xs">
-                  <TacticalEmptyState
-                    title="Chưa tìm thấy bài giảng nào phù hợp"
-                    description={
-                      searchQuery || statusFilter || subjectFilter
-                        ? 'Không có bài giảng nào khớp với các tiêu chí tìm kiếm hoặc bộ lọc hiện tại. Đồng chí vui lòng đặt lại bộ lọc.'
-                        : mode === 'list'
-                        ? 'Hiện chưa có bài giảng nào được xuất bản trong phạm vi của đồng chí. Bài giảng mới soạn nằm ở mục "Soạn và duyệt bài giảng".'
-                        : canCreate
-                        ? 'Kho bài giảng số của Nhà trường đang sẵn sàng. Đồng chí hãy bắt đầu khởi tạo bài giảng đầu tiên bằng nút "Soạn bài giảng mới".'
-                        : 'Hiện chưa có bài giảng nào được phân công hoặc xuất bản trong phân hệ.'
-                    }
-                    searchQuery={searchQuery}
-                    onClearFilters={
-                      searchQuery || statusFilter || subjectFilter
-                        ? () => { setSearchQuery(''); setStatusFilter(''); setSubjectFilter(''); }
-                        : undefined
-                    }
-                    onRefresh={() => loadLectures(false)}
-                  />
                 </div>
               ) : (
                 <div ref={morphStageRef} className="u308-stage">
@@ -708,6 +686,30 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
                       />
                     ))}
                   </div>
+
+                  {filteredLectures.length === 0 && (
+                    <div className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-white/[0.08] shadow-xs">
+                      <TacticalEmptyState
+                        title="Chưa tìm thấy bài giảng nào phù hợp"
+                        description={
+                          searchQuery || statusFilter || subjectFilter
+                            ? 'Không có bài giảng nào khớp với các tiêu chí tìm kiếm hoặc bộ lọc hiện tại. Đồng chí vui lòng đặt lại bộ lọc.'
+                            : mode === 'list'
+                            ? 'Hiện chưa có bài giảng nào được xuất bản trong phạm vi của đồng chí. Bài giảng mới soạn nằm ở mục "Soạn và duyệt bài giảng".'
+                            : canCreate
+                            ? 'Kho bài giảng số của Nhà trường đang sẵn sàng. Đồng chí hãy bắt đầu khởi tạo bài giảng đầu tiên bằng nút "Soạn bài giảng mới".'
+                            : 'Hiện chưa có bài giảng nào được phân công hoặc xuất bản trong phân hệ.'
+                        }
+                        searchQuery={searchQuery}
+                        onClearFilters={
+                          searchQuery || statusFilter || subjectFilter
+                            ? () => { setSearchQuery(''); setStatusFilter(''); setSubjectFilter(''); }
+                            : undefined
+                        }
+                        onRefresh={() => loadLectures(false)}
+                      />
+                    </div>
+                  )}
                 </div>
               )}
 

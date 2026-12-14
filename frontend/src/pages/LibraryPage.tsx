@@ -90,6 +90,8 @@ export const LibraryPage: React.FC = () => {
   const [total, setTotal] = useState(0);
   const [trashItems, setTrashItems] = useState<LibraryItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+  const [hasLoadedTrashOnce, setHasLoadedTrashOnce] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const requestRef = useRef(0);
 
@@ -174,6 +176,7 @@ export const LibraryPage: React.FC = () => {
         const res = await libraryService.trash();
         if (request !== requestRef.current) return;
         setTrashItems(res.items || []);
+        setHasLoadedTrashOnce(true);
       } else {
         // Chỉ kích hoạt nhịp rời đi của chuyển trang (#043) khi bấm qua lại số trang trên cùng 1 bộ lọc;
         // nếu đổi thể loại / bộ lọc thì nhường hoàn toàn cho hiệu ứng lọc & sắp xếp lại (#292).
@@ -215,6 +218,7 @@ export const LibraryPage: React.FC = () => {
         setTotal(res.total || 0);
         setLoadedPage(page);
         setShelfFilterKey(filterContextKey);
+        setHasLoadedOnce(true);
       }
     } catch (err: any) {
       if (request !== requestRef.current) return;
@@ -222,6 +226,8 @@ export const LibraryPage: React.FC = () => {
       setTotal(0);
       setTrashItems([]);
       setLoadError(err.message);
+      if (view === 'trash') setHasLoadedTrashOnce(true);
+      else setHasLoadedOnce(true);
     } finally {
       if (request === requestRef.current) setLoading(false);
     }
@@ -566,8 +572,8 @@ export const LibraryPage: React.FC = () => {
             {view === 'items' && displayMode === 'shelf' ? (
               <LibraryShelfGrid
                 items={items}
-                loading={loading && items.length === 0}
-                fetching={loading && items.length > 0}
+                loading={loading && !hasLoadedOnce}
+                fetching={loading && hasLoadedOnce}
                 page={loadedPage}
                 pendingPage={shelfFilterKey !== filterContextKey ? loadedPage : page}
                 transitionKey={shelfFilterKey}
@@ -594,10 +600,10 @@ export const LibraryPage: React.FC = () => {
             ) : (
               <LibraryTable
                 items={view === 'trash' ? trashItems : items}
-                loading={view === 'trash' ? loading : loading && items.length === 0}
-                fetching={view === 'items' && loading && items.length > 0}
+                loading={view === 'trash' ? (loading && !hasLoadedTrashOnce) : (loading && !hasLoadedOnce)}
+                fetching={view === 'items' && loading && hasLoadedOnce}
                 page={view === 'items' ? loadedPage : 1}
-                pendingPage={view === 'items' ? page : 1}
+                pendingPage={view === 'items' ? (shelfFilterKey !== filterContextKey ? loadedPage : page) : 1}
                 transitionKey={view === 'items' ? shelfFilterKey : 'trash'}
                 trashMode={view === 'trash'}
                 touch={touch}

@@ -27,10 +27,10 @@ const STATUS_STYLES: Record<LectureStatus, { label: string; badgeCls: string; st
   DELETED:          { label: 'Đã xóa (Thùng rác)', badgeCls: 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30', step: 0 },
 };
 
-// Mã hóa màu 5 cấp độ mật chuẩn DESIGN.md §2.2
+// Mã hóa màu 5 cấp độ mật chuẩn DESIGN.md §2.2 (Cấp 2 dùng Xanh Lam Quân Sự Sky tách biệt hoàn toàn với Emerald của Mã bài giảng & Đã xuất bản)
 const SECURITY_LEVEL_LABELS: Record<number, { label: string; cls: string }> = {
   1: { label: 'Cấp 1 — Công khai', cls: 'text-slate-700 bg-slate-100 dark:bg-slate-800 dark:text-slate-300 border-slate-300 dark:border-slate-600' },
-  2: { label: 'Cấp 2 — Nội bộ',    cls: 'text-emerald-800 bg-emerald-500/15 dark:bg-emerald-500/15 dark:text-emerald-300 border-emerald-600/30 dark:border-emerald-500/30' },
+  2: { label: 'Cấp 2 — Nội bộ',    cls: 'text-sky-800 bg-sky-50 dark:bg-sky-500/15 dark:text-sky-300 border-sky-300 dark:border-sky-500/35' },
   3: { label: 'Cấp 3 — Mật',       cls: 'text-amber-800 bg-amber-500/15 dark:bg-amber-500/15 dark:text-amber-300 border-amber-500/35' },
   4: { label: 'Cấp 4 — Tối mật',   cls: 'text-orange-700 bg-orange-500/15 dark:bg-orange-500/15 dark:text-orange-300 border-orange-500/35' },
   5: { label: 'Cấp 5 — Tuyệt mật', cls: 'text-[#b91c1c] bg-red-700/15 dark:bg-red-500/20 dark:text-red-400 border-red-700/35 font-bold' },
@@ -95,7 +95,7 @@ export const LectureCard: React.FC<LectureCardProps> = ({
   // Đã được người có quyền duyệt (không phải Chỉ huy) thẩm định — còn chờ Chỉ huy cấp trên xác nhận
   const validatedTag = lecture.validated_by && (isPendingFaculty || isPendingTraining) ? (
     <span
-      className="text-[10px] font-bold px-2 py-0.5 rounded-full border whitespace-nowrap shrink-0 bg-sky-50 text-sky-700 border-sky-300 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/30"
+      className="text-[10px] font-bold px-2 py-0.5 rounded-full border whitespace-nowrap shrink-0 bg-teal-50 text-teal-800 border-teal-300 dark:bg-teal-500/15 dark:text-teal-300 dark:border-teal-500/35"
       title={`${lecture.validate_decision === 'REJECT' ? 'Đề nghị từ chối' : 'Đề nghị duyệt'}${lecture.validate_note ? ': ' + lecture.validate_note : ''} — chờ Chỉ huy cấp trên xác nhận`}
     >
       Đã thẩm định: {lecture.validated_by_name || lecture.validated_by}
@@ -216,7 +216,7 @@ export const LectureCard: React.FC<LectureCardProps> = ({
               >
                 {lecture.title}
               </span>
-              <span className={`text-[10px] font-semibold px-2 py-0.5 rounded border shrink-0 ${secCfg.cls}`}>
+              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border whitespace-nowrap shrink-0 ${secCfg.cls}`}>
                 {secCfg.label.split('—')[0].trim()}
               </span>
               <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border whitespace-nowrap shadow-2xs shrink-0 ${statusCfg.badgeCls}`}>
@@ -233,8 +233,11 @@ export const LectureCard: React.FC<LectureCardProps> = ({
             )}
 
             {/* Dòng trên: Mã bài giảng & Môn học (in đậm giá trị) */}
-            <div className="flex items-center flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400 min-w-0">
-              <span className="font-mono text-emerald-700 dark:text-emerald-400 font-bold bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded-md text-[11px] border border-emerald-200/70 dark:border-emerald-800/50">
+            <div className="flex items-center flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400 min-w-0">
+              <span
+                className="font-mono text-emerald-800 dark:text-emerald-300 font-bold bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded-md text-[11px] border border-emerald-300/70 dark:border-emerald-700/60 max-w-full truncate"
+                title={lecture.lecture_code}
+              >
                 {lecture.lecture_code}
               </span>
               <span>Môn: <strong className="text-slate-900 dark:text-slate-100 font-bold">{lecture.subject_name || '—'}</strong></span>
@@ -280,9 +283,11 @@ export const LectureCard: React.FC<LectureCardProps> = ({
       className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-white/[0.08] p-4 flex flex-col gap-3 hover:border-emerald-500/40 hover:shadow-md transition-colors h-full relative group min-w-0 overflow-hidden"
     >
       
-      {/* 1. Header Card: Biểu tượng bài giảng (đồng tỷ lệ FLIP #308) + Mã bài giảng + Cấp độ & Trạng thái */}
-      <div className="flex items-center justify-between gap-2 min-w-0 flex-wrap gap-y-1.5">
-        <div className="flex items-center gap-2 min-w-0 max-w-[60%]">
+      {/* 1. Header Card 2 dòng thoáng đãng:
+            - Dòng 1: Biểu tượng bài giảng (đồng tỷ lệ FLIP #308) + Mã bài giảng chiếm trọn chiều ngang còn lại (không bị ép xuống dòng)
+            - Dòng 2: Cấp độ bảo mật + Trạng thái xuất bản / thẩm định */}
+      <div className="space-y-2 min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
           <div
             data-u308-ph={lecture.lecture_id}
             className="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-50 to-emerald-100/80 dark:from-emerald-950/80 dark:to-emerald-900/50 border border-emerald-300/60 dark:border-emerald-700/50 flex items-center justify-center shrink-0 text-emerald-700 dark:text-emerald-300 shadow-2xs"
@@ -290,26 +295,25 @@ export const LectureCard: React.FC<LectureCardProps> = ({
             <Presentation className="w-4 h-4" />
           </div>
           <div
-            className="px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300/70 dark:border-emerald-700/60 font-mono text-xs font-bold text-emerald-800 dark:text-emerald-300 shadow-2xs tracking-wide min-w-0 overflow-hidden"
+            className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300/70 dark:border-emerald-700/60 font-mono text-xs font-bold text-emerald-800 dark:text-emerald-300 shadow-2xs tracking-wide min-w-0 max-w-full overflow-hidden"
             title={lecture.lecture_code}
           >
-            <span className="block truncate">{lecture.lecture_code}</span>
+            <span className="block truncate whitespace-nowrap">{lecture.lecture_code}</span>
           </div>
         </div>
 
-        {/* Cụm Cấp độ bảo mật & Trạng thái xuất bản */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          <span className={`text-[10px] font-semibold px-2 py-0.5 rounded border shadow-2xs ${secCfg.cls}`}>
+        {/* Cụm Cấp độ bảo mật & Trạng thái xuất bản trên dòng riêng */}
+        <div className="flex items-center flex-wrap gap-1.5 min-w-0">
+          <span className={`inline-flex items-center text-[10.5px] font-bold px-2.5 py-0.5 rounded-md border whitespace-nowrap shadow-2xs ${secCfg.cls}`}>
             {secCfg.label.split('—')[0].trim()}
           </span>
-          <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full border whitespace-nowrap shadow-2xs ${statusCfg.badgeCls}`}>
+          <span className={`inline-flex items-center text-[10.5px] font-bold px-2.5 py-0.5 rounded-full border whitespace-nowrap shadow-2xs ${statusCfg.badgeCls}`}>
             {statusCfg.label}
           </span>
           {validatedTag}
+          {updateTag}
         </div>
       </div>
-
-      {updateTag && <div className="flex justify-end">{updateTag}</div>}
 
       {/* 2. Tên danh sách bài giảng (Hero Title — tối đa 2 dòng + min-h giữ thẳng hàng Stepper) */}
       <div className="min-w-0 overflow-hidden">

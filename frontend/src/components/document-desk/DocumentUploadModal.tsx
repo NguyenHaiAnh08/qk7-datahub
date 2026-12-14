@@ -733,7 +733,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
     return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
   };
 
-  // Chuẩn bảng màu 5 cấp độ mật DESIGN.md §2.2
+  // Chuẩn bảng màu 5 cấp độ mật phân hệ Văn bản số (Cấp 1 Công khai Xanh lá, Cấp 2 Nội bộ Xanh lam)
   const getSecurityBadgeClass = (name: string) => {
     const lower = (name || '').toLowerCase();
     if (lower.includes('tuyệt mật')) {
@@ -746,9 +746,9 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
       return 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/35';
     }
     if (lower.includes('nội bộ')) {
-      return 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-600/30';
+      return 'bg-sky-50 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300 border-sky-300 dark:border-sky-500/35';
     }
-    return 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-300 dark:border-slate-600';
+    return 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 border-emerald-300 dark:border-emerald-500/35';
   };
 
   const handleSubmit = (e: React.FormEvent) => {

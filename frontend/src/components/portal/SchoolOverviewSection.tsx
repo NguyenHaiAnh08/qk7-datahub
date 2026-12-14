@@ -25,6 +25,7 @@ import {
   EditorialDonutChart,
   EditorialKpiCard,
   SECURITY_LEVEL_COLORS,
+  DOCUMENT_SECURITY_LEVEL_COLORS,
   SegmentedStackedBar,
 } from '../common/EditorialKpiPrimitives';
 import { getMilitaryUnitSortWeight } from '../../utils/unitTree';
@@ -296,9 +297,9 @@ export const SchoolOverviewSection: React.FC<SchoolOverviewSectionProps> = ({
         id: String(cfg.id),
         label: cfg.label,
         count: documents.filter((d) => (d.security_level_id || 1) === cfg.id).length,
-        color: SECURITY_LEVEL_COLORS[cfg.id],
+        color: (mode === 'dashboard' ? SECURITY_LEVEL_COLORS : DOCUMENT_SECURITY_LEVEL_COLORS)[cfg.id],
       })),
-    [documents]
+    [documents, mode]
   );
 
   // 6. Dữ liệu biểu đồ vùng xu hướng số hóa 6 tháng gần nhất

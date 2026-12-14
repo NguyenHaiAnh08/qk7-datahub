@@ -3,6 +3,7 @@ import { Search, RotateCw, Eraser } from 'lucide-react';
 import { DocumentType, Unit, SecurityLevel } from '../../types';
 import { getMainIssuingUnits, getSchoolDepartmentsTree, isSchoolUnitId } from '../../utils/unitTree';
 import { DateRangePicker } from '../common/DateRangePicker';
+import { FilterReflowChips } from '../common/FilterReflowGallery';
 
 export interface DocumentFiltersProps {
   searchQuery: string;
@@ -22,6 +23,7 @@ export interface DocumentFiltersProps {
   types: DocumentType[];
   units: Unit[];
   levels: SecurityLevel[];
+  totalMatchingCount?: number;
   onReset: () => void;
   onRefresh: () => void;
 }
@@ -44,6 +46,7 @@ export const DocumentFilters: React.FC<DocumentFiltersProps> = ({
   types,
   units,
   levels,
+  totalMatchingCount,
   onReset,
   onRefresh,
 }) => {
@@ -195,6 +198,29 @@ export const DocumentFilters: React.FC<DocumentFiltersProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Dải chip lọc nhanh mức bảo mật chuẩn Lucian #292 + số đếm cuộn tự động */}
+      {levels.length > 0 && (
+        <div className="pt-2.5 border-t border-slate-200/70 dark:border-slate-800/80">
+          <FilterReflowChips<string>
+            ariaLabel="Lọc nhanh trung tâm văn bản theo mức bảo mật"
+            labelPrefix="Mức bảo mật:"
+            value={selectedLevel ? String(selectedLevel) : '0'}
+            onChange={(val) => onLevelChange(Number(val))}
+            showingCount={totalMatchingCount}
+            countPrefix="Hiển thị"
+            countSuffix="văn bản"
+            items={[
+              { value: '0', label: 'Tất cả' },
+              ...levels.map((l) => ({
+                value: String(l.level_id),
+                label: l.name,
+                tone: (l.level_id >= 5 ? 'rose' : l.level_id >= 3 ? 'amber' : l.level_id === 2 ? 'sky' : 'emerald') as 'emerald' | 'sky' | 'amber' | 'rose',
+              })),
+            ]}
+          />
+        </div>
+      )}
     </div>
   );
 };

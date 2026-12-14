@@ -507,8 +507,8 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
                               : docLevel === 3
                               ? 'text-amber-500'
                               : docLevel === 2
-                              ? 'text-emerald-600 dark:text-emerald-400'
-                              : 'text-slate-500 dark:text-slate-400'
+                              ? 'text-sky-600 dark:text-sky-400'
+                              : 'text-emerald-600 dark:text-emerald-400'
                           }`}
                         />
                         {document.security_name || document.security_level_name || `Cấp ${document.security_level_id}`}

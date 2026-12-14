@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -16,7 +16,7 @@ import { PortalDocumentList } from '../components/portal/PortalDocumentList';
 import { DocumentTable } from '../components/document-desk/DocumentTable';
 import { DocumentPreviewModal } from '../components/document-desk/DocumentPreviewModal';
 import { DateRangePicker } from '../components/common/DateRangePicker';
-import { FilterReflowCount } from '../components/common/FilterReflowGallery';
+import { FilterReflowChips } from '../components/common/FilterReflowGallery';
 import { GridListToggle, useGridListMorph } from '../components/common/GridListMorph';
 import { SpotlightTour } from '../components/common/SpotlightTour';
 import { documentsApi } from '../services/documentsApi';
@@ -57,6 +57,8 @@ export const PortalPage: React.FC = () => {
   const [allSchoolDocuments, setAllSchoolDocuments] = useState<DocumentItem[]>([]);
   const [showStats, setShowStats] = useState(true);
   const [loading, setLoading] = useState(true);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+  const requestIdRef = useRef(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const { stageRef: morphStageRef, captureBeforeMorph } = useGridListMorph<HTMLDivElement>(viewMode === 'table');
@@ -144,6 +146,7 @@ export const PortalPage: React.FC = () => {
 
   // Load Documents
   const loadDocuments = async () => {
+    const reqId = ++requestIdRef.current;
     setLoading(true);
     try {
       let queryUnit: string | undefined = undefined;
@@ -172,15 +175,18 @@ export const PortalPage: React.FC = () => {
         from: dateFrom || undefined,
         to: dateTo || undefined,
       });
+      if (reqId !== requestIdRef.current) return;
       setDocuments(res.items || []);
       setCurrentPage(1);
+      setHasLoadedOnce(true);
     } catch (err: any) {
+      if (reqId !== requestIdRef.current) return;
       if (err?.status === 401) {
         return;
       }
       showToast('Lỗi tải tài liệu: ' + err.message, 'error');
     } finally {
-      setLoading(false);
+      if (reqId === requestIdRef.current) setLoading(false);
     }
   };
 
@@ -511,6 +517,39 @@ export const PortalPage: React.FC = () => {
             </div>
           </div>
 
+          {/* Dải chip lọc nhanh theo cấp độ bảo mật chuẩn Lucian #292 + số đếm cuộn luôn cố định */}
+          {meta.levels.length > 0 && (
+            <div className="pt-2.5 border-t border-slate-100 dark:border-white/[0.05]">
+              <FilterReflowChips<string>
+                ariaLabel="Lọc nhanh văn bản theo mức bảo mật"
+                labelPrefix="Mức bảo mật:"
+                value={selectedLevel === '' ? '' : String(selectedLevel)}
+                onChange={(val) => {
+                  setSelectedLevel(val === '' ? '' : Number(val));
+                  setCurrentPage(1);
+                }}
+                showingCount={documents.length}
+                countPrefix="Hiển thị"
+                countSuffix="văn bản"
+                items={[
+                  {
+                    value: '',
+                    label: 'Tất cả',
+                    count: allSchoolDocuments.length > 0 ? allSchoolDocuments.length : undefined,
+                  },
+                  ...meta.levels.map((l) => ({
+                    value: String(l.level_id),
+                    label: l.name,
+                    count: allSchoolDocuments.length > 0
+                      ? allSchoolDocuments.filter((d) => (d.security_level_id || 1) === l.level_id).length
+                      : undefined,
+                    tone: (l.level_id >= 5 ? 'rose' : l.level_id >= 3 ? 'amber' : l.level_id === 2 ? 'sky' : 'emerald') as 'emerald' | 'sky' | 'amber' | 'rose',
+                  })),
+                ]}
+              />
+            </div>
+          )}
+
           {/* Active Filter Chips (Shopify Polaris Pattern) */}
           {(searchQuery || selectedType || selectedUnit || selectedDepartment || selectedLevel !== '' || dateFrom || dateTo) && (
             <div className="flex flex-wrap items-center gap-2 pt-2.5 border-t border-slate-100 dark:border-white/[0.04]">
@@ -555,7 +594,19 @@ export const PortalPage: React.FC = () => {
                 </span>
               )}
               {selectedLevel !== '' && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs border ${
+                    Number(selectedLevel) >= 5
+                      ? 'bg-red-700/15 text-[#b91c1c] dark:text-red-300 border-red-700/30'
+                      : Number(selectedLevel) === 4
+                        ? 'bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/30'
+                        : Number(selectedLevel) === 3
+                          ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30'
+                          : Number(selectedLevel) === 2
+                            ? 'bg-sky-50 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300 border-sky-300 dark:border-sky-500/35'
+                            : 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 border-emerald-300 dark:border-emerald-500/35'
+                  }`}
+                >
                   <span>Mức bảo mật: {meta.levels.find((l) => l.level_id === Number(selectedLevel))?.name || `Cấp ${selectedLevel}`}</span>
                   <button type="button" onClick={() => setSelectedLevel('')} className="hover:text-rose-500 cursor-pointer font-bold">×</button>
                 </span>
@@ -573,9 +624,6 @@ export const PortalPage: React.FC = () => {
               >
                 Xóa tất cả
               </button>
-              <div className="u292 ml-auto">
-                <FilterReflowCount count={documents.length} prefix="Khớp" suffix="văn bản" />
-              </div>
             </div>
           )}
         </div>
@@ -586,8 +634,9 @@ export const PortalPage: React.FC = () => {
             <PortalDocumentList
               documents={paginatedDocs}
               userClearanceLevel={user?.clearance_level_id || 1}
-              loading={loading && paginatedDocs.length === 0}
-              fetching={loading && paginatedDocs.length > 0}
+              loading={loading && !hasLoadedOnce}
+              fetching={loading && hasLoadedOnce}
+              filterKey={`${selectedUnit}|${selectedDepartment}|${selectedType}|${selectedLevel}|${dateFrom}|${dateTo}|${debouncedSearch}`}
               currentPage={currentPage}
               totalPages={totalPages}
               totalItems={documents.length}
@@ -602,10 +651,13 @@ export const PortalPage: React.FC = () => {
             <DocumentTable
               documents={paginatedDocs}
               userClearanceLevel={user?.clearance_level_id || 1}
-              loading={loading}
+              loading={loading && !hasLoadedOnce}
+              fetching={loading && hasLoadedOnce}
+              filterKey={`${selectedUnit}|${selectedDepartment}|${selectedType}|${selectedLevel}|${dateFrom}|${dateTo}|${debouncedSearch}`}
               currentPage={currentPage}
               totalPages={totalPages}
               totalItems={documents.length}
+              searchQuery={searchQuery}
               onClearFilters={handleClearFilters}
               onPageChange={setCurrentPage}
               onPreview={(doc) => setPreviewDoc(doc)}

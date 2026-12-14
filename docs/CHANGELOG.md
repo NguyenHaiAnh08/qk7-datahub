@@ -4,6 +4,17 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.70-ma-bai-giang-tu-sinh] — 2026-12-14
+
+- **Mã bài giảng do máy chủ sinh**, không tự đặt được nữa: `<mã đơn vị người đăng>-<chữ đầu mọi từ trong tiêu đề, giữ Đ>-<số thứ tự>`, ví dụ `KBC-TQSQK-B1CTTCĐĐBB-01`. Số là một dãy chung cho toàn bộ bài giảng, đã cấp thì không dùng lại (kể cả bài vào thùng rác hay xoá vĩnh viễn). Bài cũ giữ mã cũ.
+- Đổi tên bài chưa xuất bản thì phần chữ trong mã đổi theo, giữ đơn vị và số; bài đã xuất bản giữ nguyên mã. Đổi mã được ghi nhật ký `LECTURE_CODE_CHANGE`.
+- **Báo trùng** trong cùng khoa (hoặc phòng, tiểu đoàn, trung tâm): trùng tên bài hoặc trùng nội dung tệp PDF / gói HTML5, SCORM thì trả `409 LECTURE_DUPLICATE`, người đăng tích ô xác nhận mới đăng được. Bài trong thùng rác không tính. Bài vượt cấp mật chỉ báo là có, không lộ tên, mã. Gói nạp trước bản này chưa có mã băm nên không được đối chiếu.
+- Hai người lưu cùng lúc được xử lý lần lượt: khác tên thì cả hai được, số nối tiếp; cùng tên trong khoa thì người sau bị báo trùng.
+- **Sửa lỗi:** nhiều người tạo bài trong cùng một mili giây bị trùng khoá `lecture_id` và báo nhầm "Mã bài giảng đã tồn tại".
+- **CSDL:** backend tự tạo bảng `LECTURE_CODE_COUNTER` và cột `DIGITAL_LECTURE.package_sha256` khi dùng lần đầu (tài khoản SQL cần quyền tạo bảng).
+- **Sửa lỗi:** tạo bài giảng định dạng PDF mà không gắn tệp vẫn lưu được thành bản nháp rỗng. Form nay bắt buộc gắn tệp khi tạo mới ở cả ba định dạng.
+- **Triển khai:** build giao diện, khởi động lại backend.
+
 ## [v1.8.69-chan-trung-hang-cho] — 2026-12-14
 
 - **Sửa lỗi:** đăng cùng một văn bản khi bản đầu còn chờ duyệt thì không bị chặn (duyệt cả hai ra hai bản giống hệt). Bản chờ duyệt có `deleted_at` nên câu kiểm tra trùng cũ bỏ qua.

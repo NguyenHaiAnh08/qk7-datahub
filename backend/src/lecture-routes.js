@@ -12,12 +12,14 @@
 const express = require('express');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 const { memo } = require('./memo');         
 const { sql, getPool } = require('./db');
 const { getLectureScope, bindUnitIn, inScope, isPeerUnit, canManageLecture } = require('./lecture-scope');
 const { delegatedReady, updateReviewReady, recordValidation } = require('./approval-authority');
 const { checkLectureContent } = require('./lecture-content-check');
 const { finishReplacement, removePackage, removeUploadFile } = require('./lecture-package-helper');
+const lectureCode = require('./lecture-code');
 
 const HANGING_THRESHOLD_MINUTES = 4 * 60; // 4 giờ
 
@@ -291,6 +293,20 @@ module.exports = function createLectureRoutes({
     }
   });
 
+  // Mã dự kiến để hiện trên form. Số chính thức chỉ cấp lúc lưu.
+  router.get('/next-code', requireAuth, requirePermission('LECTURE_CREATE'), async (req, res) => {
+    try {
+      const pool = await getPool();
+      const unitId = await getUserUnitId(pool, req.user.user_id);
+      if (!unitId) return res.status(400).json({ error: 'Tài khoản chưa được gán khoa/bộ môn' });
+      const title = String(req.query.title || '').slice(0, 500);
+      res.json({ lecture_code: lectureCode.buildCode(unitId, title, await lectureCode.peekNumber()) });
+    } catch (err) {
+      console.error('[GET /api/lectures/next-code]', err);
+      res.status(500).json({ error: err.message });
+    }
+  });
+
   router.get('/:id', async (req, res) => {
     try {
       const pool = await getPool();
@@ -347,6 +363,7 @@ module.exports = function createLectureRoutes({
       lec.has_pdf = !!lec.pdf_path;
       delete lec.pdf_path;
       delete lec.pdf_sha256;
+      delete lec.package_sha256;
       res.json(lec);
     } catch (err) { res.status(500).json({ error: err.message }); }
   });
@@ -354,13 +371,10 @@ module.exports = function createLectureRoutes({
   router.post('/', requireAuth, requirePermission('LECTURE_CREATE'), async (req, res) => {
     try {
       const {
-        title, subject_id, lecture_code, security_level_id,
-        content_type, scorm_entry_point,
+        title, subject_id, security_level_id,
+        content_type, scorm_entry_point, confirm_duplicate,
       } = req.body || {};
-      if (!title || !subject_id) return res.status(400).json({ error: 'Thiếu tiêu đề hoặc môn học' });
-      if (lecture_code && String(lecture_code).trim().length > 30) {
-        return res.status(400).json({ error: 'Mã bài giảng không được vượt quá 30 ký tự' });
-      }
+      if (!String(title || '').trim() || !subject_id) return res.status(400).json({ error: 'Thiếu tiêu đề hoặc môn học' });
       if (!isSafeEntryPoint(scorm_entry_point)) {
         return res.status(400).json({ error: 'scorm_entry_point không hợp lệ' });
       }
@@ -373,34 +387,45 @@ module.exports = function createLectureRoutes({
       // Việc "bài chưa có gói" đã được chặn ở bước gửi duyệt (kiểm tra thiếu gói học liệu).
 
       const pool = await getPool();
-      const lectureId = 'LEC-' + Date.now();
+      // Đuôi ngẫu nhiên: nhiều người lưu cùng một mili giây không bị trùng khoá chính
+      const lectureId = `LEC-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
       const authorId = req.user.user_id;
       const facultyUnitId = await getUserUnitId(pool, authorId);
       if (!facultyUnitId) return res.status(400).json({ error: 'Tài khoản chưa được gán khoa/bộ môn' });
 
-      await pool.request()
-        .input('id', sql.VarChar(50), lectureId)
-        .input('code', sql.NVarChar(100), lecture_code || lectureId)
-        .input('title', sql.NVarChar(500), title)
-        .input('subject_id', sql.VarChar(50), subject_id)
-        .input('author_id', sql.VarChar(50), authorId)
-        .input('faculty_unit_id', sql.NVarChar(50), facultyUnitId)
-        .input('security_level_id', sql.Int, security_level_id || 2)
-        .input('content_type', sql.VarChar(20), ctype)
-        .input('scorm_entry_point', sql.NVarChar(255), scorm_entry_point || null)
-        .query(`
-          INSERT INTO DIGITAL_LECTURE (
-            lecture_id, lecture_code, title, subject_id, author_id, faculty_unit_id,
-            security_level_id, content_type, scorm_entry_point
-          ) VALUES (
-            @id, @code, @title, @subject_id, @author_id, @faculty_unit_id,
-            @security_level_id, @content_type, @scorm_entry_point
-          )
-        `);
+      // Mã do máy chủ sinh. Kiểm tra trùng, lấy số và ghi bài nằm trong cùng một giao dịch.
+      const code = await lectureCode.withCodeLock(async (tx) => {
+        if (!lectureCode.isConfirmed(confirm_duplicate)) {
+          const same = await lectureCode.findDuplicates(tx, { unitId: facultyUnitId, title });
+          if (same.length) throw lectureCode.duplicateError('TITLE', same, req.user.clearance_level_id);
+        }
+        const newCode = lectureCode.buildCode(facultyUnitId, title, await lectureCode.takeNumber(tx));
+        await new sql.Request(tx)
+          .input('id', sql.VarChar(50), lectureId)
+          .input('code', sql.NVarChar(100), newCode)
+          .input('title', sql.NVarChar(500), title)
+          .input('subject_id', sql.VarChar(50), subject_id)
+          .input('author_id', sql.VarChar(50), authorId)
+          .input('faculty_unit_id', sql.NVarChar(50), facultyUnitId)
+          .input('security_level_id', sql.Int, security_level_id || 2)
+          .input('content_type', sql.VarChar(20), ctype)
+          .input('scorm_entry_point', sql.NVarChar(255), scorm_entry_point || null)
+          .query(`
+            INSERT INTO DIGITAL_LECTURE (
+              lecture_id, lecture_code, title, subject_id, author_id, faculty_unit_id,
+              security_level_id, content_type, scorm_entry_point
+            ) VALUES (
+              @id, @code, @title, @subject_id, @author_id, @faculty_unit_id,
+              @security_level_id, @content_type, @scorm_entry_point
+            )
+          `);
+        return newCode;
+      });
 
-      await logAudit(req, 'LECTURE_CREATE', `Tạo bài giảng: ${title}`, lectureId);
-      res.json({ success: true, lecture_id: lectureId });
+      await logAudit(req, 'LECTURE_CREATE', `Tạo bài giảng ${code}: ${title}`, lectureId);
+      res.json({ success: true, lecture_id: lectureId, lecture_code: code });
     } catch (err) {
+      if (err.duplicate) return res.status(409).json(err.duplicate);
       if (err.message?.includes('UQ') || err.message?.includes('PRIMARY KEY')) {
         return res.status(409).json({ error: 'Mã bài giảng đã tồn tại' });
       }
@@ -415,7 +440,8 @@ module.exports = function createLectureRoutes({
       const pool = await getPool();
       const check = await pool.request()
         .input('id', sql.VarChar(50), lectureId)
-        .query(`SELECT status, author_id, content_type, faculty_unit_id, pdf_path, pending_scorm_path, scorm_entry_point
+        .query(`SELECT status, author_id, content_type, faculty_unit_id, pdf_path, pending_scorm_path, scorm_entry_point,
+                       title, lecture_code
                 FROM DIGITAL_LECTURE WHERE lecture_id = @id`);
       if (check.recordset.length === 0) return res.status(404).json({ error: 'Không tìm thấy bài giảng' });
       const lec = check.recordset[0];
@@ -435,10 +461,8 @@ module.exports = function createLectureRoutes({
           : 'Không thể sửa bài giảng đang chờ duyệt (hãy đợi duyệt xong hoặc nhờ Admin)' });
       }
 
-      const { title, subject_id, lecture_code, security_level_id, content_type, scorm_entry_point } = req.body || {};
-      if (lecture_code && String(lecture_code).trim().length > 30) {
-        return res.status(400).json({ error: 'Mã bài giảng không được vượt quá 30 ký tự' });
-      }
+      // lecture_code client gửi lên (nếu có) bị bỏ qua: mã do máy chủ quản lý
+      const { title, subject_id, security_level_id, content_type, scorm_entry_point, confirm_duplicate } = req.body || {};
       // Trường nào client không gửi thì GIỮ NGUYÊN giá trị cũ (COALESCE) — tránh xóa nhầm
       // scorm_entry_point khi form sửa không đính kèm lại tệp. Tệp PDF chỉ đổi qua POST /:id/pdf/upload.
       if (!isSafeEntryPoint(scorm_entry_point)) {
@@ -451,30 +475,49 @@ module.exports = function createLectureRoutes({
         return res.status(400).json({ error: 'Loại nội dung không hợp lệ' });
       }
 
-      await pool.request()
-        .input('id', sql.VarChar(50), lectureId)
-        .input('title', sql.NVarChar(500), title ?? null)
-        .input('lecture_code', sql.NVarChar(100), lecture_code ? String(lecture_code).trim() : null)
-        .input('subject_id', sql.VarChar(50), subject_id ?? null)
-        .input('security_level_id', sql.Int, security_level_id ?? null)
-        .input('content_type', sql.VarChar(20), ctype)
-        .input('scorm_entry_point', sql.NVarChar(255), scorm_entry_point || null)
-        .query(`
-          UPDATE DIGITAL_LECTURE
-          SET title = COALESCE(@title, title),
-              lecture_code = COALESCE(@lecture_code, lecture_code),
-              subject_id = COALESCE(@subject_id, subject_id),
-              security_level_id = COALESCE(@security_level_id, security_level_id),
-              content_type = @content_type,
-              scorm_entry_point = COALESCE(@scorm_entry_point, scorm_entry_point),
-              updated_at = GETDATE()
-          WHERE lecture_id = @id
-        `);
+      const titleChanged = typeof title === 'string' && title.trim() !== ''
+        && lectureCode.normalizeTitle(title) !== lectureCode.normalizeTitle(lec.title);
+      // Bài đã xuất bản giữ nguyên mã (giáo án, sổ sách đã ghi); trạng thái khác thì phần chữ đầu đổi theo tên
+      const newCode = typeof title === 'string' && title.trim() && lec.status !== 'PUBLISHED'
+        ? lectureCode.renamedCode(lec.lecture_code, lec.faculty_unit_id, title)
+        : null;
+
+      await lectureCode.withCodeLock(async (tx) => {
+        if (titleChanged && !lectureCode.isConfirmed(confirm_duplicate)) {
+          const same = await lectureCode.findDuplicates(tx, { unitId: lec.faculty_unit_id, title, excludeId: lectureId });
+          if (same.length) throw lectureCode.duplicateError('TITLE', same, req.user.clearance_level_id);
+        }
+        await new sql.Request(tx)
+          .input('id', sql.VarChar(50), lectureId)
+          .input('title', sql.NVarChar(500), title ?? null)
+          .input('lecture_code', sql.NVarChar(100), newCode)
+          .input('subject_id', sql.VarChar(50), subject_id ?? null)
+          .input('security_level_id', sql.Int, security_level_id ?? null)
+          .input('content_type', sql.VarChar(20), ctype)
+          .input('scorm_entry_point', sql.NVarChar(255), scorm_entry_point || null)
+          .query(`
+            UPDATE DIGITAL_LECTURE
+            SET title = COALESCE(@title, title),
+                lecture_code = COALESCE(@lecture_code, lecture_code),
+                subject_id = COALESCE(@subject_id, subject_id),
+                security_level_id = COALESCE(@security_level_id, security_level_id),
+                content_type = @content_type,
+                scorm_entry_point = COALESCE(@scorm_entry_point, scorm_entry_point),
+                updated_at = GETDATE()
+            WHERE lecture_id = @id
+          `);
+      });
+      if (newCode && newCode !== lec.lecture_code) {
+        await logAudit(req, 'LECTURE_CODE_CHANGE', `Đổi mã bài giảng ${lec.lecture_code} → ${newCode}`, lectureId);
+      }
       await logAudit(req, 'LECTURE_UPDATE',
         `Sửa bài giảng ${lectureId}${lec.author_id !== req.user.user_id ? ` (của ${lec.author_id}, ${mg.admin ? 'Admin' : 'cùng khoa'})` : ''}${lec.status === 'PUBLISHED' ? ' — bài đã xuất bản' : ''}`,
         lectureId);
-      res.json({ success: true });
-    } catch (err) { res.status(500).json({ error: err.message }); }
+      res.json({ success: true, lecture_code: newCode || lec.lecture_code });
+    } catch (err) {
+      if (err.duplicate) return res.status(409).json(err.duplicate);
+      res.status(500).json({ error: err.message });
+    }
   });
 
   // 1. API Xoá mềm → chuyển vào THÙNG RÁC của trang Quản trị (chỉ Admin khôi phục / xóa vĩnh viễn ở đó)

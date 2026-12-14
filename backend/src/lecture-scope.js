@@ -89,6 +89,6 @@ async function canManageLecture({ userId, roles, deptHead, lecture }) {
   return { ok: inScope(scope, lecture.faculty_unit_id), admin: false, author: false };
 }
 
-module.exports = {
+module.exports = { TOP_LEVEL_PARENT_TYPES,
   getLectureScope, bindUnitIn, inScope, isPeerUnit, canManageLecture, isDeptHeadByPosition,
 };

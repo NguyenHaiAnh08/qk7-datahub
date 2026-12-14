@@ -2740,7 +2740,9 @@ const swaggerSpec = {
     description:
       '**Yêu cầu permission:** `LECTURE_CREATE`.\n\n' +
       '- `content_type = SCORM` bắt buộc phải có `scorm_entry_point`\n' +
-      '- Tự động gán `author_id = current user`, `faculty_unit_id = đơn vị user`',
+      '- Tự động gán `author_id = current user`, `faculty_unit_id = đơn vị user`\n' +
+      '- `lecture_code` do máy chủ sinh: `<đơn vị>-<chữ đầu tiêu đề>-<số thứ tự chung>`\n' +
+      '- Cùng khoa/đơn vị mà trùng tên trả `409 LECTURE_DUPLICATE`; gửi `confirm_duplicate: true` để đăng',
     requestBody: {
       required: true,
       content: { 'application/json': { schema: {
@@ -2748,7 +2750,7 @@ const swaggerSpec = {
         properties: {
           title:             { type: 'string', example: 'Bài 1: Chiến thuật tiến công' },
           subject_id:        { type: 'string', example: 'SUBJ-01' },
-          lecture_code:      { type: 'string', example: 'BG-CTBB-01' },
+          confirm_duplicate: { type: 'boolean', default: false },
           security_level_id: { type: 'integer', minimum: 1, maximum: 5, default: 2 },
           content_type:      { type: 'string', enum: ['PDF', 'HTML5', 'SCORM'], default: 'PDF' },
           scorm_entry_point: { type: 'string', nullable: true },
@@ -2760,9 +2762,10 @@ const swaggerSpec = {
       200: { description: 'OK', content: { 'application/json': { schema: { type: 'object', properties: {
         success:    { type: 'boolean' },
         lecture_id: { type: 'string' },
+        lecture_code: { type: 'string', example: 'KBC-TQSQK-B1CTTCĐĐBB-01' },
       } } } } },
       400: { description: 'Thiếu tiêu đề / môn học / content_type không hợp lệ / chưa gán đơn vị' },
-      409: { description: 'Trùng `lecture_code`' },
+      409: { description: '`LECTURE_DUPLICATE`: tên bài đã có trong khoa/đơn vị' },
     },
   },
 },

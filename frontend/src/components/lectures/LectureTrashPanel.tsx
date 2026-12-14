@@ -188,7 +188,7 @@ export const LectureTrashPanel: React.FC = () => {
               ) : pagedItems.map((lec) => (
                 <tr key={lec.lecture_id} className="hover:bg-slate-50/90 dark:hover:bg-slate-800/40 transition-colors">
                   <td className="py-3.5 px-4">
-                    <span className="inline-flex px-2 py-0.5 rounded-md font-mono tabular-nums text-xs font-bold bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-500/30 max-w-[130px] truncate" title={lec.lecture_code}>
+                    <span className="inline-flex px-2 py-0.5 rounded-md font-mono tabular-nums text-xs font-bold bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-500/30 max-w-[220px] break-all" title={lec.lecture_code}>
                       {lec.lecture_code}
                     </span>
                   </td>

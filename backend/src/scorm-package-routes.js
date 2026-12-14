@@ -12,6 +12,7 @@ const { formatIssues } = require('./lecture-package-validator');
 const { finishReplacement, removeUploadFile: removeStoredFile } = require('./lecture-package-helper');
 const { updateReviewReady, delegatedReady } = require('./approval-authority');
 const lectureSandbox = require('./lecture-sandbox');
+const lectureCode = require('./lecture-code');
 
 module.exports = function createScormPackageRoutes({ requireAuth, requirePermission, writeAccessLog, getClientIp }) {
   const router = express.Router();
@@ -204,6 +205,20 @@ module.exports = function createScormPackageRoutes({ requireAuth, requirePermiss
     }
   }
 
+  // Băm theo từng khúc: không nạp cả tệp vào RAM, không chặn máy chủ
+  async function sha256File(absPath) {
+    const hash = crypto.createHash('sha256');
+    for await (const chunk of fs.createReadStream(absPath)) hash.update(chunk);
+    return hash.digest('hex');
+  }
+
+  // Cùng nội dung tệp với bài khác trong khoa/đơn vị → báo trùng, trừ khi người đăng đã tích xác nhận
+  async function assertNewFile(tx, req, unitId, lectureId, fileHash) {
+    if (lectureCode.isConfirmed(req.body?.confirm_duplicate)) return;
+    const same = await lectureCode.findDuplicates(tx, { unitId, fileHash, excludeId: lectureId });
+    if (same.length) throw lectureCode.duplicateError('FILE', same, req.user.clearance_level_id);
+  }
+
   // ────────────────────────────────────────────────────────────────────
   // Factory: handler upload .zip vào pending (chưa extract)
   // Đã tối ưu: Nhận file từ ổ đĩa thay vì RAM
@@ -218,6 +233,7 @@ module.exports = function createScormPackageRoutes({ requireAuth, requirePermiss
         const lr = await pool.request()
           .input('lid', sql.VarChar(50), lectureId)
           .query(`SELECT author_id, status, faculty_unit_id, pending_scorm_path FROM DIGITAL_LECTURE WHERE lecture_id=@lid`);
+        await lectureCode.ensureSchema();
         
         if (lr.recordset.length === 0) {
           if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
@@ -265,6 +281,7 @@ module.exports = function createScormPackageRoutes({ requireAuth, requirePermiss
           return res.status(400).json({ error: message, code: 'PACKAGE_REJECTED', issues: check.issues });
         }
 
+        const packageHash = await sha256File(req.file.path);
         const pendingDir = path.join(__dirname, '..', 'uploads', 'bai-giang-so', 'pending', folder);
         fs.mkdirSync(pendingDir, { recursive: true });
         // Tên riêng cho mỗi lần tải lên: bước duyệt biết chắc mình đang duyệt đúng tệp nào
@@ -286,17 +303,23 @@ module.exports = function createScormPackageRoutes({ requireAuth, requirePermiss
           : `pending_scorm_path=@pp, content_type=@ct, status='PENDING_FACULTY', reject_reason=NULL`;
         let saved;
         try {
-          saved = await pool.request()
-            .input('lid', sql.VarChar(50), lectureId)
-            .input('pp',  sql.NVarChar(500), relPending)
-            .input('ct',  sql.VarChar(20),   check.format || contentType) // định dạng thật của gói, kể cả khi chọn nhầm
-            .input('uid', sql.VarChar(50),   req.user.user_id)
-            .input('cur', sql.VarChar(30),   lec.status)
-            .query(`UPDATE DIGITAL_LECTURE
-                    SET ${changes}${clearValidation}, updated_at=GETDATE()
-                    WHERE lecture_id=@lid AND status=@cur`);
+          // Kiểm tra trùng và ghi trong cùng giao dịch: hai người nạp cùng một gói thì người sau bị báo
+          saved = await lectureCode.withCodeLock(async (tx) => {
+            await assertNewFile(tx, req, lec.faculty_unit_id, lectureId, packageHash);
+            return new sql.Request(tx)
+              .input('lid', sql.VarChar(50), lectureId)
+              .input('pp',  sql.NVarChar(500), relPending)
+              .input('ct',  sql.VarChar(20),   check.format || contentType) // định dạng thật của gói, kể cả khi chọn nhầm
+              .input('uid', sql.VarChar(50),   req.user.user_id)
+              .input('cur', sql.VarChar(30),   lec.status)
+              .input('h',   sql.Char(64),      packageHash)
+              .query(`UPDATE DIGITAL_LECTURE
+                      SET ${changes}, package_sha256=@h${clearValidation}, updated_at=GETDATE()
+                      WHERE lecture_id=@lid AND status=@cur`);
+          });
         } catch (dbErr) {
           removeStoredFile(relPending);
+          if (dbErr.duplicate) return res.status(409).json(dbErr.duplicate);
           throw dbErr;
         }
         if (saved.rowsAffected[0] === 0) {
@@ -401,10 +424,8 @@ module.exports = function createScormPackageRoutes({ requireAuth, requirePermiss
         return res.status(400).json({ error: 'Tệp tải lên không phải PDF hợp lệ' });
       }
 
-      // Băm theo từng khúc: không nạp cả tệp vào RAM, không chặn máy chủ
-      const hash = crypto.createHash('sha256');
-      for await (const chunk of fs.createReadStream(req.file.path)) hash.update(chunk);
-      const sha256 = hash.digest('hex');
+      await lectureCode.ensureSchema();
+      const sha256 = await sha256File(req.file.path);
       const fileSize = fs.statSync(req.file.path).size;
 
       const now = new Date();
@@ -420,23 +441,26 @@ module.exports = function createScormPackageRoutes({ requireAuth, requirePermiss
 
       fs.mkdirSync(path.dirname(absPath), { recursive: true });
       moveFileSafe(req.file.path, absPath);
-      movedAbs = absPath;
+      movedAbs = relPath === lec.pdf_path ? null : absPath; // trùng tệp đang dùng thì không được xoá khi hoàn tác
 
       const clearUpdate = ((await updateReviewReady()) ? ', update_status = NULL, update_reject_reason = NULL, update_by = NULL' : '')
         + ((await delegatedReady()) ? ', validated_by = NULL, validated_at = NULL, validate_decision = NULL, validate_note = NULL' : '');
-      await pool.request()
-        .input('lid', sql.VarChar(50), lectureId)
-        .input('p', sql.NVarChar(500), relPath)
-        .input('n', sql.NVarChar(255), String(req.file.originalname || fileName).slice(0, 255))
-        .input('s', sql.BigInt, fileSize)
-        .input('h', sql.Char(64), sha256)
-        .query(`
-          UPDATE DIGITAL_LECTURE
-          SET pdf_path = @p, pdf_name = @n, pdf_size = @s, pdf_sha256 = @h,
-              content_type = 'PDF', document_id = NULL, pending_scorm_path = NULL, scorm_entry_point = NULL${clearUpdate},
-              updated_at = GETDATE()
-          WHERE lecture_id = @lid
-        `);
+      await lectureCode.withCodeLock(async (tx) => {
+        await assertNewFile(tx, req, lec.faculty_unit_id, lectureId, sha256);
+        await new sql.Request(tx)
+          .input('lid', sql.VarChar(50), lectureId)
+          .input('p', sql.NVarChar(500), relPath)
+          .input('n', sql.NVarChar(255), String(req.file.originalname || fileName).slice(0, 255))
+          .input('s', sql.BigInt, fileSize)
+          .input('h', sql.Char(64), sha256)
+          .query(`
+            UPDATE DIGITAL_LECTURE
+            SET pdf_path = @p, pdf_name = @n, pdf_size = @s, pdf_sha256 = @h, package_sha256 = NULL,
+                content_type = 'PDF', document_id = NULL, pending_scorm_path = NULL, scorm_entry_point = NULL${clearUpdate},
+                updated_at = GETDATE()
+            WHERE lecture_id = @lid
+          `);
+      });
       movedAbs = null; // đã ghi DB thành công → không cần hoàn tác
 
       // Thay tệp: xóa tệp cũ (nếu khác đường dẫn mới)
@@ -452,9 +476,11 @@ module.exports = function createScormPackageRoutes({ requireAuth, requirePermiss
         message: 'Đã lưu tệp giáo án PDF cho bài giảng'
       });
     } catch (e) {
-      console.error('[PDF upload]', e);
       dropTemp();
+      // Tên tệp theo mã băm: nạp lại đúng tệp đang dùng của bài thì không được xoá nó
       if (movedAbs && fs.existsSync(movedAbs)) { try { fs.unlinkSync(movedAbs); } catch { /* ignore */ } }
+      if (e.duplicate) return res.status(409).json(e.duplicate);
+      console.error('[PDF upload]', e);
       res.status(500).json({ error: e.message });
     }
   }

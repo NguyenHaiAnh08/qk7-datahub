@@ -59,7 +59,12 @@ export const lectureService = {
     return http(`/api/lectures/${encodeURIComponent(id)}`);
   },
 
-  async create(payload: CreateLecturePayload): Promise<{ lecture_id: string }> {
+  /** Mã dự kiến theo tiêu đề; số chính thức chỉ cấp lúc lưu */
+  async nextCode(title: string): Promise<{ lecture_code: string }> {
+    return http(`/api/lectures/next-code?title=${encodeURIComponent(title)}`, { skipErrorNotification: true });
+  },
+
+  async create(payload: CreateLecturePayload): Promise<{ lecture_id: string; lecture_code: string }> {
     return http('/api/lectures', {
       method: 'POST',
       headers: JSON_HEADERS,
@@ -67,7 +72,7 @@ export const lectureService = {
     });
   },
 
-  async update(id: string, payload: Partial<CreateLecturePayload>): Promise<void> {
+  async update(id: string, payload: Partial<CreateLecturePayload>): Promise<{ lecture_code: string }> {
     return http(`/api/lectures/${encodeURIComponent(id)}`, {
       method: 'PUT',
       headers: JSON_HEADERS,
@@ -123,9 +128,11 @@ export const lectureService = {
   async uploadPackage(
     lectureId: string,
     file: File,
-    type: 'HTML5' | 'SCORM' | 'PDF'
+    type: 'HTML5' | 'SCORM' | 'PDF',
+    confirmDuplicate = false
   ): Promise<{ success: boolean; status: string; pending_scorm_path?: string; file_id?: string; message?: string }> {
     const formData = new FormData();
+    if (confirmDuplicate) formData.append('confirm_duplicate', '1'); // phải đứng trước tệp
     formData.append('file', file);
 
     const endpoint = type === 'SCORM'

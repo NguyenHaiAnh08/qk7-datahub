@@ -4,7 +4,7 @@
 > Đây là tra cứu nhanh "tệp nào, endpoint nào, quyền gì, đụng bảng nào", không thay cho việc đọc mã.
 > Cột "Quyền/lớp gác" lấy từ các hàm `require…`/`…Limiter` ghi cạnh route. Route không có lớp gác riêng vẫn có thể được bảo vệ bởi lớp chung ở `server.js` (xem mục 3).
 
-Số tệp: 64 · Số route trích được: 231 · Dòng có route nhưng viết dạng lạ, không trích được: 2
+Số tệp: 65 · Số route trích được: 232 · Dòng có route nhưng viết dạng lạ, không trích được: 2
 
 ## 1. Danh sách tệp
 
@@ -35,12 +35,13 @@ Số tệp: 64 · Số route trích được: 231 · Dòng có route nhưng vi�
 | `src/form-scan.js` | 181 |  | Điền form đăng tải từ bản quét theo vùng. Dịch vụ OCR đọc phần đầu trang 1 rồi từng trang cần dò chữ ký (POST /api/ocr/form). |
 | `src/giam-sat-routes.js` | 60 | 2 | Tình trạng dịch vụ do scripts/giam-sat.js ghi ra tệp; backend chỉ đọc, và ghi lệnh "Thử lại". |
 | `src/lecture-bridge.js` | 62 |  | Cầu nối giữa gói bài giảng (cổng riêng) và trang chính. Backend chèn vào đầu mỗi trang HTML của gói. Chỉ GỬI vài loại tin: chế độ/slide đang xem, tiến độ SCORM, yêu cầ... |
+| `src/lecture-code.js` | 150 |  | Mã bài giảng tự sinh và kiểm tra bài giảng trùng. Mã = <mã đơn vị người đăng>-<chữ đầu mỗi từ trong tiêu đề>-<số thứ tự> |
 | `src/lecture-content-check.js` | 62 |  | Kiểm tra bài giảng đã có học liệu ĐẦY ĐỦ VÀ ĐÚNG trước khi gửi duyệt, để người đăng thay tệp ngay. |
 | `src/lecture-extended-routes.js` | 287 | 8 | _(chưa có mô tả)_ |
 | `src/lecture-package-helper.js` | 157 |  | Giải nén gói bài giảng vào thư mục phiên bản mới, và dọn tệp của bản cũ sau khi bản mới được ghi nhận. |
 | `src/lecture-package-validator.js` | 540 |  | Kiểm tra gói bài giảng ActivePresenter (HTML5 / SCORM) trước khi nhận và trước khi giải nén. Mối đe dọa: người khác mở gói ZIP gốc, thêm tệp mã độc hoặc chèn script rồ... |
 | `src/lecture-package-worker.js` | 56 |  | Kiểm tra và giải nén gói bài giảng trong luồng riêng: gói lớn mất vài giây, không được làm treo máy chủ. |
-| `src/lecture-routes.js` | 2103 | 28 | Phân hệ Bài giảng số v1.2 — KHỚP SCHEMA THỰC TẾ - Bảng: DIGITAL_LECTURE, TEACHING_SCHEDULE, SCORM_TRACKING |
+| `src/lecture-routes.js` | 2146 | 29 | Phân hệ Bài giảng số v1.2 — KHỚP SCHEMA THỰC TẾ - Bảng: DIGITAL_LECTURE, TEACHING_SCHEDULE, SCORM_TRACKING |
 | `src/lecture-sandbox.js` | 121 | 1 | backend/src/lecture-sandbox.js — Chạy gói bài giảng (HTML5/SCORM/ActivePresenter) ở một cổng riêng. Gói bài giảng là mã JavaScript do người dùng tải lên. Nếu phát cùng... |
 | `src/lecture-scope.js` | 95 |  | Phạm vi nhìn thấy / quản lý Bài giảng số theo cây đơn vị (UNIT.parent_id) - ROL-01 (Admin): thấy và quản lý tất cả |
 | `src/library-media.js` | 128 |  | Số trang và ảnh bìa của tài liệu Thư viện số. • inspectPdf(buffer)          → { pageCount, cover }  bìa = ảnh trang 1 |
@@ -66,7 +67,7 @@ Số tệp: 64 · Số route trích được: 231 · Dòng có route nhưng vi�
 | `src/quick-login.js` | 45 | 1 | backend/src/quick-login.js — Chọn nhanh tài khoản trên trang đăng nhập (CHỈ để thử nghiệm) Bật/tắt theo APP_MODE (src/app-mode.js): chỉ chế độ dev mới trả về tài khoản. |
 | `src/route-permissions.js` | 165 |  | AUTO PERMISSIONS MAP — Phân loại 3 nhóm theo spec mới: Nhóm 1 (tuyệt đối) — BẮT BUỘC duyệt: USER_DELETE, USER_ROLE_ASSIGN, ... |
 | `src/scorm-manifest.js` | 45 |  | _(chưa có mô tả)_ |
-| `src/scorm-package-routes.js` | 642 | 6 | Upload ZIP SCORM/HTML5 / PDF → lưu pending/storage → phục vụ trình chiếu & quản lý bài giảng |
+| `src/scorm-package-routes.js` | 668 | 6 | Upload ZIP SCORM/HTML5 / PDF → lưu pending/storage → phục vụ trình chiếu & quản lý bài giảng |
 | `src/security-headers.js` | 77 |  | Centralized Security Headers Middleware (QK7 DataHub) Chuẩn hóa bảo mật: HSTS, CSP (Nonce-based, No unsafe-inline/eval), |
 | `src/sessions.js` | 457 |  | JWT + Session Hybrid Validation Cache 30 giây, IP binding chặt (LAN/WAN + subnet), revoke tức thì. |
 | `src/storage-helper.js` | 55 |  | _(chưa có mô tả)_ |
@@ -267,34 +268,35 @@ Số tệp: 64 · Số route trích được: 231 · Dòng có route nhưng vi�
 
 | Method | Đường dẫn | Dòng | Dài | Quyền/lớp gác | Bảng đụng tới |
 |---|---|---:|---:|---|---|
-| GET | `/api/lectures/catalogs/subjects` | 142 | 18 |  | SUBJECT, UNIT |
-| GET | `/api/lectures/catalogs/classes` | 160 | 15 |  | TRAINING_CLASS, UNIT |
-| GET | `/api/lectures/catalogs/venues` | 175 | 18 |  | TEACHING_SCHEDULE |
-| GET | `/api/lectures/` | 193 | 101 |  | DIGITAL_LECTURE, SECURITY_LEVEL, SUBJECT, TEACHING_SCHEDULE, TRAINING_CLASS, UNIT, USER |
-| GET | `/api/lectures/:id` | 294 | 60 |  | DIGITAL_LECTURE, SECURITY_LEVEL, SUBJECT, TEACHING_SCHEDULE, TRAINING_CLASS, UNIT, USER |
-| POST | `/api/lectures/` | 354 | 58 | `requireAuth` `requirePermission('LECTURE_CREATE')` | DIGITAL_LECTURE |
-| PUT | `/api/lectures/:id` | 412 | 70 | `requireAuth` `requirePermission('LECTURE_CREATE')` | DIGITAL_LECTURE |
-| DELETE | `/api/lectures/:id` | 482 | 42 | `requireAuth` `requirePermission('LECTURE_DELETE')` | DIGITAL_LECTURE |
-| POST | `/api/lectures/:id/discard-empty` | 524 | 20 | `requireAuth` `requirePermission('LECTURE_CREATE')` | DIGITAL_LECTURE, TEACHING_SCHEDULE |
-| POST | `/api/lectures/:id/submit` | 544 | 29 | `requireAuth` `requirePermission('LECTURE_CREATE')` | DIGITAL_LECTURE |
-| POST | `/api/lectures/:id/restore` | 573 | 34 | `requireAuth` `requirePermission('LECTURE_DELETE')` | DIGITAL_LECTURE |
-| DELETE | `/api/lectures/:id/purge` | 607 | 81 | `requireAuth` `requirePermission('LECTURE_DELETE')` | DIGITAL_LECTURE, SCORM_TRACKING, TEACHING_HISTORY, TEACHING_SCHEDULE |
-| POST | `/api/lectures/:id/approve` | 688 | 214 | `requireAuth` `requirePermission('LECTURE_APPROVE')` | DIGITAL_LECTURE, TEACHING_SCHEDULE |
-| POST | `/api/lectures/:id/reject` | 902 | 76 | `requireAuth` `requirePermission('LECTURE_APPROVE')` | DIGITAL_LECTURE |
-| GET | `/api/lectures/catalogs/rooms` | 978 | 44 |  | CLASSROOM, TEACHING_SCHEDULE |
-| POST | `/api/lectures/schedules/start` | 1022 | 172 | `requireAuth` `requirePermission('SCHEDULE_START')` | CLASSROOM, DIGITAL_LECTURE, TEACHING_SCHEDULE |
-| PUT | `/api/lectures/schedules/:id/progress` | 1194 | 96 | `requireAuth` `requirePermission('SCHEDULE_START')` | DIGITAL_LECTURE, TEACHING_SCHEDULE |
-| POST | `/api/lectures/schedules/:id/end` | 1290 | 22 | `requireAuth` `requirePermission('SCHEDULE_START')` |  |
-| POST | `/api/lectures/schedules/:id/force-end` | 1312 | 27 | `requireAuth` |  |
-| GET | `/api/lectures/schedules/live` | 1339 | 101 | `requireAuth` | CLASSROOM_BUILDING, DIGITAL_LECTURE, SUBJECT, TEACHING_SCHEDULE, TRAINING_CLASS, UNIT, USER |
-| GET | `/api/lectures/radar/overview` | 1440 | 151 | `requireAuth` | CLASSROOM, DIGITAL_LECTURE, TEACHING_SCHEDULE, TRAINING_CLASS, USER |
-| GET | `/api/lectures/radar/floor-plan` | 1591 | 125 | `requireAuth` | CLASSROOM, DIGITAL_LECTURE, TEACHING_SCHEDULE, TRAINING_CLASS, USER |
-| GET | `/api/lectures/radar/rooms/:roomId/detail` | 1716 | 94 | `requireAuth` | CLASSROOM, DIGITAL_LECTURE, SUBJECT, TEACHING_SCHEDULE, TRAINING_CLASS, UNIT, USER |
-| POST | `/api/lectures/radar/rooms/:roomId/maintenance` | 1810 | 45 | `requireAuth` | CLASSROOM |
-| GET | `/api/lectures/schedules/history` | 1855 | 71 | `requireAuth` `requirePermission('LECTURE_VIEW')` | DIGITAL_LECTURE, SUBJECT, TEACHING_SCHEDULE, TRAINING_CLASS, UNIT, USER |
-| GET | `/api/lectures/schedules/:id` | 1926 | 35 | `requireAuth` `requirePermission('LECTURE_VIEW')` | DIGITAL_LECTURE, TEACHING_SCHEDULE, TRAINING_CLASS |
-| POST | `/api/lectures/schedules/:id/scorm/commit` | 1961 | 56 | `requireAuth` `requirePermission('SCHEDULE_START')` | DIGITAL_LECTURE, TEACHING_SCHEDULE |
-| GET | `/api/lectures/schedules/:id/scorm/tracking` | 2017 | 87 | `requireAuth` `requirePermission('LECTURE_VIEW')` | SCORM_TRACKING, TEACHING_SCHEDULE |
+| GET | `/api/lectures/catalogs/subjects` | 144 | 18 |  | SUBJECT, UNIT |
+| GET | `/api/lectures/catalogs/classes` | 162 | 15 |  | TRAINING_CLASS, UNIT |
+| GET | `/api/lectures/catalogs/venues` | 177 | 18 |  | TEACHING_SCHEDULE |
+| GET | `/api/lectures/` | 195 | 102 |  | DIGITAL_LECTURE, SECURITY_LEVEL, SUBJECT, TEACHING_SCHEDULE, TRAINING_CLASS, UNIT, USER |
+| GET | `/api/lectures/next-code` | 297 | 13 | `requireAuth` `requirePermission('LECTURE_CREATE')` |  |
+| GET | `/api/lectures/:id` | 310 | 61 |  | DIGITAL_LECTURE, SECURITY_LEVEL, SUBJECT, TEACHING_SCHEDULE, TRAINING_CLASS, UNIT, USER |
+| POST | `/api/lectures/` | 371 | 66 | `requireAuth` `requirePermission('LECTURE_CREATE')` | DIGITAL_LECTURE |
+| PUT | `/api/lectures/:id` | 437 | 88 | `requireAuth` `requirePermission('LECTURE_CREATE')` | DIGITAL_LECTURE |
+| DELETE | `/api/lectures/:id` | 525 | 42 | `requireAuth` `requirePermission('LECTURE_DELETE')` | DIGITAL_LECTURE |
+| POST | `/api/lectures/:id/discard-empty` | 567 | 20 | `requireAuth` `requirePermission('LECTURE_CREATE')` | DIGITAL_LECTURE, TEACHING_SCHEDULE |
+| POST | `/api/lectures/:id/submit` | 587 | 29 | `requireAuth` `requirePermission('LECTURE_CREATE')` | DIGITAL_LECTURE |
+| POST | `/api/lectures/:id/restore` | 616 | 34 | `requireAuth` `requirePermission('LECTURE_DELETE')` | DIGITAL_LECTURE |
+| DELETE | `/api/lectures/:id/purge` | 650 | 81 | `requireAuth` `requirePermission('LECTURE_DELETE')` | DIGITAL_LECTURE, SCORM_TRACKING, TEACHING_HISTORY, TEACHING_SCHEDULE |
+| POST | `/api/lectures/:id/approve` | 731 | 214 | `requireAuth` `requirePermission('LECTURE_APPROVE')` | DIGITAL_LECTURE, TEACHING_SCHEDULE |
+| POST | `/api/lectures/:id/reject` | 945 | 76 | `requireAuth` `requirePermission('LECTURE_APPROVE')` | DIGITAL_LECTURE |
+| GET | `/api/lectures/catalogs/rooms` | 1021 | 44 |  | CLASSROOM, TEACHING_SCHEDULE |
+| POST | `/api/lectures/schedules/start` | 1065 | 172 | `requireAuth` `requirePermission('SCHEDULE_START')` | CLASSROOM, DIGITAL_LECTURE, TEACHING_SCHEDULE |
+| PUT | `/api/lectures/schedules/:id/progress` | 1237 | 96 | `requireAuth` `requirePermission('SCHEDULE_START')` | DIGITAL_LECTURE, TEACHING_SCHEDULE |
+| POST | `/api/lectures/schedules/:id/end` | 1333 | 22 | `requireAuth` `requirePermission('SCHEDULE_START')` |  |
+| POST | `/api/lectures/schedules/:id/force-end` | 1355 | 27 | `requireAuth` |  |
+| GET | `/api/lectures/schedules/live` | 1382 | 101 | `requireAuth` | CLASSROOM_BUILDING, DIGITAL_LECTURE, SUBJECT, TEACHING_SCHEDULE, TRAINING_CLASS, UNIT, USER |
+| GET | `/api/lectures/radar/overview` | 1483 | 151 | `requireAuth` | CLASSROOM, DIGITAL_LECTURE, TEACHING_SCHEDULE, TRAINING_CLASS, USER |
+| GET | `/api/lectures/radar/floor-plan` | 1634 | 125 | `requireAuth` | CLASSROOM, DIGITAL_LECTURE, TEACHING_SCHEDULE, TRAINING_CLASS, USER |
+| GET | `/api/lectures/radar/rooms/:roomId/detail` | 1759 | 94 | `requireAuth` | CLASSROOM, DIGITAL_LECTURE, SUBJECT, TEACHING_SCHEDULE, TRAINING_CLASS, UNIT, USER |
+| POST | `/api/lectures/radar/rooms/:roomId/maintenance` | 1853 | 45 | `requireAuth` | CLASSROOM |
+| GET | `/api/lectures/schedules/history` | 1898 | 71 | `requireAuth` `requirePermission('LECTURE_VIEW')` | DIGITAL_LECTURE, SUBJECT, TEACHING_SCHEDULE, TRAINING_CLASS, UNIT, USER |
+| GET | `/api/lectures/schedules/:id` | 1969 | 35 | `requireAuth` `requirePermission('LECTURE_VIEW')` | DIGITAL_LECTURE, TEACHING_SCHEDULE, TRAINING_CLASS |
+| POST | `/api/lectures/schedules/:id/scorm/commit` | 2004 | 56 | `requireAuth` `requirePermission('SCHEDULE_START')` | DIGITAL_LECTURE, TEACHING_SCHEDULE |
+| GET | `/api/lectures/schedules/:id/scorm/tracking` | 2060 | 87 | `requireAuth` `requirePermission('LECTURE_VIEW')` | SCORM_TRACKING, TEACHING_SCHEDULE |
 
 ### `src/lecture-sandbox.js`
 
@@ -371,12 +373,12 @@ Số tệp: 64 · Số route trích được: 231 · Dòng có route nhưng vi�
 
 | Method | Đường dẫn | Dòng | Dài | Quyền/lớp gác | Bảng đụng tới |
 |---|---|---:|---:|---|---|
-| POST | `/api/lectures/:lectureId/scorm/upload` | 561 | 4 | `upload` `requireAuth` `requirePermission('LECTURE_CREATE')` `createUploadHandler('SCORM', 'scorm')` |  |
-| POST | `/api/lectures/:lectureId/html5/upload` | 565 | 4 | `upload` `requireAuth` `requirePermission('LECTURE_CREATE')` `createUploadHandler('HTML5', 'html5')` |  |
-| POST | `/api/lectures/:lectureId/pdf/upload` | 569 | 23 | `upload` `requireAuth` `requirePermission('LECTURE_CREATE')` `uploadPdf` `handlePdfUpload` |  |
-| GET | `/api/lectures/:lectureId/pdf` | 592 | 3 |  |  |
-| GET | `/api/lectures/:lectureId/content-ticket` | 595 | 4 |  |  |
-| GET | `/api/lectures/:lectureId/modes` | 599 | 44 |  |  |
+| POST | `/api/lectures/:lectureId/scorm/upload` | 587 | 4 | `upload` `requireAuth` `requirePermission('LECTURE_CREATE')` `createUploadHandler('SCORM', 'scorm')` |  |
+| POST | `/api/lectures/:lectureId/html5/upload` | 591 | 4 | `upload` `requireAuth` `requirePermission('LECTURE_CREATE')` `createUploadHandler('HTML5', 'html5')` |  |
+| POST | `/api/lectures/:lectureId/pdf/upload` | 595 | 23 | `upload` `requireAuth` `requirePermission('LECTURE_CREATE')` `uploadPdf` `handlePdfUpload` |  |
+| GET | `/api/lectures/:lectureId/pdf` | 618 | 3 |  |  |
+| GET | `/api/lectures/:lectureId/content-ticket` | 621 | 4 |  |  |
+| GET | `/api/lectures/:lectureId/modes` | 625 | 44 |  |  |
 
 ## 3. Lớp gác chung (áp cho mọi route, nằm ở `server.js`)
 

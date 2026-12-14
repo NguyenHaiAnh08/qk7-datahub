@@ -13,6 +13,7 @@ import {
   Hash,
 } from 'lucide-react';
 import { lectureService } from '../../services/lectureService';
+import { HttpError } from '../../services/http';
 import { toast } from '../common/Toast';
 import { Subject, ContentType, Lecture } from '../../types/lecture';
 import { LecturePackageDropzone } from './LecturePackageDropzone';
@@ -70,6 +71,16 @@ const CONTENT_TYPE_OPTIONS: Array<{
   },
 ];
 
+// Thông báo trùng do máy chủ trả về (409 LECTURE_DUPLICATE)
+interface DuplicateNotice {
+  error: string;
+  reason: 'TITLE' | 'FILE';
+  duplicates: Array<{ hidden?: boolean; lecture_code?: string; title?: string; author_name?: string }>;
+}
+
+const asDuplicate = (err: unknown): DuplicateNotice | null =>
+  err instanceof HttpError && err.data?.code === 'LECTURE_DUPLICATE' ? err.data : null;
+
 interface Props {
   open: boolean;
   onClose: () => void;
@@ -86,7 +97,11 @@ export const CreateLectureModal: React.FC<Props> = ({
   editLecture,
 }) => {
   const [title, setTitle] = useState('');
-  const [lectureCode, setLectureCode] = useState('');
+  const [codePreview, setCodePreview] = useState('');
+  // Bài nháp đã tạo nhưng tệp bị báo trùng: giữ lại để nạp tiếp, không lấy thêm số
+  const [draft, setDraft] = useState<{ id: string; code: string } | null>(null);
+  const [duplicate, setDuplicate] = useState<DuplicateNotice | null>(null);
+  const [confirmed, setConfirmed] = useState({ TITLE: false, FILE: false });
   const [subjectId, setSubjectId] = useState('');
   const [contentType, setContentType] = useState<ContentType>('PDF');
   const [securityLevel, setSecurityLevel] = useState(2);
@@ -123,35 +138,62 @@ export const CreateLectureModal: React.FC<Props> = ({
     if (!open) return;
     if (editLecture) {
       setTitle(editLecture.title || '');
-      setLectureCode(editLecture.lecture_code || '');
       setSubjectId(editLecture.subject_id || '');
       setContentType(editLecture.content_type || 'PDF');
       setSecurityLevel(editLecture.security_level_id || 2);
     } else {
       setTitle('');
-      setLectureCode('');
       setSubjectId('');
       setContentType('PDF');
       setSecurityLevel(2);
     }
     setFile(null);
     setError('');
+    setDraft(null);
+    setDuplicate(null);
+    setConfirmed({ TITLE: false, FILE: false });
   }, [open, editLecture]);
+
+  // Đổi tên hoặc đổi tệp thì xác nhận cũ không còn giá trị
+  useEffect(() => {
+    setDuplicate(null);
+    setConfirmed((c) => ({ ...c, TITLE: false }));
+  }, [title]);
+  useEffect(() => {
+    setDuplicate(null);
+    setConfirmed((c) => ({ ...c, FILE: false }));
+  }, [file]);
+
+  // Mã xem trước khi tạo mới (chờ người dùng ngừng gõ)
+  useEffect(() => {
+    if (!open || editLecture || draft) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      lectureService.nextCode(title)
+        .then((r) => { if (live) setCodePreview(r.lecture_code); })
+        .catch(() => { if (live) setCodePreview(''); });
+    }, 300);
+    return () => { live = false; clearTimeout(timer); };
+  }, [open, editLecture, draft, title]);
 
   if (!open) return null;
 
   const reset = () => {
     setTitle('');
-    setLectureCode('');
     setSubjectId('');
     setContentType('PDF');
     setSecurityLevel(2);
     setError('');
     setFile(null);
+    setDraft(null);
+    setDuplicate(null);
+    setConfirmed({ TITLE: false, FILE: false });
   };
 
   const handleClose = () => {
     if (submitting) return;
+    // Đóng khi đang chờ xác nhận tệp trùng: bỏ bài nháp rỗng
+    if (draft) lectureService.discardEmptyDraft(draft.id).catch(() => {}).finally(() => onCreated());
     reset();
     onClose();
   };
@@ -161,24 +203,25 @@ export const CreateLectureModal: React.FC<Props> = ({
     setError('');
 
     if (!title.trim()) return setError('Vui lòng nhập tiêu đề bài giảng');
-    if (lectureCode.length > 30 || lectureCode.trim().length > 30) {
-      const msg = `Mã bài giảng không được vượt quá 30 ký tự (hiện tại: ${lectureCode.length}/30 ký tự). Vui lòng rút gọn mã bài giảng!`;
-      toast.error(msg);
-      return setError(msg);
-    }
     if (!subjectId) return setError('Vui lòng chọn môn học');
 
     if (!editLecture && securityLevel > 3) {
       return setError('Cấp bảo mật tối đa cho bài giảng mới là Cấp 3 — Mật');
     }
 
-    // Nếu tạo mới và là HTML5/SCORM, bắt buộc phải có file
-    if (!editLecture && contentType !== 'PDF' && !file) {
-      return setError('Vui lòng chọn tệp .zip chứa gói bài giảng');
+    // Tạo mới bắt buộc có tệp ở mọi định dạng: kiểm tra trước khi gọi máy chủ để không tốn số mã
+    if (!editLecture && !file) {
+      return setError(contentType === 'PDF'
+        ? 'Vui lòng chọn tệp PDF của bài giảng'
+        : 'Vui lòng chọn tệp .zip chứa gói bài giảng');
     }
     // Định dạng của bài đã có học liệu chỉ đổi theo tệp mới
     if (editLecture && contentType !== editLecture.content_type && !file) {
       return setError('Muốn đổi định dạng bài giảng, hãy chọn tệp mới đúng định dạng');
+    }
+
+    if (duplicate && !confirmed[duplicate.reason]) {
+      return setError('Vui lòng tích ô xác nhận nếu vẫn muốn đăng tải');
     }
 
     setSubmitting(true);
@@ -186,22 +229,26 @@ export const CreateLectureModal: React.FC<Props> = ({
       const payload = {
         title: title.trim(),
         subject_id: subjectId,
-        lecture_code: lectureCode.trim() || undefined,
         security_level_id: securityLevel,
         content_type: contentType,
         scorm_entry_point: undefined, // BE tự lấy từ imsmanifest.xml khi giải nén
+        confirm_duplicate: confirmed.TITLE,
       };
 
-      let targetLectureId = editLecture?.lecture_id;
+      const existingId = editLecture?.lecture_id || draft?.id;
+      let targetLectureId = existingId;
+      let code = draft?.code || '';
 
       // BƯỚC 1: Tạo hoặc cập nhật bài giảng
-      if (editLecture) {
-        await lectureService.update(editLecture.lecture_id, payload);
-        toast.success('Đã cập nhật bài giảng thành công');
+      if (existingId) {
+        const res = await lectureService.update(existingId, payload);
+        code = res.lecture_code || code;
+        if (editLecture) toast.success('Đã cập nhật bài giảng thành công');
       } else {
         const res = await lectureService.create(payload);
         targetLectureId = res.lecture_id;
-        if (!file) toast.success('Đã tạo bài giảng mới thành công');
+        code = res.lecture_code;
+        if (!file) toast.success(`Đã tạo bài giảng mới, mã: ${code}`);
       }
 
       // BƯỚC 2: Upload file bài giảng (PDF / HTML5 / SCORM) nếu có
@@ -214,30 +261,40 @@ export const CreateLectureModal: React.FC<Props> = ({
         );
         let uploaded: { message?: string };
         try {
-          uploaded = await lectureService.uploadPackage(targetLectureId, file, contentType);
+          uploaded = await lectureService.uploadPackage(targetLectureId, file, contentType, confirmed.FILE);
         } catch (uploadErr: any) {
+          const same = asDuplicate(uploadErr);
+          if (same) {
+            if (!editLecture) setDraft({ id: targetLectureId, code });
+            setDuplicate(same);
+            return;
+          }
           const reason = uploadErr?.message || 'Tải tệp lên không thành công';
           if (editLecture) {
             throw new Error(`${reason}. Thông tin bài đã được lưu, tệp cũ giữ nguyên. Hãy chọn tệp khác rồi lưu lại.`);
           }
           // Tạo mới mà tệp không đạt → bỏ bài nháp rỗng để không sinh bài thừa
           const removed = await lectureService.discardEmptyDraft(targetLectureId).then(() => true, () => false);
-          if (!removed) onCreated();
+          if (removed) setDraft(null);
+          else onCreated();
           throw new Error(removed
             ? `${reason}. Bài giảng chưa được tạo, hãy chọn tệp khác rồi bấm Tạo lại.`
             : `${reason}. Bài nháp đã tạo vẫn còn, hãy mở Chỉnh sửa để chọn tệp khác.`);
         }
-        toast.success(uploaded?.message || (
+        const done = uploaded?.message || (
           contentType === 'PDF'
             ? 'Đã lưu tệp PDF. Bấm "Gửi duyệt" khi sẵn sàng'
             : 'Gói đạt yêu cầu, đang chờ duyệt'
-        ));
+        );
+        toast.success(!editLecture && code ? `${done}. Mã bài giảng: ${code}` : done);
       }
 
       reset();
       onCreated();
     } catch (err: any) {
-      setError(err?.message || 'Thao tác không thành công');
+      const same = asDuplicate(err);
+      if (same) setDuplicate(same);
+      else setError(err?.message || 'Thao tác không thành công');
     } finally {
       setSubmitting(false);
     }
@@ -364,46 +421,25 @@ export const CreateLectureModal: React.FC<Props> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <div className="flex items-center justify-between mb-1">
-                  <span className="flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-300">
-                    <Hash className="w-3 h-3 text-slate-400" />
-                    Mã bài giảng (tối đa 30 ký tự)
-                  </span>
-                  <span
-                    className={`font-mono text-[10px] font-bold ${
-                      lectureCode.length > 30
-                        ? 'text-rose-600 dark:text-rose-400'
-                        : 'text-slate-400 dark:text-slate-500'
-                    }`}
-                  >
-                    {lectureCode.length}/30
-                  </span>
-                </div>
-                <input
-                  type="text"
-                  value={lectureCode}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setLectureCode(val);
-                    if (val.length > 30) {
-                      setError(`Mã bài giảng không được vượt quá 30 ký tự (hiện tại: ${val.length}/30 ký tự)`);
-                    } else if (error.startsWith('Mã bài giảng không được vượt quá 30 ký tự')) {
-                      setError('');
-                    }
-                  }}
-                  placeholder="VD: BG-CTBB-01"
-                  className={`w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border rounded-xl focus:outline-none font-mono text-slate-900 dark:text-slate-100 text-xs transition ${
-                    lectureCode.length > 30
-                      ? 'border-rose-500 dark:border-rose-500 focus:border-rose-600 focus:ring-1 focus:ring-rose-600'
-                      : 'border-slate-300 dark:border-slate-700 focus:border-emerald-600'
-                  }`}
-                />
-                {lectureCode.length > 30 && (
-                  <p className="mt-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-1">
-                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                    <span>Vượt quá giới hạn 30 ký tự! Không thể tải bài giảng lên.</span>
-                  </p>
-                )}
+                <span className="flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <Hash className="w-3 h-3 text-slate-400" />
+                  Mã bài giảng (tự sinh)
+                </span>
+                <output
+                  aria-label="Mã bài giảng"
+                  className="block w-full px-3.5 py-2.5 bg-slate-100 dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 rounded-xl font-mono text-slate-700 dark:text-slate-300 text-xs break-all"
+                >
+                  {editLecture?.lecture_code || draft?.code || codePreview || '—'}
+                </output>
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                  {editLecture
+                    ? editLecture.status === 'PUBLISHED'
+                      ? 'Bài đã xuất bản: đổi tên vẫn giữ nguyên mã.'
+                      : 'Đổi tên bài thì phần chữ trong mã đổi theo.'
+                    : draft
+                    ? 'Mã đã cấp cho bài này.'
+                    : 'Mã dự kiến. Số chính thức được cấp khi lưu.'}
+                </p>
               </div>
 
               <div>
@@ -493,6 +529,33 @@ export const CreateLectureModal: React.FC<Props> = ({
           </div>
           </div>
 
+          {duplicate && (
+            <div role="alert" className="mx-5 mb-3 p-3 rounded-xl border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/10 text-amber-900 dark:text-amber-200 text-xs space-y-1.5 shrink-0 max-h-40 overflow-y-auto">
+              <p className="font-bold flex items-center gap-1.5">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                {duplicate.error}
+              </p>
+              {duplicate.duplicates.map((d, i) => (
+                <p key={d.lecture_code || i} className="break-all">
+                  {d.hidden
+                    ? 'Một bài giảng ở cấp mật cao hơn quyền của đồng chí.'
+                    : `${d.lecture_code} · ${d.title} · ${d.author_name || '—'}`}
+                </p>
+              ))}
+              <label className="flex items-center gap-2 font-semibold cursor-pointer min-h-[32px]">
+                <input
+                  type="checkbox"
+                  checked={confirmed[duplicate.reason]}
+                  onChange={(e) => {
+                    setConfirmed((c) => ({ ...c, [duplicate.reason]: e.target.checked }));
+                    setError('');
+                  }}
+                />
+                Tôi xác nhận vẫn muốn đăng tải
+              </label>
+            </div>
+          )}
+
           {/* Bottom Action Bar ghim cố định đáy modal */}
           <div className="px-5 py-3.5 border-t border-slate-200 dark:border-white/[0.08] bg-slate-50/90 dark:bg-slate-900/95 flex items-center justify-end gap-2.5 shrink-0 text-xs">
             <button
@@ -505,7 +568,7 @@ export const CreateLectureModal: React.FC<Props> = ({
             </button>
             <button
               type="submit"
-              disabled={submitting || lectureCode.length > 30 || lectureCode.trim().length > 30}
+              disabled={submitting || (!!duplicate && !confirmed[duplicate.reason])}
               className="px-5 py-2.5 bg-gradient-to-r from-[#166534] via-[#15803d] to-[#16a34a] hover:from-[#15803d] hover:to-[#22c55e] border border-emerald-400/30 text-white rounded-xl font-bold flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed shadow-sm transition active:scale-[0.98] min-h-[44px] cursor-pointer"
             >
               {submitting ? (

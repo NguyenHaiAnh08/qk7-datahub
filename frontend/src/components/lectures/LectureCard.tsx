@@ -293,7 +293,7 @@ export const LectureCard: React.FC<LectureCardProps> = ({
             className="px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300/70 dark:border-emerald-700/60 font-mono text-xs font-bold text-emerald-800 dark:text-emerald-300 shadow-2xs tracking-wide min-w-0 overflow-hidden"
             title={lecture.lecture_code}
           >
-            <span className="block truncate">{lecture.lecture_code}</span>
+            <span className="block break-all">{lecture.lecture_code}</span>
           </div>
         </div>
 

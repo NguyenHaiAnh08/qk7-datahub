@@ -41,7 +41,9 @@ def test_snapshot_reads_commit_and_not_dirty_worktree(repository):
 
 
 def test_exclusions_apply_to_entire_subtrees():
-    for name in ('mini_bench/a.py', 'OCR2docx/a.py', 'nested/OCR2docx/a.py', 'x/__pycache__/a.py'):
+    for name in ('mini_bench/a.py', 'OCR2docx/a.py', 'nested/OCR2docx/a.py', 'x/__pycache__/a.py',
+                 'diagrams/index.html', 'diagrams/home.js', '.archify/current/analysis.json',
+                 'docs/architecture/legacy.html'):
         assert not inventory.included(name)
     assert inventory.included('Luong1_Nap_Tai_Lieu/ocr2docx_adapter.py')
     assert inventory.included('document_core/ocr_recognition.py')
@@ -144,11 +146,12 @@ def test_output_contains_only_diagrams_and_keeps_analysis_private(repository, mo
         return dict(ok=True)
 
     monkeypatch.setattr(update, 'finalize', delivered)
-    target, _ = update.build(repository, dict(output_root='.archify/docs', reviewed_revision=baseline), Path('archify.mjs'))
-    assert (target/'_build/analysis.json').exists()
-    assert {f.name for f in (target/'diagrams').iterdir()} == {'architecture.html', 'index.html', 'home.css', 'home.js'}
-    assert not any('inventory' in f.name or 'source' in f.name for f in (target/'diagrams').iterdir())
-    index = (target/'diagrams/index.html').read_text(encoding='utf-8')
+    target, _ = update.build(repository, dict(output_root='diagrams', reviewed_revision=baseline), Path('archify.mjs'))
+    assert target == repository/'diagrams'
+    assert (repository/'.archify/current/analysis.json').exists()
+    assert {f.name for f in target.iterdir()} == {'architecture.html', 'index.html', 'home.css', 'home.js'}
+    assert not any('inventory' in f.name or 'source' in f.name for f in target.iterdir())
+    index = (target/'index.html').read_text(encoding='utf-8')
     assert 'analysis.json' not in index and 'inventory.json' not in index
 
 
@@ -176,19 +179,18 @@ def test_home_controls_without_network():
 
 def test_home_refresh_keeps_diagram_bytes_and_publishes_home(repository):
     baseline = inventory.snapshot(repository)
-    output_root = repository/'.archify/docs'
-    public = output_root/'snapshot/diagrams'
-    private = public.parent/'_build'
-    public.mkdir(parents=True);private.mkdir()
+    public = repository/'diagrams'
+    private = repository/'.archify/current'
+    public.mkdir(parents=True);private.mkdir(parents=True)
     (public/'architecture.html').write_bytes(b'verified diagram bytes')
     spec = dict(meta=dict(title='Architecture'),components=[])
     update.save(private/'architecture.json',spec)
     update.save(private/'analysis.json',baseline)
-    update.save(output_root/'latest.json',dict(path=public.relative_to(repository).as_posix(),
+    update.save(private/'status.json',dict(path=public.relative_to(repository).as_posix(),
         verified=True,diagrams=['architecture'],semantic_review=dict(required=False)))
-    update.refresh_home(repository,dict(output_root='.archify/docs'))
+    update.refresh_home(repository,dict(output_root='diagrams'))
     assert (public/'architecture.html').read_bytes()==b'verified diagram bytes'
-    assert 'diagrams/index.html' in (output_root/'index.html').read_text(encoding='utf-8')
+    assert (public/'index.html').exists()
     assert (public/'home.css').exists()
 
 
@@ -207,6 +209,42 @@ def test_failed_delivery_keeps_previous_latest(repository, monkeypatch):
     with pytest.raises(RuntimeError, match='gate failed'):
         update.build(repository, settings, Path('archify.mjs'))
     assert (output / 'index.html').read_text(encoding='utf-8') == 'previous verified snapshot'
+
+
+def test_missing_baseline_requires_review_in_imported_branch(repository):
+    data = inventory.snapshot(repository)
+    status = update.review_status(repository, data, 'f'*40)
+    assert status['required'] and status['baseline_unavailable']
+    assert status['changed_paths'] == ['main.py']
+
+
+def test_docs_only_commit_reuses_one_verified_version(repository, monkeypatch):
+    baseline = inventory.snapshot(repository)['revision']
+    settings = dict(output_root='diagrams', reviewed_revision=baseline)
+    calls = []
+    monkeypatch.setattr(update, 'candidates', lambda *args: {
+        'architecture': dict(diagram_type='architecture', meta=dict(title='Architecture'))})
+
+    def delivered(root, cli, spec, candidate, output, evidence):
+        calls.append(output)
+        output.write_bytes(b'verified native diagram')
+        evidence.mkdir(parents=True)
+        receipt = dict(ok=True, specification=dict(sha256=update.sha256(candidate.read_bytes()).hexdigest()),
+                       artifact=dict(sha256=update.sha256(output.read_bytes()).hexdigest()),
+                       gates={gate:'pass' for gate in ('validate','deliver','check','browser-check')})
+        update.save(evidence/'command.stdout.json',receipt)
+        return receipt
+
+    monkeypatch.setattr(update, 'finalize', delivered)
+    # Keep the fake receipt folder in this isolated renderer test / Giữ receipt giả trong phép thử renderer cô lập.
+    monkeypatch.setattr(update, 'prune_previous', lambda *args: None)
+    public, first = update.build(repository,settings,Path('archify.mjs'))
+    (repository/'README.md').write_text('Documentation only',encoding='utf-8')
+    command(repository,'add','README.md');command(repository,'commit','-m','docs')
+    again, second = update.build(repository,settings,Path('archify.mjs'))
+    assert public == again == repository/'diagrams'
+    assert len(calls) == 1 and first['revision'] == second['revision']
+    assert [p.name for p in (repository/'.archify').iterdir() if p.is_dir()] == ['current']
 
 
 def test_hook_runs_after_commit_and_preserves_previous_hook(repository):

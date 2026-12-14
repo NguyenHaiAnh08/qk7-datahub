@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { XCircle, AlertTriangle, X, CheckCircle2 } from 'lucide-react';
+import { XCircle, X } from 'lucide-react';
 import { Lecture } from '../../types/lecture';
 
 export interface RejectReasonModalProps {

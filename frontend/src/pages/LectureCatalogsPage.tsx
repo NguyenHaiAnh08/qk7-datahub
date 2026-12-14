@@ -16,7 +16,6 @@ import {
   Building,
   Users,
   Shield,
-  Info,
   Hash,
   Tag,
   Monitor,
@@ -35,7 +34,6 @@ import { lectureService } from '../services/lectureService';
 import { ClassroomBuilding } from '../types/lecture';
 import { toast } from '../components/common/Toast';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
-import { useAuth } from '../hooks/useAuth';
 
 type CatalogType = 'subjects' | 'classes' | 'classrooms';
 
@@ -134,7 +132,6 @@ export const LectureCatalogsPage: React.FC<Props> = ({ catalogType }) => {
   const [deleteItem, setDeleteItem] = useState<any | null>(null);
 
   // ── Khu giảng đường (chỉ dùng ở danh mục Giảng đường) ──
-  const { hasPermission } = useAuth();
   const [buildings, setBuildings] = useState<ClassroomBuilding[]>([]);
 
   // ── Cây đơn vị cho TreeSelect (Đơn vị phụ trách môn học & Đơn vị quản lý lớp học) ──

@@ -10,13 +10,9 @@ import {
   Search,
   X,
   Info,
-  ShieldCheck,
-  Layers,
   ArrowUpDown,
-  CheckCircle2,
   AlertCircle,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { createPortal } from 'react-dom';
 import { Tooltip } from 'antd';
 import { lectureService } from '../../services/lectureService';
@@ -240,7 +236,7 @@ export const BuildingManagerPanel: React.FC<Props> = ({ canManage = true, onChan
   const [items, setItems] = useState<ClassroomBuilding[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [refreshKey, setRefreshKey] = useState(0);
+  const [, setRefreshKey] = useState(0);
 
   // Filters State
   const [searchQuery, setSearchQuery] = useState('');

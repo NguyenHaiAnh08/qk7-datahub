@@ -3,7 +3,7 @@ import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { HelpCircle, X, GraduationCap } from 'lucide-react';
 import { DualGatewayPortal } from '../components/auth/DualGatewayPortal';
-import { Toast, ToastState, toast } from '../components/common/Toast';
+import { toast } from '../components/common/Toast';
 import { ThemeToggle } from '../components/common/ThemeToggle';
 import { DeviceModeSwitch } from '../components/common/DeviceModeSwitch';
 import { User } from '../types/user';

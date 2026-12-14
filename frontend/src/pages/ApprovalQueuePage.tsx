@@ -3,8 +3,6 @@ import { LIBRARY_PERMISSION_NAMES } from '../constants/permissionGroups';
 import {
   ShieldCheck,
   Clock,
-  X,
-  Check,
   Eye,
   Lock,
   Loader2,
@@ -12,11 +10,8 @@ import {
   KeyRound,
   CheckCircle2,
   Building,
-  User,
   Shield,
-  MessageSquare,
   Sparkles,
-  Send,
 } from 'lucide-react';
 import { approvalService, ApprovalRequest } from '../services/approvalService';
 import { http } from '../services/http';
@@ -285,25 +280,6 @@ export const ApprovalQueuePage: React.FC = () => {
       }
     } catch (err: any) {
       toast.error('Lỗi từ chối: ' + err.message);
-    } finally {
-      setProcessing(false);
-    }
-  };
-
-  // Xử lý Yêu cầu giải trình cho Đề Xuất Văn Bản (PROP-)
-  const handleExplainProposal = async (proposalId: string, question: string) => {
-    setProcessing(true);
-    try {
-      await approvalService.reject(proposalId, `[YÊU CẦU GIẢI TRÌNH] ${question}`);
-      toast.warning(`Đã gửi yêu cầu giải trình tới cán bộ đề xuất ${proposalId}`, {
-        title: 'ĐÃ YÊU CẦU GIẢI TRÌNH',
-        badge: 'EXPLANATION_REQUIRED',
-      });
-      setSelected(null);
-      await load(true);
-      await refreshApprovalCount();
-    } catch (err: any) {
-      toast.error('Lỗi: ' + err.message);
     } finally {
       setProcessing(false);
     }

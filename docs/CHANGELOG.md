@@ -23,6 +23,14 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ### Khi cập nhật máy chủ
 - `npm run build`, khởi động lại backend, **mở cổng 8443** trên tường lửa (`scripts/doi-ip.bat` tạo sẵn quy tắc).
+## [v1.8.68-frontend-dead-code-cleanup] — 2026-12-11
+
+### Làm gọn Frontend (không đổi cấu trúc, logic hay API)
+- Gỡ khoảng 60 import không dùng trong 46 tệp `frontend/src` (icon `lucide-react`, `framer-motion`, hook React, `import React` thừa với JSX runtime `react-jsx`, kiểu và service không dùng).
+- Gỡ code chết: `handleDirectDownload` trùng lặp ở `DocumentDeskPage`, `PortalPage`, `MyUnitPage` (`handleDownload` giữ nguyên); `handlePreviewDocument`, `handleExplainProposal`, `handlePrevGroup`, `canMonitor`, `canForceEnd`; `CONTENT_CONFIG` trong `LectureCard`; biến `completed` trong `PdfPagesViewer` (trạng thái đã đọc xong vẫn tính qua `finalCompleted`); các trường thừa của `useVirtualScroll` trong `SecurityAuditLog`.
+- State có setter đang dùng chỉ bỏ tên biến đọc (`[, setX]`) nên thứ tự hook không đổi.
+- Kiểm tra: `tsc` thường và `--strict` 0 lỗi, `--noUnusedLocals` từ 131 về 0, `npm run build` sạch, ESLint lỗi logic React (Rules of Hooks, `jsx-key`...) 0 lỗi trên 218 tệp, `gitleaks` không rò rỉ.
+- Chưa xử lý (cần quyết định): 13 tệp không được import (Vite không đóng gói); `routes/routeAccess.ts` chưa nối vào runtime (route thực tế do `ProtectedRoute` bảo vệ); `clsx`, `tailwind-merge` không dùng; `dayjs` chỉ có qua phụ thuộc bắc cầu của `antd`.
 
 ---
 
@@ -56,6 +64,9 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 ### Tốc độ
 - `lecture-routes.js`: nhớ kết quả kiểm tra cột, không hỏi lại SQL ở mỗi yêu cầu.
 - Mới `scripts/them-chi-muc.js`: thêm chỉ mục cho `PIN_DELIVERY`, `TEACHING_SCHEDULE`; dọn chỉ mục trùng trên `USER_SESSION.token`. **Mỗi máy chạy một lần:** `node scripts/them-chi-muc.js`.
+
+---
+
 ## [v1.8.66-ui-refinement-and-ps1-hardening] — 2026-12-10
 
 ### 1. Tinh chỉnh Giao diện, PWA Meta & Khử cảnh báo AntD

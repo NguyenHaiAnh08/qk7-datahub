@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { Wifi, WifiOff, RefreshCw, Radio } from 'lucide-react';
+import { WifiOff, RefreshCw } from 'lucide-react';
 import { toast } from '../components/common/Toast';
 
 interface NetworkStatusContextType {

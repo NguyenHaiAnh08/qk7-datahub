@@ -1,7 +1,6 @@
 /* <!-- Lucian UX/UI Prompt #058 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#058 --> */
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion'; // (giữ nguyên import, dùng cho tương lai)
+import React, { useState, useEffect, useMemo } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { Popover, Tooltip } from 'antd';
 import {
   Building,
@@ -22,7 +21,6 @@ import {
   Bell,
   Bot,
   Camera,
-  CameraOff,
   Gauge,
 } from 'lucide-react';
 import { PERF_MONITOR_TOGGLE_EVENT } from './PerfMonitorGate';

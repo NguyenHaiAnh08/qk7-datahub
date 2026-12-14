@@ -16,7 +16,6 @@ import {
   Building,
   FileText,
   Shield,
-  Activity,
   RotateCw,
   Plus,
   Pencil,
@@ -27,17 +26,12 @@ import {
   HardDrive,
   History,
   Save,
-  ChevronLeft,
-  ChevronRight,
   Award,
   Briefcase,
   UserCheck,
-  Monitor,
   ShieldCheck,
   GripVertical,
-  Bell,
   AlertCircle,
-  Lock,
   GraduationCap,
   ChevronDown,
   ChevronUp,
@@ -282,7 +276,7 @@ const buildPermissionFormData = (item?: Permission | null, defaultOrder = 0) => 
 // COMPONENT — CHỈ KHAI BÁO 1 LẦN
 // ============================================================
 export const AdminDashboardPage: React.FC = () => {
-  const { deviceMode, orientation, screenWidth } = useDeviceMode();
+  const { deviceMode, screenWidth } = useDeviceMode();
   const { user, isAdmin, hasPermission } = useAuth();
   const { count: approvalCount } = useApprovalContext();
   const navigate = useNavigate();
@@ -329,8 +323,6 @@ export const AdminDashboardPage: React.FC = () => {
     }
   }, [visibleTabs, activeTab, handleTabChange]);
 
-  const isIPadLandscape = deviceMode === 'ipad' && orientation === 'landscape';
-  const isIPadPortrait = deviceMode === 'ipad' && orientation === 'portrait';
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 

@@ -5,12 +5,8 @@ import {
   Search,
   RotateCw,
   Eraser,
-  Calendar,
   Shield,
-  Building,
-  AlertTriangle,
   X,
-  FileCheck,
 } from 'lucide-react';
 import { Header } from '../components/common/Header';
 import { toast } from '../components/common/Toast';
@@ -26,7 +22,7 @@ import { SpotlightTour } from '../components/common/SpotlightTour';
 import { documentsApi } from '../services/documentsApi';
 import { dashboardApi } from '../services/dashboardApi';
 import { useAuth } from '../hooks/useAuth';
-import { DocumentItem, MetaData, Unit } from '../types';
+import { DocumentItem, MetaData } from '../types';
 import { getMainIssuingUnits, getSchoolDepartmentsTree, isSchoolUnitId, findSchoolUnit } from '../utils/unitTree';
 import { useDebounce } from '../hooks/useDebounce';
 
@@ -292,22 +288,6 @@ export const PortalPage: React.FC = () => {
       badge: 'CANCELLED',
       duration: 2000,
     });
-  };
-
-  const handleDirectDownload = async (doc: DocumentItem) => {
-    try {
-      const release = await handleDownload(doc);
-      if (typeof release === 'function') {
-        release();
-      }
-    } catch (err: any) {
-      if (err?.name !== 'AbortError') {
-        toast.error('Lỗi tải văn bản: ' + (err.message || 'Không có quyền truy cập'), {
-          title: 'THẤT BẠI',
-          badge: 'DOWNLOAD-ERR',
-        });
-      }
-    }
   };
 
   // Đóng Modal Quy chế an ninh bằng phím Escape

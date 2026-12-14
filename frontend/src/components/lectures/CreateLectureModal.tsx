@@ -1,7 +1,16 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  X, Save, Loader2, FileText, BookOpen, Shield,
-  Layers, Sparkles, Check, Info, AlertCircle, Hash
+  X,
+  Save,
+  Loader2,
+  FileText,
+  BookOpen,
+  Shield,
+  Layers,
+  Sparkles,
+  Check,
+  AlertCircle,
+  Hash,
 } from 'lucide-react';
 import { lectureService } from '../../services/lectureService';
 import { toast } from '../common/Toast';

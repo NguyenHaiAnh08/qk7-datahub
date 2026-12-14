@@ -1,5 +1,5 @@
 import React from 'react';
-import { FileText, Eye, Download, Lock, Calendar, Building, HardDrive } from 'lucide-react';
+import { Eye, Lock } from 'lucide-react';
 import { DocumentItem } from '../../types';
 import { formatDate } from '../../utils/dateUtils';
 import { formatFileSize } from '../../utils/formatFileSize';

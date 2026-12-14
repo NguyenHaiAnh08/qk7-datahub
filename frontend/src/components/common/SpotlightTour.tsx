@@ -1,7 +1,7 @@
 /* <!-- Lucian UX/UI Prompt #197 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#197 --> */
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Compass, ChevronRight, ChevronLeft, X, Sparkles, CheckCircle2, Shield } from 'lucide-react';
+import { Compass, ChevronRight, ChevronLeft, X, CheckCircle2 } from 'lucide-react';
 
 export interface SpotlightTourStep {
   target: string;

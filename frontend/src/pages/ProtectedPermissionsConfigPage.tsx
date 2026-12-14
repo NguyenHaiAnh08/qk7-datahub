@@ -11,8 +11,6 @@ import {
   X,
   Layers,
   ShieldAlert,
-  Check,
-  AlertCircle,
   ChevronDown,
   ChevronUp,
   ChevronLeft,
@@ -20,7 +18,6 @@ import {
   ArrowRight,
   FileText,
   Users,
-  KeyRound,
   Shield,
   Sparkles,
   Fingerprint,
@@ -548,12 +545,6 @@ export const ProtectedPermissionsConfigPage: React.FC = () => {
     const currentIndex = allNavOptions.indexOf(selectedGroup);
     const nextIndex = (currentIndex + 1) % allNavOptions.length;
     selectGroupAndScroll(allNavOptions[nextIndex]);
-  };
-
-  const handlePrevGroup = () => {
-    const currentIndex = allNavOptions.indexOf(selectedGroup);
-    const prevIndex = (currentIndex - 1 + allNavOptions.length) % allNavOptions.length;
-    selectGroupAndScroll(allNavOptions[prevIndex]);
   };
 
   const nextGroupLabel = useMemo(() => {

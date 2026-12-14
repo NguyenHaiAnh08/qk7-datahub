@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { Plus, RotateCw, FileCheck, Clock } from 'lucide-react';
+import { Plus, FileCheck, Clock } from 'lucide-react';
 import { PendingProposalsModal, PendingProposalItem } from '../components/document-desk/PendingProposalsModal';
 import { Header } from '../components/common/Header';
-import { Toast, ToastState, toast } from '../components/common/Toast';
+import { toast } from '../components/common/Toast';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { DocumentFilters } from '../components/document-desk/DocumentFilters';
 import { DocumentTable } from '../components/document-desk/DocumentTable';
@@ -15,7 +15,7 @@ import { useDebounce } from '../hooks/useDebounce';
 import { useAuth } from '../hooks/useAuth';
 import { isUserAdmin } from '../contexts/AuthContext';
 import { useSearchParams } from 'react-router-dom';
-import { DocumentItem, MetaData, DocumentType, Unit, SecurityLevel } from '../types';
+import { DocumentItem, MetaData } from '../types';
 import { isApprovalRequired } from '../utils/approvalUtils';
 import { isSchoolUnitId } from '../utils/unitTree';
 
@@ -213,15 +213,6 @@ const canUpload = hasPermission('DOC_UPLOAD');
   };
 
   // Download Handler
-  const handlePreviewDocument = (doc: DocumentItem) => {
-    try {
-      if (typeof window !== 'undefined' && !window.document.fullscreenElement) {
-        window.document.documentElement.requestFullscreen().catch(() => {});
-      }
-    } catch (_) {}
-    setPreviewDoc(doc);
-  };
-
   const handleDownload = async (doc: DocumentItem, signal?: AbortSignal) => {
     const userClearance = user?.clearance_level_id || 1;
     const docLevel = doc.security_level_id || 1;
@@ -272,22 +263,6 @@ const canUpload = hasPermission('DOC_UPLOAD');
       badge: 'CANCELLED',
       duration: 2000,
     });
-  };
-
-  const handleDirectDownload = async (doc: DocumentItem) => {
-    try {
-      const release = await handleDownload(doc);
-      if (typeof release === 'function') {
-        release();
-      }
-    } catch (err: any) {
-      if (err?.name !== 'AbortError') {
-        toast.error('Lỗi tải văn bản: ' + (err.message || 'Không có quyền truy cập'), {
-          title: 'THẤT BẠI',
-          badge: 'DOWNLOAD-ERR',
-        });
-      }
-    }
   };
 
   // Pagination calculation

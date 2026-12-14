@@ -1,5 +1,5 @@
 /* Lucian UX/UI Prompt #308 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#308 */
-import React, { useCallback, useLayoutEffect, useRef } from 'react';
+import { useCallback, useLayoutEffect, useRef } from 'react';
 import './GridListMorph.css';
 
 const prefersReducedMotion = (): boolean =>

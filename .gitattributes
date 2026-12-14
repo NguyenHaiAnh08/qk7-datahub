@@ -1,0 +1,4 @@
+# Preserve verified Archify bytes across checkouts / Giữ byte Archify đã kiểm khi checkout.
+diagrams/*.html text eol=lf -whitespace
+diagrams/*.css text eol=lf
+diagrams/*.js text eol=lf

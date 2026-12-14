@@ -84,13 +84,19 @@ export const QK7_CHART_PALETTE: ReadonlyArray<EditorialChartColor> = [
   { svgStroke: 'stroke-slate-600 dark:stroke-slate-400', bar: 'bg-slate-600 dark:bg-slate-400', dot: 'bg-slate-600 dark:bg-slate-400', text: 'text-slate-700 dark:text-slate-300' },
 ];
 
-/** Bảng màu chuẩn 5 cấp độ mật Quân đội QK7 theo DESIGN.md §2.2 (Cấp 1 Slate, Cấp 2 Emerald, Cấp 3 Amber, Cấp 4 Orange, Cấp 5 Đỏ Quân Kỳ #b91c1c) */
+/** Bảng màu chuẩn 5 cấp độ mật Quân đội QK7 theo DESIGN.md §2.2 (Cấp 1 Slate, Cấp 2 Sky, Cấp 3 Amber, Cấp 4 Orange, Cấp 5 Đỏ Quân Kỳ #b91c1c) */
 export const SECURITY_LEVEL_COLORS: Record<number, EditorialChartColor> = {
   1: { svgStroke: 'stroke-slate-500 dark:stroke-slate-400', bar: 'bg-slate-500 dark:bg-slate-400', dot: 'bg-slate-500 dark:bg-slate-400', text: 'text-slate-700 dark:text-slate-300' },
-  2: { svgStroke: 'stroke-emerald-700 dark:stroke-emerald-400', bar: 'bg-emerald-700 dark:bg-emerald-400', dot: 'bg-emerald-700 dark:bg-emerald-400', text: 'text-emerald-700 dark:text-emerald-400' },
+  2: { svgStroke: 'stroke-sky-600 dark:stroke-sky-400', bar: 'bg-sky-600 dark:bg-sky-400', dot: 'bg-sky-600 dark:bg-sky-400', text: 'text-sky-700 dark:text-sky-400' },
   3: { svgStroke: 'stroke-amber-500 dark:stroke-amber-400', bar: 'bg-amber-500 dark:bg-amber-400', dot: 'bg-amber-500 dark:bg-amber-400', text: 'text-amber-700 dark:text-amber-400' },
   4: { svgStroke: 'stroke-orange-600 dark:stroke-orange-400', bar: 'bg-orange-600 dark:bg-orange-400', dot: 'bg-orange-600 dark:bg-orange-400', text: 'text-orange-700 dark:text-orange-400' },
   5: { svgStroke: 'stroke-[#b91c1c] dark:stroke-red-500', bar: 'bg-[#b91c1c] dark:bg-red-500', dot: 'bg-[#b91c1c] dark:bg-red-400', text: 'text-[#b91c1c] dark:text-red-400' },
+};
+
+/** Bảng màu 5 cấp độ mật dành riêng cho phân hệ Văn bản số (Cấp 1 Công khai mang màu Xanh lá Emerald, Cấp 2 Nội bộ mang màu Xanh lam Sky) */
+export const DOCUMENT_SECURITY_LEVEL_COLORS: Record<number, EditorialChartColor> = {
+  ...SECURITY_LEVEL_COLORS,
+  1: { svgStroke: 'stroke-emerald-600 dark:stroke-emerald-400', bar: 'bg-emerald-600 dark:bg-emerald-500', dot: 'bg-emerald-600 dark:bg-emerald-400', text: 'text-emerald-700 dark:text-emerald-400' },
 };
 
 export interface EditorialKpiGauge {

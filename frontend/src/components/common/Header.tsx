@@ -324,7 +324,7 @@ export const Header: React.FC<HeaderProps> = ({
                 : (user?.clearance_level_id || 1) === 3
                 ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/35'
                 : (user?.clearance_level_id || 1) === 2
-                ? 'bg-emerald-500/15 text-[#166534] dark:text-emerald-300 border-emerald-500/30'
+                ? 'bg-sky-50 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300 border-sky-300 dark:border-sky-500/35'
                 : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-300 dark:border-slate-700'
             }`}
           >

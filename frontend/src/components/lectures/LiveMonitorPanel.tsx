@@ -106,6 +106,9 @@ export const LiveMonitorPanel: React.FC<Props> = ({
 
   // Common UI states
   const [loading, setLoading] = useState<boolean>(true);
+  const [fetchingFloor, setFetchingFloor] = useState<boolean>(false);
+  const [hasLoadedFloorOnce, setHasLoadedFloorOnce] = useState<boolean>(false);
+  const floorReqIdRef = useRef<number>(0);
   const [lastUpdate, setLastUpdate] = useState<Date | null>(null);
   const [endingId, setEndingId] = useState<string | null>(null);
 
@@ -152,11 +155,14 @@ export const LiveMonitorPanel: React.FC<Props> = ({
     [buildings, selectedBuilding]
   );
 
-  const loadFloorPlan = useCallback(async () => {
+  const loadFloorPlan = useCallback(async (silent = false) => {
+    const reqId = ++floorReqIdRef.current;
     if (!selectedBuilding) {
       setFloorRooms([]);
+      setFetchingFloor(false);
       return;
     }
+    if (!silent) setFetchingFloor(true);
     const floors = floorsKey ? floorsKey.split(',').map(Number) : [1];
     try {
       const results = await Promise.all(
@@ -168,9 +174,15 @@ export const LiveMonitorPanel: React.FC<Props> = ({
           })
         )
       );
+      if (reqId !== floorReqIdRef.current) return;
       setFloorRooms(results.flatMap((r) => r?.rooms || []));
+      setHasLoadedFloorOnce(true);
     } catch (err) {
       console.error('Load floor plan failed:', err);
+    } finally {
+      if (reqId === floorReqIdRef.current) {
+        setFetchingFloor(false);
+      }
     }
   }, [selectedBuilding, floorsKey]);
 
@@ -194,12 +206,12 @@ export const LiveMonitorPanel: React.FC<Props> = ({
   const selectedRoomIdRef = useRef<string | null>(null);
   selectedRoomIdRef.current = selectedRoomId;
 
-  // Tải lần đầu và tự làm mới định kỳ
+  // Tải lần đầu và tự làm mới định kỳ (chế độ silent không làm nháy trạng thái lọc)
   useEffect(() => {
     refreshAll();
     const timer = setInterval(() => {
       loadOverview();
-      loadFloorPlan();
+      loadFloorPlan(true);
       loadLegacySessions();
       if (selectedRoomIdRef.current) {
         lectureService.getRadarRoomDetail(selectedRoomIdRef.current).then((res) => {
@@ -212,7 +224,7 @@ export const LiveMonitorPanel: React.FC<Props> = ({
 
   // Reload floor plan when building or shift changes
   useEffect(() => {
-    loadFloorPlan();
+    loadFloorPlan(false);
   }, [loadFloorPlan]);
 
   // Load Room Detail when a room is selected
@@ -323,52 +335,87 @@ export const LiveMonitorPanel: React.FC<Props> = ({
   // Bộ lọc trạng thái phòng chuẩn Lucian #292 (Tất cả / Đang dạy / Trống / Bảo trì)
   const [roomStatusFilter, setRoomStatusFilter] = useState<'ALL' | 'IN_SESSION' | 'AVAILABLE' | 'MAINTENANCE'>('ALL');
 
-  // Reset trang & bộ lọc khi đổi khu giảng đường
-  useEffect(() => {
+  // Chuyển khu giảng đường đồng bộ trong 1 chu kỳ render (chống render kép và giữ snapshot #292 tới khi phòng khu mới tải xong)
+  const handleSelectBuilding = useCallback((nextCode: string | null) => {
+    if (nextCode === selectedBuilding) return;
     setRoomPage(1);
     setRoomStatusFilter('ALL');
+    if (nextCode) {
+      setFetchingFloor(true);
+      setSelectedBuilding(nextCode);
+    } else {
+      floorReqIdRef.current += 1;
+      setFetchingFloor(false);
+      setFloorRooms([]);
+      setSelectedBuilding(null);
+    }
   }, [selectedBuilding]);
 
-  useEffect(() => {
+  const handleRoomStatusFilterChange = useCallback((nextFilter: 'ALL' | 'IN_SESSION' | 'AVAILABLE' | 'MAINTENANCE') => {
+    setRoomStatusFilter(nextFilter);
     setRoomPage(1);
-  }, [roomStatusFilter]);
+  }, []);
 
   // Reset trang lịch sử hôm nay khi chọn phòng khác
   useEffect(() => {
     setTodayPage(1);
   }, [selectedRoomId]);
 
-  const getRoomLiveStatus = useCallback((room: RadarClassroom) => {
-    const session = sessions.find((s) =>
-      (room.current_session?.schedule_id && s.schedule_id === room.current_session.schedule_id) ||
-      (s.room_id && s.room_id === room.room_id) ||
-      (s.venue_name && room.room_name && s.venue_name.trim().toLowerCase() === room.room_name.trim().toLowerCase())
-    ) || room.current_session;
-    return session ? 'IN_SESSION' : room.computed_status;
-  }, [sessions]);
+  // Bảng tra O(1) trạng thái trực tuyến của từng phòng (tránh quét tuyến tính O(N*S) trên khu 997+ phòng khi bấm đổi chip lọc)
+  const liveStatusByRoomId = useMemo(() => {
+    const byScheduleId = new Map<string, TeachingSchedule>();
+    const byRoomId = new Map<string, TeachingSchedule>();
+    const byVenueName = new Map<string, TeachingSchedule>();
+    sessions.forEach((s) => {
+      if (s.schedule_id) byScheduleId.set(s.schedule_id, s);
+      if (s.room_id) byRoomId.set(s.room_id, s);
+      if (s.venue_name) byVenueName.set(s.venue_name.trim().toLowerCase(), s);
+    });
+
+    const map = new Map<
+      string,
+      {
+        session: TeachingSchedule | RadarSessionSummary | null | undefined;
+        status: RadarClassroom['computed_status'];
+      }
+    >();
+    floorRooms.forEach((room) => {
+      const liveSession =
+        (room.current_session?.schedule_id ? byScheduleId.get(room.current_session.schedule_id) : undefined) ||
+        byRoomId.get(room.room_id) ||
+        (room.room_name ? byVenueName.get(room.room_name.trim().toLowerCase()) : undefined) ||
+        room.current_session;
+      map.set(room.room_id, {
+        session: liveSession,
+        status: liveSession ? 'IN_SESSION' : room.computed_status,
+      });
+    });
+    return map;
+  }, [floorRooms, sessions]);
 
   const roomStatusCounts = useMemo(() => {
     let busy = 0;
     let available = 0;
     let maintenance = 0;
     floorRooms.forEach((r) => {
-      const st = getRoomLiveStatus(r);
+      const st = liveStatusByRoomId.get(r.room_id)?.status ?? r.computed_status;
       if (st === 'IN_SESSION' || st === 'ALERT') busy += 1;
       else if (st === 'MAINTENANCE') maintenance += 1;
       else available += 1;
     });
     return { total: floorRooms.length, busy, available, maintenance };
-  }, [floorRooms, getRoomLiveStatus]);
+  }, [floorRooms, liveStatusByRoomId]);
 
   const filteredFloorRooms = useMemo(() => {
+    if (!currentBuilding) return [];
     if (roomStatusFilter === 'ALL') return floorRooms;
     return floorRooms.filter((r) => {
-      const st = getRoomLiveStatus(r);
+      const st = liveStatusByRoomId.get(r.room_id)?.status ?? r.computed_status;
       if (roomStatusFilter === 'IN_SESSION') return st === 'IN_SESSION' || st === 'ALERT';
       if (roomStatusFilter === 'MAINTENANCE') return st === 'MAINTENANCE';
       return st !== 'IN_SESSION' && st !== 'ALERT' && st !== 'MAINTENANCE';
     });
-  }, [floorRooms, roomStatusFilter, getRoomLiveStatus]);
+  }, [currentBuilding, floorRooms, roomStatusFilter, liveStatusByRoomId]);
 
   // Tính toán phân trang phòng học Sơ đồ giảng đường (tối đa 30 phòng / trang)
   const totalRoomPages = Math.max(1, Math.ceil(filteredFloorRooms.length / ROOMS_PAGE_SIZE));
@@ -382,7 +429,8 @@ export const LiveMonitorPanel: React.FC<Props> = ({
   const pagedRoomIdsKey = useMemo(() => pagedRooms.map((r) => r.room_id).join(','), [pagedRooms]);
   useFilterReflow<HTMLDivElement>(pagedRoomIdsKey, `${selectedBuilding || ''}|${roomStatusFilter}`, {
     externalRef: roomsGridRef,
-    enabled: Boolean(currentBuilding && pagedRooms.length > 0),
+    fetching: fetchingFloor,
+    enabled: hasLoadedFloorOnce,
     page: currentRoomPage,
   });
 
@@ -676,7 +724,7 @@ export const LiveMonitorPanel: React.FC<Props> = ({
               {selectedBuilding && (
                 <button
                   type="button"
-                  onClick={() => setSelectedBuilding(null)}
+                  onClick={() => handleSelectBuilding(null)}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 hover:bg-emerald-100 ring-1 ring-emerald-600/20 dark:bg-emerald-500/15 dark:text-emerald-300 cursor-pointer"
                 >
                   Đang xem khu {selectedBuilding} <X className="w-3 h-3" />
@@ -702,7 +750,7 @@ export const LiveMonitorPanel: React.FC<Props> = ({
                 dotClass: 'bg-emerald-600 dark:bg-emerald-400',
               }}
               selectedId={selectedBuilding}
-              onSelect={(code) => setSelectedBuilding(selectedBuilding === code ? null : code)}
+              onSelect={(code) => handleSelectBuilding(selectedBuilding === code ? null : code)}
             />
           </div>
         )}
@@ -805,7 +853,7 @@ export const LiveMonitorPanel: React.FC<Props> = ({
                       <button
                         key={b.building_code}
                         type="button"
-                        onClick={() => setSelectedBuilding(active ? null : b.building_code)}
+                        onClick={() => handleSelectBuilding(active ? null : b.building_code)}
                         aria-pressed={active}
                         className={`min-h-[60px] text-left rounded-xl border-2 p-3 transition cursor-pointer flex flex-col justify-between relative ${
                           active && hasActiveSession
@@ -844,13 +892,13 @@ export const LiveMonitorPanel: React.FC<Props> = ({
                   })}
                 </div>
 
-                {/* Bộ lọc trạng thái phòng chuẩn Lucian #292 + số đếm cuộn */}
-                {currentBuilding && floorRooms.length > 0 && (
+                {/* Bộ lọc trạng thái phòng chuẩn Lucian #292 + số đếm cuộn (luôn cố định khi đã chọn khu để không giật chiều cao khi khu có 0 phòng) */}
+                {currentBuilding && (
                   <div className="mt-4 pt-3 border-t border-slate-100 dark:border-white/[0.06]">
                     <FilterReflowChips<'ALL' | 'IN_SESSION' | 'AVAILABLE' | 'MAINTENANCE'>
                       ariaLabel="Lọc giảng đường theo trạng thái"
                       value={roomStatusFilter}
-                      onChange={setRoomStatusFilter}
+                      onChange={handleRoomStatusFilterChange}
                       showingCount={filteredFloorRooms.length}
                       countPrefix="Hiển thị"
                       countSuffix="phòng"
@@ -865,68 +913,50 @@ export const LiveMonitorPanel: React.FC<Props> = ({
                   </div>
                 )}
 
-                {/* GRID CÁC PHÒNG HỌC (SƠ ĐỒ MẶT BẰNG GIẢNG ĐƯỜNG) */}
-                {!currentBuilding ? (
-                  <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
-                    Chọn một khu giảng đường ở trên để xem sơ đồ các phòng.
-                  </div>
-                ) : filteredFloorRooms.length === 0 ? (
-                  <div className="py-12">
-                    <TacticalEmptyState
-                      title={roomStatusFilter === 'ALL' ? 'Không có phòng học nào trong khu này' : 'Không có phòng khớp trạng thái đã chọn'}
-                      description={roomStatusFilter === 'ALL' ? 'Chưa cấu hình phòng học nào thuộc khu vực hiện tại.' : 'Bấm "Tất cả" để xem lại toàn bộ phòng học trong khu này.'}
-                      icon={<School className="w-10 h-10 text-slate-400" />}
-                      onClearFilters={roomStatusFilter !== 'ALL' ? () => setRoomStatusFilter('ALL') : undefined}
-                      onRefresh={loadFloorPlan}
-                    />
-                  </div>
-                ) : (
-                  <div
-                    ref={roomsGridRef}
-                    className="u043 p-1.5 qk7-monitor-rooms mt-3"
-                  >
-                    {pagedRooms.map((room) => {
-                      const isSelected = selectedRoomId === room.room_id;
-                      const session = sessions.find((s) =>
-                        (room.current_session?.schedule_id && s.schedule_id === room.current_session.schedule_id) ||
-                        (s.room_id && s.room_id === room.room_id) ||
-                        (s.venue_name && room.room_name && s.venue_name.trim().toLowerCase() === room.room_name.trim().toLowerCase())
-                      ) || room.current_session;
-                      const status = session ? 'IN_SESSION' : room.computed_status;
-                      const upcoming = room.upcoming_session;
+                {/* GRID CÁC PHÒNG HỌC (luôn giữ roomsGridRef được mount để chuyển cảnh 0 <-> N phòng mượt 60fps không bị khựng) */}
+                <div
+                  ref={roomsGridRef}
+                  className={`u043 qk7-monitor-rooms ${pagedRooms.length > 0 ? 'p-1.5 mt-3' : 'p-0 mt-0'}`}
+                >
+                  {pagedRooms.map((room) => {
+                    const isSelected = selectedRoomId === room.room_id;
+                    const liveEntry = liveStatusByRoomId.get(room.room_id);
+                    const session = liveEntry?.session;
+                    const status = liveEntry?.status ?? room.computed_status;
+                    const upcoming = room.upcoming_session;
 
-                      const cardSurfaceCls =
-                        status === 'IN_SESSION'
-                          ? 'bg-rose-50/75 dark:bg-rose-950/30 shadow-md shadow-rose-500/10'
-                          : status === 'ALERT'
-                          ? 'bg-rose-50/70 dark:bg-rose-950/30 shadow-rose-500/5'
-                          : status === 'UPCOMING'
-                          ? 'bg-amber-50/60 dark:bg-amber-950/20'
-                          : status === 'MAINTENANCE'
-                          ? 'bg-slate-100/80 dark:bg-slate-900/60 opacity-85'
-                          : 'bg-white hover:bg-slate-50 dark:bg-slate-800/50 dark:hover:bg-slate-800 shadow-2xs hover:shadow-xs';
-
-                      const cardBorderCls = isSelected
-                        ? status === 'IN_SESSION' || status === 'ALERT'
-                          ? 'border-rose-600 dark:border-rose-400 shadow-[0_0_0_2px_rgba(225,29,72,0.28),0_10px_22px_-8px_rgba(225,29,72,0.28)] z-10'
-                          : 'border-emerald-600 dark:border-emerald-400 shadow-[0_0_0_2px_rgba(16,185,129,0.32),0_10px_22px_-8px_rgba(16,185,129,0.24)] z-10'
-                        : status === 'IN_SESSION'
-                        ? 'border-rose-500 dark:border-rose-500 hover:shadow-md hover:-translate-y-0.5'
+                    const cardSurfaceCls =
+                      status === 'IN_SESSION'
+                        ? 'bg-rose-50/75 dark:bg-rose-950/30 shadow-md shadow-rose-500/10'
                         : status === 'ALERT'
-                        ? 'border-rose-500/60 hover:shadow-md hover:-translate-y-0.5'
+                        ? 'bg-rose-50/70 dark:bg-rose-950/30 shadow-rose-500/5'
                         : status === 'UPCOMING'
-                        ? 'border-amber-400/60 hover:shadow-md hover:-translate-y-0.5'
+                        ? 'bg-amber-50/60 dark:bg-amber-950/20'
                         : status === 'MAINTENANCE'
-                        ? 'border-slate-300 dark:border-slate-700 hover:shadow-md'
-                        : 'border-slate-200 dark:border-white/[0.08] hover:shadow-md hover:-translate-y-0.5';
+                        ? 'bg-slate-100/80 dark:bg-slate-900/60 opacity-85'
+                        : 'bg-white hover:bg-slate-50 dark:bg-slate-800/50 dark:hover:bg-slate-800 shadow-2xs hover:shadow-xs';
 
-                      return (
-                        <div
-                          key={room.room_id}
-                          data-u292-id={room.room_id}
-                          onClick={() => handleSelectRoom(room.room_id)}
-                          className={`rounded-2xl border-2 p-4 sm:p-4.5 transition-all duration-200 flex flex-col justify-between cursor-pointer relative group ${cardSurfaceCls} ${cardBorderCls}`}
-                        >
+                    const cardBorderCls = isSelected
+                      ? status === 'IN_SESSION' || status === 'ALERT'
+                        ? 'border-rose-600 dark:border-rose-400 shadow-[0_0_0_2px_rgba(225,29,72,0.28),0_10px_22px_-8px_rgba(225,29,72,0.28)] z-10'
+                        : 'border-emerald-600 dark:border-emerald-400 shadow-[0_0_0_2px_rgba(16,185,129,0.32),0_10px_22px_-8px_rgba(16,185,129,0.24)] z-10'
+                      : status === 'IN_SESSION'
+                      ? 'border-rose-500 dark:border-rose-500 hover:shadow-md hover:-translate-y-0.5'
+                      : status === 'ALERT'
+                      ? 'border-rose-500/60 hover:shadow-md hover:-translate-y-0.5'
+                      : status === 'UPCOMING'
+                      ? 'border-amber-400/60 hover:shadow-md hover:-translate-y-0.5'
+                      : status === 'MAINTENANCE'
+                      ? 'border-slate-300 dark:border-slate-700 hover:shadow-md'
+                      : 'border-slate-200 dark:border-white/[0.08] hover:shadow-md hover:-translate-y-0.5';
+
+                    return (
+                      <div
+                        key={room.room_id}
+                        data-u292-id={room.room_id}
+                        onClick={() => handleSelectRoom(room.room_id)}
+                        className={`rounded-2xl border-2 p-4 sm:p-4.5 transition-[border-color,box-shadow,background-color,transform] duration-200 flex flex-col justify-between cursor-pointer relative group ${cardSurfaceCls} ${cardBorderCls}`}
+                      >
                           <div>
                             {/* Dòng 1: Mã Phòng & Tầng (bên trái) + Huy hiệu Trạng thái (bên phải) */}
                             <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200 dark:border-white/[0.08]">
@@ -1057,8 +1087,23 @@ export const LiveMonitorPanel: React.FC<Props> = ({
                         </div>
                       );
                     })}
+                </div>
+
+                {!currentBuilding ? (
+                  <div className="u292-empty-enter py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+                    Chọn một khu giảng đường ở trên để xem sơ đồ các phòng.
                   </div>
-                )}
+                ) : filteredFloorRooms.length === 0 && !fetchingFloor ? (
+                  <div className="py-8">
+                    <TacticalEmptyState
+                      title={roomStatusFilter === 'ALL' ? 'Không có phòng học nào trong khu này' : 'Không có phòng khớp trạng thái đã chọn'}
+                      description={roomStatusFilter === 'ALL' ? 'Chưa cấu hình phòng học nào thuộc khu vực hiện tại.' : 'Bấm "Tất cả" để xem lại toàn bộ phòng học trong khu này.'}
+                      icon={<School className="w-10 h-10 text-slate-400" />}
+                      onClearFilters={roomStatusFilter !== 'ALL' ? () => handleRoomStatusFilterChange('ALL') : undefined}
+                      onRefresh={() => loadFloorPlan(false)}
+                    />
+                  </div>
+                ) : null}
 
                 {/* Phân trang chuẩn Sơ đồ giảng đường (tối đa 30 phòng / trang, sang phòng 31 là trang 2) */}
                 {totalRoomPages > 1 && (
@@ -1465,7 +1510,7 @@ export const LiveMonitorPanel: React.FC<Props> = ({
               />
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="u292-empty-enter grid grid-cols-1 md:grid-cols-2 gap-4">
               {sessions.map((s) => {
                 const isOwner = s.presenter_id === currentUserId;
 

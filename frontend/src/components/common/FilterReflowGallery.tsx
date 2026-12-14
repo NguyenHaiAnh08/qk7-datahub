@@ -50,7 +50,7 @@ export interface FilterReflowChipItem<T extends string = string> {
   label: string;
   count?: number;
   dotClass?: string;
-  tone?: 'emerald' | 'rose' | 'amber';
+  tone?: 'emerald' | 'sky' | 'rose' | 'amber';
 }
 
 export interface FilterReflowChipsProps<T extends string = string> {
@@ -160,7 +160,7 @@ export function useFilterReflow<T extends HTMLElement = HTMLDivElement>(
   const page = options?.page;
 
   const prevSnapshotsRef = useRef<Map<string, SnapshotEntry>>(new Map());
-  const prevHeightRef = useRef<number>(0);
+  const hasHydratedRef = useRef<boolean>(false);
   const prevFilterRef = useRef<string>(filterSignature);
   const prevItemIdsRef = useRef<string>(itemIdsKey);
   const prevPageRef = useRef<number | undefined>(page);
@@ -202,7 +202,6 @@ export function useFilterReflow<T extends HTMLElement = HTMLDivElement>(
       });
     });
     prevSnapshotsRef.current = map;
-    prevHeightRef.current = container.offsetHeight;
   }, []);
 
   const captureSnapshot = useCallback((withClones: boolean) => {
@@ -239,19 +238,29 @@ export function useFilterReflow<T extends HTMLElement = HTMLDivElement>(
     prevItemIdsRef.current = itemIdsKey;
     prevPageRef.current = page;
 
-    if (!enabled || containerRemounted || purePageNavigation || prefersReducedMotion() || (!filterChanged && !idsChanged)) {
+    // Lần đầu tiên nạp dữ liệu xong (hydration ban đầu): chỉ chụp snapshot, không chạy hoạt ảnh giả.
+    // Khi người dùng lọc về 0 mục (Empty State) rồi chuyển ngược lại sang N mục, hasHydratedRef đã là true
+    // nên hiệu ứng bung mượt 0 -> N vẫn chạy đầy đủ 60fps mà không bị chặn nhầm bởi prevMap.size === 0.
+    if (!enabled) {
+      clearGhosts();
+      return;
+    }
+
+    if (!hasHydratedRef.current) {
+      hasHydratedRef.current = true;
+      clearGhosts();
+      captureSnapshot(true);
+      return;
+    }
+
+    if (containerRemounted || purePageNavigation || prefersReducedMotion() || (!filterChanged && !idsChanged)) {
       clearGhosts();
       captureSnapshot(true);
       return;
     }
 
     const prevMap = prevSnapshotsRef.current;
-    const prevHeight = prevHeightRef.current;
-    if (prevMap.size === 0 && itemIdsKey.length > 0) {
-      // Lần đầu dữ liệu vừa tải xong từ trạng thái rỗng -> không chạy reflow giả
-      captureSnapshot(true);
-      return;
-    }
+    const wasEmpty = prevMap.size === 0;
 
     clearGhosts();
     if (reflowTimerRef.current) window.clearTimeout(reflowTimerRef.current);
@@ -259,7 +268,6 @@ export function useFilterReflow<T extends HTMLElement = HTMLDivElement>(
     container.classList.add('u292-ghost-host', 'u292-reflowing');
 
     const nodes = Array.from(container.querySelectorAll<HTMLElement>(':scope > [data-u292-id]'));
-    const nextHeight = container.offsetHeight;
 
     // QUAN TRỌNG: Ghi nhận tọa độ nghỉ (resting layout) TRƯỚC khi khởi chạy el.animate() (vì fill: 'backwards' sẽ dịch transform ngay)
     const cRect = container.getBoundingClientRect();
@@ -293,7 +301,7 @@ export function useFilterReflow<T extends HTMLElement = HTMLDivElement>(
 
     const currentIds = new Set<string>(restingRects.keys());
 
-    // 1. Animate surviving tiles (slide to new slot) & returning/new tiles (pop up scale 0.18 -> 1)
+    // 1. Animate surviving tiles (slide to new slot) & returning/new tiles (GPU spring bloom, tối ưu riêng cho chiều 0 -> N)
     let visibleIdx = 0;
     nodes.forEach((el) => {
       const id = el.dataset.u292Id;
@@ -301,12 +309,37 @@ export function useFilterReflow<T extends HTMLElement = HTMLDivElement>(
       const nextRect = restingRects.get(id);
       if (!nextRect) return;
       const prev = prevMap.get(id);
-      const delay = Math.min(visibleIdx, 14) * 35;
+      const idx = visibleIdx;
       visibleIdx += 1;
 
+      if (wasEmpty) {
+        // Chuyển từ trạng thái rỗng (0 mục) -> có tài liệu (N mục): bung mượt đồng bộ bằng GPU transform + opacity (không ép layout)
+        if (idx >= 18) return;
+        const enterDelay = Math.min(idx, 11) * 18;
+        el.animate(
+          [
+            { opacity: 0, transform: 'translate3d(0, 14px, 0) scale(0.94)' },
+            { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
+          ],
+          {
+            duration: 380,
+            delay: enterDelay,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            fill: 'backwards',
+          },
+        );
+        return;
+      }
+
+      const delay = Math.min(idx, 13) * 28;
+
       if (prev) {
-        const dx = prev.left - nextRect.left;
-        const dy = prev.top - nextRect.top;
+        // Tính độ dịch chuyển tương đối so với khung lưới (container-relative) để không bao giờ bị nhảy dọc
+        // khi thanh "Đang lọc theo" phía trên xuất hiện/ẩn đi hoặc khi người dùng cuộn trang lúc chờ API
+        const nextRelLeft = nextRect.left - cRect.left;
+        const nextRelTop = nextRect.top - cRect.top;
+        const dx = prev.relLeft - nextRelLeft;
+        const dy = prev.relTop - nextRelTop;
         if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
           el.animate(
             [
@@ -314,7 +347,7 @@ export function useFilterReflow<T extends HTMLElement = HTMLDivElement>(
               { transform: 'translate3d(0, 0, 0)' },
             ],
             {
-              duration: 600,
+              duration: 500,
               delay,
               easing: 'cubic-bezier(0.3, 1.25, 0.4, 1)',
               fill: 'backwards',
@@ -324,11 +357,11 @@ export function useFilterReflow<T extends HTMLElement = HTMLDivElement>(
           // Thẻ giữ nguyên ô đầu hàng vẫn phản hồi lò xo tinh tế theo nhịp stagger để đồng bộ thị giác với các thẻ xung quanh
           el.animate(
             [
-              { transform: 'scale(0.93)', opacity: 0.82 },
+              { transform: 'scale(0.95)', opacity: 0.86 },
               { transform: 'scale(1)', opacity: 1 },
             ],
             {
-              duration: 460,
+              duration: 380,
               delay,
               easing: 'cubic-bezier(0.3, 1.25, 0.4, 1)',
               fill: 'backwards',
@@ -336,13 +369,14 @@ export function useFilterReflow<T extends HTMLElement = HTMLDivElement>(
           );
         }
       } else {
+        if (idx >= 18) return;
         el.animate(
           [
-            { opacity: 0, transform: 'scale(0.18)' },
+            { opacity: 0, transform: 'scale(0.62)' },
             { opacity: 1, transform: 'scale(1)' },
           ],
           {
-            duration: 540,
+            duration: 440,
             delay,
             easing: 'cubic-bezier(0.3, 1.25, 0.4, 1)',
             fill: 'backwards',
@@ -351,10 +385,13 @@ export function useFilterReflow<T extends HTMLElement = HTMLDivElement>(
       }
     });
 
-    // 2. Spawn shrinking ghosts for tiles that exited (non-matching tiles shrink away in place)
+    // 2. Spawn shrinking ghosts for tiles that exited (khi về 0 mục chỉ giữ hàng đầu gọn trong vùng Empty State để không tràn đáy khung)
+    const isNowEmpty = nodes.length === 0;
+    const maxGhosts = isNowEmpty ? 5 : 16;
     let exitedCount = 0;
     prevMap.forEach((snap, id) => {
-      if (currentIds.has(id) || !snap.clone || exitedCount >= 20) return;
+      if (currentIds.has(id) || !snap.clone || exitedCount >= maxGhosts) return;
+      if (isNowEmpty && snap.relTop > 180) return;
       exitedCount += 1;
       const ghost = snap.clone;
       ghost.style.left = `${snap.relLeft.toFixed(1)}px`;
@@ -365,12 +402,17 @@ export function useFilterReflow<T extends HTMLElement = HTMLDivElement>(
       activeGhostsRef.current.push(ghost);
 
       const anim = ghost.animate(
-        [
-          { opacity: 1, transform: 'scale(1)' },
-          { opacity: 0, transform: 'scale(0.2)' },
-        ],
+        isNowEmpty
+          ? [
+              { opacity: 0.72, transform: 'scale(0.96)' },
+              { opacity: 0, transform: 'scale(0.78)' },
+            ]
+          : [
+              { opacity: 1, transform: 'scale(1)' },
+              { opacity: 0, transform: 'scale(0.24)' },
+            ],
         {
-          duration: 350,
+          duration: isNowEmpty ? 210 : 300,
           easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
           fill: 'forwards',
         },
@@ -381,27 +423,14 @@ export function useFilterReflow<T extends HTMLElement = HTMLDivElement>(
       };
     });
 
-    // 3. Co giãn chiều cao vùng lưới mượt để không cắt cụt ghost ở hàng dưới hoặc làm giật footer
-    if (prevHeight > 0 && Math.abs(prevHeight - nextHeight) > 12) {
-      cancelElementAnimations(container);
-      container.animate(
-        [
-          { height: `${prevHeight}px` },
-          { height: `${nextHeight}px` },
-        ],
-        {
-          duration: 500,
-          easing: 'cubic-bezier(0.25, 1, 0.4, 1)',
-        },
-      );
-    }
-
     prevSnapshotsRef.current = nextSnap;
-    prevHeightRef.current = nextHeight;
 
+    const settleMs = wasEmpty
+      ? 380 + Math.min(visibleIdx, 12) * 18 + 60
+      : 500 + Math.min(visibleIdx, 14) * 28 + 80;
     reflowTimerRef.current = window.setTimeout(() => {
       container.classList.remove('u292-reflowing');
-    }, 600 + Math.min(visibleIdx, 14) * 35 + 80);
+    }, settleMs);
   }, [itemIdsKey, filterSignature, enabled, fetching, page, containerRef, captureSnapshot, clearGhosts]);
 
   return { containerRef, captureSnapshot };

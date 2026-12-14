@@ -387,6 +387,7 @@ export const LibraryShelfGrid: React.FC<LibraryShelfGridProps> = ({
             <article
               key={item.file_id}
               data-u292-id={item.file_id}
+              data-u308-card={item.file_id}
               onClick={() => onSelect(item)}
               role="button"
               tabIndex={0}
@@ -608,7 +609,7 @@ export const LibraryShelfGrid: React.FC<LibraryShelfGridProps> = ({
           <button
             type="button"
             onClick={onUpload}
-            className="group rounded-xl border-2 border-dashed border-slate-300/90 dark:border-white/15 bg-white/60 dark:bg-slate-900/35 hover:bg-white dark:hover:bg-[#111827] hover:border-emerald-600/60 dark:hover:border-emerald-400/50 transition-all duration-200 p-5 flex flex-col items-center justify-center text-center gap-3 min-h-[280px] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600"
+            className="u292-empty-enter group rounded-xl border-2 border-dashed border-slate-300/90 dark:border-white/15 bg-white/60 dark:bg-slate-900/35 hover:bg-white dark:hover:bg-[#111827] hover:border-emerald-600/60 dark:hover:border-emerald-400/50 transition-all duration-200 p-5 flex flex-col items-center justify-center text-center gap-3 min-h-[280px] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600"
           >
             <span className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/80 dark:border-emerald-500/25 text-emerald-700 dark:text-emerald-400 flex items-center justify-center transition-transform duration-200 group-hover:scale-105">
               <Plus className="w-6 h-6" />

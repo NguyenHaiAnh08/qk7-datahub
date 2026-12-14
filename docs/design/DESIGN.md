@@ -106,8 +106,8 @@ Không dùng màu tím AI (`#722ED1`, violet, indigo) hay màu pastel ngẫu nhi
 
 | Cấp độ | Tên gọi chuẩn | Nhóm màu | Yêu cầu xác thực UX bắt buộc |
 | :---: | :--- | :--- | :--- |
-| **Cấp 1** | Công khai | Xám đá (`Slate`) | Mở xem/tải trực tiếp qua `/api/files/:fileId/view`. |
-| **Cấp 2** | Nội bộ | Xanh Lục Quân (`Emerald` / `#166534`) | Yêu cầu đăng nhập & thuộc đơn vị/quyền hợp lệ. |
+| **Cấp 1** | Công khai | Xám đá (`Slate`) *(riêng phân hệ **Văn bản số**: Xanh lá `Emerald`)* | Mở xem/tải trực tiếp qua `/api/files/:fileId/view`. |
+| **Cấp 2** | Nội bộ | Xanh Lam Quân Sự (`Sky` / `#0369a1` Light · `#7dd3fc` Dark) | Yêu cầu đăng nhập & thuộc đơn vị/quyền hợp lệ; tách biệt rõ với Xanh Lục Quân (`Emerald`) của mã hiệu và trạng thái `Đã xuất bản`. |
 | **Cấp 3** | Mật | Vàng Kim (`Amber` / `#d97706`) | Bắt buộc biểu tượng khóa/vân tay + mở hộp thoại quét **ZKTeco ZK9500** (`X-Fingerprint-Token` 5 phút). |
 | **Cấp 4** | Tối Mật | Cam đậm (`Orange` / `#ea580c`) | Bắt buộc quét vân tay 2FA + đóng dấu `DynamicWatermark` dày đặc; hỗ trợ `VerificationCodeInput` khi cấu hình PIN. |
 | **Cấp 5** | Tuyệt Mật | Đỏ Quân Kỳ (`Red` / `#b91c1c`) | Bắt buộc quét vân tay 2FA + giới hạn quyền tối cao + cảnh báo rõ trên SOC `ACCESS_LOG`. |

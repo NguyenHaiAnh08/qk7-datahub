@@ -97,13 +97,18 @@ html.dark .u308-vs,
   position: relative;
 }
 
-.u308-stage.is-morphing {
+.u308-stage.is-morphing,
+.u308-stage.is-morphing .u308-clip-free {
   overflow: visible !important;
+}
+
+.u308-stage.is-morphing [data-u308-card],
+.u308-stage.is-morphing [data-u308-card] * {
+  transition: none !important;
 }
 
 .u308-stage.is-morphing [data-u308-card] {
   overflow: visible !important;
-  transition: none !important;
   will-change: transform, opacity;
 }
 

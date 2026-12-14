@@ -174,7 +174,7 @@ export const LectureDetailModal: React.FC<Props> = ({ open, lecture, onClose, on
                     : (lecture.security_level_id || 1) === 3
                     ? 'text-amber-600 dark:text-amber-400'
                     : (lecture.security_level_id || 1) === 2
-                    ? 'text-emerald-700 dark:text-emerald-400'
+                    ? 'text-sky-700 dark:text-sky-400'
                     : 'text-slate-700 dark:text-slate-300'
                 }`}
               >

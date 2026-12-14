@@ -50,13 +50,13 @@ export const SecurityBanner: React.FC<SecurityBannerProps> = ({
         return {
           title: 'NỘI BỘ (Cấp 2)',
           desc: 'Tra cứu tài liệu lưu hành nội bộ của toàn Trường Quân sự Quân khu 7',
-          badgeClass: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-600/30',
+          badgeClass: 'bg-sky-50 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300 border-sky-300 dark:border-sky-500/35',
         };
       default:
         return {
           title: 'CÔNG KHAI (Cấp 1)',
           desc: 'Chỉ tra cứu văn bản và thông báo công khai của toàn Trường Quân sự Quân khu 7',
-          badgeClass: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-300 dark:border-slate-600',
+          badgeClass: 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 border-emerald-300 dark:border-emerald-500/35',
         };
     }
   };

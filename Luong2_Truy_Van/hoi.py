@@ -41,6 +41,7 @@ from semantic_review import identity as verifier_identity
 from storage.vector_store import embedding_fingerprint
 
 from runtime_support.resource_paths import MODELS_DIR
+from page_marks_answer import marks_question, marks_answer
 
 from query_helpers import (
     SOURCE_CODE, CLOCK, DATE, GUIDANCE, arguments, digest, Citations, citation_snapshot,
@@ -126,6 +127,8 @@ def execute(a):
             answer = inventory_answer(q, kho.inventory())
     elif unresolved:
         answer = "Chưa xác định được tài liệu được hỏi. Đồng chí có thể cung cấp tên tệp đầy đủ hoặc số hiệu văn bản."
+    elif kho and scope and mode == "search" and marks_question(q):
+        answer = marks_answer(kho.db, scope, q)  # Seals and digital signatures from image layers / Dấu, chữ ký số từ lớp ảnh
     elif kho and not scope and mode != "mixed":
         answer = ("Chưa tìm thấy tài liệu READY có hiệu lực đã xác minh tại thời điểm được hỏi."
                   if a.as_of else "Chưa tìm thấy tài liệu READY phù hợp với quyền và bộ lọc.")

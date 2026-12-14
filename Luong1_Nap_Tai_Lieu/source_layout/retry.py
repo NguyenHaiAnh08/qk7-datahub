@@ -1,11 +1,13 @@
 """Targeted second reading / Đọc lại vùng chưa xác minh từ ảnh gốc."""
 from collections import defaultdict
+from pathlib import Path
 from time import monotonic
 from PIL import Image, ImageOps
 from document_core.layout_base import scan_rows
 from document_core.ocr_recognition import word_rows
 from document_core.scan_cleanup import normalize_paper, monochrome
 from ingestion_services.ocr_settings import settings_for
+from .page_marks import clean_crop
 from storage.source_records import compact, union_box, intersection, area, protected, valid_box, text_of
 
 
@@ -41,6 +43,8 @@ def _variants(page, bounds, folder, language, settings, deadline):
     zoom=min(5.,2400/max(clip.width,clip.height))
     pix=page.get_pixmap(matrix=pymupdf.Matrix(zoom,zoom),clip=clip,alpha=False)
     image=Image.frombytes('RGB',(pix.width,pix.height),pix.samples)
+    # Re-reads use the same seal/watermark-free layer as the page OCR. / Đọc lại dùng cùng lớp ảnh đã bỏ dấu, watermark như OCR trang.
+    image=clean_crop(image,[clip.x0/width,clip.y0/height,clip.x1/width,clip.y1/height],Path(folder),page.number+1)
     variants=[]
     for mode in (6,11):
         if monotonic()>=deadline: break

@@ -4,6 +4,8 @@ Hiển thị phần nghi vấn, không thay đổi chủ vùng hoặc chữ ngu�
 from difflib import SequenceMatcher
 import re
 from storage.source_records import valid_box, intersection, area, compact, physical_order, union_box
+from .review_segments import review_segments, line_breaks, same_line
+WORD_LIMIT = 6  # longer disputes are reviewed by line / vị trí dài hơn thì duyệt theo dòng
 
 
 def tokens(text):
@@ -95,8 +97,10 @@ def review_hunks(texts, matches, geometry, unknown):
     base=matches[0]; other=matches[1] if len(texts)==2 else base
     opcodes=SequenceMatcher(None,[m.group().strip() for m in base],
                             [m.group().strip() for m in other],autojunk=False).get_opcodes()
-    changes=[]
+    changes=[]; long_runs=[]
     for tag,a,b,c,d in opcodes:
+        # A long fully different run is garbled text, not separate words / Chuỗi khác hẳn dài là chữ lỗi, không phải từng từ.
+        if tag!='equal' and max(b-a,d-c)>WORD_LIMIT: long_runs.append((a,b))
         if tag=='replace' and b-a==d-c:
             changes.extend((a+j,a+j+1,c+j,c+j+1) for j in range(b-a))
         elif tag!='equal': changes.append((a,b,c,d))
@@ -106,7 +110,7 @@ def review_hunks(texts, matches, geometry, unknown):
                        for g in (geometry[0][a+j] if geometry[0] else None,
                                  geometry[1][c+j] if len(geometry)>1 and geometry[1] else None)):
                     changes.append((a+j,a+j+1,c+j,c+j+1))
-    result=[]
+    result=[]; breaks=[line_breaks(g) for g in geometry]
     for a,b,c,d in changes:
         # Only the uncertain token is editable; context is display-only.
         # Chỉ sửa từ nghi vấn, từ kề chỉ để đọc ngữ cảnh.
@@ -119,10 +123,17 @@ def review_hunks(texts, matches, geometry, unknown):
             following=ms[hi].group().strip() if hi<len(ms) else ''
             variants.append(dict(text=raw[x:y].strip(),before=previous,after=following))
             for box in context_boxes(geometry[i],lo,hi):
-                if not any(intersection(box,o)/max(area(box),area(o))>=.65 for o in crops): crops.append(box)
+                # One crop per printed line: merge boxes of both readings. / Mỗi dòng in một ảnh cắt: gộp khung hai bản đọc.
+                k=next((k for k,o in enumerate(crops) if same_line(o,box) and intersection(box,o)>0),None)
+                if k is None: crops.append(box)
+                else: crops[k]=union_box([crops[k],box])
         # Insertion needs a real separator when replacing a zero-length span.
         # Chèn từ cần khoảng trắng thật khi thay đoạn rỗng.
-        result.append(dict(start=start,end=end,variants=variants,boxes=crops,
+        # A dispute crossing printed lines is not a word / Vị trí trải qua nhiều dòng in không phải là một từ.
+        own=[geometry[i][lo:hi] if geometry[i] else [] for i,lo,hi in ((0,a,b),(1,c,d))[:len(geometry)]]
+        crossed=len(own)==2 and all(own[0]+own[1]) and own[0] and own[1] and not same_line(own[0][0],own[1][0])
+        wide=crossed or any(lo<=a and b<=hi for lo,hi in long_runs) or any(j in breaks[i] for i,lo,hi in ((0,a,b),(1,c,d))[:len(breaks)] for j in range(lo+1,hi))
+        result.append(dict(start=start,end=end,variants=variants,boxes=crops,multiline=wide,
                            prefix=' ' if a==b and a==len(base) and a and not texts[0][-1].isspace() else '',
                            suffix=' ' if a==b and a<len(base) else ''))
     # Python offsets never go to JS for slicing: immutable intervening fragments.
@@ -180,6 +191,8 @@ def text_focus(review, members, options):
     candidates=combined_readings(review,members)
     geometry=[aligned_geometry(t,candidates) for t in texts]
     result['hunks']=review_hunks(texts,matches,geometry,boxes)
+    # Sentence-sized steps for regions word hunks cannot cover / Từng đoạn ngắn khi không sửa được theo từ.
+    result['segments']=review_segments(texts,matches,geometry,boxes)
     changes=[[] for _ in texts]; mapped=[set() for _ in texts]
     if len(texts)==2 and max(map(len,matches))<=2000:
         diff=SequenceMatcher(None,[m.group().strip() for m in matches[0]],[m.group().strip() for m in matches[1]],autojunk=False)
@@ -214,7 +227,7 @@ def text_focus(review, members, options):
     # A missing crop for an insertion or unmapped alternative needs whole-region context. / Thiếu ảnh cắt ở vùng chèn hoặc phương án chưa ánh xạ thì cần ngữ cảnh toàn vùng.
     result['complete_geometry']=bool(result['boxes']) and all(not ranges or (geom and all(geom) and all(a!=b for a,b in ranges))
         for geom,ranges in zip(geometry,changes)) and unknown_mapped
-    result['hunks_editable']=bool(result['hunks']) and unknown_mapped and not review.get('overlapping_owners') and not review.get('perfect_structural_block')
+    result['hunks_editable']=bool(result['hunks']) and not any(h['multiline'] for h in result['hunks']) and unknown_mapped and not review.get('overlapping_owners') and not review.get('perfect_structural_block')
     return result
 
 

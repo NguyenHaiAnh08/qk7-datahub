@@ -2,7 +2,6 @@
 /.venv/
 /.pytest_cache/
 /.archify/
-/diagrams/*.delivery.json
 /.githooks/
 /packaging/installer/dist/
 /packaging/installer/runtime/

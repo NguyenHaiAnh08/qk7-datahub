@@ -2,7 +2,7 @@
 import hashlib
 import json
 
-PIPELINE_REVISION='source-fusion-v4-region-retry:grammar-v5.2-rag:sentence-v5-indent-continuation:passage-v1-250t'
+PIPELINE_REVISION='source-fusion-v4-region-retry:grammar-v5.2-rag:sentence-v5-indent-continuation:passage-v1-250t:image-layers-v1'
 
 
 def signature(config, dictionary=((),())):

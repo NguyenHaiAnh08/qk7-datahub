@@ -15,7 +15,7 @@ function disclosure(label,content){
  wrap.append(toggle,panel);return wrap;
 }
 function devMode(){return Boolean($("devmode")?.checked);}
-function sourceCrop(session,card,boxes=[card.box]){
+function sourceCrop(session,card,boxes=[card.box],uniform=false){
  const wrapper=element("div",undefined,"source-crop"),caption=element("small","Ảnh gốc · Trang "+card.page);
  const canvases=boxes.map(()=>element("canvas"));wrapper.append(...canvases,caption);
  const image=new Image();
@@ -29,6 +29,8 @@ function sourceCrop(session,card,boxes=[card.box]){
    canvas.width=right-x;canvas.height=bottom-y;
    canvas.getContext("2d").drawImage(image,x,y,right-x,bottom-y,0,0,canvas.width,canvas.height);
   });
+  // Same scale for every line so short words do not look huge. / Cùng tỉ lệ cho mọi dòng để từ ngắn không bị phóng to.
+  if(uniform){const widest=Math.max(...canvases.map(c=>c.width));canvases.forEach(c=>{if(c.width)c.style.width=(c.width/widest*100)+"%";});}
  };
  image.onerror=()=>{caption.textContent="Không tải được ảnh vùng; mở trang gốc để đối chiếu.";};
  image.src="/api/preview/"+session.version+"/"+card.page;
@@ -59,6 +61,46 @@ async function saveReviewChoice(session,card,decision){
  }
  finally{session.busy=false;if(session===reviewSession)renderSourceCard(session);}
 }
+function enterKeys(field,submit){
+ // Enter saves and moves on; Shift/Alt+Enter adds a line. / Enter lưu và sang tiếp; Shift/Alt+Enter xuống dòng.
+ field.addEventListener("keydown",e=>{
+  if(e.key!=="Enter"||e.isComposing||e.ctrlKey||e.metaKey)return;
+  if(e.altKey){e.preventDefault();field.setRangeText("\n",field.selectionStart,field.selectionEnd,"end");field.dispatchEvent(new Event("input"));return;}
+  if(!e.shiftKey){e.preventDefault();submit();}
+ });
+}
+function segmentEditor(session,card,container){
+ // Step through short disputed segments, never the whole region. / Duyệt từng đoạn ngắn khác nhau, không hiện cả vùng.
+ const segments=card.focus?.segments||[],steps=segments.map((s,i)=>i).filter(i=>segments[i].differs);
+ if(!steps.length||card.options?.length<1)return false;
+ const values=segments.map(s=>s.variants[0]);let position=0;
+ const slot=element("div",undefined,"review-word review-segment"),nav=element("div",undefined,"review-actions"),back=element("button","Đoạn trước","outline");
+ back.type="button";nav.append(back);
+ const save=()=>saveReviewChoice(session,card,{text:(segments[0].lead||"")+segments.map((s,i)=>values[i].trim()+s.gap).join("")});
+ const advance=()=>{if(++position<steps.length)renderStep();else save();};
+ function renderStep(){
+  const i=steps[position],seg=segments[i];slot.replaceChildren();back.disabled=position===0||session.busy;
+  slot.append(element("small",`Đoạn ${position+1}/${steps.length}`,"review-step"));
+  slot.append(sourceCrop(session,card,seg.boxes.length?seg.boxes:[card.box],true));
+  if(!seg.complete_geometry)slot.append(element("small","Ảnh đoạn có thể thiếu chữ; mở ảnh toàn trang nếu cần.","review-meta"));
+  const choices=element("div",undefined,"review-word-choices"),buttons=[],field=element("textarea");
+  field.value=values[i];field.disabled=session.busy;field.rows=3;field.setAttribute("aria-label",`Sửa đoạn ${position+1}`);
+  const unique=[...new Set(seg.variants.filter(Boolean))];
+  for(const [j,text] of unique.entries()){
+   const b=choiceButton(session,{text},card.options?.[seg.variants.indexOf(text)],j+1,null);
+   b.setAttribute("aria-pressed",String(values[i]===text));b.onclick=()=>{values[i]=text;advance();};buttons.push(b);choices.append(b);
+  }
+  field.oninput=()=>{values[i]=field.value;};
+  enterKeys(field,()=>{if(field.value.trim()){values[i]=field.value;advance();}});
+  const hint=element("small","Enter: lưu và sang đoạn sau · Shift/Alt+Enter: xuống dòng","review-meta");
+  slot.append(choices,field,hint);
+  session.onKey=e=>{const k=Number(e.key);if(k>=1&&k<=buttons.length&&!buttons[k-1].disabled){e.preventDefault();buttons[k-1].click();}
+   else if(e.key==="ArrowLeft"&&!back.disabled)back.click();};
+  (buttons[0]||field).focus({preventScroll:true});
+ }
+ back.onclick=()=>{position--;renderStep();};
+ renderStep();container.append(slot,nav);return true;
+}
 function tableEditor(session,card,container){
  const cells=card.cells||[],keys=new Set((card.focus?.cell_keys||[]).map(k=>k.join(":")));
  const values=new Map((card.choice?.cells||cells).map(c=>[c.row+":"+c.column,c.text]));
@@ -78,7 +120,7 @@ function tableEditor(session,card,container){
   const render=()=>{field.value=segments[part].trim();label.textContent=`Phần ${part+1}/${segments.length}`;};
   field.setAttribute("aria-label",`Hàng ${c.row+1}, cột ${c.column+1}`);field.disabled=confirm.disabled=session.busy;
   const advance=()=>{const old=segments[part];segments[part]=(old.match(/^\s*/)?.[0]||"")+field.value+(old.trim()?old.match(/\s*$/)?.[0]||"":"");values.set(key,segments.join(""));if(++part<segments.length)render();else if(++position<shown.length)editor();else save();};
-  confirm.onclick=advance;field.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();advance();}};
+  confirm.onclick=advance;enterKeys(field,advance);
   render();slot.append(label,field,confirm);
  }
  const save=()=>saveReviewChoice(session,card,{cells:cells.map(c=>({row:c.row,column:c.column,text:values.get(c.row+":"+c.column)}))});
@@ -88,7 +130,9 @@ function fullTextEditor(session,card){
  const wrapper=element("div",undefined,"review-field"),id="reviewFullText"+card.index,label=element("label","Nguyên văn cả vùng"),custom=element("textarea");
  label.htmlFor=custom.id=id;custom.value=card.choice?.text??card.options?.[0]?.text??"";custom.disabled=session.busy;
  const apply=element("button","Lưu nội dung cả vùng","outline");apply.type="button";apply.disabled=session.busy||!custom.value.trim();
- custom.oninput=()=>apply.disabled=session.busy||!custom.value.trim();apply.onclick=()=>saveReviewChoice(session,card,{text:custom.value});wrapper.append(label,custom,apply);return wrapper;
+ custom.oninput=()=>apply.disabled=session.busy||!custom.value.trim();apply.onclick=()=>saveReviewChoice(session,card,{text:custom.value});
+ enterKeys(custom,()=>{if(!apply.disabled)apply.click();});
+ wrapper.append(label,custom,element("small","Enter: lưu và sang thẻ sau · Shift/Alt+Enter: xuống dòng","review-meta"),apply);return wrapper;
 }
 function choiceButton(session,variant,option,key,hint){
  // One large target per reading; key hint and memory badge sit outside the snippet.
@@ -147,6 +191,8 @@ function focusedTextEditor(session,card,container){
   renderWord();container.append(slot,nav);
   return true;
  }
+ // Long regions go segment by segment / Vùng dài được duyệt theo từng đoạn ngắn.
+ if(segmentEditor(session,card,container))return true;
  // Structural conflicts are never reduced to a guessed word. / Không tự cắt từ khi lỗi cấu trúc.
  const choices=element("div",undefined,"review-word-choices"),buttons=[];
  for(const [i,option] of options.entries()){

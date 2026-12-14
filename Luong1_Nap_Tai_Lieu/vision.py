@@ -289,6 +289,13 @@ class Vision:
 
         with tempfile.TemporaryDirectory(dir=folder) as temp:
             path = self.crop(page, Path(temp) / f"{number}.png", bounds)
+            # AI readers get the seal/watermark-free layer; reviewer crops stay original.
+            # Bộ đọc AI nhận lớp ảnh đã bỏ dấu, watermark; ảnh cho người duyệt vẫn là bản gốc.
+            from .source_layout.page_marks import clean_crop
+            from PIL import Image
+            with Image.open(path) as raw:
+                cleaned = clean_crop(raw.convert("RGB"), list(bounds), Path(folder), number)
+            cleaned.save(path)
             output = self.external(engine, path) if choice in ("auto", "local") else self.read_choice(choice, path, kind)
         # Map crop boxes by adding the crop origin to scaled crop coordinates. / Chiếu hộp trên ảnh cắt về trang bằng gốc vùng cắt cộng tỷ lệ nhân kích thước vùng.
         x0, y0, x1, y1 = bounds

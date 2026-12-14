@@ -20,6 +20,9 @@
 .source-crop canvas{max-width:100%;max-height:220px;height:auto;background:#fff}
 .review-word .source-crop{justify-items:center;padding:12px}
 .review-word .source-crop canvas{height:56px;max-height:none;width:auto;image-rendering:auto}
+/* Segment lines share one scale / Các dòng của đoạn dùng chung tỉ lệ */
+.review-segment .source-crop{justify-items:start}
+.review-segment .source-crop canvas{height:auto;max-height:none;max-width:100%}
 .source-crop small{font-size:12px;color:#5b616b}
 .review-link{font-size:12px;color:#5d458d;text-decoration:underline}
 .review-word-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px}

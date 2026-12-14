@@ -9,6 +9,7 @@ from .source_fusion import candidate, classify_page, clipped_box, fuse_candidate
 from .ocr2docx_adapter import recover_page, paint_classification, malformed_text
 from .source_layout.blocks import split_wide_lines
 from .source_layout.decorations import decorative_text, resolve_ornament_reviews
+from .source_layout import page_marks
 
 
 def native_candidates(page):
@@ -204,6 +205,10 @@ def prepare_page(vision, page, folder, page_no):
             with stage('PDF paint order verification'):
                 page_type, proof = paint_classification(page,native,page_type,pix,zoom)
             report('PDF paint order',{'page_type':page_type,'text_removal_pixels_unchanged':proof})
+        # Readers see the page without seal, signature and watermark pixels. / Bộ đọc nhận trang đã bỏ điểm ảnh dấu, chữ ký, watermark.
+        with stage('Image layer separation'):
+            marks = page_marks.prepare_render(vision.config, image, folder, page_no)
+        report('Image layers',{k:len(v) if isinstance(v,list) else v for k,v in marks.items()})
         if needs_ocr:
             scan_choice=vision.selection.get('scan','auto')
             use_core=enhanced and scan_choice in ('auto','vie','eng','vie+eng')
@@ -220,6 +225,9 @@ def prepare_page(vision, page, folder, page_no):
             if not use_core and vision.config.get('ocr_contrast_retry',False) and (not scan or any(r['score']<.76 for r in scan)):
                 extra = split_wide_lines(_alternate_ocr(vision,image,pix),(width,height))
                 candidates.extend(candidate(r,'retry:contrast',page_no) for r in extra)
+    elif images:
+        # Exact text, but embedded images may hold a seal / Chữ chuẩn nhưng ảnh nhúng có thể chứa dấu.
+        page_marks.detect_native(vision.config, page, folder, page_no)
     return dict(native=native, candidates=candidates, unresolved=unresolved, scan=scan,
                 page_type=page_type, columns=columns, table=table, needs_ocr=needs_ocr,
                 profile=profile,deferred_primary=deferred_primary)
@@ -322,6 +330,8 @@ def finish_page(vision, page, folder, page_no, prepared):
     for i,review in enumerate(reviews):
         review.update(page_type=page_type,columns=bool(columns),page_size=[round(page.rect.width),round(page.rect.height)])
         review['image']=vision.crop(page,folder/f'{page_no}-review-{i}.png',review['box']).name
+    # Seals, signatures and PDF signatures ride along as non-blocking entries. / Dấu, chữ ký và chữ ký số đi kèm dưới dạng mục không chặn.
+    reviews.extend(page_marks.mark_reviews(page_marks.load(folder,page_no),page_marks.digital_signatures(page)))
     report('Source fusion',{'page_type':page_type,'candidates':len(candidates),
                             'selected':len(selected),'conflicts':len(reviews)})
     return selected,reviews

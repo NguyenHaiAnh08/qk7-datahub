@@ -6,7 +6,7 @@ import re
 import subprocess
 
 CODE = {'.py', '.js', '.cjs', '.html', '.css', '.iss', '.ps1', '.spec', '.sh'}
-EXCLUDED = {'mini_bench', 'ocr2docx', '.venv', '__pycache__', '.archify', 'diagrams'}
+EXCLUDED = {'mini_bench', 'ocr2docx', '.venv', '__pycache__'}
 GROUPS = {
     'shell': 'Ứng dụng và HTTP', 'ingest': 'Nạp tài liệu',
     'query': 'Truy vấn và bằng chứng', 'document': 'Đọc trang và OCR',
@@ -27,8 +27,6 @@ def included(path):
     p = Path(path)
     if any(part.lower() in EXCLUDED for part in p.parts):
         return False
-    if path.startswith('docs/architecture/') and p.suffix.lower() == '.html':
-        return False  # Legacy generated diagrams / Sơ đồ cũ được sinh tự động.
     return p.suffix.lower() in CODE or p.name.startswith('requirements') or path in {
         'config.json', 'Luong1_Nap_Tai_Lieu/config.json',
     }

@@ -4,9 +4,9 @@ Trợ lý hỏi đáp văn bản chạy hoàn toàn trên máy cục bộ. Chư�
 
 ## Kiến trúc
 
-[Mở trang chủ Architecture & Workflow](diagrams/index.html).
-Bấm node chính để mở sơ đồ con file/module/function. Chỉ giữ một bộ sơ đồ hiện hành trong `diagrams/`; xem [cách cập nhật](docs/architecture/README.md).
-Mở trực tiếp trên máy; nếu tải từ GitHub, giữ nguyên cả thư mục `diagrams/` để các liên kết con hoạt động.
+![Kiến trúc chương trình](docs/images/kien_truc_chuong_trinh.png)
+
+Bản tương tác (bấm node để mở sơ đồ con file/hàm): tải [docs/architecture/kien_truc_chuong_trinh.html](docs/architecture/kien_truc_chuong_trinh.html) về rồi mở bằng trình duyệt. Sơ đồ do Archify sinh từ mã đã commit.
 
 | Thành phần | Thư mục | Vai trò |
 |---|---|---|

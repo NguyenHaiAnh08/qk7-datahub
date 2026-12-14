@@ -12,7 +12,6 @@ import sys
 from .inventory import git, snapshot
 from .home import write_index
 from .views import candidates
-from .publication import locations, rollback_on_failure, generator_signature, prune_previous
 
 ROOT = Path(__file__).resolve().parents[2]
 SETTINGS = ROOT / 'docs/architecture/settings.json'
@@ -25,12 +24,7 @@ def save(path, value):
 
 def review_status(root, data, reviewed):
     """Flag source changes instead of inventing semantics / Báo thay đổi mã, không tự đoán ý nghĩa."""
-    try:
-        previous = snapshot(root, reviewed)
-    except subprocess.CalledProcessError:
-        # Imported branches may not contain the original history / Nhánh nhập lại có thể thiếu lịch sử gốc.
-        return dict(required=True, reviewed_revision=reviewed,
-                    changed_paths=[f['path'] for f in data['files']], baseline_unavailable=True)
+    previous = snapshot(root, reviewed)
     before = {f['path']: f['sha256'] for f in previous['files']}
     after = {f['path']: f['sha256'] for f in data['files']}
     paths = sorted(p for p in before.keys() | after.keys() if before.get(p) != after.get(p))
@@ -65,16 +59,28 @@ def finalize(root, cli, spec, candidate, output, evidence):
     return receipt
 
 
+def publish_home_link(output_root, public):
+    """Always enter through the designed home / Luôn mở vào trang chủ đã thiết kế."""
+    href = public.relative_to(output_root.resolve()).as_posix() + '/index.html'
+    pending = output_root / 'index.pending.html'
+    pending.write_text(f'<!doctype html><html lang="vi"><meta charset="utf-8"><meta http-equiv="refresh" content="0; url={href}"><title>Kiến trúc mới nhất</title><a href="{href}">Mở trang chủ sơ đồ</a></html>', encoding='utf-8')
+    pending.replace(output_root / 'index.html')
+
+
 def refresh_home(root, settings):
     """Refresh navigation without rerendering verified diagrams / Sửa trang chủ, không dựng lại sơ đồ đã kiểm."""
-    public, private = locations(root, settings)
-    latest = json.loads((private / 'status.json').read_text(encoding='utf-8'))
+    output_root = root / settings['output_root']
+    latest = json.loads((output_root / 'latest.json').read_text(encoding='utf-8'))
+    public = (root / latest['path']).resolve()
+    public.relative_to(root.resolve())
     if not latest['verified']:
         raise ValueError('Latest diagram snapshot has not passed its gates')
+    private = public.parent / '_build'
     data = json.loads((private / 'analysis.json').read_text(encoding='utf-8'))
     specs = {slug: json.loads((private / f'{slug}.json').read_text(encoding='utf-8')) for slug in latest['diagrams']}
     write_index(data, specs, public, latest['semantic_review'])
-    return public, latest
+    publish_home_link(output_root, public)
+    return public.parent, latest
 
 
 def verified_receipt(candidate, output, private, slug):
@@ -93,29 +99,18 @@ def verified_receipt(candidate, output, private, slug):
 
 def build(root, settings, cli, *, out=None, inventory_only=False, resume=False):
     """Publish latest only after every gate passes / Chỉ chuyển bản mới khi mọi cổng đạt."""
-    public, private = locations(root, settings, out)
-    with rollback_on_failure(root, public, private):
-        return build_current(root, settings, cli, public, private, inventory_only)
-
-
-def build_current(root, settings, cli, public, private, inventory_only):
-    """Replace the current version, without dated archives / Thay bản hiện hành, không tạo kho phiên bản theo ngày."""
     data = snapshot(root)
     review = review_status(root, data, settings['reviewed_revision'])
-    previous = json.loads((private / 'status.json').read_text(encoding='utf-8')) if (private / 'status.json').exists() else {}
-    signature = generator_signature()
-    if not inventory_only and previous.get('generator_signature') == signature:
-        old = json.loads((private / 'analysis.json').read_text(encoding='utf-8'))
-        old_files = {f['path']: f['sha256'] for f in old['files']}
-        new_files = {f['path']: f['sha256'] for f in data['files']}
-        # A docs-only commit keeps the verified source pin / Commit chỉ đổi tài liệu giữ nguyên mốc mã đã kiểm.
-        if old_files == new_files and previous.get('path') == public.relative_to(root).as_posix() and all(
-                verified_receipt(private / f'{s}.json', public / f'{s}.html', private, s) for s in previous['diagrams']):
-            return refresh_home(root, settings)
+    output_root = root / settings['output_root']
     stamp = datetime.now().strftime('%Y%m%d-%H%M%S-%f')
-    public.mkdir(parents=True, exist_ok=True)
-    private.mkdir(parents=True, exist_ok=True)
-    specs = candidates(data, public.relative_to(root.resolve()).as_posix())
+    target = Path(out).resolve() if out else output_root / f'{data["revision"][:12]}-{stamp}'
+    target = target.resolve()
+    relative = target.relative_to(root.resolve()).as_posix()
+    target.mkdir(parents=True, exist_ok=resume)
+    public, private = target / 'diagrams', target / '_build'
+    public.mkdir(exist_ok=True)
+    private.mkdir(exist_ok=True)
+    specs = candidates(data, relative + '/diagrams')
     # Analysis stays outside the deliverable directory / Phân tích nằm ngoài thư mục sơ đồ bàn giao.
     save(private / 'analysis.json', {**data, 'files': [{k:v for k,v in f.items() if k != 'text'} for f in data['files']]})
     for slug, spec in specs.items():
@@ -132,7 +127,7 @@ def build_current(root, settings, cli, public, private, inventory_only):
                 subprocess.run(['git', '-C', str(evidence_root), 'remote', 'set-url', 'origin', data['repository']['url']],
                                check=True, capture_output=True)
         for slug, spec in specs.items():
-            cached = verified_receipt(private / f'{slug}.json', public / f'{slug}.html', private, slug)
+            cached = verified_receipt(private / f'{slug}.json', public / f'{slug}.html', private, slug) if resume else None
             if cached:
                 receipts[slug] = cached
                 print(f'Archify: {slug} (đã kiểm, byte không đổi)', flush=True)
@@ -140,17 +135,18 @@ def build_current(root, settings, cli, public, private, inventory_only):
             print(f'Archify: {slug}', flush=True)
             receipts[slug] = finalize(evidence_root, cli, spec, private / f'{slug}.json',
                                       public / f'{slug}.html', private / f'r-{slug}-{stamp[-6:]}')
-    status = dict(revision=data['revision'], generated_at=stamp, path=public.relative_to(root).as_posix(),
-                  generator_signature=signature,
+    status = dict(revision=data['revision'], generated_at=stamp,
                   verified=not inventory_only, semantic_review=review,
                   diagrams=list(specs), file_count=len(data['files']),
                   symbol_count=sum(len(f['symbols']) for f in data['files']),
                   update_notices=[r['update'] for r in receipts.values() if r.get('update', {}).get('noticeRequired')])
+    save(private / 'status.json', status)
     if not inventory_only:
         write_index(data, specs, public, review)
-        prune_previous(root, public, private, previous, specs, receipts)
-    save(private / 'status.json', status)
-    return public, status
+        output_root.mkdir(parents=True, exist_ok=True)
+        publish_home_link(output_root, public)
+        save(output_root / 'latest.json', dict(path=public.relative_to(root).as_posix(), **status))
+    return target, status
 
 
 def main():
@@ -168,9 +164,9 @@ def main():
         # Explicit acknowledgement records the reviewed baseline / Ghi mốc đã rà khi được yêu cầu rõ.
         settings['reviewed_revision'] = git(ROOT, 'rev-parse', 'HEAD').decode().strip()
         save(SETTINGS, settings)
-    cache = ROOT / '.archify'
-    cache.mkdir(exist_ok=True)
-    lock = cache / '.update.lock'
+    output_root = ROOT / settings['output_root']
+    output_root.mkdir(parents=True, exist_ok=True)
+    lock = output_root / '.update.lock'
     try:
         descriptor = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
     except FileExistsError:
@@ -183,12 +179,12 @@ def main():
         else:
             cli = None if args.inventory_only else archify_cli(args.archify)
             target, status = build(ROOT, settings, cli, out=args.out, inventory_only=args.inventory_only, resume=args.resume)
-        save(cache / 'last-update.json', dict(ok=True, output=str(target), **status))
-        print(str(cache / 'current/analysis.json' if args.inventory_only else target / 'index.html'))
+        save(output_root / 'last-update.json', dict(ok=True, output=str(target), **status))
+        print(str(target / ('_build/analysis.json' if args.inventory_only else 'diagrams/index.html')))
         if status['semantic_review']['required']:
             print('Workflow semantic review required; see status.json', file=sys.stderr)
     except Exception as error:
-        save(cache / 'last-update.json', dict(ok=False, error=str(error)))
+        save(output_root / 'last-update.json', dict(ok=False, error=str(error)))
         print(str(error), file=sys.stderr)
         return 1
     finally:

@@ -11,6 +11,7 @@ const { checkPackageFile } = require('./lecture-package-worker');
 const { formatIssues } = require('./lecture-package-validator');
 const { finishReplacement, removeUploadFile: removeStoredFile } = require('./lecture-package-helper');
 const { updateReviewReady, delegatedReady } = require('./approval-authority');
+const lectureSandbox = require('./lecture-sandbox');
 
 module.exports = function createScormPackageRoutes({ requireAuth, requirePermission, writeAccessLog, getClientIp }) {
   const router = express.Router();
@@ -67,24 +68,6 @@ module.exports = function createScormPackageRoutes({ requireAuth, requirePermiss
         fs.unlinkSync(src);
       } else throw err;
     }
-  };
-
-  // ─── MIME map (Cập nhật thêm định dạng của ActivePresenter) ───
-  const MIME = {
-    '.html': 'text/html; charset=utf-8', '.htm': 'text/html; charset=utf-8',
-    '.js':   'application/javascript; charset=utf-8',
-    '.css':  'text/css; charset=utf-8',
-    '.json': 'application/json; charset=utf-8',
-    '.xml':  'application/xml; charset=utf-8',
-    '.png':  'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
-    '.gif':  'image/gif', '.svg': 'image/svg+xml', '.webp': 'image/webp',
-    '.mp3':  'audio/mpeg', '.mp4': 'video/mp4', '.wav': 'audio/wav', '.ogg': 'audio/ogg',
-    '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.otf': 'font/otf',
-    '.pdf':  'application/pdf', '.swf': 'application/x-shockwave-flash',
-    '.wasm': 'application/wasm',
-    '.m4v':  'video/mp4',
-    '.m4a':  'audio/mp4',
-    '.vtt':  'text/vtt'
   };
 
   // ────────────────────────────────────────────────────────────────────
@@ -191,228 +174,35 @@ module.exports = function createScormPackageRoutes({ requireAuth, requirePermiss
   }
 
   // ────────────────────────────────────────────────────────────────────
-  // Factory: handler serve asset tĩnh cho 1 loại content
+  // Gói HTML5/SCORM không phát ở địa chỉ này: cấp vé để mở ở cổng riêng (lecture-sandbox.js)
   // ────────────────────────────────────────────────────────────────────
-  function createAssetHandler(contentTypes) {
-    return async function serveAsset(req, res, next) {
-      const lectureId = req.params.lectureId;
-      try {
-        // ✅ FIX EXPRESS 5: req.params.path là Array (do khai báo *path)
-        const rawPath = req.params.path || req.params[0] || '';
-        const pathString = Array.isArray(rawPath) ? rawPath.join('/') : rawPath;
-        const subPath = pathString.replace(/\\/g, '/').replace(/^\/+/, '');
+  async function contentTicket(req, res) {
+    try {
+      const pkg = await loadLecturePackage(req.params.lectureId, req, res, {
+        requirePublished: true,
+        contentTypes: ['SCORM', 'HTML5'],
+      });
+      if (!pkg) return;
 
-        if (!subPath || subPath.includes('..')) {
-          return res.status(400).send('Đường dẫn không hợp lệ');
-        }
-
-        const pkg = await loadLecturePackage(lectureId, req, res, {
-          requirePublished: true,
-          contentTypes,
-        });
-        if (!pkg) return;
-
-        // Rewrite req.url để express.static tìm trong packageRoot của lecture hiện tại
-        const originalUrl = req.url;
-        req.url = '/' + subPath;
-
-        // Nếu tệp tĩnh là HTML (ví dụ demo.html khi iframe tự chuyển), inject <base> để không lạc đường dẫn
-        if (/\.(html|htm)$/i.test(subPath)) {
-          const targetHtmlPath = path.resolve(pkg.packageRoot, subPath);
-          if (targetHtmlPath.startsWith(pkg.packageRoot + path.sep) && fs.existsSync(targetHtmlPath)) {
-            let htmlContent = fs.readFileSync(targetHtmlPath, 'utf8');
-            const baseHref = `/api/lectures/${lectureId}/${contentTypes[0].toLowerCase()}/assets/`;
-            if (!/<base\b/i.test(htmlContent)) {
-              if (/<head(\s[^>]*)?>/i.test(htmlContent)) {
-                htmlContent = htmlContent.replace(/<head(\s[^>]*)?>/i, (m) => `${m}\n    <base href="${baseHref}" />`);
-              } else if (/<html(\s[^>]*)?>/i.test(htmlContent)) {
-                htmlContent = htmlContent.replace(/<html(\s[^>]*)?>/i, (m) => `${m}\n  <head><base href="${baseHref}" /></head>`);
-              } else {
-                htmlContent = `<base href="${baseHref}" />\n` + htmlContent;
-              }
-            }
-            if (htmlContent.includes('openPrez')) {
-              const overrideScript = `
-    <script>
-      (function() {
-        window.openPrez = function(url) {
-          if (!url) return false;
-          try {
-            if (window.parent && window.parent !== window) {
-              window.parent.postMessage({ type: 'AP_CHANGE_MODE', file: url }, '*');
-              return false;
-            }
-          } catch (_) {}
-          window.location.href = url;
-          return false;
-        };
-      })();
-    </script>
-`;
-              if (htmlContent.includes('</body>')) {
-                htmlContent = htmlContent.replace('</body>', `${overrideScript}</body>`);
-              } else {
-                htmlContent = htmlContent + overrideScript;
-              }
-            }
-            res.setHeader('Content-Type', 'text/html; charset=utf-8');
-            res.setHeader('Cache-Control', 'no-cache');
-            res.setHeader('X-Content-Type-Options', 'nosniff');
-            res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-            res.setHeader('Content-Security-Policy', [
-              "default-src 'self' blob: data:",
-              "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: data:",
-              "style-src 'self' 'unsafe-inline' blob: data:",
-              "img-src 'self' blob: data:",
-              "media-src 'self' blob: data:",
-              "font-src 'self' blob: data:",
-              "connect-src 'self' blob: data: ws: wss:",
-              "frame-ancestors 'self'",
-              "object-src 'none'",
-              "base-uri 'self'"
-            ].join('; '));
-            return res.send(htmlContent);
-          }
-        }
-
-        express.static(pkg.packageRoot, {
-          fallthrough: false,
-          setHeaders: (r, filePath) => {
-            r.setHeader('X-Content-Type-Options', 'nosniff');
-            r.setHeader('Cache-Control', 'private, max-age=300');
-            r.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
-            r.setHeader('X-Frame-Options', 'SAMEORIGIN');
-            r.setHeader('Content-Security-Policy', [
-              "default-src 'self' blob: data:",
-              "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: data:",
-              "style-src 'self' 'unsafe-inline' blob: data:",
-              "img-src 'self' blob: data:",
-              "media-src 'self' blob: data:",
-              "font-src 'self' blob: data:",
-              "connect-src 'self' blob: data: ws: wss:",
-              "frame-ancestors 'self'",
-              "object-src 'none'",
-              "base-uri 'self'"
-            ].join('; '));
-
-            const ext = path.extname(filePath).toLowerCase();
-            if (MIME[ext]) {
-              r.setHeader('Content-Type', MIME[ext]);
-            }
-          },
-        })(req, res, (err) => {
-          req.url = originalUrl;
-          if (err) {
-            if (err.status === 404 || err.code === 'ENOENT') {
-              return res.status(404).send('Không tìm thấy tệp trong gói');
-            }
-            return res.status(500).send(err.message || 'Lỗi serve tệp');
-          }
-          next();
-        });
-      } catch (e) {
-        console.error('[serve asset]', e);
-        if (!res.headersSent) res.status(500).send(e.message);
+      let entry = pkg.entryAbs;
+      const wanted = String(req.query.file || '').replace(/\\/g, '/').replace(/^\/+/, '');
+      if (wanted && !wanted.includes('..') && /\.(html|htm)$/i.test(wanted)) {
+        const custom = path.resolve(pkg.packageRoot, wanted);
+        if (custom.startsWith(pkg.packageRoot + path.sep) && fs.existsSync(custom)) entry = custom;
       }
-    };
+      const rel = path.relative(pkg.packageRoot, entry).split(path.sep);
+      const ticket = lectureSandbox.issueTicket({ root: pkg.packageRoot, userId: req.user?.user_id || 'GUEST' });
+      res.json({
+        port: lectureSandbox.PORT,
+        scheme: req.secure ? 'https' : 'http',
+        path: `/bai/${ticket}/${rel.map(encodeURIComponent).join('/')}`,
+        file: rel[rel.length - 1],
+      });
+    } catch (e) {
+      console.error('[content-ticket]', e);
+      res.status(500).json({ error: 'Không mở được bài giảng' });
+    }
   }
-
-  const serveScormAsset = createAssetHandler(['SCORM']);
-  const serveHtml5Asset = createAssetHandler(['HTML5']);
-
-  // ────────────────────────────────────────────────────────────────────
-  // Factory: handler launch (trả HTML entry point, inject <base>)
-  // ────────────────────────────────────────────────────────────────────
-  function createLaunchHandler(contentTypes) {
-    return async function launch(req, res) {
-      const lectureId = req.params.lectureId;
-      try {
-        const pkg = await loadLecturePackage(lectureId, req, res, {
-          requirePublished: true,
-          contentTypes,
-        });
-        if (!pkg) return;
-
-        // Cho phép chọn file cụ thể qua query param ?file= (vd: demo.html, tutorial.html)
-        let launchFilePath = pkg.entryAbs;
-        if (req.query.file) {
-          const reqFile = String(req.query.file).replace(/\\/g, '/').replace(/^\/+/, '');
-          if (!reqFile.includes('..') && /\.(html|htm)$/i.test(reqFile)) {
-            const customPath = path.resolve(pkg.packageRoot, reqFile);
-            if (customPath.startsWith(pkg.packageRoot + path.sep) && fs.existsSync(customPath)) {
-              launchFilePath = customPath;
-            }
-          }
-        }
-
-        const launchPath = req.originalUrl.split('?')[0];
-        const baseHref = launchPath.replace(/\/launch\/?$/, '/assets/');
-
-        let html = fs.readFileSync(launchFilePath, 'utf8');
-        if (!/<base\b/i.test(html)) {
-          if (/<head(\s[^>]*)?>/i.test(html)) {
-            html = html.replace(/<head(\s[^>]*)?>/i, (m) => `${m}\n    <base href="${baseHref}" />`);
-          } else if (/<html(\s[^>]*)?>/i.test(html)) {
-            html = html.replace(/<html(\s[^>]*)?>/i, (m) => `${m}\n  <head><base href="${baseHref}" /></head>`);
-          } else {
-            html = `<base href="${baseHref}" />\n` + html;
-          }
-        }
-
-        // Tối ưu chuyển trang trong iframe cho ActivePresenter menu launcher:
-        // Gửi tin nhắn qua postMessage tới cửa sổ cha (LiveSessionRoom) để chuyển đổi chế độ chuẩn
-        if (html.includes('openPrez')) {
-          const overrideScript = `
-    <script>
-      (function() {
-        window.openPrez = function(url) {
-          if (!url) return false;
-          try {
-            if (window.parent && window.parent !== window) {
-              window.parent.postMessage({ type: 'AP_CHANGE_MODE', file: url }, '*');
-              return false;
-            }
-          } catch (_) {}
-          window.location.href = url;
-          return false;
-        };
-      })();
-    </script>
-`;
-          if (html.includes('</body>')) {
-            html = html.replace('</body>', `${overrideScript}</body>`);
-          } else {
-            html = html + overrideScript;
-          }
-        }
-
-        res.setHeader('Content-Type', 'text/html; charset=utf-8');
-        res.setHeader('Cache-Control', 'no-cache');
-        res.setHeader('X-Content-Type-Options', 'nosniff');
-        res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-        res.setHeader('Content-Security-Policy', [
-          "default-src 'self' blob: data:",
-          "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: data:",
-          "style-src 'self' 'unsafe-inline' blob: data:",
-          "img-src 'self' blob: data:",
-          "media-src 'self' blob: data:",
-          "font-src 'self' blob: data:",
-          "connect-src 'self' blob: data: ws: wss:",
-          "frame-ancestors 'self'",
-          "object-src 'none'",
-          "base-uri 'self'"
-        ].join('; '));
-
-        res.send(html);
-      } catch (e) {
-        console.error('[launch]', e);
-        res.status(500).send(e.message);
-      }
-    };
-  }
-
-  const launchScorm = createLaunchHandler(['SCORM']);
-  const launchHtml5 = createLaunchHandler(['HTML5']);
 
   // ────────────────────────────────────────────────────────────────────
   // Factory: handler upload .zip vào pending (chưa extract)
@@ -802,27 +592,8 @@ module.exports = function createScormPackageRoutes({ requireAuth, requirePermiss
   router.get('/:lectureId/pdf',
     lectureContentReadGuard, servePdf);
 
-  // Launch
-  router.get('/:lectureId/scorm/launch',
-    lectureContentReadGuard, launchScorm);
-
-  router.get('/:lectureId/html5/launch',
-    lectureContentReadGuard, launchHtml5);
-
-  // ✅ FIX EXPRESS 5: Thêm tên cho wildcard (*path)
-  // Assets (đăng ký TRƯỚC catch-all)
-  router.get('/:lectureId/scorm/assets/*path',
-    lectureContentReadGuard, serveScormAsset);
-
-  router.get('/:lectureId/html5/assets/*path',
-    lectureContentReadGuard, serveHtml5Asset);
-
-  // Legacy catch-all (client cũ / HTML có ../ path)
-  router.get('/:lectureId/scorm/*path',
-    lectureContentReadGuard, serveScormAsset);
-
-  router.get('/:lectureId/html5/*path',
-    lectureContentReadGuard, serveHtml5Asset);
+  router.get('/:lectureId/content-ticket',
+    lectureContentReadGuard, contentTicket);
 
   // Lấy danh sách các chế độ trình chiếu khả dụng trong gói học liệu (Demo, Tutorial, Practice, Test...)
   router.get('/:lectureId/modes', lectureContentReadGuard, async (req, res) => {

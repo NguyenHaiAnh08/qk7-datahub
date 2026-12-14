@@ -141,14 +141,6 @@ export const lectureService = {
     });
   },
 
-  getScormLaunchUrl(lectureId: string): string {
-    return `/api/lectures/${encodeURIComponent(lectureId)}/scorm/launch`;
-  },
-
-  getHtml5LaunchUrl(lectureId: string): string {
-    return `/api/lectures/${encodeURIComponent(lectureId)}/html5/launch`;
-  },
-
     // ── Ca giảng dạy ──
   async startSchedule(payload: StartSchedulePayload, fingerprintToken?: string): Promise<{ schedule_id: string }> {
     const headers: Record<string, string> = { ...JSON_HEADERS };

@@ -3326,35 +3326,19 @@ const swaggerSpec = {
   },
 },
 
-'/api/lectures/{lectureId}/scorm/launch': {
+'/api/lectures/{lectureId}/content-ticket': {
   get: {
     tags: [TAG_LECTURES],
-    summary: 'Khởi chạy gói SCORM trong iframe (nhúng SCORM RTE bridge)',
-    description: '**Yêu cầu:** `LECTURE_VIEW`. Chống path traversal chặt chẽ trong `uploads/bai-giang-so/`.',
+    summary: 'Cấp vé mở gói HTML5/SCORM ở cổng riêng (LECTURE_CONTENT_PORT, mặc định 8443)',
+    description: '**Yêu cầu:** `LECTURE_VIEW`. Vé chỉ mở đúng gói của bài này, hết hạn sau 6 giờ.',
     parameters: [
       { in: 'path', name: 'lectureId', required: true, schema: { type: 'string' } },
       { in: 'query', name: 'file', schema: { type: 'string' }, description: 'Tệp HTML cụ thể (tuỳ chọn)' },
     ],
     responses: {
-      200: { description: 'Trang HTML khởi chạy gói SCORM' },
-      403: { description: 'Không đủ cấp mật / Path traversal bị chặn' },
-      404: { description: 'Bài giảng chưa có gói SCORM' },
-    },
-  },
-},
-
-'/api/lectures/{lectureId}/html5/launch': {
-  get: {
-    tags: [TAG_LECTURES],
-    summary: 'Khởi chạy gói HTML5 tương tác trong iframe',
-    description: '**Yêu cầu:** `LECTURE_VIEW`.',
-    parameters: [
-      { in: 'path', name: 'lectureId', required: true, schema: { type: 'string' } },
-      { in: 'query', name: 'file', schema: { type: 'string' } },
-    ],
-    responses: {
-      200: { description: 'Trang HTML khởi chạy gói HTML5' },
-      404: { description: 'Bài giảng chưa có gói HTML5' },
+      200: { description: '`{ port, scheme, path, file }`' },
+      403: { description: 'Không đủ cấp mật' },
+      404: { description: 'Bài giảng chưa có gói hoặc chưa xuất bản' },
     },
   },
 },

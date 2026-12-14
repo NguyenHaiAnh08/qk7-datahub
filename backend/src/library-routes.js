@@ -1277,12 +1277,15 @@ function createLibraryRouter(deps) {
       const force = req.body.force_upload === '1' || req.body.force_upload === 'true';
       if (!force) {
         const dup = await (await getPool()).request().input('sha', sql.Char(64), sha256)
-          .query(`SELECT TOP 1 file_id, document_code, title, security_level_id FROM DOCUMENT
+          .query(`SELECT TOP 1 file_id, document_code, title, security_level_id,
+                         CASE WHEN deleted_at IS NULL THEN 0 ELSE 1 END AS is_pending
+                  FROM DOCUMENT
                   WHERE sha256 = @sha AND (deleted_at IS NULL OR deleted_reason = 'PENDING_APPROVAL')`);
         const ex = dup.recordset[0];
         if (ex) {
           await log(req, ex.file_id, 'UPLOAD_DUPLICATE', `Thư viện: trùng nội dung với ${ex.file_id}`);
-          return fail(res, 409, 'Tệp này đã có trong hệ thống', 'DUPLICATE_FILE', { is_duplicate: true, existing: ex });
+          return fail(res, 409, ex.is_pending ? 'Tài liệu này đang trong hàng chờ. Xác nhận muốn đăng tải?' : 'Tệp này đã có trong hệ thống',
+            'DUPLICATE_FILE', { is_duplicate: true, existing: ex });
         }
       }
 

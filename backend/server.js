@@ -144,6 +144,7 @@ const {
 // ═══════════════════════════════════════════════════════════════
 // Đo thời gian và tài nguyên từng bước (log [SLOW], tổng kết định kỳ, bảng đo hiệu năng của Admin).
 // Đặt trước mọi lớp xử lý khác để lớp nào cũng được đo.
+const lectureSandbox = require('./src/lecture-sandbox');
 const perfTiming = require('./src/perf-timing');
 const perfTrace = require('./src/perf-trace');
 app.use(perfTiming.middleware());
@@ -208,6 +209,7 @@ app.use(cors({
   credentials: true,
   exposedHeaders: ['X-Server-Time', 'X-Trace-Id', 'X-Clock-Timestamp', 'Content-Disposition', 'X-Perf-Id'],
 }));
+app.use(lectureSandbox.blockContentOrigin); // mã trong gói bài giảng không được gọi API
 app.use(express.json({ limit: '2mb' }));
 app.disable('x-powered-by');
 
@@ -2520,7 +2522,7 @@ app.get('/api/documents/my-unit', requireAuth, requirePermission('DOC_VIEW'), as
 });
 
 // Báo cáo tài liệu trùng (chỉ đọc, chỉ Admin) — phải đặt TRƯỚC '/api/documents/:fileId'
-const { createDuplicateReportHandler } = require('./src/duplicate-docs');
+const { createDuplicateReportHandler, findPendingDuplicates, maskDuplicate } = require('./src/duplicate-docs');
 app.get('/api/documents/duplicates', requireAuth, createDuplicateReportHandler({ resolveUserRoles: (user) => resolveUserRoles(user) }));
 
 app.get('/api/documents/trash', requireAuth, requirePermission('DOC_TRASH_VIEW'), async (req, res) => {
@@ -2808,6 +2810,11 @@ async function parsePdfRequest(req, res) {
       }
     } catch (e) { console.warn('[parse] dup check:', e.message); }
 
+    let pendingMatches = [];
+    try {
+      pendingMatches = await findPendingDuplicates({ sha256, documentCode, clearance: req.user.clearance_level_id });
+    } catch (e) { console.warn('[parse] pending dup check:', e.message); }
+
     const shaDuplicate = shaMatches.length > 0;
     const codeDuplicate = codeMatches.length > 0;
 
@@ -2823,10 +2830,15 @@ async function parsePdfRequest(req, res) {
       is_fallback: isFallback,
       duplicate_check: {
         sha256,
-        is_duplicate: shaDuplicate || codeDuplicate,
+        is_duplicate: shaDuplicate || codeDuplicate || pendingMatches.length > 0,
         sha_duplicate: shaDuplicate,
         code_duplicate: codeDuplicate,
-        matches: { by_sha256: shaMatches, by_code: codeMatches },
+        pending_duplicate: pendingMatches.length > 0,
+        matches: {
+          by_sha256: shaMatches.map((d) => maskDuplicate(d, req.user.clearance_level_id)),
+          by_code: codeMatches.map((d) => maskDuplicate(d, req.user.clearance_level_id)),
+          pending: pendingMatches,
+        },
       },
     });
   } catch (err) {
@@ -2968,7 +2980,27 @@ app.post('/api/documents/upload', requireAuth, requirePermission('DOC_UPLOAD'), 
         });
         return res.status(409).json({
           error: 'File đã tồn tại trong hệ thống',
-          is_duplicate: true, match_type: 'sha256', existing: ex,
+          is_duplicate: true, match_type: 'sha256', existing: maskDuplicate(ex, req.user.clearance_level_id),
+        });
+      }
+    }
+
+    // Đang có bản trùng trong hàng chờ duyệt: người đăng phải xác nhận rõ (confirm_pending)
+    if (req.body.confirm_pending !== '1') {
+      const pending = await findPendingDuplicates({
+        sha256, documentCode: cleanDocumentCode, clearance: req.user.clearance_level_id,
+      });
+      if (pending.length > 0) {
+        await writeAccessLog({
+          userId: req.user.user_id, fileId: null, action: 'UPLOAD_DUPLICATE',
+          ip: getClientIp(req), note: `Trùng với đề xuất đang chờ duyệt ${pending[0].proposal_id}`,
+        });
+        return res.status(409).json({
+          error: pending.some((p) => p.same_code)
+            ? 'Mã tài liệu này đang trong hàng chờ. Xác nhận muốn đăng tải?'
+            : 'Tệp này đang trong hàng chờ. Xác nhận muốn đăng tải?',
+          code: 'PENDING_DUPLICATE',
+          is_duplicate: true, match_type: 'pending', pending,
         });
       }
     }
@@ -4863,6 +4895,7 @@ async function start() {
   }
 
   const fingerprintWss = setupFingerprintWS(server, { BRIDGE_TOKEN });
+  lectureSandbox.startContentServer(tlsOptions); // gói HTML5/SCORM chạy ở cổng riêng
   startMonthlyArchiveScheduler(getPool, writeAccessLog);
 
   // ✅ Cleanup ticket 2FA hết hạn mỗi 5 phút

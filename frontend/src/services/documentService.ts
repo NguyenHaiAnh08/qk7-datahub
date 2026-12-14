@@ -90,12 +90,21 @@ export interface ParseDocumentResult {
 export interface DuplicateMatchDoc {
   file_id: string;
   document_code?: string | null;
-  title: string;
+  title: string | null; // null khi người xem không đủ cấp mật
   security_level_id: number;
   security_name?: string;
   created_at?: string;
-  uploaded_by?: string;
-  uploaded_by_name?: string;
+  uploaded_by?: string | null;
+  uploaded_by_name?: string | null;
+}
+
+export interface PendingDuplicate {
+  proposal_id: string;
+  document_code?: string | null;
+  title?: string | null;
+  created_at?: string;
+  same_file: boolean;
+  same_code: boolean;
 }
 
 export interface CheckDuplicateResult {
@@ -103,9 +112,11 @@ export interface CheckDuplicateResult {
   is_duplicate: boolean;
   sha_duplicate: boolean;
   code_duplicate: boolean;
+  pending_duplicate?: boolean;
   matches: {
     by_sha256: DuplicateMatchDoc[];
     by_code: DuplicateMatchDoc[];
+    pending?: PendingDuplicate[];
   };
 }
 

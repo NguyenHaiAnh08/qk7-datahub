@@ -287,6 +287,7 @@ else {
         @{ Name = "QK7 HTTPS 443"; Port = $HttpsPublicPort; Proto = "TCP" },
         @{ Name = "QK7 HTTP Redirect 80"; Port = $HttpRedirectPort; Proto = "TCP" },
         @{ Name = "QK7 Backend $BackendPort"; Port = $BackendPort; Proto = "TCP" },
+        @{ Name = "QK7 Bai giang 8443"; Port = 8443; Proto = "TCP" },
         @{ Name = "QK7 Internal DNS 53 UDP"; Port = 53; Proto = "UDP" },
         @{ Name = "QK7 Internal DNS 53 TCP"; Port = 53; Proto = "TCP" }
     )

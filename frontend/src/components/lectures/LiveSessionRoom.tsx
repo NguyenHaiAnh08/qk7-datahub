@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Square, Clock, Users, BookOpen, Loader2, AlertTriangle, ShieldCheck, RotateCcw,
   GraduationCap, Building2, User, CheckCircle2, X
@@ -11,6 +11,7 @@ import { SegmentedTabs } from '../common/SegmentedTabs';
 import { useAuth } from '../../hooks/useAuth';
 import { formatUserDisplayName, formatWatermarkDateTime } from '../../hooks/useFloatingWatermark';
 import { stampWatermarkOnPdf } from '../../utils/pdfWatermark';
+import { PACKAGE_SANDBOX, usePackageMessages, usePackageSource } from './lecturePackage';
 
 interface Props {
   open: boolean;
@@ -32,24 +33,6 @@ const computeElapsed = (startIso: string): number => {
   const start = new Date(startIso).getTime();
   if (Number.isNaN(start)) return 0;
   return Math.max(0, Math.floor((Date.now() - start) / 60_000));
-};
-
-// Build URL trình chiếu kèm tệp lựa chọn
-const buildLaunchUrl = (lecture: Lecture, selectedFile?: string): string => {
-  if (lecture.content_type === 'PDF') {
-    // PDF được nạp bằng fetch (kèm header xác thực) rồi hiển thị qua Blob URL — xem effect pdfUrl.
-    return '';
-  }
-  const token = sessionStorage.getItem('qk7_token');
-  const queryParts: string[] = [];
-  if (token) queryParts.push(`token=${encodeURIComponent(token)}`);
-  if (selectedFile) queryParts.push(`file=${encodeURIComponent(selectedFile)}`);
-  const queryStr = queryParts.length > 0 ? `?${queryParts.join('&')}` : '';
-
-  if (lecture.content_type === 'SCORM') {
-    return `/api/lectures/${lecture.lecture_id}/scorm/launch${queryStr}`;
-  }
-  return `/api/lectures/${lecture.lecture_id}/html5/launch${queryStr}`;
 };
 
 export const LiveSessionRoom: React.FC<Props> = ({ open, session, lecture, onEnd }) => {
@@ -230,7 +213,10 @@ export const LiveSessionRoom: React.FC<Props> = ({ open, session, lecture, onEnd
     return () => clearInterval(timer);
   }, [open, session.start_time]);
 
-  const launchUrl = useMemo(() => buildLaunchUrl(lecture, selectedFile), [lecture, selectedFile]);
+  const isPackage = lecture.content_type === 'SCORM' || lecture.content_type === 'HTML5';
+  const { source: packageSource, error: packageError } = usePackageSource(
+    lecture?.lecture_id, open && isPackage, selectedFile, reloadKey,
+  );
 
   const handleConfirmEndSession = useCallback(async () => {
     setEnding(true);
@@ -241,11 +227,6 @@ export const LiveSessionRoom: React.FC<Props> = ({ open, session, lecture, onEnd
       setEnding(false);
     }
   }, [onEnd]);
-
-  // ─────────────────────────────────────────────────────────────
-  // 🆕 TÍCH HỢP SCORM & ACTIVEPRESENTER BRIDGE ĐỂ LẤY TIẾN ĐỘ THẬT
-  // ─────────────────────────────────────────────────────────────
-  const scormDataRef = useRef<Record<string, string>>({});
 
   // Hàm gửi tiến độ lên Backend
   const sendRealProgress = useCallback(
@@ -291,226 +272,43 @@ export const LiveSessionRoom: React.FC<Props> = ({ open, session, lecture, onEnd
     [session?.schedule_id, sendRealProgress]
   );
 
-  // 🔄 ĐỒNG BỘ HEADER KHI NGƯỜI DÙNG CLICK LIÊN KẾT TRONG MENU TỔNG HỢP (index.html)
-  const syncHeaderWithIframe = useCallback(() => {
-    try {
-      const iframe = iframeRef.current;
-      if (!iframe || !iframe.contentWindow) return;
-      const win = iframe.contentWindow;
-      const searchParams = new URLSearchParams(win.location?.search || '');
-      const queryFile = searchParams.get('file');
-      const pathname = win.location?.pathname || '';
-      const pathFile = pathname.split('/').pop() || '';
-      const currentFile = queryFile || pathFile;
-      if (!currentFile || currentFile === 'launch') return;
-
-      const matchedMode = modes.find((m) => {
-        const mFile = (m.file || '').split('/').pop()?.toLowerCase();
-        return mFile === currentFile.toLowerCase();
-      });
-
-      if (matchedMode && matchedMode.file !== selectedFile) {
-        setSelectedFile(matchedMode.file);
+  const handlers = {
+    // Menu trong gói đổi chế độ: đổi theo thanh chọn ở đầu phòng học
+    onFile: (fileName: string) => {
+      if (!packageSource || fileName.toLowerCase() === packageSource.file.toLowerCase()) return;
+      const matched = modesRef.current.find((m) => (m.file || '').split('/').pop()?.toLowerCase() === fileName.toLowerCase());
+      if (matched && matched.file !== selectedFile) {
+        setSelectedFile(matched.file);
+        setIframeLoaded(false);
       }
-    } catch (_) {
-      // Bỏ qua lỗi cross-origin nếu có
-    }
-  }, [modes, selectedFile]);
-
-  // 🎯 QUÉT TIẾN ĐỘ SLIDE ACTIVEPRESENTER / SCORM THẬT TỪ IFRAME
-  const inspectIframeProgress = useCallback(() => {
-    try {
-      const iframe = iframeRef.current;
-      if (!iframe) return;
-
-      let cur = 0;
-      let tot = 0;
-
-      // 1. Quét phần tử DOM của ActivePresenter Player
-      const doc = iframe.contentDocument;
-      if (doc) {
-        const indexEl = doc.querySelector('.ap-tool-slide-index');
-        const countEl = doc.querySelector('.ap-tool-slide-count');
-        if (indexEl) cur = parseInt(indexEl.textContent || '0', 10);
-        if (countEl) tot = parseInt(countEl.textContent || '0', 10);
-
-        // Quét mục lục TOC nếu bottom bar chưa nạp xong
-        if (!cur) {
-          const selectedToc = doc.querySelector('.ap-toc-entry.selected, .ap-toc-entry-content-text.selected');
-          if (selectedToc) {
-            const numEl = selectedToc.closest('.ap-toc-entry')?.querySelector('.ap-toc-entry-numbering');
-            const n = parseInt(numEl?.textContent || '0', 10);
-            if (n > 0) cur = n;
-          }
-        }
-      }
-
-      // 2. Quét biến Runtime ActivePresenter nếu DOM bị ẩn
-      if (!cur && (iframe.contentWindow as any)?.AtomiAP?.presentations?.length) {
-        const prez = (iframe.contentWindow as any).AtomiAP.presentations[0];
-        if (prez) {
-          if (typeof prez.slideIndex === 'function') cur = prez.slideIndex() + 1;
-          if (typeof prez.slideCount === 'function') tot = prez.slideCount();
-        }
-      }
-
-      if (cur > 0) {
-        const safeTotal = tot > 0 ? tot : Math.max(cur, 66);
-        const percent = Math.min(1, +(cur / safeTotal).toFixed(4));
-
-        if (!lastSentProgress.current || lastSentProgress.current.index !== cur || lastSentProgress.current.total !== safeTotal) {
-          lastSentProgress.current = { index: cur, total: safeTotal };
-          sendRealProgress(cur, safeTotal, percent);
-        }
-      }
-    } catch (_) {
-      // Nuốt lỗi an toàn
-    }
-  }, [sendRealProgress]);
-
-  // Handler khi iframe tải xong
-  const handleIframeLoad = useCallback(() => {
-    setIframeLoaded(true);
-    syncHeaderWithIframe();
-    inspectIframeProgress();
-
-    try {
-      const iframe = iframeRef.current;
-      const win = iframe?.contentWindow;
-      if (win) {
-        const onNav = () => {
-          syncHeaderWithIframe();
-          setTimeout(inspectIframeProgress, 200);
-          setTimeout(syncHeaderWithIframe, 300);
-        };
-
-        win.addEventListener('click', () => {
-          setTimeout(onNav, 150);
-          setTimeout(onNav, 450);
-        });
-        win.addEventListener('hashchange', onNav);
-        win.addEventListener('popstate', onNav);
-      }
-    } catch (_) {}
-  }, [syncHeaderWithIframe, inspectIframeProgress]);
-
-  // Polling liên tục kiểm tra slide & điều hướng iframe mỗi 2 giây
-  useEffect(() => {
-    if (!open) return;
-    const interval = setInterval(() => {
-      syncHeaderWithIframe();
-      inspectIframeProgress();
-    }, 2000);
-    return () => clearInterval(interval);
-  }, [open, syncHeaderWithIframe, inspectIframeProgress]);
-
-  useEffect(() => {
-    if (!open || !lecture) return;
-
-    // Reset buffer khi đổi bài giảng để tránh lẫn dữ liệu phiên cũ
-    scormDataRef.current = {};
-
-    // ── 3. Hàm bóc tách số liệu từ chuỗi SCORM trả về
-    //    (Khai báo TRƯỚC 2 object API để tránh TDZ)
-    const parseScormProgress = (value: string) => {
+    },
+    onSlide: (current: number, total: number) => {
+      const safeTotal = total > 0 ? total : Math.max(current, 100);
+      const last = lastSentProgress.current;
+      if (last && last.index === current && last.total === safeTotal) return;
+      lastSentProgress.current = { index: current, total: safeTotal };
+      sendRealProgress(current, safeTotal, Math.min(1, +(current / safeTotal).toFixed(4)));
+    },
+    onScorm: (key: string, value: string) => {
+      if (!['cmi.core.lesson_location', 'cmi.location', 'cmi.suspend_data'].includes(key)) return;
+      let current = 0;
+      let total = 0;
       try {
-        let current = 0;
-        let total = 0;
-
         if (value.startsWith('{')) {
           const data = JSON.parse(value);
-          current = parseInt(
-            data.slideIndex || data.slide || data.currentSlide || 0,
-            10
-          );
-          total = parseInt(
-            data.slideTotal || data.totalSlides || data.total || 0,
-            10
-          );
+          current = parseInt(data.slideIndex || data.slide || data.currentSlide || 0, 10);
+          total = parseInt(data.slideTotal || data.totalSlides || data.total || 0, 10);
         } else {
           const match = value.match(/\d+/);
           if (match) current = parseInt(match[0], 10);
         }
-
-        if (current > 0) {
-          const safeTotal = total > 0 ? total : Math.max(current, 100);
-          const percent = current / safeTotal;
-          sendRealProgress(current, safeTotal, percent);
-        }
       } catch {
-        /* dữ liệu không đúng định dạng → bỏ qua */
+        return; // dữ liệu không đúng định dạng
       }
-    };
-
-    // ── 1. SCORM 1.2 API
-    (window as any).API = {
-      LMSInitialize: () => 'true',
-      LMSFinish: () => 'true',
-      LMSGetValue: (key: string) => scormDataRef.current[key] || '',
-      LMSSetValue: (key: string, value: string) => {
-        scormDataRef.current[key] = value;
-        if (key === 'cmi.core.lesson_location' || key === 'cmi.suspend_data') {
-          parseScormProgress(value);
-        }
-        return 'true';
-      },
-      LMSCommit: () => 'true',
-      LMSGetLastError: () => '0',
-      LMSGetErrorString: () => '',
-      LMSGetDiagnostic: () => '',
-    };
-
-    // ── 2. SCORM 2004 API
-    (window as any).API_1484_11 = {
-      Initialize: () => 'true',
-      Terminate: () => 'true',
-      GetValue: (key: string) => scormDataRef.current[key] || '',
-      SetValue: (key: string, value: string) => {
-        scormDataRef.current[key] = value;
-        if (key === 'cmi.location' || key === 'cmi.suspend_data') {
-          parseScormProgress(value);
-        }
-        return 'true';
-      },
-      Commit: () => 'true',
-      GetLastError: () => '0',
-      GetErrorString: () => '',
-      GetDiagnostic: () => '',
-    };
-
-    // ── 4. Lắng nghe postMessage cho gói HTML5 thuần & ActivePresenter mode switcher
-    const handleMessage = (event: MessageEvent) => {
-      if (event.data && typeof event.data === 'object') {
-        // 🔄 Bắt sự kiện chuyển chế độ khi click nút trong file HTML (index.html: openPrez)
-        if (event.data.type === 'AP_CHANGE_MODE' && event.data.file) {
-          const rawFile = String(event.data.file).replace(/\\/g, '/');
-          const targetName = rawFile.split('/').pop()?.toLowerCase() || '';
-          const matched = modesRef.current.find((m) => {
-            const mFile = (m.file || '').split('/').pop()?.toLowerCase();
-            return mFile === targetName;
-          });
-          if (matched && matched.file !== selectedFile) {
-            setSelectedFile(matched.file);
-            setIframeLoaded(false);
-          }
-          return;
-        }
-
-        if (event.data.type === 'slideChange' || event.data.type === 'progress') {
-          const current = event.data.slideIndex || 0;
-          const total = event.data.slideTotal || 100;
-          if (current > 0) sendRealProgress(current, total, current / total);
-        }
-      }
-    };
-    window.addEventListener('message', handleMessage);
-
-    return () => {
-      window.removeEventListener('message', handleMessage);
-      delete (window as any).API;
-      delete (window as any).API_1484_11;
-    };
-  }, [open, lecture, sendRealProgress]);
+      if (current > 0 && current <= 10000) handlers.onSlide(current, total);
+    },
+  };
+  usePackageMessages(packageSource?.origin, handlers);
 
   // ── Hàm render nội dung dựa trên loại file ──
   const renderContent = () => {
@@ -571,23 +369,30 @@ export const LiveSessionRoom: React.FC<Props> = ({ open, session, lecture, onEnd
     // SCORM hoặc HTML5
     return (
       <div className="relative w-full h-full bg-slate-100 dark:bg-slate-950">
-        {!iframeLoaded && (
+        {packageError ? (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
+            <AlertTriangle className="w-12 h-12 text-red-500" />
+            <p className="text-sm font-semibold text-slate-700 dark:text-slate-300 max-w-md">{packageError}</p>
+          </div>
+        ) : !iframeLoaded && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-white/90 dark:bg-slate-950/90 text-slate-700 dark:text-slate-300 z-10 backdrop-blur-xs">
             <Loader2 className="w-8 h-8 text-emerald-600 dark:text-emerald-500 animate-spin" />
             <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">Đang nạp không gian bài giảng số hóa ({lecture.content_type})...</p>
           </div>
         )}
-        <iframe
-          ref={iframeRef}
-          key={`${lecture.lecture_id}-${selectedFile || 'default'}-${reloadKey}`}
-          src={launchUrl}
-          onLoad={handleIframeLoad}
-          className="w-full h-full border-0 bg-white"
-          title={`${lecture.content_type} Player`}
-          allow="autoplay; fullscreen; microphone; camera; encrypted-media; picture-in-picture"
-          sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-modals allow-downloads"
-          referrerPolicy="no-referrer"
-        />
+        {packageSource && (
+          <iframe
+            ref={iframeRef}
+            key={`${lecture.lecture_id}-${selectedFile || 'default'}-${reloadKey}`}
+            src={packageSource.url}
+            onLoad={() => setIframeLoaded(true)}
+            className="w-full h-full border-0 bg-white"
+            title={`${lecture.content_type} Player`}
+            allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+            sandbox={PACKAGE_SANDBOX}
+            referrerPolicy="no-referrer"
+          />
+        )}
       </div>
     );
   };

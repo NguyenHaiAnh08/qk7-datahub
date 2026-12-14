@@ -7,7 +7,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { getPool } = require('./db');
+const { getPool, sql } = require('./db');
 
 const BACKEND_DIR = path.join(__dirname, '..');
 const UPLOADS_DIR = path.join(BACKEND_DIR, 'uploads');
@@ -168,4 +168,39 @@ function createDuplicateReportHandler({ resolveUserRoles }) {
   };
 }
 
-module.exports = { buildDuplicateReport, createDuplicateReportHandler };
+// Tài liệu "đã tồn tại" cao hơn cấp mật của người hỏi: chỉ cho biết là có, không lộ trích yếu, người đăng, mã băm
+function maskDuplicate(doc, clearance) {
+  if ((Number(doc.security_level_id) || 1) <= (Number(clearance) || 1)) return doc;
+  return { ...doc, title: null, uploaded_by: null, uploaded_by_name: null, sha256: null };
+}
+
+// Bản đăng trùng đang CHỜ DUYỆT: trùng nội dung tệp, hoặc trùng số hiệu với văn bản mới chưa được duyệt.
+// Bản chờ duyệt nằm trong DOCUMENT với deleted_at khác NULL nên câu kiểm tra trùng thông thường không thấy.
+// Trích yếu chỉ trả về khi người hỏi đủ cấp mật.
+async function findPendingDuplicates({ sha256, documentCode, clearance }) {
+  const r = await (await getPool()).request()
+    .input('sha', sql.Char(64), sha256)
+    .input('code', sql.NVarChar(100), documentCode || null)
+    .query(`
+      SELECT TOP 5 p.proposal_id, p.document_code, p.title, p.created_at,
+             CASE WHEN p.security_level_id > d.security_level_id THEN p.security_level_id ELSE d.security_level_id END AS lv,
+             CASE WHEN p.new_sha256 = @sha THEN 1 ELSE 0 END AS same_file,
+             CASE WHEN p.document_code = @code THEN 1 ELSE 0 END AS same_code
+      FROM DOCUMENT_REVISION_PROPOSAL p
+      JOIN DOCUMENT d ON d.file_id = p.file_id
+      WHERE p.status IN ('PENDING', 'PENDING_OWNER')
+        AND (p.new_sha256 = @sha
+             OR (p.document_code = @code AND d.deleted_at IS NOT NULL AND d.deleted_reason = 'PENDING_APPROVAL'))
+      ORDER BY p.created_at DESC
+    `);
+  return r.recordset.map((x) => ({
+    proposal_id: x.proposal_id,
+    document_code: x.document_code,
+    title: (Number(x.lv) || 1) <= (Number(clearance) || 1) ? x.title : null,
+    created_at: x.created_at,
+    same_file: Boolean(x.same_file),
+    same_code: Boolean(x.same_code),
+  }));
+}
+
+module.exports = { buildDuplicateReport, createDuplicateReportHandler, findPendingDuplicates, maskDuplicate };

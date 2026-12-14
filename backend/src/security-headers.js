@@ -5,6 +5,7 @@
 // ==============================================================================
 
 const crypto = require('crypto');
+const { contentOrigin } = require('./lecture-sandbox');
 
 /**
  * Middleware tập trung áp dụng các Header bảo mật theo tiêu chuẩn OWASP Top 10
@@ -20,65 +21,38 @@ function createSecurityHeadersMiddleware() {
     // Bắt buộc có trên 100% phản hồi (2xx, 3xx, 4xx, 5xx)
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
 
-    // Kiểm tra xem request có phải là gói học liệu số hóa (SCORM/HTML5/PDF view trong iframe)
     const reqPath = req.path || '';
-    // CHỈ nới CSP cho đúng route phát gói học liệu / PDF bài giảng (GET). Trước đây dùng includes()
-    // trên cả đường dẫn nên bất kỳ URL nào chứa '/pdf', '/launch'... cũng được nới (unsafe-inline/eval).
-    const isLecturePlayback = req.method === 'GET' &&
-      /^\/api\/lectures\/[^/]+\/((scorm|html5)\/|pdf\/?$)/.test(reqPath);
     const isFramedPdfView = (reqPath.startsWith('/api/files/') && reqPath.endsWith('/view')) || reqPath.includes('/pdf');
+    // Gói HTML5/SCORM chạy ở cổng riêng (lecture-sandbox.js): trang chính chỉ được phép NHÚNG nó
+    const lectureOrigin = contentOrigin(req, req.secure ? 'https' : 'http');
 
-    if (isLecturePlayback) {
-      // 3a. CSP chuyên dụng cho SCORM / HTML5 / ActivePresenter: cho phép engine player chạy trơn tru
-      res.setHeader('Content-Security-Policy', [
-        "default-src 'self' blob: data:",
-        "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: data:",
-        "style-src 'self' 'unsafe-inline' blob: data:",
-        "img-src 'self' blob: data:",
-        "media-src 'self' blob: data:",
-        "font-src 'self' blob: data:",
-        // Gói học liệu chỉ được gọi lại chính server này: bỏ ws:/wss: (cho phép gửi dữ liệu ra mọi máy chủ ngoài)
-        "connect-src 'self' blob: data:",
-        "form-action 'self'",
-        "frame-ancestors 'self'",
-        "object-src 'none'",
-        "base-uri 'self'"
-      ].join('; '));
+    // 3. Content Security Policy (CSP) chuẩn bảo vệ toàn hệ thống SPA và API
+    // Findings #13, #16, #19, #22, #25, #28, #31, #34
+    res.setHeader('Content-Security-Policy', [
+      "default-src 'self'",
+      // 'wasm-unsafe-eval': trình xem PDF (pdf.js) giải nén ảnh JPEG 2000 bằng WebAssembly. Thiếu quyền này,
+      // trang scan mất ảnh và lộ lớp chữ OCR nằm bên dưới. Chỉ cho biên dịch WASM, KHÔNG mở eval() JavaScript.
+      `script-src 'self' 'nonce-${nonce}' 'wasm-unsafe-eval'`,
+      `style-src 'self' 'nonce-${nonce}'`,
+      "img-src 'self' data: blob:",
+      "media-src 'self' data: blob:",
+      "font-src 'self' data:",
+      "connect-src 'self' blob: data: ws: wss: https://127.0.0.1:9001 https://localhost:9001",
+      `frame-src 'self'${lectureOrigin ? ` ${lectureOrigin}` : ''}`,
+      "frame-ancestors 'self'",
+      "form-action 'self'",
+      "base-uri 'self'",
+      "object-src 'none'",
+      "upgrade-insecure-requests",
+    ].join('; '));
+    res.setHeader('X-Frame-Options', isFramedPdfView ? 'SAMEORIGIN' : 'DENY');
 
-      // Cho phép iframe hiển thị trên cùng origin
-      res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-    } else {
-      // 3b. Content Security Policy (CSP) chuẩn bảo vệ toàn hệ thống SPA và API
-      // Findings #13, #16, #19, #22, #25, #28, #31, #34
-      const cspDirectives = [
-        "default-src 'self'",
-        // 'wasm-unsafe-eval': trình xem PDF (pdf.js) giải nén ảnh JPEG 2000 bằng WebAssembly. Thiếu quyền này,
-        // trang scan mất ảnh và lộ lớp chữ OCR nằm bên dưới. Chỉ cho biên dịch WASM, KHÔNG mở eval() JavaScript.
-        `script-src 'self' 'nonce-${nonce}' 'wasm-unsafe-eval'`,
-        `style-src 'self' 'nonce-${nonce}'`,
-        "img-src 'self' data: blob:",
-        "media-src 'self' data: blob:",
-        "font-src 'self' data:",
-        "connect-src 'self' blob: data: ws: wss: https://127.0.0.1:9001 https://localhost:9001",
-        "frame-ancestors 'self'",
-        "form-action 'self'",
-        "base-uri 'self'",
-        "object-src 'none'",
-        "upgrade-insecure-requests",
-      ];
-res.setHeader('Content-Security-Policy', cspDirectives.join('; '));
-
-      if (isFramedPdfView) {
-        res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-      } else {
-        res.setHeader('X-Frame-Options', 'DENY');
-      }
-    }
-
-    // 4. Permissions-Policy — Findings #14, #17, #20, #23, #26, #29, #32, #35
+    // 4. Permissions-Policy (khung bài giảng cần tự phát tiếng và toàn màn hình)
+    const framed = lectureOrigin ? ` "${lectureOrigin}"` : '';
+    // — Findings #14, #17, #20, #23, #26, #29, #32, #35
     res.setHeader(
       'Permissions-Policy',
-      'camera=(), microphone=(), geolocation=(), payment=(), usb=(), autoplay=(self), fullscreen=(self), loopback-network=(self), local-network=(self)'
+      `camera=(), microphone=(), geolocation=(), payment=(), usb=(), autoplay=(self${framed}), fullscreen=(self${framed}), loopback-network=(self), local-network=(self)`
     );
 
     // 5. Cross-Origin-Opener-Policy (COOP) — Findings #15, #18, #21, #24, #27, #30, #33, #36

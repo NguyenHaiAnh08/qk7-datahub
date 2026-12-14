@@ -1,0 +1,18 @@
+# SentenceTransformer encoder and CrossEncoder reranker / Encoder SentenceTransformer và bộ xếp hạng CrossEncoder.
+sentence-transformers
+# Multimodal checkpoint processors, tokenizers and generators / Bộ xử lý, tokenizer và bộ sinh đa phương thức.
+transformers>=5
+# Transformers tensor and inference support / Tensor và suy luận cho backend Transformers.
+torch
+# Support checkpoint placement with device_map / Phân bổ checkpoint lên thiết bị bằng device_map.
+accelerate
+# Search HNSW graphs with query vectors / Đọc HNSW và tìm đoạn gần vector truy vấn.
+faiss-cpu
+# Represent query vectors as float32 arrays / Biểu diễn vector truy vấn bằng mảng float32.
+numpy
+# Access answer caches and source-ID hints / Đọc cache đáp án và ID nguồn gợi ý.
+redis
+# Read and crop images to verify quotes / Đọc và cắt ảnh để đối chiếu trích dẫn.
+Pillow
+# Call the Ollama model service / Gọi dịch vụ model Ollama.
+ollama

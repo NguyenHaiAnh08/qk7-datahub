@@ -1,0 +1,4 @@
+# Coordinate text and difficult-region OCR / Điều phối nhận dạng chữ và vùng khó.
+paddleocr>=3.7,<4
+# Run Paddle models on CPU / Runtime chạy model Paddle trên CPU.
+paddlepaddle>=3.2,<4

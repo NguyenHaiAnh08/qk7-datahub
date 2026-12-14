@@ -1,81 +1,15 @@
-# Node dependencies
-node_modules/
-backend/node_modules/
-frontend/node_modules/
-
-# Environment configuration
-.env
-backend/.env
-frontend/.env
-*.env.local
-**/.env
-!**/.env.example
-*.legacy
-**/*.legacy
-config/client.info
-SETUP_client/client.info
-
-# Build output
-dist/
-backend/public/assets/
-
-# # Uploaded documents (Do not commit sensitive military PDFs)
-# backend/uploads/**
-# !backend/uploads/
-# !backend/uploads/**/
-# !backend/uploads/.gitkeep
-
-# Logs and system artifacts
-*.log
-npm-debug.log*
-yarn-debug.log*
-.DS_Store
-Thumbs.db
-.vscode/
-merged_code*.txt
-merged_*.txt
-*_merged.txt
-backend/uploads/scorm/*
-!backend/uploads/scorm/.gitkeep
-
-# Python cache & artifacts
-__pycache__/
-*.py[cod]
-*$py.class
-*.pyc
-*.pyo
-*.pyd
-.pytest_cache/
-.mypy_cache/
-.coverage
-htmlcov/
-venv/
-.venv/
-env/
-
-# AI Vector Storage Lock & Cache
-boxchat/local_storage/qdrant_data/.lock
-*.lock
-
-# Certificates and Private Keys (Security)
-*.pem
-*.key
-*.crt
-*.pfx
-backend/certs/*
-!backend/certs/.gitkeep
-
-# Security Scan Reports & Artifacts
-reports/
-semgrep-*.json
-gitleaks-*.json
-*-report*.json
-trivy-*.json
-*.sbom.json
-qk7-sbom.json
-*.sarif
-zap-report.html
-zap-report.json
-strix_runs/
-
-
+/.agents/
+/.venv/
+/.pytest_cache/
+/.archify/
+/.githooks/
+/packaging/installer/dist/
+/packaging/installer/runtime/
+/build-exe-*/
+/OCR2docx/
+/mini_bench/
+/.claude/
+/benchmark_graph/
+/dianostics/
+/data/
+/installer/

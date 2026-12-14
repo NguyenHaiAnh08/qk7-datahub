@@ -1,1 +1,0 @@
-# boxchat core package

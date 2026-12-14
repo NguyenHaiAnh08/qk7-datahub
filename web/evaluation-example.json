@@ -1,0 +1,24 @@
+{
+  "k": 10,
+  "ocr": {
+    "mau.pdf": {
+      "1": {
+        "text": "Tiêu đề Nội dung của trang một",
+        "order": ["Tiêu đề", "Nội dung của trang một"],
+        "tables": [
+          [
+            {"row": 0, "column": 0, "text": "Số hiệu"},
+            {"row": 0, "column": 1, "text": "Ngày ban hành"},
+            {"row": 1, "column": 0, "text": "01/QĐ"},
+            {"row": 1, "column": 1, "text": "01/01/2026"}
+          ]
+        ]
+      }
+    }
+  },
+  "retrieval": {
+    "Nội dung chính của mau.pdf là gì?": [
+      {"doc": "mau.pdf", "page": 1, "grade": 3}
+    ]
+  }
+}

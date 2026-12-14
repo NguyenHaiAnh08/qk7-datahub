@@ -1,0 +1,101 @@
+id	group	file	page	question	expected
+Q01	identification	1. Chuyen de ve doi moi mo hinh phat trien Viet Nam.pdf	1	Ai trình bày dự thảo báo cáo về đổi mới mô hình phát triển Việt Nam?	Nguyễn Thanh Nghị
+Q02	temporal	1. Chuyen de ve doi moi mo hinh phat trien Viet Nam.pdf	1	Ngày hội nghị ghi ở đầu báo cáo đổi mới mô hình là ngày nào?	ngày 29 tháng 7 năm 2026
+Q03	numeric	1. Chuyen de ve doi moi mo hinh phat trien Viet Nam.pdf	1	Báo cáo đổi mới mô hình tập trung trình bày mấy nội dung chủ yếu?	05 nội dung chủ yếu
+Q04	numeric	1. Chuyen de ve doi moi mo hinh phat trien Viet Nam.pdf	1	Mục tiêu phát triển đất nước được báo cáo nhắc tới đến năm nào?	đến năm 2045
+Q05	retrieval	1. Chuyen de ve doi moi mo hinh phat trien Viet Nam.pdf	1	Nội dung thứ nhất của chuyên đề đổi mới mô hình bàn về vấn đề gì?	Bối cảnh và thực trạng mô hình phát triển qua 40 năm đổi mới
+Q06	temporal	1. Chuyen de ve doi moi mo hinh phat trien Viet Nam.pdf	2	Ba giai đoạn chiến lược phát triển kinh tế - xã hội được tổng kết là giai đoạn nào?	1986-2010, 2011-2020 và 2021-2025
+Q07	temporal	1. Chuyen de ve doi moi mo hinh phat trien Viet Nam.pdf	2	Cương lĩnh năm 1991 được bổ sung, phát triển vào năm nào?	năm 1991, bổ sung và phát triển năm 2011
+Q08	scan	143-KH_0001_dadongdau.pdf	1	Ai giao nhiệm vụ xây dựng Kế hoạch tổ chức hội nghị?	Bộ Chính trị, Ban Bí thư giao
+Q09	scan	143-KH_0001_dadongdau.pdf	1	Hội nghị theo Kế hoạch nhằm thống nhất cao về những mặt nào?	cao về nhận thức và hành động
+Q10	scan	143-KH_0001_dadongdau.pdf	1	Cán bộ và đảng viên cần nắm vững những gì của Nghị quyết?	nội dung cốt lõi, điểm mới, trọng tâm của Nghị quyết
+Q11	scan	143-KH_0001_dadongdau.pdf	1	Nhận thức về Nghị quyết cần được cụ thể hóa thành sản phẩm gì?	chương trình, kế hoạch hành động
+Q12	scan	143-KH_0001_dadongdau.pdf	1	Công tác tổ chức học tập phải được thực hiện theo yêu cầu nào?	nghiêm túc, bài bản, khoa học, thực chất và hiệu quả
+Q13	retrieval	2. Chuyen de ve xay dung va phat trien VN tro thanh quoc gia bien manh.pdf	1	Nghị quyết chiến lược kinh tế biển từng được triển khai có số hiệu gì?	Nghị quyết số 36-NQ/TW
+Q14	temporal	2. Chuyen de ve xay dung va phat trien VN tro thanh quoc gia bien manh.pdf	1	Nghị quyết 36-NQ/TW được ban hành ngày nào theo chuyên đề quốc gia biển mạnh?	22/10/2018
+Q15	numeric	2. Chuyen de ve xay dung va phat trien VN tro thanh quoc gia bien manh.pdf	1	Chuyên đề nhìn lại bao nhiêu năm thực hiện Nghị quyết 36-NQ/TW?	Sau 8 năm thực hiện
+Q16	temporal	2. Chuyen de ve xay dung va phat trien VN tro thanh quoc gia bien manh.pdf	1	Chiến lược kinh tế biển theo Nghị quyết 36 xác định mốc mục tiêu và tầm nhìn nào?	đến năm 2030, tầm nhìn đến năm 2045
+Q17	retrieval	2. Chuyen de ve xay dung va phat trien VN tro thanh quoc gia bien manh.pdf	1	Chuyên đề coi kinh tế biển giữ vai trò gì trong nền kinh tế?	động lực quan trọng của nền kinh tế
+Q18	retrieval	2. Chuyen de ve xay dung va phat trien VN tro thanh quoc gia bien manh.pdf	1	Các hạng mục hạ tầng và khu vực ven biển nào được quan tâm đầu tư?	Hạ tầng, cảng biển, khu kinh tế, khu công nghiệp và đô thị ven biển
+Q19	retrieval	5. Chuyen de ve luat dat dai.pdf	1	Nghị quyết về đất đai ban hành năm 2022 được báo cáo dẫn có số hiệu nào?	Nghị quyết số 18-NQ/TW
+Q20	temporal	5. Chuyen de ve luat dat dai.pdf	1	Ngày ban hành Nghị quyết 18-NQ/TW là ngày nào?	16/6/2022
+Q21	numeric	5. Chuyen de ve luat dat dai.pdf	1	Chuyên đề đất đai đánh giá kết quả sau bao nhiêu năm triển khai Nghị quyết 18?	Qua 04 năm thực hiện
+Q22	identification	5. Chuyen de ve luat dat dai.pdf	1	Nghị quyết 18 được dẫn là nghị quyết của Hội nghị lần thứ mấy và khóa nào?	Hội nghị lần thứ năm Ban Chấp hành Trung ương Đảng khóa XIII
+Q23	retrieval	5. Chuyen de ve luat dat dai.pdf	1	Những luật nào đã thể chế hóa nhiều chủ trương của Nghị quyết 18?	Luật Đất đai, Luật Nhà ở, Luật Kinh doanh bất động sản
+Q24	retrieval	5. Chuyen de ve luat dat dai.pdf	1	Tư duy quản lý đất đai chuyển theo cơ chế gì?	cơ chế thị trường định hướng xã hội chủ nghĩa
+Q25	identification	6. Chuyen de ve bao ve moi truong.pdf	1	Ban Chấp hành Trung ương khóa nào ra Kết luận về môi trường trong thời kỳ mới?	Ban Chấp hành Trung ương Đảng khóa XIV
+Q26	retrieval	6. Chuyen de ve bao ve moi truong.pdf	1	Báo cáo về bảo vệ môi trường kết hợp nội dung chủ động ứng phó với vấn đề gì?	chủ động ứng phó với biến đổi khí hậu
+Q27	identification	6. Chuyen de ve bao ve moi truong.pdf	1	Nghị quyết nào về môi trường được Ban Chấp hành Trung ương khóa XIV đánh giá kết quả thực hiện?	Nghị quyết số 24-NQ/TW
+Q28	temporal	6. Chuyen de ve bao ve moi truong.pdf	1	Chuyên đề môi trường ghi Nghị quyết 24-NQ/TW ban hành ngày nào?	03/6/2013
+Q29	identification	6. Chuyen de ve bao ve moi truong.pdf	1	Cơ quan khóa nào ban hành Nghị quyết 24-NQ/TW?	Ban Chấp hành Trung ương khóa XI
+Q30	negative	6. Chuyen de ve bao ve moi truong.pdf	1	Theo chuyên đề môi trường, mọi nội dung của Nghị quyết 24 có còn đáp ứng yêu cầu thời kỳ mới không?	một số nội dung của Nghị quyết còn chưa đáp ứng yêu cầu đặt ra
+Q31	identification	7,8. Chuyen de Ban To chuc.pdf	1	Cơ quan nào trình bày báo cáo chuyên đề về mô hình tổ chức và Điều lệ Đảng?	Ban Tổ chức Trung ương
+Q32	numeric	7,8. Chuyen de Ban To chuc.pdf	1	Ban Tổ chức Trung ương trình bày bao nhiêu nội dung?	02 nội dung
+Q33	numeric	7,8. Chuyen de Ban To chuc.pdf	1	Mô hình chính quyền địa phương đề cập trong Chuyên đề 8 gồm bao nhiêu cấp?	mô hình chính quyền địa phương 2 cấp
+Q34	retrieval	7,8. Chuyen de Ban To chuc.pdf	1	Bên cạnh mô hình chính quyền địa phương, Chuyên đề 8 hướng tới hoàn thiện mô hình tổng thể của hệ thống nào?	mô hình tổ chức tổng thể của hệ thống chính trị
+Q35	retrieval	7,8. Chuyen de Ban To chuc.pdf	1	Nội dung thứ hai Ban Tổ chức Trung ương trình bày là gì?	Quy định thi hành Điều lệ Đảng
+Q36	identification	9. Chuyen de quy dinh nhung dieu dang vien khong duoc lam.pdf	1	Quy định mới về những điều đảng viên không được làm do cơ quan nào ban hành?	Ban Chấp hành Trung ương đã ban hành
+Q37	temporal	9. Chuyen de quy dinh nhung dieu dang vien khong duoc lam.pdf	1	Văn bản mới thay thế quy định nào về những điều đảng viên không được làm?	thay thế Quy định số 37-QĐ/TW
+Q38	temporal	9. Chuyen de quy dinh nhung dieu dang vien khong duoc lam.pdf	1	Ngày ban hành Quy định 37-QĐ/TW được chuyên đề ghi là ngày nào?	25/10/2021
+Q39	retrieval	9. Chuyen de quy dinh nhung dieu dang vien khong duoc lam.pdf	1	Quy định nhấn mạnh bảo vệ những cán bộ có phẩm chất hành động nào?	dám nghĩ, dám làm, dám chịu trách nhiệm vì lợi ích chung
+Q40	retrieval	9. Chuyen de quy dinh nhung dieu dang vien khong duoc lam.pdf	1	Các vấn đề nào được nhắc đến cùng với nâng cao hiệu quả kiểm soát quyền lực?	phòng, chống tham nhũng, lãng phí, tiêu cực
+Q41	table	Chuong trinh hoi nghi.pdf	1	Chương trình hội nghị bắt đầu và kết thúc theo khung giờ công bố nào?	từ 8h00 - 11h30
+Q42	table	Chuong trinh hoi nghi.pdf	1	Ai tuyên bố lý do và giới thiệu đại biểu?	Trần Thanh Lâm
+Q43	table	Chuong trinh hoi nghi.pdf	1	Khung giờ báo cáo hai chuyên đề đổi mới mô hình phát triển và quốc gia biển mạnh là khi nào?	08h10 - 08h45
+Q44	table	Chuong trinh hoi nghi.pdf	1	Ai trình bày hai chuyên đề đổi mới mô hình phát triển và quốc gia biển mạnh?	Nguyễn Thanh Nghị
+Q45	table	Chuong trinh hoi nghi.pdf	1	Chuyên đề định hướng sửa đổi Luật đất đai thuộc khung giờ nào?	09h25 - 10h00
+Q46	table	Chuong trinh hoi nghi.pdf	1	Ai trình bày chuyên đề bảo vệ môi trường và ứng phó biến đổi khí hậu?	Phạm Gia Túc
+Q47	table	Chuong trinh hoi nghi.pdf	1	Nghỉ giải lao diễn ra trong khung giờ nào?	10h00 - 10h15
+Q48	table	Chuong trinh hoi nghi.pdf	2	Ai trình bày chuyên đề về vận hành mô hình chính quyền địa phương 2 cấp?	Nguyễn Duy Ngọc
+Q49	table	Chuong trinh hoi nghi.pdf	2	Chuyên đề về những điều đảng viên không được làm diễn ra vào khung giờ nào?	10h45 - 11h00
+Q50	table	Chuong trinh hoi nghi.pdf	2	Ai phát biểu chỉ đạo Hội nghị?	Tô Lâm
+Q51	table	Chuong trinh hoi nghi.pdf	2	Ai đáp từ, tiếp thu ý kiến chỉ đạo và kết thúc Hội nghị?	Trịnh Văn Quyết
+Q52	retrieval	Chuong trinh hoi nghi.pdf	2	Đại biểu quét mã QR để truy cập tài liệu qua ứng dụng nào?	Ứng dụng TGDV
+Q53	numeric	QD6256BQP.pdf	1	Điều 1 quyết định thu hồi bao nhiêu giấy phép hoặc chứng chỉ hành nghề?	Thu hồi 04 giấy phép hành nghề
+Q54	retrieval	QD6256BQP.pdf	1	Điều 2 quy định lý do thu hồi giấy phép hành nghề là gì?	Người hành nghề tự đề nghị thu hồi
+Q55	temporal	QD6256BQP.pdf	1	Theo Điều 4, quyết định thu hồi có hiệu lực kể từ khi nào?	có hiệu lực kể từ ngày ký ban hành
+Q56	negative	QD6256BQP.pdf	1	Người có tên tại Điều 1 có thể tự tiếp tục hành nghề sau khi bị thu hồi không?	chỉ được tiếp tục hành nghề khi cơ quan có thẩm quyền cho phép
+Q57	retrieval	QD6256BQP.pdf	1	Cục trưởng nào được nêu tên theo chức vụ trong trách nhiệm thực hiện quyết định?	Cục trưởng Cục Quân y
+Q58	retrieval	QD6256BQP.pdf	1	Danh sách các giấy phép thu hồi được nêu ở đâu theo Điều 1?	danh sách tại Phụ lục kèm theo
+Q59	unaccented	1. Chuyen de ve doi moi mo hinh phat trien Viet Nam.pdf	1	Truong ban nao la bao cao vien ve mo hinh phat trien?	Nguyễn Thanh Nghị
+Q60	paraphrase	1. Chuyen de ve doi moi mo hinh phat trien Viet Nam.pdf	1	Hội nghị ở Hà Nội về đổi mới mô hình phát triển diễn ra hôm nào?	ngày 29 tháng 7 năm 2026
+Q61	paraphrase	1. Chuyen de ve doi moi mo hinh phat trien Viet Nam.pdf	1	Nếu đếm các phần chính, bài báo cáo đổi mới mô hình có mấy phần?	05 nội dung chủ yếu
+Q62	paraphrase	1. Chuyen de ve doi moi mo hinh phat trien Viet Nam.pdf	1	Đích đến dài hạn của mô hình phát triển là năm bao nhiêu?	đến năm 2045
+Q63	paraphrase	1. Chuyen de ve doi moi mo hinh phat trien Viet Nam.pdf	2	Liệt kê ba chặng chiến lược kinh tế xã hội theo thứ tự thời gian.	1986-2010, 2011-2020 và 2021-2025
+Q64	unaccented	1. Chuyen de ve doi moi mo hinh phat trien Viet Nam.pdf	2	Ban Cuong linh 1991 duoc cap nhat nam may?	năm 1991, bổ sung và phát triển năm 2011
+Q65	paraphrase	143-KH_0001_dadongdau.pdf	1	Ai phân công việc lập kế hoạch mở hội nghị trong bản đóng dấu?	Bộ Chính trị, Ban Bí thư giao
+Q66	paraphrase	143-KH_0001_dadongdau.pdf	1	Kế hoạch hội nghị muốn đạt sự đồng thuận cả về nhận thức lẫn mặt nào?	cao về nhận thức và hành động
+Q67	paraphrase	143-KH_0001_dadongdau.pdf	1	Sau khi học nghị quyết phải lập những loại kế hoạch hay chương trình gì?	chương trình, kế hoạch hành động
+Q68	paraphrase	143-KH_0001_dadongdau.pdf	1	Bản kế hoạch có đóng dấu đặt ra tiêu chuẩn nào cho khâu tổ chức học tập?	nghiêm túc, bài bản, khoa học, thực chất và hiệu quả
+Q69	paraphrase	2. Chuyen de ve xay dung va phat trien VN tro thanh quoc gia bien manh.pdf	1	Chiến lược phát triển bền vững kinh tế biển gắn với nghị quyết mang số nào?	Nghị quyết số 36-NQ/TW
+Q70	unaccented	2. Chuyen de ve xay dung va phat trien VN tro thanh quoc gia bien manh.pdf	1	Van ban 36-NQ/TW ve kinh te bien ky ngay nao?	22/10/2018
+Q71	paraphrase	2. Chuyen de ve xay dung va phat trien VN tro thanh quoc gia bien manh.pdf	1	Từ khi triển khai Nghị quyết 36 đến lúc tổng kết đã qua mấy năm?	Sau 8 năm thực hiện
+Q72	paraphrase	2. Chuyen de ve xay dung va phat trien VN tro thanh quoc gia bien manh.pdf	1		đến năm 2030, tầm nhìn đến năm 2045
+Q73	paraphrase	2. Chuyen de ve xay dung va phat trien VN tro thanh quoc gia bien manh.pdf	1	Nền kinh tế được chuyên đề biển xác định có động lực quan trọng nào?	Kinh tế biển tiếp tục khẳng định vai trò là động lực quan trọng của nền kinh tế
+Q74	paraphrase	5. Chuyen de ve luat dat dai.pdf	1	Cho biết mã văn bản Trung ương năm 2022 làm cơ sở cho chuyên đề đất đai.	Nghị quyết số 18-NQ/TW
+Q75	unaccented	5. Chuyen de ve luat dat dai.pdf	1	Nghi quyet 18 ve dat dai ban hanh hom nao?	16/6/2022
+Q76	paraphrase	5. Chuyen de ve luat dat dai.pdf	1	Khoảng thời gian từ lúc thực thi Nghị quyết 18 tới lúc đánh giá dài bao lâu?	Qua 04 năm thực hiện
+Q77	paraphrase	5. Chuyen de ve luat dat dai.pdf	1	Ba đạo luật cụ thể hóa nghị quyết về đất đai có tên gì?	Luật Đất đai, Luật Nhà ở, Luật Kinh doanh bất động sản
+Q78	paraphrase	5. Chuyen de ve luat dat dai.pdf	1	Cơ chế nào định hướng sự thay đổi trong tư duy quản lý đất?	cơ chế thị trường định hướng xã hội chủ nghĩa
+Q79	paraphrase	6. Chuyen de ve bao ve moi truong.pdf	1	Chuyên đề bảo vệ môi trường còn đề cập việc chủ động thích ứng với hiện tượng gì?	chủ động ứng phó với biến đổi khí hậu
+Q80	unaccented	6. Chuyen de ve bao ve moi truong.pdf	1	Ky hieu nghi quyet duoc tong ket trong bao cao moi truong la gi?	Nghị quyết số 24-NQ/TW
+Q81	paraphrase	6. Chuyen de ve bao ve moi truong.pdf	1	Văn bản số 24 của Trung ương về môi trường ghi ngày tháng năm nào?	03/6/2013
+Q82	paraphrase	6. Chuyen de ve bao ve moi truong.pdf	1	Báo cáo bảo vệ môi trường nhận xét gì về mức đáp ứng của Nghị quyết 24 hiện nay?	một số nội dung của Nghị quyết còn chưa đáp ứng yêu cầu đặt ra
+Q83	paraphrase	7,8. Chuyen de Ban To chuc.pdf	1	Đơn vị báo cáo phần thi hành Điều lệ Đảng và tổ chức bộ máy là đơn vị nào?	Ban Tổ chức Trung ương
+Q84	paraphrase	7,8. Chuyen de Ban To chuc.pdf	1	Phần báo cáo do Ban Tổ chức chuẩn bị chia thành mấy nội dung?	02 nội dung
+Q85	unaccented	7,8. Chuyen de Ban To chuc.pdf	1	Mo hinh chinh quyen dia phuong trong chuyen de to chuc co may cap?	mô hình chính quyền địa phương 2 cấp
+Q86	paraphrase	7,8. Chuyen de Ban To chuc.pdf	1	Sau phần về bộ máy, Ban Tổ chức báo cáo tiếp quy định gì?	Quy định thi hành Điều lệ Đảng
+Q87	paraphrase	9. Chuyen de quy dinh nhung dieu dang vien khong duoc lam.pdf	1	Quy định nào bị thay thế khi cập nhật những điều cấm đối với đảng viên?	thay thế Quy định số 37-QĐ/TW
+Q88	unaccented	9. Chuyen de quy dinh nhung dieu dang vien khong duoc lam.pdf	1	Quy dinh so 37-QD/TW cu duoc ban hanh khi nao?	25/10/2021
+Q89	paraphrase	9. Chuyen de quy dinh nhung dieu dang vien khong duoc lam.pdf	1	Những cán bộ hành động vì lợi ích chung nào được quy định mới bảo vệ?	dám nghĩ, dám làm, dám chịu trách nhiệm vì lợi ích chung
+Q90	paraphrase	Chuong trinh hoi nghi.pdf	1	Cho biết toàn bộ khung giờ buổi hội nghị sáng ở Hà Nội.	từ 8h00 - 11h30
+Q91	unaccented	Chuong trinh hoi nghi.pdf	1	Nguoi phu trach gioi thieu dai bieu luc khai mac la ai?	Trần Thanh Lâm
+Q92	paraphrase	Chuong trinh hoi nghi.pdf	1	Tên báo cáo viên của phiên về mô hình phát triển và kinh tế biển là gì?	Nguyễn Thanh Nghị
+Q93	paraphrase	Chuong trinh hoi nghi.pdf	1	Đại biểu được nghỉ giữa buổi từ mấy giờ đến mấy giờ?	10h00 - 10h15
+Q94	paraphrase	Chuong trinh hoi nghi.pdf	2	Theo lịch hội nghị, báo cáo viên ở phiên về chính quyền hai cấp tên gì?	Nguyễn Duy Ngọc
+Q95	paraphrase	Chuong trinh hoi nghi.pdf	2	Phần tiếp thu ý kiến lúc bế mạc do đồng chí nào phụ trách?	Trịnh Văn Quyết
+Q96	unaccented	Chuong trinh hoi nghi.pdf	2	Muon doc tai lieu sau khi quet QR thi dung ung dung gi?	Ứng dụng TGDV
+Q97	paraphrase	QD6256BQP.pdf	1	Số giấy phép hoặc chứng chỉ bị thu hồi trong quyết định của Bộ Quốc phòng là bao nhiêu?	Thu hồi 04 giấy phép hành nghề
+Q98	paraphrase	QD6256BQP.pdf	1	Việc thu hồi giấy phép y tế xuất phát từ đề nghị của ai?	Người hành nghề tự đề nghị thu hồi
+Q99	paraphrase	QD6256BQP.pdf	1	Mốc bắt đầu áp dụng quyết định thu hồi là sự kiện nào?	có hiệu lực kể từ ngày ký ban hành
+Q100	paraphrase	QD6256BQP.pdf	1	Sau thu hồi, cần đáp ứng điều kiện gì để được hành nghề trở lại?	chỉ được tiếp tục hành nghề khi cơ quan có thẩm quyền cho phép

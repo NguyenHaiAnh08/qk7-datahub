@@ -107,6 +107,12 @@ html.dark .u292,
   box-shadow: 0 4px 12px -4px rgba(217, 119, 6, 0.45);
 }
 
+.u292-f[aria-pressed='true'][data-tone='sky'] {
+  background: #0369a1;
+  color: #ffffff;
+  box-shadow: 0 4px 12px -4px rgba(3, 105, 161, 0.45);
+}
+
 .u292-f:focus-visible {
   outline: 2px solid var(--ux-accent);
   outline-offset: 2px;
@@ -144,8 +150,8 @@ html.dark .u292-badge,
   color: inherit;
 }
 
-html.dark .u292-f[aria-pressed='true']:not([data-tone='rose']):not([data-tone='amber']) .u292-badge,
-:root[data-theme='dark'] .u292-f[aria-pressed='true']:not([data-tone='rose']):not([data-tone='amber']) .u292-badge {
+html.dark .u292-f[aria-pressed='true']:not([data-tone='rose']):not([data-tone='amber']):not([data-tone='sky']) .u292-badge,
+:root[data-theme='dark'] .u292-f[aria-pressed='true']:not([data-tone='rose']):not([data-tone='amber']):not([data-tone='sky']) .u292-badge {
   background: rgba(2, 44, 34, 0.22);
 }
 
@@ -203,9 +209,29 @@ html.dark .u292-f[aria-pressed='true']:not([data-tone='rose']):not([data-tone='a
   transform-origin: center center;
 }
 
+/* Chuyển cảnh GPU mượt khi đi vào trạng thái Không có tài liệu khớp bộ lọc (N -> 0) */
+.u292-empty-enter {
+  animation: u292-empty-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+@keyframes u292-empty-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .u292-f,
   .u292-dg > span {
     transition-duration: 0.001ms !important;
+  }
+  .u292-empty-enter {
+    animation: none !important;
   }
 }

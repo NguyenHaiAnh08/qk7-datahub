@@ -373,7 +373,7 @@ export const TrashPage: React.FC<TrashPageProps> = ({ embedded = false }) => {
         );
       case 2:
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10.5px] font-semibold border bg-emerald-50 text-[#166534] border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-500/30 whitespace-nowrap">
+          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10.5px] font-semibold border bg-sky-50 text-sky-800 border-sky-300 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/35 whitespace-nowrap">
             {levelName}
           </span>
         );

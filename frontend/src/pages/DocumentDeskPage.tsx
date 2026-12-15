@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Plus, FileCheck, Clock } from 'lucide-react';
 import { PendingProposalsModal, PendingProposalItem } from '../components/document-desk/PendingProposalsModal';
 import { Header } from '../components/common/Header';
@@ -41,6 +41,8 @@ const canUpload = hasPermission('DOC_UPLOAD');
   // Documents State
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+  const requestIdRef = useRef(0);
   const [currentPage, setCurrentPage] = useState(1);
 
   // Modals State
@@ -103,6 +105,7 @@ const canUpload = hasPermission('DOC_UPLOAD');
 
   // Load Documents
   const loadDocuments = async () => {
+    const reqId = ++requestIdRef.current;
     setLoading(true);
     try {
       let queryUnit: string | undefined = undefined;
@@ -132,12 +135,18 @@ const canUpload = hasPermission('DOC_UPLOAD');
         from: dateFrom || undefined,
         to: dateTo || undefined,
       });
+      if (reqId !== requestIdRef.current) return;
       setDocuments(res.items || []);
       setCurrentPage(1);
     } catch (err: any) {
-      showToast('Lỗi tải tài liệu: ' + err.message, 'error');
+      if (reqId === requestIdRef.current) {
+        showToast('Lỗi tải tài liệu: ' + err.message, 'error');
+      }
     } finally {
-      setLoading(false);
+      if (reqId === requestIdRef.current) {
+        setLoading(false);
+        setHasLoadedOnce(true);
+      }
     }
   };
 
@@ -352,6 +361,7 @@ const canUpload = hasPermission('DOC_UPLOAD');
           types={meta.types}
           units={meta.units}
           levels={meta.levels}
+          totalMatchingCount={documents.length}
           onReset={handleResetFilters}
           onRefresh={loadDocuments}
         />
@@ -360,10 +370,14 @@ const canUpload = hasPermission('DOC_UPLOAD');
         <DocumentTable
           documents={paginatedDocs}
           userClearanceLevel={user?.clearance_level_id || 1}
-          loading={loading}
+          loading={loading && !hasLoadedOnce}
+          fetching={loading && hasLoadedOnce}
+          filterKey={`${selectedUnit}|${selectedDepartment}|${selectedType}|${selectedLevel}|${dateFrom}|${dateTo}|${debouncedSearch}`}
           currentPage={currentPage}
           totalPages={totalPages}
           totalItems={documents.length}
+          searchQuery={searchQuery}
+          onClearFilters={handleResetFilters}
           onPageChange={setCurrentPage}
           onPreview={(doc) => setPreviewDoc(doc)}
           onDownload={handleDownload}

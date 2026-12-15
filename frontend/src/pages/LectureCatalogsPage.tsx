@@ -103,7 +103,7 @@ const META: Record<CatalogType, {
 
 const SECURITY_LEVEL_LABELS: Record<number, { label: string; badge: string }> = {
   1: { label: 'Cấp 1 - Công khai', badge: 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700' },
-  2: { label: 'Cấp 2 - Nội bộ', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30' },
+  2: { label: 'Cấp 2 - Nội bộ', badge: 'bg-sky-50 text-sky-800 border-sky-300 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/35' },
   3: { label: 'Cấp 3 - Mật', badge: 'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30' },
   4: { label: 'Cấp 4 - Tối Mật', badge: 'bg-orange-50 text-orange-800 border-orange-300 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/30' },
   5: { label: 'Cấp 5 - Tuyệt Mật', badge: 'bg-red-50 text-[#b91c1c] border-red-300 dark:bg-red-500/15 dark:text-rose-300 dark:border-red-500/35' },

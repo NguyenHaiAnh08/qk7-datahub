@@ -23,7 +23,7 @@ export const TacticalEmptyState: React.FC<TacticalEmptyStateProps> = ({
 }) => {
   return (
     <div
-      className={`w-full ${
+      className={`u292-empty-enter w-full ${
         compact ? 'py-8 px-4' : 'py-14 sm:py-16 px-6'
       } flex flex-col items-center justify-center text-center select-none`}
     >

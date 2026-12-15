@@ -101,6 +101,16 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 - Lần chạy đầu tự chuyển kho cũ sang, tệp JSON đổi tên thành `metadata_chunks.migrated.json`. Đọc JSON lỗi thì dịch vụ dừng, không coi là kho rỗng.
 - **Nút "Đồng bộ kho AI"** ở trang Tiến độ đọc văn bản (quyền `AI_SYNC`, có hỏi xác nhận): chuyển lại chữ đã đọc từ SQL Server sang kho AI. Đồng bộ không còn nạp sách Thư viện số theo cách cũ, tránh lớp chữ PDF ghi đè chữ đã OCR.
 - **Quay về bản cũ:** trả mã về mốc `refs/checkpoints/truoc-fts5-boxchat-14-12`, đổi tên tệp JSON lại như cũ (bản sao kho: `C:\QK7_DataHub\_checkpoints\kho-ai-truoc-fts5-14-12`), rồi đồng bộ kho AI để nạp lại tài liệu thêm sau đó.
+## [v1.8.71-ui-polish-debounce-and-clearance-color-std] — 2026-12-14
+
+### 1. Chuẩn hóa màu Cấp độ mật & Tối ưu tìm kiếm tức thì
+- **`docs/design/DESIGN.md`:** Tách rõ nhóm màu Cấp 2 Nội bộ (`Sky` `#0369a1` Light / `#7dd3fc` Dark) khỏi Xanh Lục Quân (`Emerald`) của mã hiệu và trạng thái `Đã xuất bản`; ghi chú màu `Emerald` riêng cho Cấp 1 trên phân hệ Văn bản số.
+- **`frontend/src/hooks/useDebounce.ts`:** Phản hồi tức thì (`0ms`) khi chuỗi tìm kiếm rỗng (xóa trắng ô tìm kiếm hoặc bấm "Xóa bộ lọc") để tránh khựng giao diện và tránh gọi API trùng lặp.
+
+### 2. Tinh chỉnh Giao diện & Trải nghiệm Đa phân hệ (`frontend/src/`)
+- **Quản lý văn bản & Cổng thông tin:** Nâng cấp `DocumentTable.tsx`, `DocumentFilters.tsx`, `DocumentPreviewModal.tsx`, `DocumentUploadModal.tsx`, `DocumentDeskPage.tsx`, `DocumentCard.tsx`, `PortalDocumentList.tsx`, `SchoolOverviewSection.tsx`, `SecurityBanner.tsx`, `UnitOverviewStrip.tsx`, `PortalPage.tsx`, `MyUnitPage.tsx`.
+- **Bài giảng, Giảng đường & Thư viện số:** Tinh chỉnh `LiveMonitorPanel.tsx`, `TeachingHistoryPanel.tsx`, `BuildingManagerPanel.tsx`, `LectureCard.tsx`, `LectureDetailModal.tsx`, `LecturesPage.tsx`, `LectureCatalogsPage.tsx`, `LibraryShelfGrid.tsx`, `LibraryTable.tsx`, `LibraryPage.tsx`, `LibraryReadingPage.tsx`/`.css`.
+- **Thành phần dùng chung:** Tinh chỉnh `FilterReflowGallery.tsx`/`.css`, `GridListMorph.tsx`/`.css`, `EditorialKpiPrimitives.tsx`, `Header.tsx`, `TacticalEmptyState.tsx`, `AIChatDrawer.tsx`, `UserTable.tsx`, `TrashPage.tsx`.
 
 ---
 
@@ -114,6 +124,8 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 - **CSDL:** backend tự tạo bảng `LECTURE_CODE_COUNTER` và cột `DIGITAL_LECTURE.package_sha256` khi dùng lần đầu (tài khoản SQL cần quyền tạo bảng).
 - **Sửa lỗi:** tạo bài giảng định dạng PDF mà không gắn tệp vẫn lưu được thành bản nháp rỗng. Form nay bắt buộc gắn tệp khi tạo mới ở cả ba định dạng.
 - **Triển khai:** build giao diện, khởi động lại backend.
+
+---
 
 ## [v1.8.69-chan-trung-hang-cho] — 2026-12-14
 

@@ -22,7 +22,7 @@ export const DocumentCard: React.FC<DocumentCardProps> = ({
 }) => {
   const isRestricted = (document.security_level_id || 1) > userClearanceLevel;
 
-  // Mã hóa màu 5 cấp độ mật chuẩn DESIGN.md §2.2
+  // Mã hóa màu 5 cấp độ mật phân hệ Văn bản số (riêng Văn bản số: Công khai Cấp 1 mang màu Xanh lá Emerald)
   const getLevelBadgeClass = (lv: number) => {
     switch (lv) {
       case 5:
@@ -32,9 +32,9 @@ export const DocumentCard: React.FC<DocumentCardProps> = ({
       case 3:
         return 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/35';
       case 2:
-        return 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-600/30';
+        return 'bg-sky-50 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300 border-sky-300 dark:border-sky-500/35';
       default:
-        return 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-300 dark:border-slate-600';
+        return 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 border-emerald-300 dark:border-emerald-500/35';
     }
   };
 
@@ -52,7 +52,7 @@ export const DocumentCard: React.FC<DocumentCardProps> = ({
             data-u308-ph={document.file_id}
             className="font-mono text-xs font-semibold px-1.5 py-0.5 rounded text-amber-800 bg-amber-500/10 border border-amber-600/25 dark:text-amber-400 dark:bg-amber-500/10 dark:border-amber-500/25 tracking-wide truncate"
           >
-            {document.document_code}
+            {document.document_code || '—'}
           </span>
           <span
             className={`text-[10px] font-bold px-2 py-0.5 rounded border shrink-0 ${getLevelBadgeClass(

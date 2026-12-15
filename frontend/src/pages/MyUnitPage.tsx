@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search,
@@ -18,7 +18,7 @@ import { DocumentPreviewModal } from '../components/document-desk/DocumentPrevie
 import { PendingProposalsModal, PendingProposalItem } from '../components/document-desk/PendingProposalsModal';
 import { isUserAdmin, isUserManager } from '../contexts/AuthContext';
 import { DateRangePicker } from '../components/common/DateRangePicker';
-import { FilterReflowCount } from '../components/common/FilterReflowGallery';
+import { FilterReflowChips } from '../components/common/FilterReflowGallery';
 import { GridListToggle, useGridListMorph } from '../components/common/GridListMorph';
 import { documentsApi } from '../services/documentsApi';
 import { dashboardApi } from '../services/dashboardApi';
@@ -112,6 +112,8 @@ export const MyUnitPage: React.FC = () => {
   const [showStats, setShowStats] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+  const requestIdRef = useRef(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const { stageRef: morphStageRef, captureBeforeMorph } = useGridListMorph<HTMLDivElement>(viewMode === 'table');
@@ -157,6 +159,7 @@ export const MyUnitPage: React.FC = () => {
 
 
   const loadDocuments = async () => {
+    const reqId = ++requestIdRef.current;
     setLoading(true);
     try {
       const unitToQuery = selectedUnitId || user?.unit_id;
@@ -169,6 +172,7 @@ export const MyUnitPage: React.FC = () => {
         from: dateFrom || undefined,
         to: dateTo || undefined,
       });
+      if (reqId !== requestIdRef.current) return;
       setDocuments(res.items || []);
       setCanSelectUnit(res.can_select_unit);
       setCurrentUnit(res.unit);
@@ -182,10 +186,12 @@ export const MyUnitPage: React.FC = () => {
         setAllUnitDocuments(res.items || []);
       }
       setCurrentPage(1);
+      setHasLoadedOnce(true);
     } catch (err: any) {
+      if (reqId !== requestIdRef.current) return;
       showToast('Lỗi tải tài liệu: ' + (err.message || 'Không xác định'), 'error');
     } finally {
-      setLoading(false);
+      if (reqId === requestIdRef.current) setLoading(false);
     }
   };
 
@@ -201,9 +207,10 @@ export const MyUnitPage: React.FC = () => {
     }
   }, [selectedUnitId]);
 
+  // Nạp tức thì (0ms delay cho dropdown/chip, vì debouncedSearch đã được debounce sẵn)
   useEffect(() => {
-    const timer = setTimeout(() => { loadDocuments(); }, 300);
-    return () => clearTimeout(timer);
+    loadDocuments();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedSearch, selectedType, selectedLevel, selectedUnitId, dateFrom, dateTo]);
 
   const handleResetFilters = () => {
@@ -662,6 +669,39 @@ export const MyUnitPage: React.FC = () => {
             </div>
           </div>
 
+          {/* Dải chip lọc nhanh theo cấp độ bảo mật chuẩn Lucian #292 + số đếm cuộn luôn cố định */}
+          {meta.levels.length > 0 && (
+            <div className="pt-2.5 border-t border-slate-100 dark:border-white/[0.05]">
+              <FilterReflowChips<string>
+                ariaLabel="Lọc nhanh văn bản đơn vị theo mức bảo mật"
+                labelPrefix="Mức bảo mật:"
+                value={selectedLevel === '' ? '' : String(selectedLevel)}
+                onChange={(val) => {
+                  setSelectedLevel(val === '' ? '' : Number(val));
+                  setCurrentPage(1);
+                }}
+                showingCount={filteredDocuments.length}
+                countPrefix="Hiển thị"
+                countSuffix="văn bản"
+                items={[
+                  {
+                    value: '',
+                    label: 'Tất cả',
+                    count: scopedAllUnitDocuments.length > 0 ? scopedAllUnitDocuments.length : undefined,
+                  },
+                  ...meta.levels.map((l) => ({
+                    value: String(l.level_id),
+                    label: l.name,
+                    count: scopedAllUnitDocuments.length > 0
+                      ? scopedAllUnitDocuments.filter((d) => (d.security_level_id || 1) === l.level_id).length
+                      : undefined,
+                    tone: (l.level_id >= 5 ? 'rose' : l.level_id >= 3 ? 'amber' : l.level_id === 2 ? 'sky' : 'emerald') as 'emerald' | 'sky' | 'amber' | 'rose',
+                  })),
+                ]}
+              />
+            </div>
+          )}
+
           {/* Active Filter Chips (Shopify Polaris Pattern) */}
           {(unitScopeFilter || searchQuery || selectedType || selectedLevel !== '' || dateFrom || dateTo) && (
             <div className="flex flex-wrap items-center gap-2 pt-2.5 border-t border-slate-100 dark:border-white/[0.04]">
@@ -696,7 +736,19 @@ export const MyUnitPage: React.FC = () => {
                 </span>
               )}
               {selectedLevel !== '' && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs border ${
+                    Number(selectedLevel) >= 5
+                      ? 'bg-red-700/15 text-[#b91c1c] dark:text-red-300 border-red-700/30'
+                      : Number(selectedLevel) === 4
+                        ? 'bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/30'
+                        : Number(selectedLevel) === 3
+                          ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30'
+                          : Number(selectedLevel) === 2
+                            ? 'bg-sky-50 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300 border-sky-300 dark:border-sky-500/35'
+                            : 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 border-emerald-300 dark:border-emerald-500/35'
+                  }`}
+                >
                   <span>Mức bảo mật: {meta.levels.find((l) => l.level_id === Number(selectedLevel))?.name || `Cấp ${selectedLevel}`}</span>
                   <button type="button" onClick={() => setSelectedLevel('')} className="hover:text-rose-500 cursor-pointer font-bold">×</button>
                 </span>
@@ -714,9 +766,6 @@ export const MyUnitPage: React.FC = () => {
               >
                 Xóa tất cả
               </button>
-              <div className="u292 ml-auto">
-                <FilterReflowCount count={filteredDocuments.length} prefix="Khớp" suffix="văn bản" />
-              </div>
             </div>
           )}
         </div>
@@ -726,7 +775,9 @@ export const MyUnitPage: React.FC = () => {
             <PortalDocumentList
               documents={paginatedDocs}
               userClearanceLevel={user?.clearance_level_id || 1}
-              loading={loading}
+              loading={loading && !hasLoadedOnce}
+              fetching={loading && hasLoadedOnce}
+              filterKey={`${selectedUnitId}|${unitScopeFilter}|${selectedType}|${selectedLevel}|${dateFrom}|${dateTo}|${debouncedSearch}`}
               currentPage={currentPage}
               totalPages={totalPages}
               totalItems={filteredDocuments.length}
@@ -741,7 +792,9 @@ export const MyUnitPage: React.FC = () => {
             <DocumentTable
               documents={paginatedDocs}
               userClearanceLevel={user?.clearance_level_id || 1}
-              loading={loading}
+              loading={loading && !hasLoadedOnce}
+              fetching={loading && hasLoadedOnce}
+              filterKey={`${selectedUnitId}|${unitScopeFilter}|${selectedType}|${selectedLevel}|${dateFrom}|${dateTo}|${debouncedSearch}`}
               currentPage={currentPage}
               totalPages={totalPages}
               totalItems={filteredDocuments.length}

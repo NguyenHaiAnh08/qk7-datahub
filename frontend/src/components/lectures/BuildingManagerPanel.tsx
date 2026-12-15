@@ -492,35 +492,23 @@ export const BuildingManagerPanel: React.FC<Props> = ({ canManage = true, onChan
         </div>
       )}
 
-      {/* ── 4. NỘI DUNG HIỂN THỊ (TABLE HOẶC GRID) ── */}
+      {/* ── 4. NỘI DUNG HIỂN THỊ (TABLE HOẶC GRID — luôn giữ gridRef được mount để chuyển 0 <-> N khu mượt) ── */}
       {loading && items.length === 0 ? (
         <div className="py-20 flex flex-col items-center justify-center gap-3 bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-white/[0.08] shadow-xs">
           <RotateCw className="w-8 h-8 text-emerald-600 dark:text-emerald-400 animate-spin" />
           <p className="text-xs font-bold text-slate-600 dark:text-slate-400">Đang tải danh mục khu giảng đường...</p>
         </div>
-      ) : filteredItems.length === 0 ? (
-        <div className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-white/[0.08] shadow-xs">
-          <TacticalEmptyState
-            title="Chưa tìm thấy khu giảng đường nào"
-            description={
-              searchQuery
-                ? `Không có khu giảng đường nào khớp với từ khóa "${searchQuery}". Đồng chí vui lòng thử từ khóa khác.`
-                : 'Hiện chưa có khu giảng đường nào trong danh mục. Bấm "Thêm khu mới" để khởi tạo khu đầu tiên.'
-            }
-            searchQuery={searchQuery}
-            onClearFilters={searchQuery ? () => setSearchQuery('') : undefined}
-            onRefresh={load}
-          />
-        </div>
       ) : (
         <div ref={morphStageRef} className="u308-stage">
           {viewMode === 'grid' ? (
             /* ── DẠNG THẺ KHU (GRID CARDS) — HIỆN ĐẠI, TRỰC QUAN ── */
-            <div ref={gridRef} className="u043 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-              {pagedItems.map((b) => (
+            <>
+              <div ref={gridRef} className="u043 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+                {pagedItems.map((b) => (
                 <div
                   key={b.building_code}
                   data-u292-id={b.building_code}
+                  data-u308-card={b.building_code}
                   className={`rounded-2xl border-2 p-5 flex flex-col justify-between transition-all duration-200 bg-white dark:bg-[#111827] shadow-xs hover:shadow-md ${
                     b.active
                       ? 'border-slate-300 dark:border-slate-700/80 hover:border-emerald-500/60'
@@ -609,11 +597,27 @@ export const BuildingManagerPanel: React.FC<Props> = ({ canManage = true, onChan
               )}
             </div>
           ))}
-        </div>
+              </div>
+              {filteredItems.length === 0 && (
+                <div className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-white/[0.08] shadow-xs">
+                  <TacticalEmptyState
+                    title="Chưa tìm thấy khu giảng đường nào"
+                    description={
+                      searchQuery || statusFilter !== 'all'
+                        ? 'Không có khu giảng đường nào khớp với tiêu chí tìm kiếm hoặc bộ lọc hiện tại.'
+                        : 'Hiện chưa có khu giảng đường nào trong danh mục. Bấm "Thêm khu mới" để khởi tạo khu đầu tiên.'
+                    }
+                    searchQuery={searchQuery}
+                    onClearFilters={searchQuery || statusFilter !== 'all' ? () => { setSearchQuery(''); setStatusFilter('all'); } : undefined}
+                    onRefresh={load}
+                  />
+                </div>
+              )}
+            </>
       ) : (
         /* ── DẠNG BẢNG (TABLE VIEW) — SẮC NÉT, ĐỘ TƯƠNG PHẢN CAO ── */
-        <div className="rounded-2xl border-2 border-slate-300 dark:border-slate-800 bg-white dark:bg-[#111827] overflow-hidden shadow-xs">
-          <div className="overflow-x-auto">
+        <div className="u308-clip-free rounded-2xl border-2 border-slate-300 dark:border-slate-800 bg-white dark:bg-[#111827] overflow-hidden shadow-xs">
+          <div className="u308-clip-free overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-100 dark:bg-slate-800/90 text-slate-800 dark:text-slate-200 text-xs font-extrabold uppercase tracking-wider border-b-2 border-slate-300 dark:border-slate-700">
                 <tr>
@@ -626,9 +630,27 @@ export const BuildingManagerPanel: React.FC<Props> = ({ canManage = true, onChan
                 </tr>
               </thead>
               <tbody ref={tbodyRef} className="divide-y divide-slate-200 dark:divide-white/[0.08] font-medium">
-                {pagedItems.map((b) => (
+                {pagedItems.length === 0 ? (
+                  <tr>
+                    <td colSpan={canManage ? 6 : 5} className="py-6 text-center">
+                      <TacticalEmptyState
+                        title="Chưa tìm thấy khu giảng đường nào"
+                        description={
+                          searchQuery || statusFilter !== 'all'
+                            ? 'Không có khu giảng đường nào khớp với tiêu chí tìm kiếm hoặc bộ lọc hiện tại.'
+                            : 'Hiện chưa có khu giảng đường nào trong danh mục. Bấm "Thêm khu mới" để khởi tạo khu đầu tiên.'
+                        }
+                        searchQuery={searchQuery}
+                        onClearFilters={searchQuery || statusFilter !== 'all' ? () => { setSearchQuery(''); setStatusFilter('all'); } : undefined}
+                        onRefresh={load}
+                        compact
+                      />
+                    </td>
+                  </tr>
+                ) : pagedItems.map((b) => (
                   <tr
                     key={b.building_code}
+                    data-u308-row={b.building_code}
                     className={`transition-colors ${
                       b.active
                         ? 'hover:bg-slate-50/90 dark:hover:bg-slate-800/50'
@@ -664,12 +686,12 @@ export const BuildingManagerPanel: React.FC<Props> = ({ canManage = true, onChan
                     </td>
 
                     {/* Thứ tự */}
-                    <td className="py-3.5 px-4 text-center font-mono font-black text-slate-700 dark:text-slate-300">
+                    <td data-u308-tx={b.building_code} className="py-3.5 px-4 text-center font-mono font-black text-slate-700 dark:text-slate-300">
                       #{b.display_order}
                     </td>
 
                     {/* Trạng thái */}
-                    <td className="py-3.5 px-4">
+                    <td data-u308-tx={b.building_code} className="py-3.5 px-4">
                       <span
                         className={`px-3 py-1 rounded-full text-[11px] font-black border inline-flex items-center gap-1.5 shadow-2xs ${
                           b.active
@@ -684,7 +706,7 @@ export const BuildingManagerPanel: React.FC<Props> = ({ canManage = true, onChan
 
                     {/* Thao tác */}
                     {canManage && (
-                      <td className="py-3.5 px-4 text-right">
+                      <td data-u308-tx={b.building_code} className="py-3.5 px-4 text-right">
                         <div className="flex items-center justify-end gap-1.5">
                           <Tooltip title="Hiệu chỉnh thông tin khu">
                             <button

@@ -51,7 +51,7 @@ html.dark .u032,
   box-sizing: border-box;
 }
 
-.u032-zone {
+.u032 .u032-zone {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -69,17 +69,17 @@ html.dark .u032,
   transition: transform 0.5s var(--ux-spring), background-color 0.3s var(--ux-ease);
 }
 
-.u032-zone:disabled {
+.u032 .u032-zone:disabled {
   cursor: not-allowed;
   opacity: 0.65;
 }
 
-.u032-zone:focus-visible {
+.u032 .u032-zone:focus-visible {
   outline: 2px solid var(--ux-accent);
   outline-offset: 4px;
 }
 
-.u032-zone svg.u032-dash {
+.u032 .u032-zone svg.u032-dash {
   position: absolute;
   left: 1px;
   top: 1px;
@@ -89,7 +89,7 @@ html.dark .u032,
   pointer-events: none;
 }
 
-.u032-dash rect {
+.u032 .u032-dash rect {
   fill: none;
   stroke: var(--ux-line-2);
   stroke-width: 2;
@@ -101,7 +101,7 @@ html.dark .u032,
   stroke: var(--ux-danger);
 }
 
-.u032-zone:not(:disabled):hover .u032-dash rect,
+.u032 .u032-zone:not(:disabled):hover .u032-dash rect,
 .u032.is-over .u032-dash rect {
   stroke: var(--ux-accent);
   animation: u032-march 0.9s linear infinite;
@@ -185,7 +185,7 @@ html.dark .u032-orb,
   pointer-events: none;
 }
 
-.u032-list {
+.u032 .u032-list {
   margin: 12px 0 0;
   padding: 0;
   list-style: none;

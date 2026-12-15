@@ -4,6 +4,17 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.83-ocr-sua-chu-fix-and-bai-giang-so-docs] — 2026-12-15
+
+### 1. Sửa lỗi `token_type_ids` trong `ocr-nang-cao/sua_chu.py`
+- Truyền `return_token_type_ids=False` khi gọi `self.tokenizer(...)` và loại bỏ dự phòng `inputs.pop("token_type_ids", None)` trước `self.model.generate(...)`, khắc phục lỗi `ValueError: The following model_kwargs are not used by the model: ['token_type_ids']` khi đọc trang trên `ocr-nang-cao`.
+
+### 2. Bổ sung Tài liệu Kiến trúc Phân hệ Bài giảng số & Dọn cấu hình cục bộ
+- **Tài liệu mới:** Bổ sung [`docs/architecture/BAI_GIANG_SO.md`](./architecture/BAI_GIANG_SO.md) và cập nhật liên kết trong [`README.md`](../README.md), [`docs/architecture/SYSTEM_ARCHITECTURE.md`](./architecture/SYSTEM_ARCHITECTURE.md).
+- **Gitignore:** Đưa `CLAUDE.md` vào `.gitignore` và gỡ khỏi theo dõi Git (chỉ lưu cục bộ).
+
+---
+
 ## [v1.8.82-pwa-icons-and-dropzone-polish] — 2026-12-15
 
 ### 1. Cập nhật Biểu tượng PWA & Cache-Busting Manifest

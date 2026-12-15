@@ -2,6 +2,7 @@
 
 Tách từ ocr-protonx (ocr_pdf.py, web/engines.py). ProtonX chỉ được thêm dấu, tách chữ; không được đổi chữ số.
 """
+import importlib
 import logging
 import re
 import sys
@@ -110,9 +111,12 @@ class Corrector:
         from transformers import AutoModelForSeq2SeqLM, PreTrainedTokenizerFast
         from transformers.utils import logging as transformers_logging
 
-        sys.path.insert(0, str(MODEL_DIR))
+        if str(MODEL_DIR) not in sys.path:
+            sys.path.insert(0, str(MODEL_DIR))
         sys.dont_write_bytecode = True
-        from phrase_rules import PhraseRules, keep_source
+        phrase_rules_mod = importlib.import_module("phrase_rules")
+        PhraseRules = phrase_rules_mod.PhraseRules
+        keep_source = phrase_rules_mod.keep_source
 
         self.torch = torch
         self.keep_source = keep_source
@@ -135,7 +139,9 @@ class Corrector:
 
     def _generate(self, batch):
         inputs = self.tokenizer([PREFIX + p for p in batch], return_tensors="pt",
-                                padding=True, truncation=True, max_length=256)
+                                padding=True, truncation=True, max_length=256,
+                                return_token_type_ids=False)
+        inputs.pop("token_type_ids", None)  # T5/Seq2Seq không dùng token_type_ids trong generate()
         options = {"num_beams": self.num_beams, "max_new_tokens": 128, "do_sample": False,
                    "early_stopping": self.num_beams > 1}
         with self.torch.inference_mode():

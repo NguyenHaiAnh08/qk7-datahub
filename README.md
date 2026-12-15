@@ -40,6 +40,7 @@ graph TD
    * Phòng học trực tiếp (**`LiveSessionRoom`**) nhúng iframe an toàn (CSP nosniff, dynamic base href) tích hợp công cụ trắc nghiệm và điểm danh.
    * Bảng giám sát chỉ huy thời gian thực (**`LiveMonitorPanel`**) theo dõi tiến độ %, slide hiện tại, sĩ số và cảnh báo treo lớp học.
    * Luồng phê duyệt bài giảng điện tử đa cấp (Chỉ huy Khoa / Ban Giám hiệu duyệt kèm lý do từ chối).
+   * Tài liệu kỹ thuật đầy đủ: **[BAI_GIANG_SO.md](./docs/architecture/BAI_GIANG_SO.md)**.
 
 3. **Thư viện số (Đã hoàn thiện & Đang vận hành chính thức):**
    * Kho lưu trữ công khai (Cấp 1) dành cho giáo trình quân sự, sách chuyên khảo, tài liệu lịch sử truyền thống, tạp chí, nghiên cứu khoa học và sáng kiến cải tiến; tự động chặn tệp trùng mã băm SHA-256 với tài liệu mật từ Cấp 2 trở lên (`409 CLASSIFIED_DUPLICATE`).
@@ -60,6 +61,7 @@ graph TD
 * 🧠 **ANTIGRAVITY_MASTER_BRAIN.md**: **Hiến pháp tối cao của dự án — AI Agent bắt buộc phải đọc đầu tiên** *(tệp cấu hình nội bộ máy trạm, được bảo vệ qua `.gitignore`, lưu cục bộ trên máy phát triển)*.
 * 👉 **[SYSTEM_ARCHITECTURE.md](./docs/architecture/SYSTEM_ARCHITECTURE.md)**: Kiến trúc toàn diện 5 tầng, ERD, luồng dữ liệu, phân quyền bảo mật 3 lớp.
 * 👉 **[VAN_BAN_SO.md](./docs/architecture/VAN_BAN_SO.md)**: Tài liệu kỹ thuật chuyên sâu phân hệ Văn bản số.
+* 👉 **[BAI_GIANG_SO.md](./docs/architecture/BAI_GIANG_SO.md)**: Tài liệu kỹ thuật & cơ chế tính năng phân hệ Bài giảng số (SCORM/HTML5 ActivePresenter, Cổng cách ly `:8443`, Duyệt 2 tầng, Ca giảng dạy & Sơ đồ Radar Giảng đường).
 * 👉 **[THU_VIEN_SO.md](./docs/architecture/THU_VIEN_SO.md)**: Tài liệu kỹ thuật & cơ chế tính năng phân hệ Thư viện số (Phòng đọc 3D, Tủ sách cá nhân, tương tác độc giả & KPI quản trị).
 * 👉 **[SETUP_SERVER.md](./docs/guides/SETUP_SERVER.md)**: Sổ tay hướng dẫn cài đặt Server, Client, ZKTeco SDK và kết nối phần cứng.
 * 👉 **[SECURITY.md](./docs/security/SECURITY.md)**: Chính sách an ninh thông tin, danh mục Security Headers và **DevSecOps Pipeline (4 Chốt Chặn)**.

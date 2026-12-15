@@ -100,6 +100,7 @@ tools/gitleaks/
 
 # Local Master Brain, Agent Skills, Config & Local Tools (Chỉ lưu trên máy cá nhân, không đẩy lên Git)
 ANTIGRAVITY_MASTER_BRAIN.md
+CLAUDE.md
 skills-lock.json
 config/
 tools/

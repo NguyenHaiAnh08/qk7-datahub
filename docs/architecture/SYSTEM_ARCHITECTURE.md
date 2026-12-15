@@ -1546,6 +1546,8 @@ Tại phân hệ "Kho dữ liệu chung" (`PortalPage`), tích hợp hệ thốn
 
 ## 32. Kiến Trúc Phân Hệ Bài Giảng Số & Gói Học Liệu Tương Tác SCORM / HTML5 (Digital Lecture & SCORM/HTML5 Engine)
 
+> **Tài liệu chuyên sâu:** Xem đầy đủ sơ đồ ERD, bảng phân quyền theo cây đơn vị, bộ thẩm định trắng gói ActivePresenter, cổng cách ly nguồn chéo `:8443`, luồng duyệt 2 tầng & Sơ đồ Radar Giảng đường tại [`docs/architecture/BAI_GIANG_SO.md`](./BAI_GIANG_SO.md).
+
 ### 32.1. Đặt Vấn Đề Nghiệp Vụ & Mô Hình Tổng Thể
 Nhằm đáp ứng yêu cầu hiện đại hóa công tác giáo dục - đào tạo quân sự, phân hệ **Bài giảng số** (`LecturesPage.tsx`) chuyển từ trạng thái nghiên cứu sang **vận hành chính thức**, tạo môi trường quản trị bài giảng điện tử tương tác và các gói học liệu chuẩn quốc tế (SCORM 1.2, SCORM 2004, ActivePresenter HTML5).
 

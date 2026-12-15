@@ -6,7 +6,7 @@ import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, nullcontext
 
-from model_services.ollama_local import embed, embedding_revision
+from model_services.llama_embedding import embed, embedding_model, embedding_revision
 
 from ingestion_services.ingestion_control import ReadingPaused
 from .assembly_window import pending_pages
@@ -41,10 +41,9 @@ class Embedder:
         self.path = model
         self.revision = embedding_revision(config)
         self.microbatch = max(1,min(self.batch,int(config.get("embedding_microbatch",8))))
-        self.ollama_model = config.get("ollama_embedding")
-        self.gpu = config.get("embedding_gpu", "auto")
-        # Send text to the Ollama encoder service in batches when configured. / Khi cấu hình tag Ollama, encoder gửi văn bản tới dịch vụ theo từng lô.
-        if self.ollama_model:
+        self.gguf_model = embedding_model(config)
+        # A GGUF encoder runs on llama-server and receives text in batches. / Encoder GGUF chạy trên llama-server, nhận văn bản theo từng lô.
+        if self.gguf_model:
             return
 
         from model_services.model_client import available
@@ -65,9 +64,9 @@ class Embedder:
         from storage.vector_store import checkpoint_fingerprint, embedding_fingerprint
 
         try:
-            if self.ollama_model:
-                from model_services.ollama_local import model_digest
-                identity = model_digest(self.ollama_model)
+            if self.gguf_model:
+                from model_services.llama_embedding import identity as gguf_identity
+                identity = gguf_identity(self.path.parent, self.gguf_model)
             else:
                 identity = (call("embedding_identity", [], timeout=35) if self.model is None
                             else checkpoint_fingerprint(self.path))
@@ -89,8 +88,8 @@ class Embedder:
             group = texts[start:start+self.microbatch]
             with position(batch=start//self.microbatch+1, batches=(len(texts)+self.microbatch-1)//self.microbatch):
                 with stage('Embedding microbatch'):
-                    if self.ollama_model:
-                        output = embed(self.ollama_model, group, self.gpu)
+                    if self.gguf_model:
+                        output = embed(self.path.parent, self.gguf_model, group)
                     elif self.model is None:
                         from model_services.model_client import call
                         output = call("embedding", group, self.batch, self.device, scope=self.cache_scope)
@@ -191,7 +190,7 @@ def run_version(db, root, version, config, vision, embedder):
     def encode_batch(batch, chunks, reused):
         # Only this thread invokes the document encoder. DB work stays on the owner thread. / Chỉ luồng này gọi encoder tài liệu; thao tác DB ở luồng sở hữu.
         with position(version=identifier,page=batch[0][0],page_end=batch[-1][0],pages_total=total,base_pages=len(completed),batch_pages=len(batch)):
-            with gpu_slot(root) if config['embedding_device']!='cpu' and not config.get('ollama_embedding') else nullcontext():
+            with gpu_slot(root) if config['embedding_device']!='cpu' and not embedding_model(config) else nullcontext():
                 with embedding_slot(root) if config.get('serial_embedding',True) else nullcontext():
                     return encode_missing(chunks, reused, embedder.encode) if reused else embedder.encode(chunks)
 

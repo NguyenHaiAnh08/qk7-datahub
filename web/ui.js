@@ -19,7 +19,7 @@ function element(tag,text,cls){
  const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;
 }
 const settings=$("settings"), openSettings=$("openSettings");
-const ollamaModel=$("ollamaModel"), ollamaModelStatus=$("ollamaModelStatus");
+const answerModel=$("answerModel"), answerModelStatus=$("answerModelStatus");
 const pipelineSettings=$("pipelineModelSettings"), pipelineModels=$("pipelineModels"),
  pipelineModelStatus=$("pipelineModelStatus");
 const modelHeaders={"X-RAG":"1","X-RAG-Dev":"1","Content-Type":"application/json"};
@@ -84,49 +84,50 @@ async function loadPipelineModels(){
  }catch(error){pipelineModelStatus.textContent=error.message;}
 }
 pipelineSettings.ontoggle=()=>{if(pipelineSettings.open && dev.checked)loadPipelineModels();};
-let savedOllamaModel;
-async function loadOllamaModels(){
- ollamaModel.disabled=true;
- $("reloadOllamaModels").disabled=true;
- ollamaModelStatus.textContent="Đang đọc danh sách từ Ollama…";
+let savedAnswerModel;
+async function loadAnswerModels(){
+ answerModel.disabled=true;
+ $("reloadAnswerModels").disabled=true;
+ answerModelStatus.textContent="Đang đọc danh sách model…";
  try{
-  const result=await api("/api/settings/ollama");
-  savedOllamaModel=result.selected;
-  ollamaModel.replaceChildren(...result.models.map(name=>new Option(name,name)));
-  if(!result.models.includes(savedOllamaModel)){
-   const selected=new Option(savedOllamaModel+" · chưa có trên Ollama",savedOllamaModel);
+  const result=await api("/api/settings/generator");
+  savedAnswerModel=result.selected;
+  // Show the model's real name, keep its id as value. / Hiện đúng tên model, giữ mã làm giá trị.
+  answerModel.replaceChildren(...result.models.map(name=>new Option((result.labels||{})[name]||name,name)));
+  if(!result.models.includes(savedAnswerModel)){
+   const selected=new Option(savedAnswerModel+" · chưa có tệp GGUF",savedAnswerModel);
    selected.disabled=true;
-   ollamaModel.prepend(selected);
+   answerModel.prepend(selected);
   }
-  ollamaModel.value=savedOllamaModel;
-  ollamaModel.disabled=!result.models.length;
-  ollamaModelStatus.textContent=!result.connected?"Chưa kết nối được Ollama. Hãy mở Ollama rồi bấm Làm mới."
-   :!result.models.length?"Ollama chưa có model. Hãy cài một model hỗ trợ trả lời."
-   :result.models.includes(savedOllamaModel)?"Model áp dụng cho các câu hỏi tiếp theo.":"Chọn một model đã cài để trả lời câu hỏi.";
- }catch(error){ollamaModelStatus.textContent=error.message;}
- finally{$("reloadOllamaModels").disabled=false;}
+  answerModel.value=savedAnswerModel;
+  answerModel.disabled=!result.models.length;
+  answerModelStatus.textContent=!result.connected?"Chưa tìm thấy llama-server trong thư mục tools\\llama.cpp."
+   :!result.models.length?"Chưa có model GGUF. Hãy đặt tệp .gguf vào thư mục models\\gguf rồi bấm Làm mới."
+   :result.models.includes(savedAnswerModel)?"Model áp dụng cho các câu hỏi tiếp theo.":"Chọn một model đã cài để trả lời câu hỏi.";
+ }catch(error){answerModelStatus.textContent=error.message;}
+ finally{$("reloadAnswerModels").disabled=false;}
 }
 openSettings.onclick=()=>{
  settings.showModal();
- loadOllamaModels();
+ loadAnswerModels();
  if(dev.checked && pipelineSettings.open)loadPipelineModels();
 };
-$("reloadOllamaModels").onclick=loadOllamaModels;
-ollamaModel.onchange=async()=>{
- ollamaModel.disabled=true;
- $("reloadOllamaModels").disabled=true;
+$("reloadAnswerModels").onclick=loadAnswerModels;
+answerModel.onchange=async()=>{
+ answerModel.disabled=true;
+ $("reloadAnswerModels").disabled=true;
  try{
-  const response=await api("/api/settings/ollama",{method:"POST",headers:{"X-RAG":"1","Content-Type":"application/json"},
-   body:JSON.stringify({model:ollamaModel.value})});
-  savedOllamaModel=response.selected;
-  ollamaModelStatus.textContent="Đã lưu model cho các câu hỏi tiếp theo.";
+  const response=await api("/api/settings/generator",{method:"POST",headers:{"X-RAG":"1","Content-Type":"application/json"},
+   body:JSON.stringify({model:answerModel.value})});
+  savedAnswerModel=response.selected;
+  answerModelStatus.textContent="Đã lưu model cho các câu hỏi tiếp theo.";
   if(dev.checked)models();
  }catch(error){
-  ollamaModel.value=savedOllamaModel;
-  ollamaModelStatus.textContent=error.message;
+  answerModel.value=savedAnswerModel;
+  answerModelStatus.textContent=error.message;
  }finally{
-  ollamaModel.disabled=false;
-  $("reloadOllamaModels").disabled=false;
+  answerModel.disabled=false;
+  $("reloadAnswerModels").disabled=false;
  }
 };
 settings.onclose=()=>openSettings.focus();

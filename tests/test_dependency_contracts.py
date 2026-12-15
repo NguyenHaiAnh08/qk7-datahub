@@ -14,7 +14,7 @@ import pytest
 
 def test_clients_import_without_service_or_ingestion_side_effects():
     code = '''import sys
-from model_services import model_client, model_loaders, ollama_metadata
+from model_services import model_client, model_loaders, llama_embedding
 from storage import database_client, source_records
 from ingestion_services import extraction_client, ocr_settings
 from runtime_support import resource_locks

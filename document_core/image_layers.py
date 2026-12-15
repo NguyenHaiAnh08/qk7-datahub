@@ -94,6 +94,49 @@ def find_signatures(rgb):
     return found
 
 
+def _finders(gray):
+    """QR finder squares: a dark square holding a ring and a core. / Ô định vị QR: ô vuông tối chứa vòng và lõi."""
+    height, width = gray.shape
+    mask = ((gray < 170)*255).astype(np.uint8)
+    contours, hierarchy = cv2.findContours(mask, cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
+    found = []
+    if hierarchy is None: return found
+    for i, contour in enumerate(contours):
+        x, y, w, h = cv2.boundingRect(contour)
+        if not .004*width <= w <= .08*width or not .8 <= w/h <= 1.25 or cv2.contourArea(contour) < .75*w*h:
+            continue
+        depth, child = 0, hierarchy[0][i][2]
+        while child != -1:
+            depth, child = depth+1, hierarchy[0][child][2]
+        if depth >= 2: found.append((x, y, w, h))
+    return found
+
+
+def find_codes(rgb):
+    """QR codes, including coloured ones with a logo. / Mã QR, kể cả mã màu có logo ở giữa."""
+    from itertools import combinations, permutations
+    gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+    height, width = gray.shape
+    codes = []
+    for trio in combinations(_finders(gray), 3):
+        size = sum(t[2] for t in trio)/3
+        if max(t[2] for t in trio) > 1.35*min(t[2] for t in trio): continue
+        # Three finders form an L: one corner, one beside it, one below it. / Ba ô định vị tạo hình chữ L.
+        for corner, side, below in permutations(trio):
+            across, down = abs(side[0]-corner[0]), abs(below[1]-corner[1])
+            if (abs(side[1]-corner[1]) < .5*size and abs(below[0]-corner[0]) < .5*size
+                    and 1.8*size <= across <= 25*size and 1.8*size <= down <= 25*size and abs(across-down) < 1.5*size):
+                xs = [v for t in trio for v in (t[0], t[0]+t[2])]
+                ys = [v for t in trio for v in (t[1], t[1]+t[3])]
+                # Include the frame often printed around a code. / Gồm cả khung trang trí thường in quanh mã.
+                pad_x, pad_y = .3*(max(xs)-min(xs)), .3*(max(ys)-min(ys))
+                left, top = max(0, min(xs)-pad_x), max(0, min(ys)-pad_y)
+                right, bottom = min(width, max(xs)+pad_x), min(height, max(ys)+pad_y)
+                codes.append(_normal((left, top, right-left, bottom-top), width, height))
+                break
+    return _merge(codes)
+
+
 def _paper(gray):
     # Local paper level: max filter on a quarter-size copy, so folds and shading follow the paper.
     # Mức nền giấy cục bộ: lọc max trên bản thu nhỏ, để nếp gấp và bóng mờ đi theo nền giấy.
@@ -165,10 +208,17 @@ def clean(rgb, marks, offset=(0., 0., 1., 1.), guard=True):
     # A page whose text itself is faint keeps its gray band. / Trang có chữ vốn mờ thì giữ dải xám.
     if marks.get('watermark') and (not guard or (gray < DARK_INK).mean() >= .002):
         remove |= _faint(rgb, gray, hsv)
+    # A code is an image, never text: blank its whole box. / Mã là ảnh, không phải chữ: xóa trắng cả khung.
+    for box in marks.get('codes', []):
+        local = [(box[0]-ox)/ow, (box[1]-oy)/oh, (box[2]-ox)/ow, (box[3]-oy)/oh]
+        if local[2] <= 0 or local[3] <= 0 or local[0] >= 1 or local[1] >= 1: continue
+        x0, y0, x1, y1 = _pixel_box(local, width, height, pad=.004)
+        remove[y0:y1, x0:x1] = True
     out[remove] = 255
     return out
 
 
 def analyze(rgb):
     """Detect every layer on a full page / Dò mọi lớp trên cả trang."""
-    return dict(seals=find_seals(rgb), signatures=find_signatures(rgb), watermark=bool(has_watermark(rgb)))
+    return dict(seals=find_seals(rgb), signatures=find_signatures(rgb), watermark=bool(has_watermark(rgb)),
+                codes=find_codes(rgb))

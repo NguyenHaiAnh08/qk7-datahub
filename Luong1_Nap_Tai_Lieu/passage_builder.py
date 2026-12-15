@@ -116,25 +116,15 @@ def store_passages(db, version, encode):
 
 
 def write_graph(db, version, folder):
-    """Write the passage HNSW graph next to the sentence graph. / Ghi đồ thị HNSW passage cạnh đồ thị câu."""
-    import faiss
+    """Write the passage binary index next to the sentence index. / Ghi chỉ mục nhị phân passage cạnh chỉ mục câu."""
     import numpy as np
+    from storage.binary_index import paths, write
 
     rows = db.execute("SELECT id,vec FROM passages WHERE version=? ORDER BY id", (version,)).fetchall()
-    target = folder / "passages.faiss"
     if not rows:
-        target.unlink(missing_ok=True)  # Older versions keep the sentence-only search. / Bản cũ chỉ tìm theo câu.
+        # Older versions keep the sentence-only search. / Bản cũ chỉ tìm theo câu.
+        for target in (folder / "passages.faiss", *paths(folder, "passages.faiss")):
+            target.unlink(missing_ok=True)
         return 0
     matrix = np.stack([np.frombuffer(vec, dtype="<f4") for _, vec in rows])
-    graph = faiss.IndexIDMap2(faiss.IndexHNSWFlat(matrix.shape[1], 32, faiss.METRIC_INNER_PRODUCT))
-    faiss.downcast_index(graph.index).hnsw.efConstruction = 80
-    graph.add_with_ids(matrix, np.array([pid for pid, _ in rows], dtype=np.int64))
-    temporary = folder / "passages.tmp"
-    faiss.write_index(graph, str(temporary))
-    with temporary.open("rb+") as stream:
-        os.fsync(stream.fileno())
-    os.replace(temporary, target)
-    restored = faiss.read_index(str(target))
-    if faiss.vector_to_array(restored.id_map).tolist() != [pid for pid, _ in rows]:
-        raise RuntimeError("Chỉ mục HNSW passage không khớp")
-    return len(rows)
+    return write(folder, "passages.faiss", [pid for pid, _ in rows], matrix)

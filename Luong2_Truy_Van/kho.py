@@ -6,7 +6,7 @@ from collections import Counter
 from pathlib import Path
 
 from ingestion_services.flow_metrics import stage
-from model_services.ollama_local import embedding_revision
+from model_services.llama_embedding import embedding_model, embedding_revision
 from model_services.dev_models import load as load_model_config
 from Luong2_Truy_Van.document_registry import apply_replacements
 from Luong2_Truy_Van.resident_indexes import search as dense_search
@@ -21,7 +21,7 @@ class Kho:
         cfg = load_model_config(config)
         self.root = (config.parent / cfg["data"]).resolve()
         self.embedding = cfg["embedding"]
-        self.ollama_embedding = cfg.get("ollama_embedding")
+        self.gguf_embedding = embedding_model(cfg)
         self.reranking = cfg["dev_models"].get("rank") != "off"
         self.revision = embedding_revision(cfg)
         # Open SQLite in read-only mode so queries cannot mutate the document store. / Mở SQLite bằng mode=ro để các lệnh truy vấn không thể ghi vào kho tài liệu.

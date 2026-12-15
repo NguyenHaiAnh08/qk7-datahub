@@ -12,9 +12,9 @@ Bấm đúp `LocalPDFRAG-v<phiên bản>.exe` (ví dụ `LocalPDFRAG-v4.0.1.exe`
 
 Giữ `TroLyVanThu_setup.exe` và tệp dữ liệu `TroLyVanThu_setup-1.bin` cùng thư mục rồi chạy EXE. Bộ cài dùng Python 3.13 và các thư viện trong thư mục ứng dụng, kèm các checkpoint dùng trực tiếp và Tesseract. Kho mới được tạo khi khởi động. WebView2 Runtime cần có trên Windows.
 
-Cài và mở Ollama riêng. Sau khi cài model hỗ trợ trả lời trong Ollama, mở **Cài đặt → Model trả lời**, bấm **Làm mới** và chọn model. Lựa chọn áp dụng từ câu hỏi tiếp theo và được giữ khi mở lại ứng dụng.
+Không cần cài Ollama. Bộ cài kèm llama.cpp và hai model GGUF: `models\gguf\qwen3.5-4b-Q4_K_M.gguf` (trả lời, rà ngữ pháp) và `models\Qwen3-Embedding-0.6B-GGUF` (embedding). Muốn đổi model trả lời, đặt tệp `.gguf` vào `models\gguf`, mở **Cài đặt → Model trả lời**, bấm **Làm mới** và chọn model. Lựa chọn áp dụng từ câu hỏi tiếp theo và được giữ khi mở lại ứng dụng.
 
-Trong **Cài đặt**, bật **Dev mode** và mở **Model theo công đoạn** để chọn bộ đọc scan, hiệu chỉnh OCR, bố cục, cấu trúc bảng, đọc lại vùng khó, thứ tự nhiều cột, bảng và công thức, embedding hoặc xếp hạng lại. Danh sách embedding lấy thêm các model Ollama công bố khả năng embedding. Luồng nạp và truy vấn dùng chung lựa chọn embedding. Đổi embedding khi kho đang trống để dữ liệu mới dùng cùng không gian vector. Các lựa chọn được lưu cho tác vụ mới, còn model sinh câu trả lời dùng bộ chọn **Model trả lời**.
+Trong **Cài đặt**, bật **Dev mode** và mở **Model theo công đoạn** để chọn bộ đọc scan, hiệu chỉnh OCR, bố cục, cấu trúc bảng, đọc lại vùng khó, thứ tự nhiều cột, bảng và công thức, embedding hoặc xếp hạng lại. Danh sách embedding có encoder GGUF chạy bằng llama.cpp và checkpoint cục bộ. Luồng nạp và truy vấn dùng chung lựa chọn embedding. Đổi embedding khi kho đang trống để dữ liệu mới dùng cùng không gian vector. Các lựa chọn được lưu cho tác vụ mới, còn model sinh câu trả lời dùng bộ chọn **Model trả lời**.
 
 ### Đánh giá trong Dev mode
 
@@ -40,15 +40,15 @@ Giữ cấu trúc dự án khi build. `Local_PDF_RAG_v4`, `branding`, `models` v
 
 Tham số --open nhận ID đoạn đã hiển thị, kiểm lại quyền và mở PDF gốc ở trang tương ứng. CLI tin cậy người vận hành nhập ACL. Bộ lọc --date dùng đúng giá trị metadata, --number dùng đúng số hiệu; --mode count đếm trong phạm vi metadata. Phép tính hỗ trợ hai toán hạng, bốn phép cơ bản, kết quả chính xác theo Decimal. Ảnh dùng bbox chuẩn hóa và Tesseract vie+eng trong thư mục tools dùng chung để đối chiếu chữ. Đồ họa thuần hình có thể trả thiếu bằng chứng. Kiểm tra trích dẫn không đảm bảo mọi suy luận ngôn ngữ đều đúng.
 
-## Ollama cho hai luồng
+## llama.cpp cho hai luồng
 
-Hai CLI dùng chung dịch vụ Ollama tại `OLLAMA_HOST` (mặc định `http://127.0.0.1:11434`). Trỏ `OLLAMA_MODELS` của dịch vụ vào thư mục `models/ollama` dùng chung. Luồng 2 dùng `qwen3.5:4b` ở profile `dev`. Có thể chỉ định một tag Ollama bằng `--model tên:tag`.
+Mọi model GGUF chạy bằng `tools\llama.cpp\llama-server.exe`, khởi động ở lần dùng đầu. Server trả lời (`-c 8192 -np 2`) dùng chung cho câu trả lời và lượt rà ngữ pháp khi nạp tài liệu, nên chỉ có một bản 4B trong RAM (khoảng 3 GB). Server embedding riêng chiếm khoảng 0,7 GB. Cả hai dùng `--no-repack` (tránh giữ bản trọng số thứ hai), tối đa 4 luồng mỗi server (`RAG_LLAMA_THREADS`) và tự nhả trọng số sau 5 phút rảnh (`RAG_LLAMA_IDLE_SECONDS`).
 
-Cấu hình mặc định dùng `"ollama_embedding": "qwen3-embedding:0.6b"` (GGUF Q8, vector khớp bản gốc với cosine khoảng 0,999 và nhanh hơn nhiều trên CPU chỉ có AVX2). `"embedding_gpu": "auto"` chỉ đưa embedding lên GPU NVIDIA khi VRAM trống từ 1,5 GB; khi model trả lời đang chiếm VRAM hoặc máy không có GPU, embedding chạy trên CPU. Đặt `"on"` hoặc `"off"` để cố định. `"serial_embedding": true` cho các tài liệu chạy song song lần lượt dùng bộ mã hóa theo từng lô. `"cpu_model_slots": "auto"` tạo tối đa 2 suất model CPU theo `active_documents` và chia đều lõi cho từng suất. Nếu bỏ `ollama_embedding`, encoder Sentence Transformers được nạp ở float32 trên CPU và float16 trên CUDA.
+Cấu hình mặc định dùng `"gguf_embedding": "qwen3-embedding:0.6b"` (GGUF Q8; vector khớp bản Ollama trước đây với cosine ≥ 0,999 nên chỉ mục cũ dùng tiếp được). `"serial_embedding": true` cho các tài liệu chạy song song lần lượt dùng bộ mã hóa theo từng lô. `"cpu_model_slots": "auto"` tạo tối đa 2 suất model CPU theo `active_documents` và chia đều lõi cho từng suất. Nếu bỏ `gguf_embedding`, encoder Sentence Transformers được nạp ở float32 trên CPU và float16 trên CUDA.
 
 `"adaptive_layout": true` chỉ gọi Docling trên trang PDF có lớp chữ native tin cậy khi trang có cột thân bài thật hoặc bảng dữ liệu. Cặp quốc hiệu, số và ngày, khối chữ ký và khung chữ trình bày dùng thẳng lớp chữ native. Trang quét, trang lai và trang cần OCR giữ nguyên luồng cũ. `language_review.llm_scope: "ocr"` chỉ cho LLM tìm chữ bị thiếu ở đoạn đọc bằng OCR hoặc có độ tin cậy thấp. Quy tắc và ProtonX vẫn rà mọi đoạn đáng nghi. Đặt `"all"` để LLM rà cả chữ native.
 
-Tài liệu đã lập chỉ mục bằng Sentence Transformers vẫn tìm được qua FTS5, còn tìm vector cần nạp lại hoặc bỏ `ollama_embedding` khỏi cấu hình. Để lập kho bằng Ollama, sao chép cấu hình Luồng 1, đặt `data` sang thư mục kho mới và thêm `"ollama_embedding": "qwen3-embedding:0.6b"`. Dùng cùng file `--config` khi nạp và truy vấn. Phiên bản embedding ghi trong chỉ mục bao gồm backend và tag Ollama. Nạp lại tài liệu vào kho mới để chuyển backend.
+Tài liệu đã lập chỉ mục bằng Sentence Transformers vẫn tìm được qua FTS5, còn tìm vector cần nạp lại hoặc bỏ `gguf_embedding` khỏi cấu hình. Dùng cùng file `--config` khi nạp và truy vấn. Phiên bản embedding ghi trong chỉ mục bao gồm backend và tên model.
 
 ### Lightweight Adaptive RAG
 
@@ -57,11 +57,11 @@ Tài liệu đã lập chỉ mục bằng Sentence Transformers vẫn tìm đư�
     $env:RAG_PROFILE = "cpu"
     .\.venv\Scripts\python.exe app.py --browser
 
-`cpu` tắt GPU cho model sinh Ollama và checkpoint sinh cục bộ. `light` dùng cửa sổ 4.096 token và thử lại trên CPU khi Ollama báo lỗi GPU trước khi sinh chữ. `balanced` dùng cửa sổ 6.144 token và có thể xếp hạng lại tối đa 12 ứng viên cho câu phức tạp. Muốn để hệ thống tự chọn lại, chạy `Remove-Item Env:RAG_PROFILE`.
+`cpu` tắt GPU cho model sinh. `light` dùng cửa sổ 4.096 token, `balanced` dùng 6.144 token và có thể xếp hạng lại tối đa 12 ứng viên cho câu phức tạp; server llama luôn được cấp 8.192 token để dùng chung với lượt rà ngữ pháp. Muốn để hệ thống tự chọn lại, chạy `Remove-Item Env:RAG_PROFILE`.
 
-Luồng hỏi đáp bắt đầu từ SQLite và FTS5. Câu đếm, lọc và các dữ kiện có mẫu trích xuất rõ có thể trả lời bằng dữ liệu nguồn. Câu phức tạp hoặc bằng chứng từ khóa yếu dùng thêm embedding và HNSW. Nếu thiếu model embedding, chỉ mục vector hỏng hoặc có phiên bản embedding khác cấu hình, dữ liệu vẫn tìm được qua FTS5. Ollama và Redis chỉ được truy cập qua loopback. Mặc định các model nạp theo nhu cầu. Có thể bật nạp nền lại với `RAG_PREWARM=1` khi máy đủ tài nguyên.
+Luồng hỏi đáp bắt đầu từ SQLite và FTS5. Câu đếm, lọc và các dữ kiện có mẫu trích xuất rõ có thể trả lời bằng dữ liệu nguồn. Câu phức tạp hoặc bằng chứng từ khóa yếu dùng thêm embedding và HNSW. Nếu thiếu model embedding, chỉ mục vector hỏng hoặc có phiên bản embedding khác cấu hình, dữ liệu vẫn tìm được qua FTS5. llama-server và Redis chỉ được truy cập qua loopback. Các model nạp theo nhu cầu.
 
-**Đề xuất chuẩn bị nếu máy đích chưa có:** chỉ cần Ollama cục bộ và một model instruct lượng tử hóa phù hợp nếu muốn sinh câu bằng Ollama. Với CPU hoặc VRAM thấp, ưu tiên thử model instruct đa ngôn ngữ cỡ 1,5–3B, lượng tử hóa 4-bit, rồi so lại bộ câu hỏi chuẩn tiếng Việt trước khi chọn mặc định. Kho đang dùng tiếp tục dùng encoder hiện có. Redis và BGE reranker là tùy chọn. Bản ứng dụng desktop có giao diện WebView yêu cầu WebView2 Runtime, còn chế độ trình duyệt dùng trình duyệt sẵn có. Các thay đổi này không yêu cầu tải thêm trên máy phát triển đã có runtime và model phù hợp.
+**Đề xuất chuẩn bị nếu máy đích chưa có:** không cần cài thêm dịch vụ model. Với CPU hoặc VRAM thấp, có thể thử model instruct đa ngôn ngữ cỡ 1,5–3B, lượng tử hóa 4-bit (đặt vào `models\gguf`), rồi so lại bộ câu hỏi chuẩn tiếng Việt trước khi chọn mặc định. Redis và BGE reranker là tùy chọn. Bản ứng dụng desktop có giao diện WebView yêu cầu WebView2 Runtime, còn chế độ trình duyệt dùng trình duyệt sẵn có.
 
 ## Duyệt kết quả OCR
 
@@ -73,12 +73,10 @@ Ví dụ duyệt vùng thứ nhất (index 0), trang 3, phiên bản 1. Xem ản
 
 ## Dịch vụ OCR nâng cao
 
-Bật ovis_port trong config.json bằng số cổng của vLLM trên loopback phục vụ checkpoint ATH-MaaS/OvisOCR2 dưới tên OvisOCR2. Bật oxr_port bằng số cổng API parse OXR trên loopback (thường 8000), cài CLI somark vào PATH. Dùng runner đã cấu hình nếu có. Khi để null, Docling/TableFormer xử lý bố cục và bảng. OXR cần runtime riêng của nhà phát hành. Cấu hình tham khảo:
+Bật oxr_port bằng số cổng API parse OXR trên loopback (thường 8000), cài CLI somark vào PATH. Dùng runner đã cấu hình nếu có. Khi để null, Docling/TableFormer xử lý bố cục và bảng. OXR cần runtime riêng của nhà phát hành. Cấu hình tham khảo:
 
-    "ovis_port": 8100,
     "oxr_port": 8000
 
-Runtime Ovis: https://huggingface.co/ATH-MaaS/OvisOCR2
 Runtime OXR và CLI: https://huggingface.co/SoMarkAI/OXR-1.0
 
 Mỗi lô embedding nhường tài nguyên ở ranh giới lô. Khóa điều phối hai tiến trình không giải phóng VRAM đã chứa trọng số. Chạy --profile gx10 hoặc --model TÊN_THƯ_MỤC để đổi checkpoint sinh. Runtime chính nhắm Python 3.13.17. Chọn wheel torch phù hợp GPU và wheel cp313 khi chuẩn bị cài offline.

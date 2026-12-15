@@ -5,7 +5,7 @@ from importlib.util import find_spec
 from pathlib import Path
 import shutil
 
-from model_services.ollama_metadata import model_details, tags
+from model_services.llama_embedding import GGUF_FILES, model_file
 
 
 STAGES = {
@@ -19,24 +19,6 @@ STAGES = {
     "embedding": "Embedding nạp và truy vấn",
     "rank": "Xếp hạng lại nguồn",
 }
-
-
-def ollama_catalog(installed=None):
-    """List models exposed by the local Ollama service. / Liệt kê model do dịch vụ Ollama cục bộ cung cấp."""
-    if installed is None:
-        try:
-            installed = tags()
-        except (OSError, ValueError, KeyError):
-            installed = set()
-    catalog = {}
-    for name in sorted(installed):
-        try:
-            detail = model_details(name)
-        except (OSError, ValueError):
-            continue
-        if not (detail.get("remote_host") or detail.get("remote_model")):
-            catalog[name] = set(detail.get("capabilities") or ("completion",))
-    return catalog
 
 
 def local_models(path, cfg):
@@ -60,17 +42,17 @@ def local_models(path, cfg):
         "heron-onnx": (artifacts / "docling-project--docling-layout-heron-onnx/model.onnx").is_file(),
         "FAST": any(artifacts.glob("**/tableformer/fast/*.safetensors")),
         "ACCURATE": any(artifacts.glob("**/tableformer/accurate/*.safetensors")),
-        "ovis": (root / "OvisOCR2/model.safetensors").is_file(),
         "oxr": (root / "OXR-1.0/model.safetensors").is_file(),
         "embedding": (root / cfg["embedding"] / "model.safetensors").is_file(),
+        "gguf-embedding": [name for name in GGUF_FILES if model_file(root, name)],
         "rank": (root / "bge-reranker-v2-m3/model.safetensors").is_file(),
+        "rank-int8": (root / "bge-reranker-v2-m3-int8/model.onnx").is_file(),
     }
 
 
 def options(path, cfg, selected):
     """Build selectable models for each pipeline stage. / Tạo lựa chọn model cho từng công đoạn."""
     local = local_models(path, cfg)
-    catalog = ollama_catalog()
     runtimes = {name: find_spec(package) is not None for name, package in {
         "paddle": "paddleocr", "docling": "docling", "onnx": "onnxruntime",
         "transformers": "transformers", "sentence": "sentence_transformers",
@@ -83,49 +65,50 @@ def options(path, cfg, selected):
     readers = installed([
         ("vie+eng", "Tesseract · Việt + Anh", len(languages)==2),
         ("vie", "Tesseract · Việt", "vie" in languages), ("eng", "Tesseract · Anh", "eng" in languages),
-        ("ppocr", "PP-OCRv6 medium", local["ppocr"] and runtimes["paddle"]),
+        ("ppocr", "PP-OCRv6_medium · det + rec", local["ppocr"] and runtimes["paddle"]),
         ("vl", cfg["vl_rec"], local["vl"] and runtimes["paddle"]),
-        ("ovis", "OvisOCR2 · toàn vùng", local["ovis"] and runtimes["transformers"]),
-        ("oxr", "OXR · toàn vùng", local["oxr"] and runtimes["transformers"]),
+        ("oxr", "OXR-1.0 · toàn vùng", local["oxr"] and runtimes["transformers"]),
     ])
-    vision = [("ollama:"+name, name+" · Ollama · toàn vùng") for name, caps in catalog.items()
-              if {"completion", "vision"} <= caps]
-    completion = [("ollama:"+name, name+" · Ollama") for name, caps in catalog.items() if "completion" in caps]
-    document_readers = [item for item in readers if item[0] in ("vl", "ovis", "oxr")] + vision
-    table_modes = installed([(mode, "TableFormer "+mode.title(), local[mode] and runtimes["docling"])
+    document_readers = [item for item in readers if item[0] in ("vl", "oxr")]
+    table_modes = installed([(mode, "TableFormer · "+mode.lower(), local[mode] and runtimes["docling"])
                              for mode in ("FAST", "ACCURATE")])
     embeddings = installed([("local", cfg["embedding"]+" · cục bộ", local["embedding"] and runtimes["sentence"])])
-    embeddings += [("ollama:"+name, name+" · Ollama") for name,caps in catalog.items() if "embedding" in caps]
+    # GGUF encoders run on the bundled llama-server. / Encoder GGUF chạy trên llama-server đóng gói.
+    embeddings += [("gguf:"+name, name+" · GGUF · llama.cpp") for name in local["gguf-embedding"]]
     stages = {}
 
     def choices(stage, automatic, entries):
         """Build labeled options for a pipeline stage. / Tạo danh sách model có nhãn theo công đoạn."""
         value = selected.get(stage, "auto")
         if value == "local":
-            value = {"weak":"vl", "order":"ovis", "formula":"oxr"}.get(stage, value)
+            value = {"weak":"vl", "order":"auto", "formula":"oxr"}.get(stage, value)
         stages[stage] = {"label": STAGES[stage], "selected": value,
                          "options": [{"id": key, "label": label} for key, label in
                                      [("auto", automatic), *entries]]}
 
-    choices("scan", "Theo cấu hình · Tesseract Việt + Anh", readers + vision)
-    choices("correction", "Theo cấu hình · ProtonX",
-            installed([("local", cfg.get("protonx_model", "protonx-tc-v1.4"),
-                        local["protonx"] and runtimes["transformers"])]) + completion + [("off", "Giữ chữ OCR")])
-    choices("layout", "Theo cấu hình · Docling / runner", installed([
-        ("local", "Docling Heron", local["heron"] and runtimes["docling"]),
-        ("heron-onnx", "Docling Heron ONNX", local["heron-onnx"] and runtimes["docling"] and runtimes["onnx"]),
-        ("vl-layout", "PP-DocLayoutV3 + PaddleOCR-VL", local["vl-layout"] and runtimes["paddle"]),
+    protonx = cfg.get("protonx_model", "protonx-tc-v1.4")
+    choices("scan", "Mặc định · Tesseract · Việt", readers)
+    choices("correction", "Mặc định · "+protonx,
+            installed([("local", protonx,
+                        local["protonx"] and runtimes["transformers"])]) + [("off", "Giữ chữ OCR")])
+    choices("layout", "Mặc định · docling-layout-heron / runner", installed([
+        ("local", "docling-layout-heron", local["heron"] and runtimes["docling"]),
+        ("heron-onnx", "docling-layout-heron-onnx", local["heron-onnx"] and runtimes["docling"] and runtimes["onnx"]),
+        ("vl-layout", cfg["vl_layout"]+" + "+cfg["vl_rec"], local["vl-layout"] and runtimes["paddle"]),
     ]) + [("off", "Bỏ qua phân tích bố cục")])
-    choices("tables", "Theo cấu hình · TableFormer Fast", table_modes + document_readers + [("off", "Bỏ qua nhận dạng cấu trúc bảng")])
-    choices("weak", "Theo cấu hình · PaddleOCR-VL / runner",
-            readers + vision + [("off", "Bỏ qua đọc vùng khó")])
-    choices("order", "Theo cấu hình · OvisOCR2 / runner",
+    choices("tables", "Mặc định · TableFormer · fast", table_modes + document_readers + [("off", "Bỏ qua nhận dạng cấu trúc bảng")])
+    choices("weak", "Mặc định · "+cfg["vl_rec"]+" / runner",
+            readers + [("off", "Bỏ qua đọc vùng khó")])
+    choices("order", "Mặc định · thứ tự từ docling-layout-heron",
             document_readers + [("off", "Giữ thứ tự từ bộ đọc bố cục")])
-    choices("formula", "Theo cấu hình · OXR / runner",
+    choices("formula", "Mặc định · OXR-1.0 / runner",
             document_readers + [("off", "Giữ kết quả bảng và công thức ban đầu")])
-    choices("embedding", "Theo cấu hình · "+(cfg.get("ollama_embedding") or cfg["embedding"]), embeddings)
-    choices("rank", "Theo cấu hình · BGE reranker",
-            installed([("local", "BGE-reranker-v2-m3", local["rank"] and runtimes["sentence"])])
+    embedder = cfg.get("gguf_embedding")
+    choices("embedding", "Mặc định · "+(embedder+" · GGUF · llama.cpp" if embedder else cfg["embedding"]+" · cục bộ"), embeddings)
+    # The loader prefers the int8 ONNX copy when present. / Bộ nạp ưu tiên bản ONNX int8 khi có.
+    ranker = "bge-reranker-v2-m3 · ONNX int8" if local["rank-int8"] and runtimes["onnx"] else "bge-reranker-v2-m3"
+    choices("rank", "Mặc định · "+ranker,
+            installed([("local", ranker, local["rank"] and runtimes["sentence"] or local["rank-int8"] and runtimes["onnx"])])
             + [("off", "Giữ thứ hạng truy xuất")])
     return stages
 
@@ -133,17 +116,23 @@ def options(path, cfg, selected):
 def apply(base, selected):
     """Apply validated stage selections to a copy of the configuration. / Áp dụng lựa chọn đã kiểm tra vào bản sao cấu hình."""
     config = dict(base, runners=dict(base.get("runners", {})))
+    # Ollama readers are gone; stages saved with one fall back to the configured default.
+    # Đã bỏ bộ đọc Ollama; công đoạn còn lưu lựa chọn đó quay về mặc định Mặc định.
+    selected = {stage: "auto" if stage != "embedding" and str(value).startswith("ollama:") else value
+                for stage, value in selected.items()}
     embedding = selected.get("embedding", "auto")
     if embedding == "local":
-        config.pop("ollama_embedding", None)
-    elif embedding.startswith("ollama:"):
-        config["ollama_embedding"] = embedding.removeprefix("ollama:")
-    for stage, engine in (("layout", "docling"), ("weak", "paddle_vl"),
-                          ("order", "ovis"), ("formula", "oxr")):
+        config.pop("gguf_embedding", None)
+    elif embedding.startswith(("gguf:", "ollama:")):
+        # Choices saved as "ollama:<name>" map to the same GGUF weights. / Lựa chọn cũ "ollama:<tên>" ứng với cùng trọng số GGUF.
+        name = embedding.split(":", 1)[1]
+        if name in GGUF_FILES:
+            config["gguf_embedding"] = name
+    for stage, engine in (("layout", "docling"), ("weak", "paddle_vl"), ("formula", "oxr")):
         decision = selected.get(stage)
         if decision not in (None, "auto"):
             config["runners"].pop(engine, None)
-        if engine in ("ovis", "oxr") and decision not in (None, "auto"):
+        if engine == "oxr" and decision not in (None, "auto"):
             config.pop(engine+"_port", None)
             config[engine+"_local"] = decision == "local"
     if selected.get("tables") in ("FAST", "ACCURATE", "off"):

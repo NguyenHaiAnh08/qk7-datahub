@@ -1,26 +1,8 @@
 """Reread difficult regions locally while retaining original page coordinates. / Đọc lại vùng khó bằng dịch vụ OCR nội bộ và giữ tọa độ từ trang gốc."""
-import base64
-import json
 import subprocess
 import tempfile
-import urllib.request
 from pathlib import Path
 from functools import lru_cache
-
-
-def ordered(image, regions, port):
-    """Compare OvisOCR2 Markdown order with regions that already have coordinates. / Đối chiếu thứ tự Markdown của OvisOCR2 với các vùng đã có tọa độ."""
-    # Pack PNG images in JSON requests so local services receive the complete page. / Đóng gói ảnh PNG vào yêu cầu JSON để dịch vụ cục bộ nhận đủ nội dung trang.
-    data = base64.b64encode(image.read_bytes()).decode()
-    content = [{"type": "image_url", "image_url": {"url": "data:image/png;base64," + data}},
-               {"type": "text", "text": "Transcribe in natural reading order as Markdown."}]
-    payload = dict(model="OvisOCR2", messages=[dict(role="user", content=content)],
-                   temperature=0, max_tokens=8192, chat_template_kwargs={"enable_thinking": False})
-    req = urllib.request.Request(f"http://127.0.0.1:{int(port)}/v1/chat/completions",
-                                 json.dumps(payload).encode(), {"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=300) as response:
-        text = json.load(response)["choices"][0]["message"]["content"]
-    return reading_order(text, regions)
 
 
 def reading_order(text, regions):
@@ -38,15 +20,13 @@ def reading_order(text, regions):
     return [next(matched) if p is not None else r for p, r in zip(positions, regions)]
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=1)
 def local_model(engine, path):
+    """Load the local OXR checkpoint once. / Nạp checkpoint OXR cục bộ một lần."""
     import torch
-    from transformers import AutoModelForImageTextToText, AutoProcessor
 
     device = "cuda" if torch.cuda.is_available() and torch.cuda.mem_get_info()[0] >= 3*1024**3 else "cpu"
     options = dict(local_files_only=True, dtype=torch.bfloat16, device_map=device)
-    if engine == "ovis":
-        return AutoProcessor.from_pretrained(path, local_files_only=True), AutoModelForImageTextToText.from_pretrained(path, **options).eval()
     from transformers.dynamic_module_utils import get_class_from_dynamic_module
 
     # Load local config and model together so Siglip2 registers its type correctly. / Nạp config và model từ cùng module cục bộ để lớp Siglip2 tự đăng ký đúng kiểu.
@@ -61,7 +41,7 @@ def local_read(engine, root, image, max_tokens=384):
     import torch
     from PIL import Image
 
-    path = root / {"ovis":"OvisOCR2", "oxr":"OXR-1.0"}[engine]
+    path = root / {"oxr":"OXR-1.0"}[engine]
     processor, model = local_model(engine, path)
     with Image.open(image) as original:
         pixels = original.convert("RGB")
@@ -70,11 +50,6 @@ def local_read(engine, root, image, max_tokens=384):
               "Preserve original text and format tables without inventing values.")
     message = [{"role":"user","content":[{"type":"image","image":pixels},{"type":"text","text":prompt}]}]
     with torch.inference_mode():
-        if engine == "ovis":
-            inputs = processor.apply_chat_template(message, tokenize=True, add_generation_prompt=True,
-                      enable_thinking=False, return_tensors="pt", return_dict=True).to(model.device)
-            tokens = model.generate(**inputs, max_new_tokens=max_tokens, max_time=35, do_sample=False)[0, inputs.input_ids.shape[1]:]
-            return processor.decode(tokens, skip_special_tokens=True).strip()
         inputs, values, grids = model.preprocess_inputs(message)
         tokens = model.generate(inputs=inputs.to(model.device), pixel_values=values.to(model.device, model.dtype),
                                  grid_thws=grids.to(model.device), max_new_tokens=max_tokens, max_time=35, do_sample=False)

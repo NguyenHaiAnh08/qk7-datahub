@@ -101,7 +101,7 @@ def retry_pending(vision, page, folder, page_no, regions, reviews):
     limit=max(0,min(128,int(options.get('max_regions',128))))
     deadline=monotonic()+max(1,min(600,float(options.get('page_seconds',180))))
     language=vision.selection.get('scan','auto')
-    if language not in ('vie','eng','vie+eng'): language='vie+eng'
+    if language not in ('vie','eng','vie+eng'): language='vie'  # Default OCR is Vietnamese. / OCR mặc định là tiếng Việt.
     pending=[r for r in reviews if r.get('status')=='PENDING']
     if not pending: return
     try: settings=settings_for(vision)

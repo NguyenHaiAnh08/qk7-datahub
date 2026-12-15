@@ -19,25 +19,35 @@ from runtime_support.rag_policy import local_endpoint
 DEFAULT_MODEL = "auto"
 
 
+# Bundled GGUF files keep their earlier model names, so saved choices and prompt rules still apply.
+# Tệp GGUF đóng gói giữ tên model cũ để lựa chọn đã lưu và quy tắc prompt vẫn áp dụng.
+BUNDLED = {"qwen3.5-4b-Q4_K_M.gguf": "qwen3.5/4b", "qwen3-4b-instruct-2507-Q4_K_M.gguf": "qwen3/4b-instruct-2507",
+           "qwen3-4b-Q4_K_M.gguf": "qwen3/4b"}
+
+
 def model_files(root):
-    """Discover local GGUF weights / Tìm trọng số GGUF cục bộ."""
+    """Discover local GGUF weights in models/ and models/gguf/. / Tìm trọng số GGUF cục bộ trong models/ và models/gguf/."""
     root = Path(root)
-    files = {path.name: path for path in root.glob("*.gguf") if not path.name.startswith("mmproj")}
-    files.update({path.name: path for path in (root / "gguf").glob("*.gguf") if not path.name.startswith("mmproj")})
-    store = root / "ollama"
-    library = store / "manifests" / "registry.ollama.ai" / "library"
-    candidates = [*library.glob("qwen3/*instruct*"), library / "qwen3" / "4b", library / "qwen3.5" / "4b"]
-    for path in candidates:
-        try:
-            layers = json.loads(path.read_text(encoding="utf-8"))["layers"]
-            digest = next(layer["digest"] for layer in layers if layer["mediaType"] == "application/vnd.ollama.image.model")
-            blob = store / "blobs" / digest.replace(":", "-")
-            with blob.open("rb") as stream:
-                if stream.read(4) == b"GGUF":
-                    files[f"{path.parent.name}/{path.name}"] = blob
-        except (OSError, ValueError, KeyError, StopIteration):
-            continue
+    files = {}
+    for path in [*root.glob("*.gguf"), *(root / "gguf").glob("*.gguf")]:
+        if not path.name.startswith("mmproj"):
+            files[BUNDLED.get(path.name, path.name)] = path
     return files
+
+
+def model_labels(root):
+    """Readable names with quantization, e.g. "qwen3.5:4b · Q4_K_M". / Tên dễ đọc kèm mức lượng tử hóa."""
+    labels = {}
+    files = model_files(root)
+    for name, path in files.items():
+        if "/" not in name:
+            labels[name] = Path(name).stem
+            continue
+        quant = path.stem.rsplit("-", 1)[-1]
+        labels[name] = name.replace("/", ":", 1) + (f" · {quant}" if quant.upper().startswith(("Q", "F", "BF")) else "")
+    chosen = automatic_name(files)
+    labels[DEFAULT_MODEL] = "Tự động" + (f" · {labels[chosen]}" if chosen else "")
+    return labels
 
 
 def server_executable(root):
@@ -56,11 +66,22 @@ def server_executable(root):
 def model_path(root, name):
     """Resolve the selected GGUF / Xác định tệp GGUF đã chọn."""
     models = model_files(root)
-    if name == DEFAULT_MODEL:
-        # Prefer models in the official GGUF folder. / Chọn trong các model người dùng đặt vào thư mục GGUF chính thức trước.
-        candidates = sorted(models.values(), key=lambda path: (path.suffix != ".gguf", path.stat().st_size))
-        return candidates[0] if candidates else None
-    return models.get(name)
+    return models.get(automatic_name(models) if name == DEFAULT_MODEL else name)
+
+
+# Bundled models ranked by measured answer quality. / Model đóng gói xếp theo chất lượng trả lời đã đo.
+PREFERRED = ("qwen3.5/4b", "qwen3/4b-instruct", "qwen3/4b")
+
+
+def automatic_name(models):
+    """Pick the model behind "auto" / Chọn model ứng với chế độ Tự động."""
+    # User GGUF files first, smallest wins. / Ưu tiên tệp GGUF người dùng đặt vào, nhỏ nhất trước.
+    files = sorted((path.stat().st_size, name) for name, path in models.items() if "/" not in name)
+    if files:
+        return files[0][1]
+    ranked = sorted((next((i for i, p in enumerate(PREFERRED) if name.startswith(p)), len(PREFERRED)), name)
+                    for name in models)
+    return ranked[0][1] if ranked else None
 
 
 def external_host():
@@ -106,9 +127,14 @@ def launch(root, name, budget, client, token=None):
     with socket.socket() as port:
         port.bind(("127.0.0.1", 0))
         number = port.getsockname()[1]
+    from runtime_support.threads import llama_threads
+
+    threads = str(llama_threads())
+    # Two slots on one unified KV pool: an answer need not wait for a grammar review sharing this model.
+    # Hai suất dùng chung một vùng KV: câu trả lời không phải chờ lượt rà ngữ pháp dùng chung model này.
     command = [str(executable), "-m", str(model), "--host", "127.0.0.1", "--port", str(number),
-               "-c", str(budget.context), "-np", "1", "-b", "256", "-ub", "128",
-               "-t", str(min(6, max(1, (os.cpu_count() or 2) // 2))),
+               "-c", str(max(budget.context, SHARED_CONTEXT)), "-np", "2", "-kvu", "-b", "256", "-ub", "128",
+               "-t", threads, "-tb", threads,
                "-ngl", gpu_layers(budget.profile, str(executable), executable.stat().st_mtime_ns)]
     command += compatible_flags(str(executable), executable.stat().st_mtime_ns)
     projector = os.getenv("RAG_LLAMA_MMPROJ")
@@ -137,6 +163,26 @@ def compatible_flags(executable, revision):
     if "--reasoning [" in help_text: flags += ["--reasoning","off"]
     # Keep VRAM headroom for the resident query encoder. / Chừa VRAM cho encoder truy vấn đang thường trú.
     if "--fit-target" in help_text: flags += ["--fit-target",str(FIT_MARGIN_MIB)]
+    return flags + resource_flags(executable, revision)
+
+
+# Grammar review sends up to ~8k tokens; answers use less. / Rà ngữ pháp gửi tới ~8k token; câu trả lời dùng ít hơn.
+SHARED_CONTEXT = 8192
+# Unload weights after this idle time; the server reloads them on the next request (~1-8 s).
+# Nhả trọng số sau thời gian rảnh này; server tự nạp lại ở yêu cầu kế tiếp (~1-8 giây).
+IDLE_SECONDS = 300
+
+
+def resource_flags(executable, revision):
+    """Memory-saving options shared by every llama-server. / Tùy chọn tiết kiệm bộ nhớ dùng chung cho mọi llama-server."""
+    help_text = help_output(executable, revision)
+    flags = []
+    # CPU repacking keeps a second copy of the weights (4B: 4.7 GB vs 3.0 GB) without being faster here.
+    # Repack cho CPU giữ thêm một bản trọng số (4B: 4,7 GB so với 3,0 GB) mà không nhanh hơn.
+    if "--no-repack" in help_text: flags.append("--no-repack")
+    if "--sleep-idle-seconds" in help_text:
+        flags += ["--sleep-idle-seconds", os.getenv("RAG_LLAMA_IDLE_SECONDS", str(IDLE_SECONDS))]
+    if "--no-webui" in help_text: flags.append("--no-webui")
     return flags
 
 
@@ -196,11 +242,29 @@ def cuda_backend(executable):
     return None
 
 
+def free_vram_mib():
+    """Read free NVIDIA VRAM; None without a usable driver. / Đọc VRAM NVIDIA còn trống; None khi không có driver dùng được."""
+    executable = shutil.which("nvidia-smi")
+    if not executable:
+        return None
+    try:
+        result = subprocess.run([executable, "--query-gpu=memory.free", "--format=csv,noheader,nounits"],
+                                capture_output=True, text=True, timeout=2, check=True,
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.SubprocessError):
+        return None
+    values = [int(line.strip()) for line in result.stdout.splitlines() if line.strip().isdigit()]
+    return max(values) if values else None
+
+
 def ram_needed(model, profile):
     """RAM for the layers kept on CPU plus 1 GiB for KV and buffers. / RAM cho phần lớp ở lại CPU cộng 1 GiB cho KV và bộ đệm."""
     size = Path(model).stat().st_size
-    if profile != "cpu":
-        from model_services.ollama_local import free_vram_mib
+    if profile == "cpu":
+        # Without repacking, CPU weights stay file-mapped pages Windows can drop and reread; half must stay hot.
+        # Không repack, trọng số là trang ánh xạ từ tệp, Windows nhả và đọc lại được; cần giữ nóng khoảng một nửa.
+        size //= 2
+    else:
         size -= max(0, (free_vram_mib() or 0) - FIT_MARGIN_MIB) * 1024**2
     return max(0, size) + 1024**3
 
@@ -264,16 +328,26 @@ class ResidentGenerator:
         from secrets import token_urlsafe
         from types import SimpleNamespace
 
-        if context not in (4096, 6144) or profile not in ("cpu", "light", "balanced"):
+        if context not in (4096, 6144, SHARED_CONTEXT) or profile not in ("cpu", "light", "balanced"):
             raise ValueError("INVALID_GENERATOR_PROFILE")
         with self.lock:
             if self.closed:
                 raise RuntimeError("GENERATOR_SHUT_DOWN")
+            if name == "current":
+                # Background review reuses the resident answer model instead of swapping it. / Rà soát nền dùng lại model trả lời đang chạy, không đổi model.
+                if self.identity and self.identity[3] >= context and self.identity[4] == profile:
+                    try:
+                        if self.client.get(self.url + "/health", timeout=1).is_success:
+                            return self.url, self.token
+                    except httpx.RequestError:
+                        pass
+                name = DEFAULT_MODEL
             path = model_path(self.root, name)
             if not path:
                 raise RuntimeError("GENERATOR_GGUF_MISSING")
             stat = path.stat()
-            identity = (path, stat.st_size, stat.st_mtime_ns, context, profile, os.getenv("RAG_LLAMA_MMPROJ"))
+            # Record the context the server really gets. / Ghi ngữ cảnh server thực sự được cấp.
+            identity = (path, stat.st_size, stat.st_mtime_ns, max(context, SHARED_CONTEXT), profile, os.getenv("RAG_LLAMA_MMPROJ"))
             # A running server with a larger context serves a smaller request without a reload.
             # Server đang chạy có ngữ cảnh lớn hơn phục vụ luôn yêu cầu nhỏ hơn, không nạp lại.
             if self.identity and self.identity[:3] + self.identity[4:] == identity[:3] + identity[4:] and self.identity[3] >= context:
@@ -304,8 +378,12 @@ class ResidentGenerator:
 
 def stream(root, name, budget, prompt, image):
     """Stream local generation adaptively / Sinh câu cục bộ theo runtime phù hợp."""
+    automatic = name == DEFAULT_MODEL
+    if automatic and not external_host():
+        # Use the real model's name, so its own prompt rules apply. / Dùng tên model thật để áp đúng quy tắc prompt.
+        name = automatic_name(model_files(root)) or name
     # Qwen's embedded templates may ignore enable_thinking / Template Qwen có thể bỏ qua enable_thinking.
-    if not image and (name.startswith('qwen3/') or name == DEFAULT_MODEL):
+    if not image and (name.startswith('qwen3/') or automatic and "/" not in name):
         prompt += '\n/no_think'
     content = prompt
     if image:

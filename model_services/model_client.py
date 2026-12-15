@@ -5,7 +5,7 @@ import time
 from multiprocessing.connection import Client
 
 model_health = {}
-OPTIONAL = frozenset({'layout', 'vl', 'protonx', 'ovis', 'oxr'})
+OPTIONAL = frozenset({'layout', 'vl', 'protonx', 'oxr'})
 
 
 def available():

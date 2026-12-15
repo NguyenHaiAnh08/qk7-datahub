@@ -13,7 +13,7 @@ def candidates(data, output):
         ('worker', 'messagebus', 'Điều phối worker', 'subprocess + @flow', [('app_server/app_state.py', 'run'), ('ingestion_services/flow_worker.py', 'main')]),
         ('ingest', 'backend', 'Nạp tài liệu', 'Trang → câu → vector', [('Luong1_Nap_Tai_Lieu/pipeline.py', 'run_version')]),
         ('query', 'backend', 'Hỏi đáp có kiểm chứng', 'FTS / HNSW / nguồn', [('Luong2_Truy_Van/hoi.py', 'execute')]),
-        ('models', 'backend', 'Dịch vụ model', 'IPC / llama.cpp / Ollama', [('model_services/model_runtime.py', 'start'), ('model_services/llama_runtime.py', 'stream'), ('model_services/ollama_local.py', None)]),
+        ('models', 'backend', 'Dịch vụ model', 'IPC / llama.cpp', [('model_services/model_runtime.py', 'start'), ('model_services/llama_runtime.py', 'stream'), ('model_services/llama_embedding.py', None)]),
         ('corpus', 'database', 'Kho tài liệu cục bộ', 'SQLite + FAISS + tệp', [('Luong1_Nap_Tai_Lieu/index.py', 'publish'), ('Luong2_Truy_Van/hoi.py', 'execute'), ('app_server/feedback_store.py', None)]),
         ('delivery', 'external', 'Đóng gói và cài đặt', 'PyInstaller / Inno Setup', [('packaging/pyinstaller/application.py', 'main'), ('packaging/installer/build.py', 'main')]),
         ('tests', 'external', 'Bộ kiểm thử', 'Unit / browser / regression', [('tests/test_web_flow.py', None)]),
@@ -43,7 +43,7 @@ def candidates(data, output):
         cards=[dict(dot='cyan', title='Mở sơ đồ con từ node chính', items=[
             'Bấm một lần vào node chính để mở sơ đồ con: file/module → class/function → hàm lồng và callback.',
             'Tầng OCR và rà soát ngôn ngữ nằm trong sơ đồ con Nạp tài liệu; không có trang mã nguồn hay inventory trong phần xem.',
-            'Model listener và DB writer chạy trong ứng dụng; extraction dùng pool tiến trình; flow_worker là subprocess. llama.cpp và Ollama có thể chạy local hoặc external theo cấu hình.',
+            'Model listener và DB writer chạy trong ứng dụng; extraction dùng pool tiến trình; flow_worker là subprocess. llama-server chạy local (hoặc máy chủ ngoài qua RAG_LLAMA_URL).',
         ]), dict(dot='amber', title='Phạm vi và giới hạn', items=[
             'Chỉ mã first-party trong Git commit được chốt; loại mini_bench và OCR2docx. Luong1_Nap_Tai_Lieu/ocr2docx_adapter.py và document_core thuộc chương trình vẫn được giữ.',
             'FAISS HNSW là chỉ mục truy xuất thực tế; chromadb có trong requirements nhưng không được biểu diễn thành service đang chạy.',

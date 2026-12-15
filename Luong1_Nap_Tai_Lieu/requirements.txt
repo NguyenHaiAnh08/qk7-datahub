@@ -13,5 +13,3 @@ psutil>=5.9,<8
 threadpoolctl>=3.1,<4
 # Provide encoder architectures and tokenizers / Cung cấp kiến trúc và tokenizer cho encoder.
 transformers>=4.51,<6
-# Ollama service client / Thư viện khách dịch vụ Ollama.
-ollama

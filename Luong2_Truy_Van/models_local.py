@@ -6,7 +6,7 @@ from model_services import llama_runtime
 
 from time import perf_counter
 from ingestion_services.flow_metrics import report
-from model_services.ollama_local import embed
+from model_services.llama_embedding import embed
 from model_services.model_client import available, call
 from model_services.model_loaders import encoder, ranker
 from runtime_support.rag_policy import budget
@@ -15,10 +15,10 @@ from runtime_support.rag_policy import budget
 class Models:
     """Separate retrieval and generation models / Tách model truy xuất và sinh câu."""
 
-    def __init__(self, root, embedding, generator, ollama_embedding=None, reranking=True):
+    def __init__(self, root, embedding, generator, gguf_embedding=None, reranking=True):
         """Bind local models to their roles / Gắn model cục bộ với từng vai trò."""
         self.root, self.embedding, self.generator = root, embedding, generator
-        self.ollama_embedding = ollama_embedding
+        self.gguf_embedding = gguf_embedding
         self.reranking = reranking
         self.budget = budget()
         self.last_stop = None
@@ -48,12 +48,12 @@ class Models:
     @cached_property
     def encoder_identity(self):
         """Fingerprint weights on demand / Chỉ tính định danh trọng số khi tìm kiếm vector."""
-        from model_services.ollama_local import model_digest
+        from model_services.llama_embedding import identity
         from storage.vector_store import checkpoint_fingerprint
 
         try:
-            if self.ollama_embedding:
-                return model_digest(self.ollama_embedding)
+            if self.gguf_embedding:
+                return identity(self.root, self.gguf_embedding)
             return (call("embedding_identity", [], timeout=3) if available()
                     else checkpoint_fingerprint(self.root / self.embedding))
         except (OSError, RuntimeError, ValueError):
@@ -63,9 +63,9 @@ class Models:
         """Encode queries with Qwen instructions / Mã hóa truy vấn kèm chỉ dẫn Qwen và chuẩn hóa."""
         # Sơ đồ 02 · Bước 4 · Embedding truy vấn. Thêm chỉ dẫn truy xuất cho Qwen trước khi mã hóa câu hỏi.
         text = "Instruct: Retrieve relevant passages for the query\nQuery: " + q
-        if self.ollama_embedding:
+        if self.gguf_embedding:
             import numpy as np
-            vec=np.asarray(embed(self.ollama_embedding, [text]), dtype="float32")
+            vec=np.asarray(embed(self.root, self.gguf_embedding, [text]), dtype="float32")
             # Match index cosine normalization / Đồng nhất chuẩn cosine với chỉ mục.
             norms=np.linalg.norm(vec,axis=1,keepdims=True)
             if not np.isfinite(vec).all() or np.any(norms<=0):

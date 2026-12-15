@@ -20,7 +20,6 @@ def main():
     ctypes.windll.kernel32.SetDllDirectoryW(None)
     env = {**os.environ, "PYTHONUTF8": "1"}
     if installed:
-        env["RAG_EXTERNAL_OLLAMA"] = "1"
         env.pop("PYTHONHOME", None)
         env.pop("PYTHONPATH", None)
         env["PYTHONNOUSERSITE"] = "1"

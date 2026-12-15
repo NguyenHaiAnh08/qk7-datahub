@@ -25,7 +25,7 @@ def main():
     scripts = Path(__file__).resolve().parent
     root = scripts.parents[1]  # packaging/pyinstaller → app root. / packaging/pyinstaller → thư mục gốc app.
     name = f"LocalPDFRAG-v{_release()}"  # e.g. LocalPDFRAG-v4.0.1 / ví dụ LocalPDFRAG-v4.0.1
-    icon = root.parent / "branding" / "logo.ico"
+    icon = root.parent / "branding" / "logo_ban.ico"
     with TemporaryDirectory(prefix="build-exe-", dir=root) as folder:
         build = Path(folder)
         dist = build / "dist"

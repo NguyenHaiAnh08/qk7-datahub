@@ -13,17 +13,6 @@ def local_endpoint(value, schemes):
     return url.scheme in schemes and url.hostname in {"localhost", "127.0.0.1", "::1"}
 
 
-def ollama_host():
-    """Resolve the allowed local Ollama endpoint. / Xác định địa chỉ Ollama cục bộ được phép."""
-    value = os.getenv("OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
-    host = value if "://" in value else "http://" + value
-    url = urlsplit(host)
-    if (not local_endpoint(host, {"http", "https"})
-            or url.username or url.password or url.path or url.query or url.fragment):
-        raise ValueError("RAG offline yêu cầu Ollama trên địa chỉ loopback.")
-    return host
-
-
 @lru_cache(maxsize=1)
 def hardware():
     """Select a resource profile from available hardware. / Chọn cấu hình tài nguyên theo phần cứng hiện có."""

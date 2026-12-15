@@ -37,7 +37,7 @@ def document_marks(db, version):
     """Summary lines for one version, or None if it was indexed before layer separation.
     Các dòng tóm tắt của một phiên bản; None nếu được nạp trước khi có tách lớp ảnh.
     """
-    found = {"seal": [], "signature": [], "watermark": [], "digital_signature": []}
+    found = {"seal": [], "signature": [], "watermark": [], "digital_signature": [], "code": []}
     checked = False
     for page, entry in _page_entries(db, version):
         kind = entry.get("kind")
@@ -55,6 +55,7 @@ def document_marks(db, version):
         lines.append(f"chữ ký số (trang {page}): {detail or 'không đọc được thông tin người ký'}")
     if found["signature"]: lines.append(f"chữ ký tay mực màu: trang {_pages(p for p, _ in found['signature'])}")
     if found["watermark"]: lines.append(f"watermark: trang {_pages(p for p, _ in found['watermark'])}")
+    if found["code"]: lines.append(f"mã QR: trang {_pages(p for p, _ in found['code'])}")
     return lines
 
 

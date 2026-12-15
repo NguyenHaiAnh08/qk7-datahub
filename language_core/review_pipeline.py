@@ -9,7 +9,7 @@ import sqlite3
 from contextlib import closing
 
 from .document_types import Document, Part
-from .engine import Scanner, check_model, request_ollama
+from .engine import Scanner
 from .engine_edits import Edit
 from .grammar_checks import POLICY_VERSION, paragraph_edit, validate_grammar, expand_insertion, changed_spans
 from .grammar_review import review_candidates
@@ -124,24 +124,27 @@ class LanguageReview:
             raise ValueError("INVALID_PROCESSING_PROFILE")
         if self.profile=="fast" and not self.options.get("require_model"):
             self.mode="rules"
-        if self.mode not in ('off','rules','auto','ollama','local'):
+        # "llm" is the shared local llama.cpp model; settings saved as "ollama" mean the same. / "llm" là model llama.cpp cục bộ dùng chung; cấu hình cũ lưu "ollama" cùng nghĩa.
+        legacy=lambda value:'llm' if value=='ollama' else value
+        self.mode=legacy(self.mode)
+        if self.mode not in ('off','rules','auto','llm','local'):
             raise ValueError('INVALID_LANGUAGE_REVIEW_MODE')
         self.glossary,self.accepted=dictionary if dictionary is not None else dictionary_snapshot(self.options.get('dictionary_path'))
         self.scanner=Scanner()
         self.local=LocalBackend(models,config)
         self.unavailable={} 
         self.cancelled=Event()
-        self.model=self.options.get('grammar_model','qwen3.5:4b')
-        self.spell=self.options.get('spelling_model','protonx')
-        self.missing=self.options.get('missing_model','ollama')
-        if self.spell not in ('off','ollama','protonx','nom','bartpho') or self.missing not in ('off','ollama','vit5'):
+        self.model=self.options.get('grammar_model','auto')
+        self.spell=legacy(self.options.get('spelling_model','protonx'))
+        self.missing=legacy(self.options.get('missing_model','llm'))
+        if self.spell not in ('off','llm','protonx','nom','bartpho') or self.missing not in ('off','llm'):
             raise ValueError('INVALID_LANGUAGE_MODEL')
-        if self.mode=='ollama':
-            self.spell=self.missing='ollama'
+        if self.mode=='llm':
+            self.spell=self.missing='llm'
         # Retain the existing Dev Mode switch for spelling correction. / Giữ công tắc sửa chính tả trong chế độ Dev hiện có.
         if config.get('dev_models',{}).get('correction')=='off':
             self.spell='off'
-        if self.mode=='local' and (self.spell=='ollama' or self.missing=='ollama'):
+        if self.mode=='local' and (self.spell=='llm' or self.missing=='llm'):
             raise ValueError('LOCAL_REVIEW_REQUIRES_LOCAL_MODEL_CHOICES')
 
     def _run(self, parts, model, *, missing_only=False, spelling_only=False, corrector=None, reviewer=None):
@@ -179,29 +182,22 @@ class LanguageReview:
             part for part in parts if recognized_text(by_id[part.location])]
         if self.mode not in ('off','rules') and parts:
             jobs=[]
-            if self.spell=='ollama' and self.missing=='ollama':
+            if self.spell=='llm' and self.missing=='llm':
                 jobs.append((self.model,False,False,None,None))
             else:
                 if self.spell!='off':
-                    jobs.append((self.model if self.spell=='ollama' else self.spell,False,True,
-                                 None if self.spell=='ollama' else self.local,
-                                 self.model if self.mode=='auto' and self.spell!='ollama' else None))
+                    jobs.append((self.model if self.spell=='llm' else self.spell,False,True,
+                                 None if self.spell=='llm' else self.local,
+                                 self.model if self.mode=='auto' and self.spell!='llm' else None))
                 if self.missing!='off':
-                    jobs.append((self.model if self.missing=='ollama' else self.missing,True,False,
-                                 None if self.missing=='ollama' else self.local,None))
-            def schedule_fallback(model,missing,spelling):
-                # Preserve V5's local ViT5 fallback when the Ollama grammar model is absent. / Giữ dự phòng ViT5 cục bộ của V5 khi thiếu model ngữ pháp Ollama.
-                if (self.mode=='auto' and model==self.model and (missing or not spelling)
-                        and (self.local.models/MODEL_DIRS['vit5']/'config.json').is_file()
-                        and not any(job[0]=='vit5' for job in jobs)):
-                    jobs.append(('vit5',True,False,self.local,None))
+                    jobs.append((self.model if self.missing=='llm' else self.missing,True,False,
+                                 None if self.missing=='llm' else self.local,None))
             for model,missing,spelling,corrector,reviewer in jobs:
                 job_parts=missing_parts if missing else parts
                 if not job_parts:
                     continue
                 if model in self.unavailable:
                     failures.append(self.unavailable[model])
-                    schedule_fallback(model,missing,spelling)
                     continue
                 try:
                     from ingestion_services.flow_metrics import position
@@ -219,7 +215,6 @@ class LanguageReview:
                     # Never log model responses or document text. Keep rule-only proposals. / Không log đầu ra model hay nội dung tài liệu; giữ đề xuất theo quy tắc.
                     failures.append(type(exc).__name__)
                     self.unavailable[model]=type(exc).__name__
-                    schedule_fallback(model,missing,spelling)
             if self.local.degraded:
                 failures.append('MODEL_TOKEN_LIMIT')
             for part in parts:

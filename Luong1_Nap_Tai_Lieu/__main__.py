@@ -6,7 +6,7 @@ import os
 from contextlib import closing
 from pathlib import Path
 
-from model_services.ollama_local import embedding_revision
+from model_services.llama_embedding import embedding_revision
 from model_services.dev_models import load as load_model_config
 
 from .index import connect, enqueue, search
@@ -160,8 +160,9 @@ def process(db, root, models, config, selected):
 
     # Sơ đồ 01 · Bước 2 · Hàng đợi tài liệu bền vững.
     # Lệnh add ghi QUEUED; run lấy các bản chưa READY và dùng checkpoint trang khi thử lại.
-    versions = db.execute("""SELECT * FROM versions WHERE status NOT IN ('READY','DELETED','PAUSED','NEEDS_REVIEW')
-                             AND (? IS NULL OR id=?) ORDER BY id""",(selected,selected)).fetchall()
+    # A version awaiting review runs only when named, i.e. resumed after review. / Bản chờ xác minh chỉ chạy khi gọi đúng mã, tức là chạy tiếp sau xác minh.
+    versions = db.execute("""SELECT * FROM versions WHERE status NOT IN ('READY','DELETED','PAUSED')
+                             AND (? IS NULL AND status<>'NEEDS_REVIEW' OR id=?) ORDER BY id""",(selected,selected)).fetchall()
     if not versions:
         return 0
     engine = Vision(config, models)

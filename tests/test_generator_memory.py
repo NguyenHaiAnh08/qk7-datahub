@@ -18,16 +18,16 @@ def test_gpu_layers_legacy_build(monkeypatch):
 
 def test_ram_needed_counts_only_cpu_layers(monkeypatch, tmp_path):
     from model_services import llama_runtime
-    from model_services import ollama_local
     model = tmp_path / "m.gguf"
     with model.open("wb") as stream:
         stream.truncate(3 * 1024**3)
-    monkeypatch.setattr(ollama_local, "free_vram_mib", lambda: 2560)
+    monkeypatch.setattr(llama_runtime, "free_vram_mib", lambda: 2560)
     gib = 1024**3
-    assert llama_runtime.ram_needed(model, "cpu") == 4 * gib
+    # CPU: half of the file-mapped weights plus 1 GiB. / CPU: nửa trọng số ánh xạ từ tệp cộng 1 GiB.
+    assert llama_runtime.ram_needed(model, "cpu") == 2.5 * gib
     # 2 GiB of the 3 GiB model fits in VRAM after the 512 MiB margin. / 2 GiB vừa VRAM sau khi chừa 512 MiB.
     assert llama_runtime.ram_needed(model, "light") == 2 * gib
-    monkeypatch.setattr(ollama_local, "free_vram_mib", lambda: None)
+    monkeypatch.setattr(llama_runtime, "free_vram_mib", lambda: None)
     assert llama_runtime.ram_needed(model, "light") == 4 * gib
 
 

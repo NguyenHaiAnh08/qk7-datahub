@@ -1,76 +1,11 @@
 """Check resources against both pipeline configurations. / Kiểm tra tài nguyên đúng với cấu hình của hai luồng."""
-import json
-import os
 from pathlib import Path
 import shutil
 import socket
-import subprocess
-import time
-import urllib.request
 from importlib.util import find_spec
-from runtime_support.resource_paths import TOOLS_DIR
-from runtime_support.rag_policy import budget, ollama_host
-from model_services.ollama_metadata import LocalRedirect, HTTP, ollama_url, tags, model_details, supports_chat
 
 
-DEFAULT_OLLAMA_MODEL = "qwen3.5:4b"
-
-
-def start_ollama(models):
-    """Start the bundled local service when needed. / Khởi động dịch vụ cục bộ đóng gói khi cần."""
-    try:
-        tags()
-    except (OSError,ValueError,KeyError):
-        pass
-    else:
-        return None
-    exe = TOOLS_DIR / "ollama/ollama.exe"
-    if not exe.exists():
-        return None
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1",0))
-        host = f"http://127.0.0.1:{sock.getsockname()[1]}"
-    env = dict(os.environ, OLLAMA_HOST=host, OLLAMA_MODELS=str(models/"ollama"), OLLAMA_NO_CLOUD="1")
-    proc = subprocess.Popen([exe,"serve"],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
-                            creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
-    os.environ["OLLAMA_HOST"] = host
-    for _ in range(40):
-        try:
-            tags()
-            break
-        except OSError:
-            if proc.poll() is not None:
-                break
-            time.sleep(.25)
-    return proc
-
-
-def warm_ollama(config, generator=DEFAULT_OLLAMA_MODEL):
-    """Request preloading of the selected local model. / Yêu cầu nạp sẵn model cục bộ đã chọn."""
-    from httpx import TimeoutException
-    from ollama import ResponseError
-    from model_services.ollama_local import client, embed, keep_alive
-
-    try:
-        ready = tags()
-    except (OSError, RuntimeError, ValueError) as exc:
-        print(f"Không lấy được danh sách model Ollama: {exc}", flush=True)
-        return
-    if generator in ready:
-        try:
-            client().generate(model=generator, prompt="", keep_alive=keep_alive(),
-                              options=budget().options())
-        except (OSError, RuntimeError, ValueError, TimeoutException, ResponseError) as exc:
-            print(f"Không nạp sẵn được model sinh {generator}: {exc}", flush=True)
-    model = config.get("ollama_embedding")
-    if model and model in ready:
-        try:
-            embed(model, ["Khởi động bộ mã hóa"])
-        except (OSError, RuntimeError, ValueError, TimeoutException, ResponseError) as exc:
-            print(f"Không nạp sẵn được encoder {model}: {exc}", flush=True)
-
-
-def inventory(path, generator=DEFAULT_OLLAMA_MODEL):
+def inventory(path, generator="auto"):
     """Report availability of configured runtimes and models. / Báo tình trạng sẵn sàng của runtime và model đã cấu hình."""
     from model_services.dev_models import load, local_models
 
@@ -103,7 +38,7 @@ def inventory(path, generator=DEFAULT_OLLAMA_MODEL):
     files("PP-DocLayoutV3",root,[Path(cfg["vl_layout"])/"inference.pdiparams"],"paddleocr")
     files("PP-OCRv6 medium",root,[Path(name)/"inference.pdiparams" for name in
                                  ("paddleocr_detection","paddleocr_recognition")],"paddleocr")
-    for key,label in [("ovis","OvisOCR2"),("oxr","OXR")]:
+    for key,label in [("oxr","OXR")]:
         cmd = cfg.get("runners",{}).get(key)
         installed = local[key] or bool(cmd and shutil.which(cmd[0]))
         ready = bool(cmd and shutil.which(cmd[0]))
@@ -119,20 +54,32 @@ def inventory(path, generator=DEFAULT_OLLAMA_MODEL):
         if not ready and local[key]:
             from model_services.model_client import model_health
 
-            folder = root/('OvisOCR2' if key=='ovis' else 'OXR-1.0')
+            folder = root/'OXR-1.0'
             files_present = (folder/'model.safetensors').is_file() and (folder/'config.json').is_file()
             configured = 'Đã cấu hình checkpoint offline · nạp khi cần' if files_present else 'Thiếu checkpoint cục bộ'
             ready, detail = model_health.get(key,(False,configured))
         if installed:
             items.append(dict(name=label,ready=ready,detail=detail))
-    files("Qwen3 Embedding",root/cfg["embedding"],["model.safetensors","tokenizer.json"],"sentence_transformers")
-    files("BGE Reranker",root/"bge-reranker-v2-m3",["model.safetensors","config.json"],"sentence_transformers")
-    try:
-        available = tags()
-    except (ValueError,KeyError,OSError):
-        available = set()
-    for tag in sorted(available,key=str.casefold):
-        items.append(dict(name=tag,ready=True,detail="Model đã cài trong Ollama"))
+    from model_services import llama_runtime
+    from model_services.llama_embedding import GGUF_FILES, model_file
+
+    server = llama_runtime.server_executable(root)
+    items.append(dict(name="llama.cpp",ready=bool(server),
+                      detail="Có llama-server cục bộ" if server else "Thiếu tools\\llama.cpp\\llama-server.exe"))
+    name = cfg.get("gguf_embedding")
+    if name:
+        ready = bool(model_file(root, name) and server)
+        items.append(dict(name=name+" · GGUF",ready=ready,detail="Embedding chạy bằng llama.cpp" if ready
+                          else "Thiếu " + GGUF_FILES.get(name, name)))
+    else:
+        files("Qwen3 Embedding",root/cfg["embedding"],["model.safetensors","tokenizer.json"],"sentence_transformers")
+    if (root/"bge-reranker-v2-m3-int8"/"model.onnx").is_file():
+        files("BGE Reranker · ONNX int8",root/"bge-reranker-v2-m3-int8",["model.onnx","tokenizer.json"],"onnxruntime")
+    else:
+        files("BGE Reranker",root/"bge-reranker-v2-m3",["model.safetensors","config.json"],"sentence_transformers")
+    labels = llama_runtime.model_labels(root)
+    for name in sorted(llama_runtime.model_files(root), key=str.casefold):
+        items.append(dict(name=labels.get(name, name),ready=bool(server),detail="Model GGUF trả lời và rà ngữ pháp"))
     for name in ("Qwen3.5-9B","Qwen3.8-27B"):
         ok = (root/name/"config.json").is_file() and any((root/name).glob("*.safetensors"))
         if ok:

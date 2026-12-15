@@ -22,8 +22,8 @@ from uuid import uuid4
 import psutil
 from Luong1_Nap_Tai_Lieu.index import clean_deleted_files, connect, enqueue, queue_deleted_files
 from Luong1_Nap_Tai_Lieu.pipeline import IMAGE_EXTENSIONS, open_document, worker_lock
-from model_services.ollama_local import embedding_revision
-from model_services.model_status import DEFAULT_OLLAMA_MODEL, inventory, start_ollama, supports_chat, tags
+from model_services.llama_embedding import embedding_revision
+from model_services.model_status import inventory
 from model_services import llama_runtime
 from model_services import dev_models
 from app_server.evaluation import validate as validate_reference
@@ -34,6 +34,7 @@ from app_server import app_state as s
 from app_server.app_documents import document_reads,duplicate_versions,delete_document,reset_databases,preview_source,approve_source
 from app_server.app_documents import preview_claim_source
 from app_server.app_access import LOCAL
+
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args):
@@ -52,7 +53,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             self.wfile.write(data)
         except ConnectionError:
-            # WebView may close while model metadata is loading. / WebView có thể đóng trong lúc chờ Ollama trả thông tin model.
+            # WebView may close while model metadata is loading. / WebView có thể đóng trong lúc chờ đọc thông tin model.
             pass
 
     def respond(self,obj,status=200):
@@ -89,11 +90,11 @@ class Handler(BaseHTTPRequestHandler):
         ):
             if route in {"/api/docs", "/api/duplicates", "/api/models"}:
                 return self.respond([])
-            if route == "/api/settings/ollama":
+            if route == "/api/settings/generator":
                 return self.respond({"connected": True, "models": [], "selected": "auto"})
             return self.respond({"error": "Chỉ có quyền hỏi đáp và đọc nguồn."}, 403)
-        if route=="/branding/logo-local.svg":
-            return self.send_data(200,(ROOT.parent/"branding"/"logo-local.svg").read_bytes(),"image/svg+xml")
+        if route=="/branding/logo_ban.svg":
+            return self.send_data(200,(ROOT.parent/"branding"/"logo_ban.svg").read_bytes(),"image/svg+xml")
         if route=="/api/models":
             return self.respond(inventory(s.config, s.selected_generator()))
         if route=="/api/dev/pipeline-models":
@@ -113,12 +114,16 @@ class Handler(BaseHTTPRequestHandler):
             name = "bao-cao-tra-loi-sai-" + time.strftime("%Y%m%d-%H%M%S") + ".jsonl"
             return self.send_data(200, feedback_store.export(s.data_root), "application/x-ndjson; charset=utf-8",
                                   [("Content-Disposition", f'attachment; filename="{name}"')])
-        if route=="/api/settings/ollama":
+        if route=="/api/settings/generator":
             root = (s.config.parent / s.cfg["models"]).resolve()
             external = bool(llama_runtime.external_host())
             models = sorted(llama_runtime.model_files(root))
-            return self.respond({"connected": external or bool(llama_runtime.server_executable(root) and models),
-                                 "models": [llama_runtime.DEFAULT_MODEL, *([] if external else models)],
+            # Ready = llama-server present (or an external host); models are GGUF files in models\gguf.
+            # Sẵn sàng = có llama-server (hoặc máy chủ ngoài); model là tệp GGUF trong models\gguf.
+            connected = external or bool(llama_runtime.server_executable(root))
+            return self.respond({"connected": connected,
+                                 "models": [llama_runtime.DEFAULT_MODEL, *([] if external else models)] if external or models else [],
+                                 "labels": {} if external else llama_runtime.model_labels(root),
                                  "selected": llama_runtime.DEFAULT_MODEL if external else s.selected_generator()})
         if route.startswith("/api/reads/") and route.rsplit("/",1)[1].isdigit():
             reads = document_reads(route.rsplit("/",1)[1])
@@ -192,7 +197,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond({"error": "Chỉ có quyền hỏi đáp và đọc nguồn."}, 403)
             if size<=0:
                 raise ValueError("Dữ liệu trống")
-            if self.path=="/api/settings/ollama" and size<=4096:
+            if self.path=="/api/settings/generator" and size<=4096:
                 name = json.loads(self.rfile.read(size))["model"]
                 return self.respond({"selected": s.save_generator(name)})
             if self.path=="/api/dev/pipeline-models" and size<=4096:

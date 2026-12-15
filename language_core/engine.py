@@ -6,8 +6,6 @@ from functools import partial
 import json
 import re
 from time import monotonic
-from urllib.error import HTTPError, URLError
-from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from .document_types import Part
 from .word_mapping import clean
@@ -18,7 +16,6 @@ from .grammar_checks import (POLICY_VERSION, LOG, reject, validate_grammar, expa
 from .grammar_review import review_candidates
 
 from .engine_edits import (
-    DEFAULT_MODEL,
     KINDS,
     VALID_SPELLING_CONTEXT,
     PROPERTIES,
@@ -39,57 +36,10 @@ from .engine_edits import (
     spelling_context_allows,
     looks_like_typo,
     spelling_edits,
-    vit5_sentence,
-    missing_edits,
     sentence_spans
 )
 
-class OllamaUnavailable(RuntimeError):
-    pass
-
-def request_ollama(endpoint, payload=None, timeout=8):
-    """Send a local-only HTTP request to Ollama. / Gửi yêu cầu HTTP chỉ tới Ollama cục bộ."""
-    data = None if payload is None else json.dumps(payload, ensure_ascii=False).encode("utf-8")
-    request = Request(
-        "http://127.0.0.1:11434" + endpoint, data=data,
-        headers={"Content-Type": "application/json"},
-    )
-    opener = build_opener(ProxyHandler({}), NoRedirect())
-    try:
-        with opener.open(request, timeout=timeout) as response:
-            return json.load(response)
-    except HTTPError as exc:
-        body = exc.read(4096).decode("utf-8", errors="replace")
-        if exc.code == 404:
-            raise OllamaUnavailable(f"Ollama báo lỗi {exc.code}. {body}") from exc
-        raise RuntimeError(f"Ollama báo lỗi {exc.code}. {body}") from exc
-    except (URLError, TimeoutError, OSError) as exc:
-        raise OllamaUnavailable(
-            "Không nhận được phản hồi từ Ollama trên máy. Hãy mở Ollama hoặc chạy "
-            "ollama serve. Nếu đang tải mô hình, hãy chờ rồi rà lại."
-        ) from exc
-
-class NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
-
-def local_models():
-    return tuple(
-        item["name"] for item in request_ollama("/api/tags").get("models", [])
-        if isinstance(item.get("name"), str) and "cloud" not in item["name"].lower()
-        and "embed" not in item["name"].lower()
-    )
-
-def check_model(name):
-    if name not in local_models():
-        raise OllamaUnavailable(f"Chưa thấy mô hình cục bộ {name!r}. Để cài, chạy ollama pull {DEFAULT_MODEL}.")
-    info = request_ollama("/api/show", {"model": name})
-    if info.get("remote_host") or info.get("remote_model") or re.search(
-        r"(?im)^FROM\s+https?://", info.get("modelfile", "")
-    ):
-        raise RuntimeError("Hãy chọn một mô hình được lưu và chạy trên máy.")
-    if "embedding" in info.get("capabilities", []) and "completion" not in info["capabilities"]:
-        raise RuntimeError("Hãy chọn mô hình có khả năng sinh văn bản.")
+from .llm_client import ModelUnavailable, check_model, request_model
 
 def spelling_needs_review(text, edit):
     """Prioritize isolated words that can be valid spoken forms. / Ưu tiên kiểm định những từ đứng riêng có thể đọc thành tiếng hợp lệ."""
@@ -104,7 +54,7 @@ def spelling_needs_review(text, edit):
     return bool(words) and all(re.search(r"[aeiouy]", word) for word in words)
 
 def review_spelling(model, texts, groups):
-    """Review meaning-changing alternatives with local Ollama. / Đối chiếu các phương án có thể đổi nghĩa bằng Ollama cục bộ."""
+    """Review meaning-changing alternatives with the local model. / Đối chiếu các phương án có thể đổi nghĩa bằng model cục bộ."""
     items, candidates = [], {}
     for index, (text, edits) in enumerate(zip(texts, groups, strict=True)):
         for edit in edits:
@@ -128,16 +78,16 @@ def review_spelling(model, texts, groups):
     allowed = set()
     # Split large error batches while retaining context. / Chia nhỏ để giữ đủ ngữ cảnh khi có nhiều lỗi trong một lô.
     for start in range(0, len(items), 8):
-        answer = request_ollama("/api/generate", {
+        answer = request_model("/api/generate", {
             "model": model, "system": SPELL_REVIEW_SYSTEM, "think": False, "stream": False,
             "prompt": json.dumps(items[start:start + 8], ensure_ascii=False), "format": SPELL_REVIEW_SCHEMA,
             "options": {"temperature": 0, "num_ctx": 8192, "num_predict": 256},
         }, timeout=25)
         if answer.get("done_reason") == "length":
-            raise ValueError("Ollama trả kết quả kiểm định chưa đầy đủ.")
+            raise ValueError("Model trả kết quả kiểm định chưa đầy đủ.")
         confirmed = json.loads(answer["response"])["xac_nhan"]
         if not isinstance(confirmed, list) or any(type(identifier) is not int for identifier in confirmed):
-            raise ValueError("Ollama trả kết quả kiểm định sai định dạng.")
+            raise ValueError("Model trả kết quả kiểm định sai định dạng.")
         allowed.update(identifier for identifier in confirmed if start < identifier <= min(start + 8, len(items)))
     return [tuple(edit for edit in edits if (index, edit) not in candidates or candidates[index, edit] in allowed)
             for index, edits in enumerate(groups)]
@@ -155,7 +105,7 @@ def scan_batch(model, texts, hints=None, accepted=None, missing_only=False, spel
             item["giu_nguyen"] = accepted[text]
         items.append(item)
     request_text = json.dumps(items, ensure_ascii=False)
-    answer = request_ollama("/api/generate", {
+    answer = request_model("/api/generate", {
         "model": model,
         "system": (MISSING_SYSTEM if missing_only else SYSTEM) + "\nVới mỗi lỗi, trả thêm context_before và context_after: trích nguyên văn tối đa 40 ký tự ngay trước và sau lỗi, hoặc chuỗi rỗng ở đầu/cuối mục. Giữ nguyên khoảng trắng.",
         "prompt": ("Rà đúng các mục văn bản sau. Nếu có tu_dien_ca_nhan, đây là các cặp "
@@ -389,7 +339,7 @@ class Scanner:
                     rows.append((part, edit, key))
             if pending_review and not cancelled.is_set():
                 keys_to_review = list(pending_review)
-                allowed = review_candidates(request_ollama, grammar_model,
+                allowed = review_candidates(request_model, grammar_model,
                                             list(pending_review.values()), cancelled, review_state)
                 decisions.update((key, i in allowed) for i, key in enumerate(keys_to_review))
                 if review_state.get('unavailable'):
@@ -412,9 +362,6 @@ class Scanner:
                 size += len(text)
             if corrector:
                 groups = [list(sentence_spans(text)) for text in batch]
-                if missing_only:
-                    groups = [[(start, sentence) for start, sentence in group if vit5_sentence(sentence)]
-                              for group in groups]
                 sentences = [sentence for group in groups for _, sentence in group]
                 if model == BARTPHO_MODEL:
                     sentences = [bartpho_tone(text.translate(BARTPHO_PUNCTUATION)) for text in sentences]
@@ -422,7 +369,7 @@ class Scanner:
                 if corrected is None:
                     return
                 outputs = iter(corrected)
-                extract = missing_edits if missing_only else partial(spelling_edits, bartpho=model == BARTPHO_MODEL)
+                extract = partial(spelling_edits, bartpho=model == BARTPHO_MODEL)
                 scanned = [tuple(edit for start, sentence in group
                                  for edit in extract(sentence, next(outputs), start)) for group in groups]
             elif missing_only:

@@ -33,7 +33,7 @@ async function check(browser, width, height, scenario) {
       if (url === '/api/evidence/7/25') return reply({ text: 'Phát biểu chỉ đạo Hội nghị', page: 2 });
       if (url === '/api/preview/7') return reply({ name: source, pages: 2, sizes: [[595, 842], [595, 842]] });
       if (url.startsWith('/api/preview/7/')) return route.fulfill({ body: png, contentType: 'image/png' });
-      if (url.startsWith('/api/')) return reply(url === '/api/settings/ollama' ? { models: [] } : []);
+      if (url.startsWith('/api/')) return reply(url === '/api/settings/generator' ? { models: [] } : []);
       if (url.startsWith('/branding/')) return route.fulfill({ path: path.resolve(root, '..', '.' + url) });
       if (url === '/' && readOnly) {
         const html = require('node:fs').readFileSync(path.join(root, 'web', 'index.html'), 'utf8');

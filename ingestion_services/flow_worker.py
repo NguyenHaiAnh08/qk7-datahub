@@ -132,7 +132,6 @@ def main():
             reference = {"k":10,"ocr":{},"retrieval":{}}
     if mode == "index":
         from Luong1_Nap_Tai_Lieu import __main__ as cli, pipeline
-        from Luong1_Nap_Tai_Lieu import special
         from Luong1_Nap_Tai_Lieu.vision import Vision
         extraction = threading.local()
         page_scores = {}
@@ -193,7 +192,7 @@ def main():
             (Vision,"tesseract","OCR · Tesseract"),(Vision,"correct_scan","Hiệu chỉnh OCR · ProtonX"),
             (Vision,"external","Đọc lại vùng khó"),(Vision,"read_layout","Phân tích bố cục và bảng"),
             (Vision,"read_choice","OCR · Bộ đọc đã chọn"),(Vision,"read_vl","OCR · PaddleOCR-VL"),
-            (Vision,"local_special","OCR · Bộ đọc tổng hợp"),(special,"ordered","OCR · Thứ tự đọc"),
+            (Vision,"local_special","OCR · Bộ đọc tổng hợp"),
         ]:
             measured(module,name,label,mark=mark_ocr if DEV and name!="correct_scan" else None)
         def embedded(args, result, elapsed):

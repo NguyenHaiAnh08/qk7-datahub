@@ -33,43 +33,6 @@ def test_low_end_cpu_keeps_one_core_per_slot(monkeypatch):
     assert budget["cpu_model_slots"] == 1 and budget["intra_op"] == 1
 
 
-def test_embedding_device_hysteresis(monkeypatch):
-    from model_services import ollama_local
-    readings = iter([2000, 900, 400, 1000])
-    monkeypatch.setattr(ollama_local, "free_vram_mib", lambda: next(readings))
-    monkeypatch.setattr(ollama_local, "loaded_on_gpu", lambda model: None)
-    monkeypatch.setattr(ollama_local, "GPU_RECHECK_SECONDS", 0)
-    monkeypatch.setitem(ollama_local._DEVICE, "gpu", False)
-    monkeypatch.setitem(ollama_local._DEVICE, "checked", 0.0)
-    assert ollama_local.embedding_options("auto") is None          # 2000 MiB free: enter GPU
-    assert ollama_local.embedding_options("auto") is None          # own weights resident: stay
-    assert ollama_local.embedding_options("auto") == {"num_gpu": 0}  # real pressure: leave
-    assert ollama_local.embedding_options("auto") == {"num_gpu": 0}  # below enter threshold: stay on CPU
-    assert ollama_local.embedding_options("off") == {"num_gpu": 0}
-    assert ollama_local.embedding_options("on") is None
-
-
-def test_resident_placement_is_shared_across_processes(monkeypatch):
-    from model_services import ollama_local
-    monkeypatch.setattr(ollama_local, "GPU_RECHECK_SECONDS", 0)
-    monkeypatch.setitem(ollama_local._DEVICE, "gpu", False)
-    monkeypatch.setitem(ollama_local._DEVICE, "checked", 0.0)
-    # Another worker loaded the model on GPU; free VRAM fell below the enter threshold. / Worker khác đã nạp model lên GPU; VRAM trống thấp hơn ngưỡng vào.
-    monkeypatch.setattr(ollama_local, "free_vram_mib", lambda: 900)
-    monkeypatch.setattr(ollama_local, "loaded_on_gpu", lambda model: True)
-    assert ollama_local.embedding_options("auto", "qwen3-embedding:0.6b") is None
-    monkeypatch.setattr(ollama_local, "loaded_on_gpu", lambda model: False)
-    assert ollama_local.embedding_options("auto", "qwen3-embedding:0.6b") == {"num_gpu": 0}
-
-
-def test_embedding_without_nvidia_uses_cpu(monkeypatch):
-    from model_services import ollama_local
-    monkeypatch.setattr(ollama_local, "free_vram_mib", lambda: None)
-    monkeypatch.setitem(ollama_local._DEVICE, "checked", 0.0)
-    monkeypatch.setitem(ollama_local._DEVICE, "gpu", True)
-    assert ollama_local.embedding_options("auto") == {"num_gpu": 0}
-
-
 def _line(x0, y, x1):
     return {"box": [x0, y, x1, y+.015]}
 
@@ -105,7 +68,7 @@ def _paragraph(key, origin, score=1.0):
 def test_missing_word_llm_reads_only_recognized_text(monkeypatch, scope, expected):
     from language_core import review_pipeline
     config = {"processing_profile": "balanced",
-              "language_review": {"mode": "auto", "spelling_model": "protonx", "missing_model": "ollama",
+              "language_review": {"mode": "auto", "spelling_model": "protonx", "missing_model": "llm",
                                   "grammar_model": "qwen3.5:4b", "llm_scope": scope}}
     review = review_pipeline.LanguageReview(config, ".", dictionary=((), ()))
     calls = []
@@ -118,13 +81,3 @@ def test_missing_word_llm_reads_only_recognized_text(monkeypatch, scope, expecte
     review.review([_paragraph("native", "native"), _paragraph("scan", "primary", .7)])
     assert ("protonx", False, ["native", "scan"]) in calls
     assert ("qwen3.5:4b", True, expected) in calls
-
-
-def test_unload_releases_resident_embedding_model(monkeypatch):
-    """Low RAM before generation evicts the Ollama encoder. / Thiếu RAM trước khi sinh câu thì nhả encoder Ollama."""
-    from model_services import ollama_local
-    sent = []
-    monkeypatch.setattr(ollama_local.httpx, "post", lambda url, json, **kw: sent.append((url, json)))
-    ollama_local.unload("qwen3-embedding:0.6b")
-    assert sent and sent[0][0].endswith("/api/generate")
-    assert sent[0][1] == {"model": "qwen3-embedding:0.6b", "keep_alive": 0}

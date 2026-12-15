@@ -1,0 +1,172 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1640" height="2130" viewBox="0 0 1640 2130" role="img" aria-labelledby="title desc" font-family="Segoe UI, Arial, sans-serif">
+<title id="title">Luồng 2 · Truy vấn và sinh câu trả lời</title><desc id="desc">Sơ đồ triển khai hiện tại. Đọc theo cột bên trái từ trên xuống. Cột bên phải giải thích các nhánh, cache và đường xử lý lỗi.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#4F7584"/></marker></defs>
+<rect x="0" y="0" width="1640" height="2130" rx="0" fill="#F6F9FA" stroke="none" stroke-width="1.5"/>
+<rect x="0" y="0" width="1640" height="144" rx="0" fill="#103746" stroke="none" stroke-width="1.5"/>
+<text x="70" y="67" font-size="48" font-weight="650" fill="#FFFFFF">02   Truy vấn và sinh câu trả lời</text>
+<text x="72" y="113" font-size="24" font-weight="400" fill="#C8E3E8">Trợ lý văn thư · Local PDF RAG v4 · Quy trình đang triển khai</text>
+<text x="72" y="181" font-size="18" font-weight="650" fill="#466675">LUỒNG XỬ LÝ</text>
+<text x="1098" y="181" font-size="18" font-weight="650" fill="#466675">NHÁNH VÀ QUY TẮC LIÊN QUAN</text>
+<path d="M 552 323 V 349" fill="none" stroke="#4F7584" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M 552 504 V 530" fill="none" stroke="#4F7584" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M 552 685 V 711" fill="none" stroke="#4F7584" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M 552 922 V 948" fill="none" stroke="#4F7584" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M 552 1103 V 1129" fill="none" stroke="#4F7584" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M 552 1256 V 1282" fill="none" stroke="#4F7584" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M 552 1437 V 1463" fill="none" stroke="#4F7584" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M 552 1646 V 1672" fill="none" stroke="#4F7584" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M 552 1827 V 1853" fill="none" stroke="#4F7584" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M 1055 409 H 1090" fill="none" stroke="#4F7584" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M 1055 588 H 1090" fill="none" stroke="#4F7584" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M 1055 816 H 1090" fill="none" stroke="#4F7584" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M 1055 1227 H 1090" fill="none" stroke="#4F7584" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M 1055 1542 H 1090" fill="none" stroke="#4F7584" stroke-width="3" marker-end="url(#arrow)"/>
+<g class="card" data-title="01   Tiếp nhận câu hỏi">
+<rect x="72" y="204" width="980" height="116" rx="16" fill="#E5F1F3" stroke="#B1D1D8" stroke-width="1.5"/>
+<rect x="73" y="219" width="6" height="86" rx="3" fill="#105366" stroke="none" stroke-width="1.5"/>
+<text x="99" y="241" font-size="28" font-weight="650" fill="#105366">01   Tiếp nhận câu hỏi</text>
+<text x="99" y="276" font-size="22" font-weight="400" fill="#233D4A">Web → POST /api/chat → xếp hàng cho worker truy vấn.</text>
+<text x="99" y="304" font-size="22" font-weight="400" fill="#233D4A">CLI cũng gọi Luồng 2. Ngữ cảnh nối tiếp lấy theo người dùng, phiên và quyền.</text>
+</g>
+<g class="card" data-title="02   Phân loại và xác định phạm vi">
+<rect x="72" y="355" width="980" height="146" rx="16" fill="#FFFFFF" stroke="#C6D9E0" stroke-width="1.5"/>
+<rect x="73" y="370" width="6" height="116" rx="3" fill="#135167" stroke="none" stroke-width="1.5"/>
+<text x="99" y="392" font-size="28" font-weight="650" fill="#135167">02   Phân loại và xác định phạm vi</text>
+<text x="99" y="427" font-size="22" font-weight="400" fill="#233D4A">Đếm hoặc lọc kho, tìm theo tài liệu, chỉ xem ảnh, hoặc đối chiếu ảnh với kho.</text>
+<text x="99" y="455" font-size="22" font-weight="400" fill="#233D4A">Tra nội dung chỉ dùng bản READY đang phục vụ và đúng ACL.</text>
+<text x="99" y="483" font-size="22" font-weight="400" fill="#233D4A">Áp dụng bộ lọc tài liệu, ngày, số hiệu. Câu so sánh có thể tách tối đa hai vế.</text>
+</g>
+<g class="card" data-title="03   Kiểm tra câu đã trả lời">
+<rect x="72" y="536" width="980" height="146" rx="16" fill="#F1EDF9" stroke="#D7C9EF" stroke-width="1.5"/>
+<rect x="73" y="551" width="6" height="116" rx="3" fill="#60418F" stroke="none" stroke-width="1.5"/>
+<text x="99" y="573" font-size="28" font-weight="650" fill="#60418F">03   Kiểm tra câu đã trả lời</text>
+<text x="99" y="608" font-size="22" font-weight="400" fill="#233D4A">L1 trỏ đến đáp án đã xác minh ở L5. Tóm tắt một tài liệu có thể trúng L6.</text>
+<text x="99" y="636" font-size="22" font-weight="400" fill="#233D4A">Kiểm tra lại quyền và nguồn. Nếu còn hợp lệ, chuyển thẳng đến bước 10.</text>
+<text x="99" y="664" font-size="22" font-weight="400" fill="#233D4A">Nếu không trúng hoặc yêu cầu tìm mới, chuyển sang lấy bằng chứng.</text>
+</g>
+<g class="card" data-title="04   Truy xuất thích ứng">
+<rect x="72" y="717" width="980" height="202" rx="16" fill="#FFFFFF" stroke="#C6D9E0" stroke-width="1.5"/>
+<rect x="73" y="732" width="6" height="172" rx="3" fill="#135167" stroke="none" stroke-width="1.5"/>
+<text x="99" y="754" font-size="28" font-weight="650" fill="#135167">04   Truy xuất thích ứng</text>
+<text x="99" y="789" font-size="22" font-weight="400" fill="#233D4A">Thử L4 (context đã chuẩn bị). Nếu hợp lệ, chuyển sang bước 06.</text>
+<text x="99" y="817" font-size="22" font-weight="400" fill="#233D4A">Nếu thiếu L4, dùng danh sách ứng viên L3 hoặc tìm từ khóa FTS5/BM25.</text>
+<text x="99" y="845" font-size="22" font-weight="400" fill="#233D4A">Nếu câu phức tạp, có nhiều tài liệu hoặc từ khóa yếu: lấy vector L2</text>
+<text x="99" y="873" font-size="22" font-weight="400" fill="#233D4A">hoặc mã hóa câu hỏi, tìm HNSW và hợp nhất với FTS bằng RRF.</text>
+<text x="99" y="901" font-size="22" font-weight="400" fill="#233D4A">Embedding lỗi hoặc chỉ mục vector không tương thích: tiếp tục với FTS.</text>
+</g>
+<g class="card" data-title="05   Gom và kiểm tra bằng chứng">
+<rect x="72" y="954" width="980" height="146" rx="16" fill="#FFFFFF" stroke="#C6D9E0" stroke-width="1.5"/>
+<rect x="73" y="969" width="6" height="116" rx="3" fill="#135167" stroke="none" stroke-width="1.5"/>
+<text x="99" y="991" font-size="28" font-weight="650" fill="#135167">05   Gom và kiểm tra bằng chứng</text>
+<text x="99" y="1026" font-size="22" font-weight="400" fill="#233D4A">Có thể chạy BGE với câu phức tạp ở chế độ balanced, nếu được bật.</text>
+<text x="99" y="1054" font-size="22" font-weight="400" fill="#233D4A">Gom đoạn lân cận, ô cùng hàng, mục liên quan, trang đại diện khi tóm tắt.</text>
+<text x="99" y="1082" font-size="22" font-weight="400" fill="#233D4A">Đối chiếu lại bản READY và ACL. Khử trùng, nhóm theo nguồn/trang, cắt theo token.</text>
+</g>
+<g class="card" data-title="06   Chọn đường trả lời theo bằng chứng">
+<rect x="72" y="1135" width="980" height="118" rx="16" fill="#F1EDF9" stroke="#D7C9EF" stroke-width="1.5"/>
+<rect x="73" y="1150" width="6" height="88" rx="3" fill="#60418F" stroke="none" stroke-width="1.5"/>
+<text x="99" y="1172" font-size="28" font-weight="650" fill="#60418F">06   Chọn đường trả lời theo bằng chứng</text>
+<text x="99" y="1207" font-size="22" font-weight="400" fill="#233D4A">Dùng đáp án L5 nếu khớp context và xác minh lại được.</text>
+<text x="99" y="1235" font-size="22" font-weight="400" fill="#233D4A">Dữ kiện đủ rõ hoặc mục đích đủ mục có thể trả trực tiếp từ nguồn.</text>
+</g>
+<g class="card" data-title="07   Sinh câu bằng llama.cpp khi cần">
+<rect x="72" y="1288" width="980" height="146" rx="16" fill="#FFFFFF" stroke="#C6D9E0" stroke-width="1.5"/>
+<rect x="73" y="1303" width="6" height="116" rx="3" fill="#135167" stroke="none" stroke-width="1.5"/>
+<text x="99" y="1325" font-size="28" font-weight="650" fill="#135167">07   Sinh câu bằng llama.cpp khi cần</text>
+<text x="99" y="1360" font-size="22" font-weight="400" fill="#233D4A">Đưa câu hỏi và các đoạn có mã nguồn [S…] vào llama-server cục bộ.</text>
+<text x="99" y="1388" font-size="22" font-weight="400" fill="#233D4A">Dùng GGUF đã chọn nếu đủ RAM. Có thể dùng GGUF cục bộ nhỏ hơn.</text>
+<text x="99" y="1416" font-size="22" font-weight="400" fill="#233D4A">Có lỗi hoặc cạn token: giữ phần còn kiểm được và bỏ câu cắt dở.</text>
+</g>
+<g class="card" data-title="08   Kiểm tra đầu ra và xử lý phần thiếu">
+<rect x="72" y="1469" width="980" height="174" rx="16" fill="#FFF5DF" stroke="#EFD9A4" stroke-width="1.5"/>
+<rect x="73" y="1484" width="6" height="144" rx="3" fill="#765014" stroke="none" stroke-width="1.5"/>
+<text x="99" y="1506" font-size="28" font-weight="650" fill="#765014">08   Kiểm tra đầu ra và xử lý phần thiếu</text>
+<text x="99" y="1541" font-size="22" font-weight="400" fill="#233D4A">Kiểm mã nguồn, quyền, phiên bản, giờ, ngày, số liệu và đối chiếu văn bản.</text>
+<text x="99" y="1569" font-size="22" font-weight="400" fill="#233D4A">Bỏ câu chỉ ghi nhãn nguồn, mã sai và ý trùng lặp.</text>
+<text x="99" y="1597" font-size="22" font-weight="400" fill="#233D4A">Nếu thiếu, thử mục đích hoặc mốc bắt đầu có đủ giờ và ngày, hay trích đoạn đã kiểm.</text>
+<text x="99" y="1625" font-size="22" font-weight="400" fill="#233D4A">Báo phần còn thiếu hoặc lỗi model nếu thích hợp.</text>
+</g>
+<g class="card" data-title="09   Hoàn thiện đáp án mới và ghi cache">
+<rect x="72" y="1678" width="980" height="146" rx="16" fill="#E4F2EA" stroke="#BADCCA" stroke-width="1.5"/>
+<rect x="73" y="1693" width="6" height="116" rx="3" fill="#235D45" stroke="none" stroke-width="1.5"/>
+<text x="99" y="1715" font-size="28" font-weight="650" fill="#235D45">09   Hoàn thiện đáp án mới và ghi cache</text>
+<text x="99" y="1750" font-size="22" font-weight="400" fill="#233D4A">Đánh số trích dẫn, liệt kê tài liệu và trang đã dùng.</text>
+<text x="99" y="1778" font-size="22" font-weight="400" fill="#233D4A">Ghi L1 → L5 khi câu trả lời sạch, đủ và không lỗi sinh.</text>
+<text x="99" y="1806" font-size="22" font-weight="400" fill="#233D4A">Bản tóm tắt đủ điều kiện được lưu vào L6.</text>
+</g>
+<g class="card" data-title="10   Lưu phiên và hiển thị">
+<rect x="72" y="1859" width="980" height="146" rx="16" fill="#E4F2EA" stroke="#BADCCA" stroke-width="1.5"/>
+<rect x="73" y="1874" width="6" height="116" rx="3" fill="#235D45" stroke="none" stroke-width="1.5"/>
+<text x="99" y="1896" font-size="28" font-weight="650" fill="#235D45">10   Lưu phiên và hiển thị</text>
+<text x="99" y="1931" font-size="22" font-weight="400" fill="#233D4A">Lưu câu hỏi, câu trả lời, mã nguồn và trạng thái lỗi.</text>
+<text x="99" y="1959" font-size="22" font-weight="400" fill="#233D4A">Web lấy tiến độ và đáp án theo tác vụ. Người dùng có thể mở PDF đúng trang,</text>
+<text x="99" y="1987" font-size="22" font-weight="400" fill="#233D4A">sao chép, hoặc bấm Trả lời lại để cập nhật đáp án tại chỗ.</text>
+</g>
+<g class="card" data-title="Đếm và lọc kho">
+<rect x="1098" y="355" width="470" height="146" rx="16" fill="#E5F1F3" stroke="#B1D1D8" stroke-width="1.5"/>
+<rect x="1099" y="370" width="6" height="116" rx="3" fill="#105366" stroke="none" stroke-width="1.5"/>
+<text x="1125" y="392" font-size="23" font-weight="650" fill="#105366">Đếm và lọc kho</text>
+<text x="1125" y="427" font-size="20" font-weight="400" fill="#233D4A">SQLite chọn bản mới nhất có quyền xem.</text>
+<text x="1125" y="455" font-size="20" font-weight="400" fill="#233D4A">Có thể gồm chờ nạp, đang chạy, lỗi…</text>
+<text x="1125" y="483" font-size="20" font-weight="400" fill="#233D4A">Trả kết quả trực tiếp, rồi lưu và hiển thị.</text>
+</g>
+<g class="card" data-title="Trả lời lại / hỏi lại sau lỗi">
+<rect x="1098" y="536" width="470" height="146" rx="16" fill="#F1EDF9" stroke="#D7C9EF" stroke-width="1.5"/>
+<rect x="1099" y="551" width="6" height="116" rx="3" fill="#60418F" stroke="none" stroke-width="1.5"/>
+<text x="1125" y="573" font-size="23" font-weight="650" fill="#60418F">Trả lời lại / hỏi lại sau lỗi</text>
+<text x="1125" y="608" font-size="20" font-weight="400" fill="#233D4A">Bỏ đọc L1, L3, L4, L5 và bản tóm tắt</text>
+<text x="1125" y="636" font-size="20" font-weight="400" fill="#233D4A">đã trả lời ở L6. Vẫn dùng được L2 khi</text>
+<text x="1125" y="664" font-size="20" font-weight="400" fill="#233D4A">cùng câu hỏi và encoder.</text>
+</g>
+<g class="card" data-title="Kho cache SQLite">
+<rect x="1098" y="717" width="470" height="202" rx="16" fill="#F1EDF9" stroke="#D7C9EF" stroke-width="1.5"/>
+<rect x="1099" y="732" width="6" height="172" rx="3" fill="#60418F" stroke="none" stroke-width="1.5"/>
+<text x="1125" y="754" font-size="23" font-weight="650" fill="#60418F">Kho cache SQLite</text>
+<text x="1125" y="789" font-size="20" font-weight="400" fill="#233D4A">L1   Khóa câu hỏi trùng hoàn toàn</text>
+<text x="1125" y="817" font-size="20" font-weight="400" fill="#233D4A">L2   Vector câu hỏi theo encoder</text>
+<text x="1125" y="845" font-size="20" font-weight="400" fill="#233D4A">L3   Danh sách ứng viên truy xuất</text>
+<text x="1125" y="873" font-size="20" font-weight="400" fill="#233D4A">L4   Bằng chứng và context đã gom</text>
+<text x="1125" y="901" font-size="20" font-weight="400" fill="#233D4A">L5   Câu trả lời đã xác minh</text>
+</g>
+<g class="card" data-title="L6 · Tóm tắt tài liệu">
+<rect x="1098" y="954" width="470" height="146" rx="16" fill="#F1EDF9" stroke="#D7C9EF" stroke-width="1.5"/>
+<rect x="1099" y="969" width="6" height="116" rx="3" fill="#60418F" stroke="none" stroke-width="1.5"/>
+<text x="1125" y="991" font-size="23" font-weight="650" fill="#60418F">L6 · Tóm tắt tài liệu</text>
+<text x="1125" y="1026" font-size="20" font-weight="400" fill="#233D4A">Nguồn lược trích được chuẩn bị theo bản</text>
+<text x="1125" y="1054" font-size="20" font-weight="400" fill="#233D4A">tài liệu khi nạp hoặc vào lần dùng đầu.</text>
+<text x="1125" y="1082" font-size="20" font-weight="400" fill="#233D4A">Bản tóm tắt đã xác minh có thể dùng lại.</text>
+</g>
+<g class="card" data-title="Nhánh ảnh của CLI">
+<rect x="1098" y="1135" width="470" height="118" rx="16" fill="#F0F4F6" stroke="#D8E2E7" stroke-width="1.5"/>
+<rect x="1099" y="1150" width="6" height="88" rx="3" fill="#415969" stroke="none" stroke-width="1.5"/>
+<text x="1125" y="1172" font-size="23" font-weight="650" fill="#415969">Nhánh ảnh của CLI</text>
+<text x="1125" y="1207" font-size="20" font-weight="400" fill="#233D4A">Chỉ ảnh bỏ tra kho. Đối chiếu ảnh dùng</text>
+<text x="1125" y="1235" font-size="20" font-weight="400" fill="#233D4A">ảnh và nguồn kho. Cần GGUF hỗ trợ ảnh.</text>
+</g>
+<g class="card" data-title="Ngân sách xử lý">
+<rect x="1098" y="1288" width="470" height="146" rx="16" fill="#F0F4F6" stroke="#D8E2E7" stroke-width="1.5"/>
+<rect x="1099" y="1303" width="6" height="116" rx="3" fill="#415969" stroke="none" stroke-width="1.5"/>
+<text x="1125" y="1325" font-size="23" font-weight="650" fill="#415969">Ngân sách xử lý</text>
+<text x="1125" y="1360" font-size="20" font-weight="400" fill="#233D4A">RAG chọn CPU, light hoặc balanced.</text>
+<text x="1125" y="1388" font-size="20" font-weight="400" fill="#233D4A">Giới hạn ứng viên, context và token sinh.</text>
+<text x="1125" y="1416" font-size="20" font-weight="400" fill="#233D4A">Web xử lý một lượt truy vấn đồng thời.</text>
+</g>
+<g class="card" data-title="Khi llama-server gặp lỗi">
+<rect x="1098" y="1469" width="470" height="146" rx="16" fill="#FFF5DF" stroke="#EFD9A4" stroke-width="1.5"/>
+<rect x="1099" y="1484" width="6" height="116" rx="3" fill="#765014" stroke="none" stroke-width="1.5"/>
+<text x="1125" y="1506" font-size="23" font-weight="650" fill="#765014">Khi llama-server gặp lỗi</text>
+<text x="1125" y="1541" font-size="20" font-weight="400" fill="#233D4A">Hiện dữ kiện đã kiểm nếu có, báo lỗi</text>
+<text x="1125" y="1569" font-size="20" font-weight="400" fill="#233D4A">riêng và ghi dấu để hỏi lại sẽ tìm mới.</text>
+<text x="1125" y="1597" font-size="20" font-weight="400" fill="#233D4A">Nếu thiếu nguồn, nêu phần chưa đủ.</text>
+</g>
+<g class="card" data-title="Mở lại tài liệu nguồn">
+<rect x="1098" y="1678" width="470" height="146" rx="16" fill="#F0F4F6" stroke="#D8E2E7" stroke-width="1.5"/>
+<rect x="1099" y="1693" width="6" height="116" rx="3" fill="#415969" stroke="none" stroke-width="1.5"/>
+<text x="1125" y="1715" font-size="23" font-weight="650" fill="#415969">Mở lại tài liệu nguồn</text>
+<text x="1125" y="1750" font-size="20" font-weight="400" fill="#233D4A">Lấy đúng phiên bản và trang đã dẫn.</text>
+<text x="1125" y="1778" font-size="20" font-weight="400" fill="#233D4A">Web mở trình xem PDF; CLI có --open</text>
+<text x="1125" y="1806" font-size="20" font-weight="400" fill="#233D4A">để mở từ mã đoạn sau khi kiểm quyền.</text>
+</g>
+<line x1="72" x2="1568" y1="2045" y2="2045" stroke="#C6D9E0"/>
+<text x="72" y="2083" font-size="19" font-weight="400" fill="#44616E">Đối chiếu triển khai: app.py · Luong2_Truy_Van/hoi.py, kho.py, evidence.py · rag_cache.py · llama_runtime.py</text>
+</svg>

@@ -133,9 +133,9 @@ def http_app(offline_engine):
 
 
 def test_brand_logo_over_http(http_app):
-    with urlopen(http_app + "/branding/logo-local.svg") as response:
+    with urlopen(http_app + "/branding/logo_ban.svg") as response:
         assert response.headers.get_content_type() == "image/svg+xml"
-        assert response.read() == (cfg.BRANDING_DIR / "logo-local.svg").read_bytes()
+        assert response.read() == (cfg.BRANDING_DIR / "logo_ban.svg").read_bytes()
 
 
 def test_stream_and_resume_over_http(http_app, sample_pdf):

@@ -1,5 +1,6 @@
 # SentenceTransformer encoder and CrossEncoder reranker / Encoder SentenceTransformer và bộ xếp hạng CrossEncoder.
 sentence-transformers
+onnxruntime>=1.20
 # Multimodal checkpoint processors, tokenizers and generators / Bộ xử lý, tokenizer và bộ sinh đa phương thức.
 transformers>=5
 # Transformers tensor and inference support / Tensor và suy luận cho backend Transformers.
@@ -14,5 +15,3 @@ numpy
 redis
 # Read and crop images to verify quotes / Đọc và cắt ảnh để đối chiếu trích dẫn.
 Pillow
-# Call the Ollama model service / Gọi dịch vụ model Ollama.
-ollama

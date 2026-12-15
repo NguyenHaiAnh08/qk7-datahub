@@ -1,4 +1,4 @@
-"""Second-pass contextual review using only a local Ollama model. / Rà soát ngữ cảnh lượt hai chỉ bằng model Ollama cục bộ."""
+"""Second-pass contextual review using only the local llama.cpp model. / Rà soát ngữ cảnh lượt hai chỉ bằng model llama.cpp cục bộ."""
 import json
 from .grammar_checks import LOG, conservative_accept
 

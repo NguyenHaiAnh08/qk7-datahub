@@ -38,7 +38,7 @@ $env:RAG_PROFILE = 'cpu'
 .venv\Scripts\python.exe -m pytest -p no:cacheprovider -q -s tests/rag_regression/test_upgrade.py -k live_gguf
 ```
 
-So sánh encoder trên cùng 100 câu và cùng dữ liệu trang. Chọn `torch-cpu`, `torch-cuda`, `onnx`, `onnx-int8`, `ollama-cpu` hoặc `ollama-gpu`. Hai cấu hình Ollama dùng cùng GGUF `qwen3-embedding:0.6b` đã có trong kho model ngoại tuyến. Với ONNX, đặt `RAG_BENCH_ONNX_FILE` tới đường dẫn tương đối của model đã xuất sẵn trong `RAG_BENCH_MODEL`. Phép đo dùng tìm kiếm cosine, mặc định giới hạn văn bản trang ở 384 token. Đặt `RAG_BENCH_MAX_TOKENS` và `RAG_BENCH_THREADS` để lặp lại cùng cấu hình phần cứng và ngân sách giữa các lần đo.
+So sánh encoder trên cùng 100 câu và cùng dữ liệu trang. Chọn `torch-cpu`, `torch-cuda`, `onnx`, `onnx-int8` hoặc `gguf-cpu`. Cấu hình `gguf-cpu` chạy GGUF `qwen3-embedding:0.6b` đóng gói trên llama-server. Với ONNX, đặt `RAG_BENCH_ONNX_FILE` tới đường dẫn tương đối của model đã xuất sẵn trong `RAG_BENCH_MODEL`. Phép đo dùng tìm kiếm cosine, mặc định giới hạn văn bản trang ở 384 token. Đặt `RAG_BENCH_MAX_TOKENS` và `RAG_BENCH_THREADS` để lặp lại cùng cấu hình phần cứng và ngân sách giữa các lần đo.
 
 ```powershell
 $env:RAG_BENCH_ENCODER = 'torch-cpu'

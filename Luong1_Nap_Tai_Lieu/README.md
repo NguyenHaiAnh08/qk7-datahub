@@ -10,7 +10,7 @@ Theo một tài liệu từ lúc nhận tệp đến lúc tìm được một đ
 
 1. `__init__.py` đánh dấu gói. Khi chạy bằng `-m`, `__main__.py` chọn lệnh, đọc cấu hình và mở kho. Lệnh `add` gọi `index.enqueue` để lưu bản gốc và tạo hoặc tìm lại phiên bản.
 2. Lệnh `run` gọi `pipeline.run_version`. Hàm này kiểm tra nhãn encoder, lấy danh sách trang đã ghi và chuyển các trang còn thiếu cho `vision.Vision.extract`.
-3. `vision.py` chọn lớp chữ PDF hoặc OCR theo tín hiệu của trang. `layout.py` trả thứ tự đọc và ô bảng. Khi được cấu hình, `special.py` đối chiếu thứ tự bằng OvisOCR2 hoặc đọc vùng bảng bằng OXR. Nếu phải duyệt, `duyet.py` gắn nội dung xác nhận với số trang và tọa độ trong một phiên bản mới.
+3. `vision.py` chọn lớp chữ PDF hoặc OCR theo tín hiệu của trang. `layout.py` trả thứ tự đọc và ô bảng. Thứ tự đọc lấy từ docling-layout-heron; `special.py` chỉ đọc vùng công thức bằng OXR. Nếu phải duyệt, `duyet.py` gắn nội dung xác nhận với số trang và tọa độ trong một phiên bản mới.
 4. `prefetch.py` chuẩn bị trước một lô. Trong `pipeline.py`, các luồng CPU chuẩn hóa vùng thành đoạn rồi encoder tạo vector theo lô. `priority.py` quản lý khóa khi mã hóa trên GPU cục bộ.
 5. `index.checkpoint` ghi đoạn, vector, FTS và trạng thái hoàn tất trang trong một giao dịch. `index.publish` đối chiếu các trang, đoạn và tệp chỉ mục rồi cập nhật `active`. Lệnh `search` chỉ trả đoạn thuộc phiên bản đang phục vụ mà người tìm có quyền đọc.
 
@@ -74,29 +74,28 @@ Giữ nguyên `--doc` khi nhập bản mới của một tài liệu. Nạp cùn
 | `protonx_model` | Thư mục checkpoint ProtonX có trọng số và `tokenizer.json` |
 | `vl_layout`, `vl_rec` | Thư mục inference PaddleOCR-VL tương ứng chính xác với `vl_version` |
 | `docling_artifacts` | Cây artifacts ngoại tuyến của Docling có Heron và TableFormer |
-| `runners` | Lệnh cục bộ cho OvisOCR2, OXR hoặc ghi đè Docling/PaddleOCR-VL |
+| `runners` | Lệnh cục bộ cho OXR hoặc ghi đè Docling/PaddleOCR-VL |
 
 Mặc định encoder và Paddle chạy CPU. Để dùng GPU, cấu hình `embedding_device` thành `cuda`, và `paddle_device` thành `gpu:0` với bộ wheel và runtime tương ứng. Có thể đọc nhanh text PDF mà phần OCR chưa cần được khởi tạo.
 
-### Giao diện OvisOCR2 và OXR
+### Giao diện OXR
 
-Hai adapter lệnh dùng khi đã biết bản model, định dạng checkpoint và runtime trên máy.
+Adapter lệnh dùng khi đã biết bản model, định dạng checkpoint và runtime trên máy.
 Cần một chương trình bọc runtime cụ thể để xuất hợp đồng sau.
 
 ```json
 {
-  "ovis": ["C:/runtime/ovis/python.exe", "C:/ocr/run_ovis.py", "{image}", "{models}"],
   "oxr": ["C:/runtime/oxr/python.exe", "C:/ocr/run_oxr.py", "{image}", "{models}"]
 }
 ```
 
-Đặt hai khóa này trong `runners`. Mỗi mục lệnh là một argument riêng, ứng dụng không chạy qua shell. Runner in đúng một JSON UTF-8 ra stdout và log ra stderr. Ovis nhận ảnh trang, OXR nhận ảnh cắt bảng/công thức. Tọa độ tương đối 0–1 tính từ góc trên trái ảnh đầu vào. Ovis xuất các vùng theo thứ tự đọc.
+Đặt khóa này trong `runners`. Mỗi mục lệnh là một argument riêng, ứng dụng không chạy qua shell. Runner in đúng một JSON UTF-8 ra stdout và log ra stderr. OXR nhận ảnh cắt bảng/công thức. Tọa độ tương đối 0–1 tính từ góc trên trái ảnh đầu vào.
 
 ```json
 {"regions":[{"text":"Tỷ lệ 9,5%","box":[0.1,0.2,0.4,0.3],"score":0.9,"kind":"text"}]}
 ```
 
-Khi chưa khai báo Ovis/OXR, chương trình dùng thứ tự Docling và kết quả TableFormer. Tích hợp Ovis/OXR phụ thuộc runner thực tế. Với scan cần nhận dạng lại, PaddleOCR-VL chạy tại chỗ hoặc sử dụng mục `paddle_vl` trong `runners`. Cấu hình đường dẫn model rõ ràng và chạy trên máy đích ngắt mạng để kiểm tra toàn bộ nhánh.
+Thứ tự đọc luôn lấy từ Docling; bảng dùng TableFormer. OXR chỉ gọi cho công thức. Với scan cần nhận dạng lại, PaddleOCR-VL chạy tại chỗ hoặc sử dụng mục `paddle_vl` trong `runners`. Cấu hình đường dẫn model rõ ràng và chạy trên máy đích ngắt mạng để kiểm tra toàn bộ nhánh.
 
 ## Dữ liệu đầu ra
 

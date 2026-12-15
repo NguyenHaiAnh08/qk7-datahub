@@ -12,8 +12,8 @@
 #settings h2{font-size:18px}
 #settings .setting-row{margin-top:14px;padding-top:12px;border-top:1px solid #dcdedb}
 #devmode{width:18px;height:18px;accent-color:#557346}
-#ollamaModel{width:100%;padding:6px;margin-top:8px;border:1px solid #dcdedb;border-radius:7px;background:#fff;color:inherit}
-#ollamaModelStatus{margin-top:6px;font-size:12px;overflow-wrap:anywhere}
+#answerModel{width:100%;padding:6px;margin-top:8px;border:1px solid #dcdedb;border-radius:7px;background:#fff;color:inherit}
+#answerModelStatus{margin-top:6px;font-size:12px;overflow-wrap:anywhere}
 #pipelineModelSettings{margin-top:14px;border-top:1px solid #dcdedb;padding-top:12px}
 #pipelineModelSettings summary{cursor:pointer;font-weight:650}
 #evaluationSettings,#feedbackSettings{margin-top:14px;border-top:1px solid #dcdedb;padding-top:12px}
@@ -26,7 +26,7 @@
 .pipeline-model small,#pipelineModelStatus{font-size:12px;overflow-wrap:anywhere}
 #pipelineModelStatus:not(:empty){margin-top:8px}
 [data-theme="dark"] #settings{background:var(--dark-surface);color:var(--dark-text);border-color:var(--dark-border)}
-[data-theme="dark"] #ollamaModel{background:var(--dark-input);border-color:var(--dark-border)}
+[data-theme="dark"] #answerModel{background:var(--dark-input);border-color:var(--dark-border)}
 [data-theme="dark"] .pipeline-model select{background:var(--dark-input);border-color:var(--dark-border)}
 [data-theme="dark"] #settings .setting-row{border-color:var(--dark-border)}
 #reads{position:fixed;inset:18vh auto auto 5vw;margin:0;width:min(640px,90vw);height:265px;min-width:min(310px,90vw);min-height:155px;max-width:96vw;max-height:90vh;border:2px solid #87749e;border-radius:10px;background:linear-gradient(125deg,rgb(187 223 252 / 75%),rgb(251 220 237 / 75%));color:#20252e;padding:0 12px 12px;box-shadow:0 6px 32px #1e1c3c55;resize:both;overflow:auto}#reads header{cursor:move;touch-action:none;padding:10px 0;display:flex;justify-content:space-between;align-items:center;gap:12px}#readPages details,.dev-details details{padding:8px 0;border-bottom:1px solid #ded9e6}#readPages pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:2px 0 9px}#readPages small{color:#57467c}.dev-details dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 12px}.dev-details dd{margin:0;overflow-wrap:anywhere}.answer-prose{white-space:normal;line-height:1.62;text-align:justify;text-wrap:pretty}.answer-prose p{margin:.45em 0}.answer-prose :is(h3,h4,h5,h6){margin:.85em 0 .35em;text-align:start;text-wrap:balance}.answer-prose :is(ul,ol){padding-inline-start:1.45em;margin:.4em 0}.answer-prose li{margin:.25em 0}.answer-prose ol ol:not([type]){list-style-type:lower-alpha}.answer-prose ol ol ol:not([type]){list-style-type:lower-roman}.answer-prose ul{list-style-type:disc}.answer-prose ul ul,.answer-prose ol ul{list-style-type:circle}.answer-prose ul ul ul,.answer-prose ol ul ul{list-style-type:square}.answer-prose :is(strong,em,u){text-decoration-skip-ink:auto}.answer-citation{border:0;border-radius:4px;background:#e7dff4;color:#4c326d;padding:0 4px;font-weight:650}.answer-source-title{display:block;margin-top:10px}.answer-sources{margin:4px 0 0;padding-left:24px}.answer-sources li:focus{outline:2px solid #74559f;outline-offset:2px}
@@ -43,7 +43,7 @@
 .source-excerpt{margin:.25rem 0 .6rem}
 .source-excerpt summary{cursor:pointer;min-height:24px}
 .source-excerpt blockquote{margin:.2rem 0 .45rem;padding-inline-start:.65rem;border-inline-start:2px solid currentColor;white-space:pre-wrap;overflow-wrap:anywhere}
-[data-readonly] :is(#toggleIntake,[for="devmode"],.setting-row:has(#reloadOllamaModels),#ollamaModel,#ollamaModelStatus){display:none}
+[data-readonly] :is(#toggleIntake,[for="devmode"],.setting-row:has(#reloadAnswerModels),#answerModel,#answerModelStatus){display:none}
 .pdf-tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid #ededef}
 .pdf-tools button:not(.reader-button),.preview .panehead button:not(.reader-button){background:white;border:1px solid #d1d7d0;border-radius:6px;padding:4px 8px;color:inherit}
 .preview h2{margin-right:auto;overflow-wrap:anywhere;font-size:16px}

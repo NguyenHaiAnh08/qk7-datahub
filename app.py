@@ -7,8 +7,6 @@ from pathlib import Path
 import sys
 import threading
 from Luong1_Nap_Tai_Lieu.index import clean_deleted_files, connect
-from model_services.model_status import start_ollama
-from model_services import dev_models
 from runtime_support.resource_paths import APP_ROOT as ROOT
 
 from app_server import app_state as s
@@ -33,7 +31,6 @@ if __name__=="__main__":
     s.configure_ingestion()
     with create_server(args, Handler) as server:
         from model_services.model_runtime import start as start_models
-        from model_services.model_status import warm_ollama
 
         model_root = (s.config.parent/s.cfg["models"]).resolve()
         model_config = dict(s.cfg)
@@ -50,21 +47,7 @@ if __name__=="__main__":
         s.cpu_pool_workers = cpu_pool.workers
         print(f"Ingestion: {s.document_slots} document slots; {cpu_pool.workers} global CPU workers",
               file=sys.stderr, flush=True)
-        effective = dev_models.apply(s.cfg, s.settings().get("pipeline_models", {}))
-        ollama = (start_ollama(model_root) if effective.get("ollama_embedding")
-                  and os.getenv("RAG_EXTERNAL_OLLAMA") != "1" else None)
-
-        def keep_ollama_ready():
-            """Keep embeddings ready / Giữ dịch vụ embedding sẵn sàng."""
-            while not s.stop.is_set():
-                effective = dev_models.apply(s.cfg, s.settings().get("pipeline_models", {}))
-                if effective.get("ollama_embedding"):
-                    warm_ollama(effective, None)
-                if ollama or s.stop.wait(20*60):
-                    return
-
-        if os.getenv("RAG_PREWARM") == "1":
-            threading.Thread(target=keep_ollama_ready,daemon=True).start()
+        # llama-server processes start on first use and unload their weights when idle. / Các llama-server khởi động khi dùng lần đầu và tự nhả trọng số khi rảnh.
         threading.Thread(target=s.gpu_sampler,daemon=True).start()
         with closing(connect(s.data_root)) as db:
             clean_deleted_files(db, s.data_root, legacy=True)
@@ -89,7 +72,7 @@ if __name__=="__main__":
                 webview.settings['ALLOW_DOWNLOADS'] = True
                 with serving(server):
                     webview.create_window("Trợ lý văn thư",url,width=1320,height=850,min_size=(720,540),text_select=True)
-                    icon = ROOT.parent / "branding" / "logo.ico"
+                    icon = ROOT.parent / "branding" / "logo_ban.ico"
                     webview.start(gui="edgechromium", icon=str(icon) if icon.is_file() else None)
         finally:
             s.stop.set()
@@ -104,7 +87,4 @@ if __name__=="__main__":
             model_listener.close_generator()
             model_listener.resource_sampler.close()
             writer_listener.close()
-            if ollama and ollama.poll() is None:
-                ollama.terminate()
-                ollama.wait()
 

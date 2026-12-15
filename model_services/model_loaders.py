@@ -29,10 +29,18 @@ def encoder(path, device):
 
 @lru_cache(maxsize=2)
 def ranker(path):
-    """Load the local reranker / Nạp model xếp hạng lại cục bộ."""
+    """Load the local reranker; prefer the int8 ONNX export beside it. / Nạp model xếp hạng lại; ưu tiên bản ONNX int8 nằm cạnh."""
     from runtime_support.threads import configure
+    from model_services.onnx_ranker import OnnxRanker, int8_folder
+    threads = configure()["intra_op"]
+    folder = int8_folder(path)
+    if folder is not None:
+        try:
+            return OnnxRanker(folder, threads)
+        except Exception:  # onnxruntime raises its own error types (InvalidProtobuf...) / onnxruntime có loại lỗi riêng.
+            pass  # Broken or missing runtime: keep the float32 model / Thiếu runtime hoặc tệp hỏng: dùng bản float32.
     import torch
-    torch.set_num_threads(configure()["intra_op"])
+    torch.set_num_threads(threads)
     from sentence_transformers import CrossEncoder
 
     return CrossEncoder(str(path), device="cpu", local_files_only=True)

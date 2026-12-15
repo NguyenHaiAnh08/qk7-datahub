@@ -175,21 +175,27 @@ def _pass_evidence(rows, mapping):
     return records
 
 
-def recover_page(vision, page, image, folder, page_no):
-    """Run the original multi-pass, retry, gap and cell recovery on one page. / Chạy lại quy trình OCR nhiều lượt, khôi phục khoảng thiếu và ô trên một trang."""
+def recover_page(vision, page, image, folder, page_no, rotation=0):
+    """Run the original multi-pass, retry, gap and cell recovery on one page. / Chạy lại quy trình OCR nhiều lượt, khôi phục khoảng thiếu và ô trên một trang.
+
+    rotation: clockwise degrees (0/90/180/270) that turn the page upright. / Số độ xoay theo chiều kim đồng hồ để dựng trang thẳng đứng.
+    """
     from ingestion_services.flow_metrics import stage, report
     options=settings_for(vision)
     language=vision.selection.get('scan','auto')
-    if language not in ('vie','eng','vie+eng'): language='vie+eng'
+    if language not in ('vie','eng','vie+eng'): language='vie'  # Default OCR is Vietnamese. / OCR mặc định là tiếng Việt.
     with Image.open(image) as opened:
         original=opened.convert('RGB')
+    # Turn an upside-down or sideways page upright first; PIL rotates counter-clockwise. / Dựng trang lộn ngược hoặc nằm ngang trước; PIL xoay ngược chiều kim đồng hồ.
+    upright=original.rotate(-rotation,expand=True) if rotation else original
     with stage('OCR2DOCX deskew and grid'):
-        grid=detect_grid(original) if options.get('tables',True) else None
+        grid=detect_grid(upright) if options.get('tables',True) else None
         # Do not rotate a detected grid: preserve exact cell boundaries for citation. / Không xoay lưới đã phát hiện; giữ chính xác biên ô để dẫn nguồn.
-        raster,angle=straighten(original,exact_angle=True) if options.get('deskew',True) and grid is None else (original,0.)
+        raster,angle=straighten(upright,exact_angle=True) if options.get('deskew',True) and grid is None else (upright,0.)
         if grid is None and options.get('tables',True) and angle:
             grid=detect_grid(raster)
-    mapping=RasterMapping(original.size,raster.size,angle)
+    # Both rotations turn about the image centre, so they add up into one exact mapping. / Hai phép xoay quanh tâm ảnh cộng lại thành một phép ánh xạ chính xác.
+    mapping=RasterMapping(original.size,raster.size,angle-rotation)
     with stage('OCR2DOCX multi-pass and recovery'):
         lines, initial, first_pass, second_pass, metrics=recognize(
             raster,page,Path(folder),language,options,[],grid,return_readings=True)

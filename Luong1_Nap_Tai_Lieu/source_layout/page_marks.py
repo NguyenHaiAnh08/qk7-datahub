@@ -87,7 +87,7 @@ def prepare_render(config, image_path, folder, page_no):
     with Image.open(image_path) as opened:
         rgb = np.asarray(opened.convert('RGB'))
     marks = image_layers.analyze(rgb)
-    if marks['seals'] or marks['signatures'] or marks['watermark']:
+    if marks['seals'] or marks['signatures'] or marks['watermark'] or marks.get('codes'):
         cleaned = image_layers.clean(rgb, marks)
         if cleaned is not rgb:
             shutil.copyfile(image_path, folder/f'{page_no}-original.png')
@@ -126,6 +126,7 @@ def mark_reviews(marks, signatures):
     """Non-blocking entries describing the page's marks / Mục không chặn mô tả các dấu của trang."""
     entries = [dict(kind='seal', box=b) for b in marks.get('seals', [])]
     entries += [dict(kind='signature', box=b) for b in marks.get('signatures', [])]
+    entries += [dict(kind='code', box=b) for b in marks.get('codes', [])]
     if marks.get('watermark'): entries.append(dict(kind='watermark', box=[0., 0., 1., 1.]))
     entries += [dict(item, box=item.get('box', [0., 0., 1., 1.])) for item in signatures]
     # Record that the page was checked, so "none found" differs from "never checked".

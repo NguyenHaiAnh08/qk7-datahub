@@ -45,7 +45,7 @@ def bounded_generation(tokenizer, model, torch, texts, prefix, max_input, beams,
     inputs = tokenizer([prefix + texts[i] for i in valid], padding=True,
                        truncation=False, return_tensors="pt")
     estimated_output = int(inputs["input_ids"].shape[1] * 1.3) + 10
-    max_tokens = min(1023, estimated_output) if backend in {"vit5", "bartpho"} else 192
+    max_tokens = min(1023, estimated_output) if backend == "bartpho" else 192
     with torch.inference_mode():
         outputs = model.generate(**inputs, num_beams=beams, max_new_tokens=max_tokens)
     decoded = tokenizer.batch_decode(outputs, skip_special_tokens=True)
@@ -123,9 +123,7 @@ def load(backend, path):
 
         tokenizer = AutoTokenizer.from_pretrained(path, local_files_only=True)
         model = AutoModelForSeq2SeqLM.from_pretrained(path, local_files_only=True, use_safetensors=True).eval()
-        prefix, beams = ("" if backend == "vit5" else "sửa câu: "), 4
-        if backend == "vit5":
-            max_input = 512
+        prefix, beams = "sửa câu: ", 4
 
     def correct(texts):
         return bounded_generation(tokenizer, model, torch, texts, prefix, max_input, beams, backend)

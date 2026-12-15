@@ -1,4 +1,4 @@
-"""Build Inno Setup 6 with local Python and checkpoints outside Ollama. / Biên dịch bộ cài Inno Setup 6 với Python cục bộ và checkpoint ngoài Ollama."""
+"""Build Inno Setup 6 with local Python, checkpoints and GGUF models. / Biên dịch bộ cài Inno Setup 6 với Python cục bộ, checkpoint và model GGUF."""
 import argparse
 import os
 from pathlib import Path

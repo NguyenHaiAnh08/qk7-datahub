@@ -13,61 +13,32 @@ from test_flow2 import CASES, ROOT, sample_pages
 
 
 @contextmanager
-def ollama_encoder(path, profile, tokens, threads, monkeypatch):
-    """Compare the installed offline GGUF encoder using a dedicated local service. / Đo encoder GGUF offline đã cài bằng dịch vụ cục bộ riêng."""
-    from model_services.model_status import start_ollama
-    from model_services.ollama_local import client
+def gguf_encoder(path, tokens, threads, monkeypatch):
+    """Measure the bundled GGUF encoder on its own llama-server (CPU). / Đo encoder GGUF đóng gói trên llama-server riêng (CPU)."""
+    from model_services.llama_embedding import ResidentEncoder
     from tokenizers import Tokenizer
 
-    monkeypatch.setenv("OLLAMA_HOST", "http://127.0.0.1:0")
-    process = start_ollama(ROOT.parent / "models")
-    if process is None:
-        pytest.fail("Missing the bundled Ollama executable")
+    monkeypatch.setenv("RAG_PROFILE", "cpu")
+    monkeypatch.setenv("RAG_LLAMA_THREADS", str(threads))
+    server = ResidentEncoder(ROOT.parent / "models")
     try:
         tokenizer = Tokenizer.from_file(str(path / "tokenizer.json"))
         tokenizer.enable_truncation(max_length=tokens)
-        service = client()
-        tag = "qwen3-embedding:0.6b"
-        options = {"num_ctx": 512, "num_thread": threads, "num_gpu": 99 if profile == "ollama-gpu" else 0}
 
         def encode(texts):
-            """Use the agreed context limit before submitting the same inputs to Ollama. / Dùng cùng giới hạn ngữ cảnh trước khi gửi đầu vào giống nhau tới Ollama."""
+            """Apply the agreed token limit, then encode in groups of 4. / Áp cùng giới hạn token rồi mã hóa theo nhóm 4."""
             vectors = []
             for i in range(0, len(texts), 4):
                 group = texts[i:i + 4]
                 trimmed = [tokenizer.decode(item.ids) for item in tokenizer.encode_batch(group)]
-                vectors.extend(service.embed(model=tag, input=trimmed, truncate=False,
-                                             keep_alive="3m", options=options).embeddings)
+                vectors.extend(server.embed("qwen3-embedding:0.6b", trimmed))
             array = np.asarray(vectors, dtype=np.float32)
             return array / np.linalg.norm(array, axis=1, keepdims=True)
 
         encode(["Warm up the encoder."])
-        resident=service.ps().models
-        if profile == "ollama-gpu":
-            assert any(model.size_vram > 0 for model in resident)
-        else:
-            assert all(model.size_vram == 0 for model in resident)
-        # Capture actual residency, not just requested flags / Ghi bộ nhớ thật, không chỉ cờ yêu cầu.
-        if os.getenv('RAG_BENCH_OUTPUT'):
-            import psutil
-            output=Path(os.environ['RAG_BENCH_OUTPUT']);output.parent.mkdir(parents=True,exist_ok=True)
-            proc=psutil.Process(process.pid)
-            output.with_suffix('.runtime.json').write_text(json.dumps(dict(models=[m.model_dump(mode='json') for m in resident],
-                process_rss_mib=sum(p.memory_info().rss for p in [proc,*proc.children(recursive=True)])/1048576),
-                ensure_ascii=False,indent=2),encoding='utf-8')
         yield encode
     finally:
-        # Windows can leave the dedicated runner resident after its server exits. / Windows có thể giữ runner riêng thường trú sau khi server của nó thoát.
-        import psutil
-        runners = psutil.Process(process.pid).children(recursive=True) if process.poll() is None else []
-        process.terminate()
-        process.wait(timeout=10)
-        for runner in runners:
-            try:
-                runner.terminate()
-            except psutil.NoSuchProcess:
-                pass
-        psutil.wait_procs(runners, timeout=10)
+        server.close()
 
 
 def profile_model(profile, path, device):
@@ -99,8 +70,8 @@ def test_local_encoder_profile(sample_pages, monkeypatch):
     if not 64 <= tokens <= 1024 or not 1 <= threads <= 32:
         pytest.fail("Use 64–1024 tokens and 1–32 CPU threads")
     started = perf_counter()
-    if profile in {"ollama-cpu", "ollama-gpu"}:
-        with ollama_encoder(path, profile, tokens, threads, monkeypatch) as encode:
+    if profile == "gguf-cpu":
+        with gguf_encoder(path, tokens, threads, monkeypatch) as encode:
             benchmark(profile, sample_pages, encode, started, tokens, threads)
         return
     if device == "cpu":

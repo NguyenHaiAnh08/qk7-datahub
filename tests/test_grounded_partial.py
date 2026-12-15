@@ -41,11 +41,6 @@ def test_adaptive_profiles_and_offline_endpoint(monkeypatch):
         assert simple.rerank == 0 and simple.evidence < complex_turn.evidence
         assert ("num_gpu" in simple.options()) == (profile == "cpu")
         assert complex_turn.rerank == (12 if profile == "balanced" else 0)
-    monkeypatch.setenv("OLLAMA_HOST", "http://127.0.0.1:11434/")
-    assert rag_policy.ollama_host() == "http://127.0.0.1:11434"
-    monkeypatch.setenv("OLLAMA_HOST", "https://example.com")
-    with pytest.raises(ValueError):
-        rag_policy.ollama_host()
 
 
 def test_search_keeps_fts_results_if_vector_versions_are_incompatible():
@@ -135,7 +130,7 @@ def test_partial_and_fallback(monkeypatch, tmp_path, capsys):
 
     class Store:
         embedding = "test"
-        ollama_embedding = None
+        gguf_embedding = None
 
         def __init__(self, *args):
             pass

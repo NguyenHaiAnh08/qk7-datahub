@@ -2,7 +2,23 @@
 import hashlib
 import json
 
-PIPELINE_REVISION='source-fusion-v4-region-retry:grammar-v5.2-rag:sentence-v5-indent-continuation:passage-v1-250t:image-layers-v1'
+PIPELINE_REVISION='source-fusion-v4-region-retry:grammar-v5.2-rag:sentence-v5-indent-continuation:passage-v1-250t:image-layers-v1:scan-screen-v1'
+
+
+def legacy_names(content):
+    """Spell llama.cpp settings as their Ollama-era names, so runs started before the switch can resume.
+    Viết lại cấu hình llama.cpp theo tên thời Ollama để tài liệu nạp dở trước khi chuyển vẫn chạy tiếp được."""
+    if "gguf_embedding" in content:
+        content["ollama_embedding"]=content.pop("gguf_embedding")
+    review=content.get("language_review")
+    if isinstance(review,dict):
+        review=dict(review)
+        for key in ("mode","spelling_model","missing_model"):
+            if review.get(key)=="llm": review[key]="ollama"
+        # "auto" runs the bundled qwen3.5:4b, the model these runs used. / "auto" chạy qwen3.5:4b đóng gói, đúng model các lượt cũ đã dùng.
+        if review.get("grammar_model")=="auto": review["grammar_model"]="qwen3.5:4b"
+        content["language_review"]=review
+    return content
 
 
 def signature(config, dictionary=((),())):
@@ -12,7 +28,7 @@ def signature(config, dictionary=((),())):
     excluded.add('model_cpu_threads')
     # Scheduling and device choice do not change source text. / Lập lịch và chọn thiết bị không đổi nội dung nguồn.
     excluded.update({'cpu_model_slots','serial_embedding','embedding_gpu'})
-    content={k:v for k,v in config.items() if k not in excluded}
+    content=legacy_names({k:v for k,v in config.items() if k not in excluded})
     # Explicit default affects canonical text / Mặc định ảnh hưởng nguyên văn.
     content["auto_source_review"] = config.get("auto_source_review", True)
     content["source_retry"] = config.get("source_retry", {})
@@ -116,7 +132,7 @@ def extracted_pages(db,version):
 
 def reindex(db, version_id, config, dictionary):
     """Clone a source version; keep the current READY version untouched. / Sao chép phiên bản nguồn, giữ nguyên bản READY đang phục vụ."""
-    from model_services.ollama_local import embedding_revision
+    from model_services.llama_embedding import embedding_revision
     with db:
         db.execute('BEGIN IMMEDIATE')
         row=db.execute("SELECT * FROM versions WHERE id=? AND status<>'DELETED'",(version_id,)).fetchone()

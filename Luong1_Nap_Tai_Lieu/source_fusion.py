@@ -113,9 +113,12 @@ def fuse_candidates(candidates, page_type):
                   and r['candidate_id'] != table['candidate_id'] and iom(r['box'], table['box']) >= .65]
         consumed.update(r['candidate_id'] for r in [table, *others])
         _annotate([table], others)
+        # Exact PDF tables are checked only against the same PDF text. / Bảng PDF chính xác chỉ đối chiếu với chính lớp chữ PDF.
+        exact = table.get('engine') == 'pdf-table'
         conflict = any((not _table_valid(r) or sorted((c['row'],c['column'],c.get('row_end',c['row']+1),c.get('column_end',c['column']+1),compact(c['text'])) for c in r['cells']) !=
                          sorted((c['row'],c['column'],c.get('row_end',c['row']+1),c.get('column_end',c['column']+1),compact(c['text'])) for c in table['cells'])
-                         if r.get('kind')=='table' else not _table_agrees(table,r)) for r in others)
+                         if r.get('kind')=='table' else not _table_agrees(table,r)) for r in others
+                       if not exact or r['origin'].startswith('native'))
         if conflict or table.get('pending') or table['score']<.55:
             reviews.append(_group_review([table], others, 'CELL_OWNERSHIP_CONFLICT' if conflict else 'UNVERIFIED_TABLE'))
         selected.append(table)

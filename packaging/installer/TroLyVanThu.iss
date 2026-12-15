@@ -1,6 +1,6 @@
 ﻿#define AppDir "Local_PDF_RAG_v4"
 ; Release version, same as packaging\VERSION. / Phiên bản phát hành, trùng packaging\VERSION.
-#define AppVersion "4.0.1"
+#define AppVersion "4.0.5"
 #ifndef PythonRuntime
   #define PythonRuntime AddBackslash(SourcePath) + "runtime"
 #endif
@@ -21,7 +21,7 @@ MinVersion=10.0.19041
 DisableProgramGroupPage=yes
 OutputDir=dist
 OutputBaseFilename=TroLyVanThu_setup_v{#AppVersion}
-SetupIconFile=..\..\..\branding\logo.ico
+SetupIconFile=..\..\..\branding\logo_ban.ico
 UninstallDisplayIcon={app}\{#AppDir}\LocalPDFRAG-v{#AppVersion}.exe
 DiskSpanning=yes
 DiskSliceSize=max
@@ -48,17 +48,22 @@ Source: "..\..\..\tools\tesseract\tessdata\eng.traineddata"; DestDir: "{app}\too
 Source: "..\..\..\tools\tesseract\tessdata\vie.traineddata"; DestDir: "{app}\tools\tesseract\tessdata"; Flags: ignoreversion
 Source: "..\..\..\tools\tesseract\tessdata\osd.traineddata"; DestDir: "{app}\tools\tesseract\tessdata"; Flags: ignoreversion
 #define AddModel(str Name) "Source: ""..\..\..\models\" + Name + "\*""; DestDir: ""{app}\models\" + Name + """; Excludes: "".cache,__pycache__,*.lock,*.incomplete""; Flags: recursesubdirs ignoreversion"
-{#AddModel("bge-reranker-v2-m3")}
-{#AddModel("docling")}
-{#AddModel("OvisOCR2")}
+; Only default models; every model runs inside the app, no Ollama needed.
+; Chỉ model mặc định; mọi model chạy trong ứng dụng, không cần Ollama.
+{#AddModel("bge-reranker-v2-m3-int8")}
+; Docling: Heron layout and TableFormer; the optional ONNX layout stays out. / Docling: Heron và TableFormer; bỏ bản bố cục ONNX tùy chọn.
+Source: "..\..\..\models\docling\*"; DestDir: "{app}\models\docling"; Excludes: ".cache,__pycache__,*.lock,*.incomplete,docling-project--docling-layout-heron-onnx"; Flags: recursesubdirs ignoreversion
 {#AddModel("OXR-1.0")}
 {#AddModel("PaddleOCR-VL-1.6")}
-{#AddModel("paddleocr_detection")}
-{#AddModel("paddleocr_recognition")}
+; PaddleOCR-VL's loader requires the PP-DocLayoutV3 folder. / Bộ nạp PaddleOCR-VL cần thư mục PP-DocLayoutV3.
 {#AddModel("PP-DocLayoutV3")}
 {#AddModel("protonx-tc-v1.4")}
-{#AddModel("Qwen3-Embedding-0.6B")}
 {#AddModel("qwen3.5-tokenizer")}
+; llama-server runs qwen3.5:4b (answers, grammar review) and qwen3-embedding:0.6b; CPU and CUDA builds only.
+; llama-server chạy qwen3.5:4b (trả lời, rà ngữ pháp) và qwen3-embedding:0.6b; chỉ gói bản CPU và CUDA.
+Source: "..\..\..\models\gguf\qwen3.5-4b-Q4_K_M.gguf"; DestDir: "{app}\models\gguf"; Flags: ignoreversion
+{#AddModel("Qwen3-Embedding-0.6B-GGUF")}
+Source: "..\..\..\tools\llama.cpp\*"; DestDir: "{app}\tools\llama.cpp"; Excludes: "rocm_v7_1,vulkan,llama-quantize.exe"; Flags: recursesubdirs ignoreversion
 
 [Icons]
 Name: "{userprograms}\Trợ lý văn thư"; Filename: "{app}\{#AppDir}\LocalPDFRAG-v{#AppVersion}.exe"; WorkingDir: "{app}\{#AppDir}"

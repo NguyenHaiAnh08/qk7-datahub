@@ -33,7 +33,7 @@ class Layout:
 
             options.layout_options.engine_options = OnnxRuntimeObjectDetectionEngineOptions()
         scan = selection.get("scan")
-        languages = scan.split("+") if scan in {"vie", "eng", "vie+eng"} else ["vie", "eng"]
+        languages = scan.split("+") if scan in {"vie", "eng", "vie+eng"} else ["vie"]  # Default OCR is Vietnamese. / OCR mặc định là tiếng Việt.
         options.ocr_options = TesseractCliOcrOptions(
             lang=languages, tesseract_cmd=self.config["tesseract"],
             path=str(self.models / self.config["tessdata"]), force_full_page_ocr=True,

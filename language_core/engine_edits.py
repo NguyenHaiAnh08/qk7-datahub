@@ -15,7 +15,7 @@ from .document_types import Part
 from .word_mapping import clean
 from .model_names import BARTPHO_MODEL
 from .word_mapping import occurrences, verified_offset, resolve_target
-from .grammar_checks import changed_spans, validate_grammar, expand_insertion, single_delta
+from .grammar_checks import changed_spans
 
 
 DEFAULT_MODEL = "qwen3.5:4b"
@@ -237,72 +237,6 @@ def spelling_edits(text, corrected, offset=0, *, bartpho=False):
             ):
                 yield Edit("chinh_ta", original, " ".join(new),
                            "Mô hình đề xuất sửa chính tả.", offset + before[i].start())
-
-
-def vit5_sentence(text):
-    return not text.isupper() or bool(SENTENCE_END.search(text))
-
-
-def _missing_candidates(text, corrected, offset=0):
-    if not vit5_sentence(text):
-        return
-    before = list(re.finditer(r"\w+", text))
-    after = list(re.finditer(r"\w+", normalize("NFC", corrected)))
-    original_words = [match.group().casefold() for match in before]
-    generated_words = [match.group().casefold() for match in after]
-    changes = SequenceMatcher(a=original_words, b=generated_words, autojunk=False).get_opcodes()
-    operations = {operation for operation, *_ in changes} - {"equal"}
-    if operations == {"delete"}:
-        for operation, first, last, _, _ in changes:
-            if operation != "delete":
-                continue
-            words = original_words[first:last]
-            size = last - first
-            if original_words[max(0, first - size):first] == words:
-                left = first - size
-            elif original_words[last:last + size] == words:
-                left, first, last = first, last, last + size
-            else:
-                continue
-            start, pivot, end = before[left].start(), before[first - 1].end(), before[last - 1].end()
-            if text[pivot:before[first].start()].isspace():
-                yield Edit("thua_tu", text[start:end], text[start:pivot],
-                           "ViT5 đề xuất bỏ từ lặp trong câu.", offset + start)
-        return
-    if operations != {"insert"}:
-        return
-    for operation, index, _, start, end in changes:
-        if operation != "insert" or not 0 < index < len(before):
-            continue
-        # Keep joined identifiers such as ĐU/e and dates intact. / Giữ nguyên mã nối như ĐU/e và ngày tháng.
-        if not any(
-            char.isspace() for char in text[before[index - 1].end():before[index].start()]
-        ):
-            continue
-        words = [m.group() for m in after[start:end]]
-        if not all(word.isalpha() for word in words):
-            continue
-        if generated_words[start] == original_words[index - 1] or generated_words[end - 1] == original_words[index]:
-            continue
-        left = before[index - 1].start()
-        right = before[index].end()
-        pivot = before[index].start()
-        suggestion = text[left:pivot] + " ".join(words) + " " + text[pivot:right]
-        yield Edit("thieu_tu", text[left:right], suggestion,
-                   "ViT5 đề xuất bổ sung từ trong câu.", offset + left)
-
-
-def missing_edits(text, corrected, offset=0):
-    """Reject mixed rewrites and duplicate insertions before publishing ViT5 edits. / Loại sửa lẫn nhiều thao tác và chèn trùng trước khi công bố gợi ý ViT5."""
-    corrected = normalize("NFC", corrected)
-    if not (single_delta(text, corrected) or single_delta(corrected, text)):
-        return
-    for edit in _missing_candidates(text, corrected):
-        if not validate_grammar(text, edit):
-            continue
-        edit = expand_insertion(text, edit)
-        if edit is not None:
-            yield replace(edit, start=edit.start+offset)
 
 
 def sentence_spans(text):

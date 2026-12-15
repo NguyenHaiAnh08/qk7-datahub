@@ -26,12 +26,20 @@ def start(config, root, library=None):
     listener = Listener(("127.0.0.1", 0), authkey=key)
     from model_services.llama_runtime import ResidentGenerator
 
+    from model_services.llama_embedding import embedding_model, resident
+
     generator = ResidentGenerator(root)
-    listener.close_generator = generator.close
+
+    def close_generator():
+        """Stop both llama-servers on exit. / Dừng cả hai llama-server khi thoát."""
+        generator.close()
+        resident(root).close()
+
+    listener.close_generator = close_generator
     os.environ.update(RAG_MODEL_PORT=str(listener.address[1]), RAG_MODEL_KEY=key.hex())
     paths = {"embedding": root / config["embedding"], "rank": root / "bge-reranker-v2-m3",
              "protonx": root / config.get("protonx_model", "protonx-tc-v1.4")}
-    locks = {name: Lock() for name in (*paths, "layout", "vl", "ovis", "oxr")}
+    locks = {name: Lock() for name in (*paths, "layout", "vl", "oxr")}
     from Luong1_Nap_Tai_Lieu.vision import Vision
 
     vision = Vision(config, root, shared=False)
@@ -44,7 +52,7 @@ def start(config, root, library=None):
     persistent=None
     identity=(str(paths['embedding'].resolve()),config.get('embedding_revision',''),'l2-float32-v2')
     # Persistent vectors are sensitive; enable only on a protected offline data volume. / Vector lưu bền vững là dữ liệu nhạy cảm; chỉ bật trên ổ offline được bảo vệ.
-    if config.get('persistent_embedding_cache',False) and library is not None and not config.get('ollama_embedding'):
+    if config.get('persistent_embedding_cache',False) and library is not None and not embedding_model(config):
         identity=(*identity,checkpoint_fingerprint(paths['embedding']))
         persistent=PersistentVectors(library/'embedding_cache.sqlite3',config.get('embedding_cache_mb',128))
     embedding_broker=EmbeddingScheduler(lambda device:encoder(paths['embedding'],device),validate_embedding_texts,
@@ -64,7 +72,7 @@ def start(config, root, library=None):
         import gc
         from Luong1_Nap_Tai_Lieu.special import local_model
         freed=[]
-        for name in ("protonx","layout","vl","ovis","oxr"):
+        for name in ("protonx","layout","vl","oxr"):
             if time.time()-last_used.get(name,0)<idle or not locks[name].acquire(blocking=False):
                 continue
             try:
@@ -74,7 +82,7 @@ def start(config, root, library=None):
                     freed.append(name)
                 elif name=="vl" and any([vision.__dict__.pop(a,None) is not None for a in ("paddle_vl","paddle_vl_layout","ppocr")]):
                     freed.append(name)
-                elif name in ("ovis","oxr") and local_model.cache_info().currsize:
+                elif name=="oxr" and local_model.cache_info().currsize:
                     local_model.cache_clear(); freed.append(name)
             finally:
                 locks[name].release()
@@ -113,15 +121,13 @@ def start(config, root, library=None):
                     if path and psutil.virtual_memory().available < ram_needed(path,values[2]):
                         release_ingestion()
                         release_retrieval()
-                        # The query vector is already computed; the Ollama encoder reloads on the next batch. / Vector truy vấn đã tính xong; encoder Ollama tự nạp lại ở lô sau.
-                        if config.get("ollama_embedding"):
-                            from model_services.ollama_local import unload
-                            unload(config["ollama_embedding"])
-                    if path and values[2]!="cpu":
-                        from model_services.ollama_local import release_vram
-                        released=release_vram(path.stat().st_size//2**20+512)
-                        if released: print("Đã nhả VRAM của Ollama cho model trả lời:", ", ".join(released), flush=True)
+                        # The query vector is already computed; the encoder server restarts on the next batch. / Vector truy vấn đã tính xong; server encoder khởi động lại ở lô sau.
+                        resident(root).close()
                     value = generator.endpoint(*values)
+                    link.send_bytes(json.dumps({"value": value}).encode())
+                    return
+                if operation == "gguf_embedding":
+                    value = resident(root).embed(str(values[0]), [str(text) for text in values[1]])
                     link.send_bytes(json.dumps({"value": value}).encode())
                     return
                 if operation == "embedding_identity":
@@ -161,7 +167,7 @@ def start(config, root, library=None):
                 try:
                     got_cpu=cpu_slots.acquire(timeout=max(0,expires-time.time()))
                     if not got_cpu: raise TimeoutError('MODEL_CPU_BUSY')
-                    if operation in ('layout','vl','ovis','oxr'):
+                    if operation in ('layout','vl','oxr'):
                         got_heavy=heavy.acquire(timeout=max(0,min(5,expires-time.time())))
                         if not got_heavy: raise TimeoutError('MODEL_GPU_BUSY')
                     if expires<=time.time(): raise TimeoutError('MODEL_DEADLINE_EXPIRED')
@@ -176,7 +182,7 @@ def start(config, root, library=None):
                         image = Path(values[0]).resolve()
                         if library is None or not image.is_relative_to(library.resolve()):
                             raise ValueError("Ảnh không thuộc kho tài liệu")
-                        if operation in {"ovis", "oxr"}:
+                        if operation == "oxr":
                             from Luong1_Nap_Tai_Lieu.special import local_read
                             result = local_read(operation, root, image)
                             if result:
@@ -195,7 +201,7 @@ def start(config, root, library=None):
                 if entered:
                     if any(code in str(exc) for code in ('MODEL_BUSY','MODEL_GPU_BUSY','MODEL_CPU_BUSY','MODEL_DEADLINE_EXPIRED')):circuit.abandon()
                     else:circuit.failure()
-                if 'operation' in locals() and operation in {'ovis', 'oxr'}:
+                if 'operation' in locals() and operation == 'oxr':
                     model_health[operation] = (False, str(exc).partition("\n")[0][:220])
                 try:
                     response={"error":str(exc)}
@@ -235,7 +241,7 @@ def start(config, root, library=None):
         except ImportError:
             return
         for operation in operations:
-            if operation == "embedding" and config.get("ollama_embedding"):
+            if operation == "embedding" and embedding_model(config):
                 continue
             runners = config.get("runners", {})
             if operation in {"layout", "vl"} and (library is None or {"layout":"docling","vl":"paddle_vl"}[operation] in runners):

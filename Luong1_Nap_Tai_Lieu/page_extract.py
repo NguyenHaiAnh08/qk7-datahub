@@ -10,6 +10,10 @@ from .ocr2docx_adapter import recover_page, paint_classification, malformed_text
 from .source_layout.blocks import split_wide_lines
 from .source_layout.decorations import decorative_text, resolve_ornament_reviews
 from .source_layout import page_marks
+from .source_layout.native_screen import screen_hidden_native
+from .source_layout.orientation_retry import upright_retry
+from .source_layout.native_tables import native_tables
+from .source_layout.ink_tails import trim, trim_readings
 
 
 def native_candidates(page):
@@ -63,6 +67,19 @@ def _layout_reader(vision, image):
     if 'docling' in vision.config.get('runners',{}):
         return vision.optional_read('Docling', vision.external, 'docling', image) or []
     return vision.optional_read('Docling', vision.read_layout, image) or []
+
+
+def _order_text(vision, choice, layout, image):
+    """Reading order text; automatic mode reuses the layout pass. / Chữ theo thứ tự đọc; chế độ tự động dùng lại lượt bố cục."""
+    if choice=='off':
+        return None
+    if choice not in ('auto','local'):
+        # A reader the user picked explicitly. / Bộ đọc người dùng chọn rõ.
+        ordered = vision.optional_read('Reading order',vision.read_choice,choice,image) or []
+        return '\n'.join(r['text'] for r in ordered)
+    # Layout readers already return regions in reading order, so no extra model is loaded. / Bộ bố cục đã trả vùng theo thứ tự đọc nên không cần nạp thêm model.
+    lines = [r['text'] for r in layout if r.get('text','').strip()]
+    return '\n'.join(lines) if lines else None
 
 
 def _ocr_reader(vision, image, pix):
@@ -185,6 +202,12 @@ def prepare_page(vision, page, folder, page_no):
             report('Adaptive layout', {'page_type': page_type, 'layout_skipped': True,
                                        'column_pairs': len(pairs), 'body_columns': columns,
                                        'native_tables': len(tables), 'structured_tables': table})
+    # Ruled PDF tables with exact text need no AI grid. / Bảng PDF có đường kẻ và chữ chính xác không cần AI dựng lưới.
+    structured = [t for t in tables if structured_table(t)]
+    exact_tables = native_tables(page, structured, native)
+    candidates.extend(candidate(r, 'native:table', page_no) for r in exact_tables)
+    if structured and len(exact_tables) == len(structured):
+        table = False
     # A truly blank electronic page has no physical text to recover. / Trang điện tử thực sự trắng không có chữ vật lý cần khôi phục.
     if not native and not images and not table and not page.get_drawings():
         return {"blank": True}
@@ -214,7 +237,9 @@ def prepare_page(vision, page, folder, page_no):
             use_core=enhanced and scan_choice in ('auto','vie','eng','vie+eng')
             if use_core:
                 # A failure is explicit, not a silent fall back to an incomplete index. / Báo lỗi rõ ràng, không âm thầm chuyển sang chỉ mục thiếu dữ liệu.
-                scan,unresolved,_ = recover_page(vision,page,image,folder,page_no)
+                # Upside-down or sideways scans get one upright re-read. / Bản quét lộn ngược/nằm ngang được đọc lại một lần sau khi dựng thẳng.
+                scan,unresolved,_ = upright_retry(vision,page,image,folder,page_no,
+                                                  recover_page(vision,page,image,folder,page_no),recover_page)
             elif scan_choice in ('auto','vie','eng','vie+eng'):
                 scan = _ocr_reader(vision,image,pix)
             else:
@@ -280,8 +305,8 @@ def finish_page(vision, page, folder, page_no, prepared):
             formula = vision.selection.get('formula','auto')
             targets = [r for r in layout if r.get('kind') in ('table','formula')]
             for i,target in enumerate(targets if profile=='deep' else targets[:1]):
-                # Automatic OXR is reserved for unresolved formulas, not complete tables. / OXR tự động chỉ dùng cho công thức chưa rõ, không cho bảng đã hoàn chỉnh.
-                if profile!='deep' and target['kind']=='table' and tables=='auto':
+                # Automatic OXR is reserved for formulas in every profile; tables have their own readers. / OXR tự động chỉ dùng cho công thức ở mọi chế độ; bảng đã có bộ đọc riêng.
+                if target['kind']=='table' and tables=='auto':
                     continue
                 choice = tables if target['kind']=='table' and tables not in ('auto','off','FAST','ACCURATE') else formula
                 if choice=='off' or (choice in ('auto','local','FAST','ACCURATE') and not (
@@ -294,18 +319,28 @@ def finish_page(vision, page, folder, page_no, prepared):
             choice = vision.selection.get('order','auto')
             if choice=='auto' and profile!='deep' and not weak_text:
                 choice='off'
-            if choice not in ('auto','local','off'):
-                ordered = vision.optional_read('Reading order',vision.read_choice,choice,image) or []
-                order_text = '\n'.join(r['text'] for r in ordered)
-            elif choice!='off' and 'ovis' in vision.config.get('runners',{}):
-                ordered = vision.optional_read('Reading order',vision.external,'ovis',image) or []
-                order_text = '\n'.join(r['text'] for r in ordered)
-            elif choice!='off' and vision.config.get('ovis_local'):
-                order_text = vision.optional_read('Reading order',vision.local_special,'ovis',image)
+            order_text = _order_text(vision,choice,layout,image)
+    # Drop scanner text layers clearly worse than our OCR (lost accents, garbage). / Bỏ lớp chữ máy quét rõ ràng kém hơn OCR (mất dấu, chữ rác).
+    if needs_ocr:
+        with stage('Scanner text layer screen'):
+            native, dropped = screen_hidden_native(native, candidates)
+        if dropped:
+            report('Scanner text layer screen', {'dropped': len(dropped),
+                                                 'reasons': sorted({d['reason'] for d in dropped})})
     # Hidden PDF text is not a perfect visible reading / Lớp chữ ẩn không phải bản đọc nhìn thấy tuyệt đối.
     for item in native:
         if item.get('native_hidden'):
             item.update(raw_score=item['score'],score=min(.35,item['score']))
+    if needs_ocr and native:
+        # Handwriting past the end of the PDF text is not text. / Nét tay vượt quá cuối lớp chữ PDF không phải chữ.
+        for i, item in enumerate(candidates):
+            found = None if item.get('kind') == 'table' or item['origin'].startswith('native') else trim(item, native)
+            if found:
+                text, bounds, tail = found
+                base = {k: v for k, v in item.items() if k not in ('candidate_id', 'origin', 'page', 'raw_text')}
+                words = [w for w in base.get('word_boxes') or [] if (w['box'][0]+w['box'][2])/2 <= bounds[2]]
+                candidates[i] = candidate(dict(base, text=text, box=bounds, word_boxes=words, ink_tail=tail),
+                                          item['origin'], page_no)
     candidates.extend(candidate(r,'native',page_no) for r in native)
     with stage('Source fusion'):
         selected,reviews = fuse_candidates(candidates,page_type)
@@ -320,6 +355,9 @@ def finish_page(vision, page, folder, page_no, prepared):
     from .source_layout.retry import retry_pending
     with stage('Source targeted retry'):
         retry_pending(vision,page,folder,page_no,selected,reviews)
+    if needs_ocr and native:
+        for review in reviews:
+            trim_readings(review.get('readings', []), native)
     # Reading order may rearrange selected regions but never add a second text source. / Sắp thứ tự đọc chỉ đổi vị trí vùng đã chọn, không thêm nguồn chữ thứ hai.
     if order_text:
         selected = reading_order(order_text,selected)

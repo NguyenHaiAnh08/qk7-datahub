@@ -17,8 +17,12 @@ class IndexRegistry:
     def get(self, filename):
         """Invalidate a deleted or replaced graph, even under a reused version ID. / Vô hiệu đồ thị bị xóa hoặc thay thế, kể cả khi dùng lại ID phiên bản."""
         import faiss
+        from storage.binary_index import Searcher, paths
 
         path = Path(filename).resolve()
+        binary, floats = paths(path.parent, path.name)
+        if binary.exists():
+            path = binary.resolve()  # Binary + rescore index replaces the legacy HNSW graph / Chỉ mục nhị phân thay đồ thị HNSW cũ.
         with self.lock:
             stat = path.stat()
             identity = stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_ino
@@ -28,7 +32,7 @@ class IndexRegistry:
                 return entry[1]
             if entry:
                 self.bytes -= entry[0][0]
-            graph = faiss.read_index(str(path))
+            graph = Searcher(path, floats) if path == binary.resolve() else faiss.read_index(str(path))
             if 0 < stat.st_size <= self.max_bytes and self.count:
                 self.entries[path] = identity, graph
                 self.bytes += stat.st_size
@@ -50,7 +54,8 @@ def search(root, versions, vector, limit, name="vectors.faiss"):
     for version in versions:
         try:
             path = root / "versions" / str(version) / name
-            if name != "vectors.faiss" and not path.exists():
+            from storage.binary_index import paths
+            if name != "vectors.faiss" and not path.exists() and not paths(path.parent, name)[0].exists():
                 continue  # Versions built before passages have no passage graph. / Bản dựng trước khi có passage không có đồ thị passage.
             graph = REGISTRY.get(path)
             if graph.d != vector.shape[1]:

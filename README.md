@@ -1,4 +1,4 @@
-# Trợ lý văn thư — Local PDF RAG v4.0.1
+# Trợ lý văn thư — Local PDF RAG v4.0.5
 
 Trợ lý hỏi đáp văn bản chạy hoàn toàn trên máy cục bộ. Chương trình nạp PDF và ảnh scan, đọc trang bằng lớp chữ gốc hoặc OCR, lập chỉ mục theo câu, rồi trả lời câu hỏi tiếng Việt. Mỗi ý trả lời đều kèm trích dẫn nguồn (tài liệu, trang, đoạn) và đã được kiểm chứng với văn bản gốc. Ý không có bằng chứng sẽ không được đưa ra.
 
@@ -15,7 +15,7 @@ Mở trực tiếp trên máy; nếu tải từ GitHub, giữ nguyên cả thư 
 | Điều phối worker | `ingestion_services/`, `runtime_support/` | Hàng đợi nạp, subprocess worker, pool CPU dùng chung, khóa tài nguyên |
 | Nạp tài liệu | `Luong1_Nap_Tai_Lieu/`, `document_core/`, `language_core/` | Đọc trang, OCR, bố cục bảng, rà soát tiếng Việt, chia câu, embedding, công bố phiên bản |
 | Hỏi đáp có kiểm chứng | `Luong2_Truy_Van/` | Tìm FTS/HNSW, thu bằng chứng theo mục, sinh câu trả lời, đối chiếu từng ý với nguồn |
-| Dịch vụ model | `model_services/` | Runtime thường trú qua IPC, llama.cpp (GGUF), Ollama |
+| Dịch vụ model | `model_services/` | Runtime thường trú qua IPC, llama.cpp (GGUF: trả lời, rà ngữ pháp, embedding) |
 | Lưu trữ | `storage/` | SQLite (chỉ mục, FTS, phiên), FAISS HNSW, cache câu trả lời |
 | Đóng gói | `packaging/` | PyInstaller (EXE) và Inno Setup (bộ cài Windows) |
 | Kiểm thử | `tests/` | Unit test, kiểm thử trình duyệt, ngân hàng câu hỏi hồi quy |

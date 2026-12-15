@@ -243,10 +243,9 @@ def publish(db, version, folder, page_count, *, block_pending=True):
         raise NeedsReview(len(pending))
     from .source_integrity import verify_index_provenance
     verify_index_provenance(db,version,page_count)
-    import faiss
     import numpy as np
 
-    # Keep vectors in SQLite to rebuild HNSW after interrupted writes. / SQLite giữ vector để tạo lại HNSW nếu chương trình dừng giữa hai lần ghi.
+    # Keep vectors in SQLite to rebuild the index after interrupted writes. / SQLite giữ vector để dựng lại chỉ mục nếu chương trình dừng giữa hai lần ghi.
     count, byte_count = db.execute("SELECT count(*),min(length(vec)) FROM chunks WHERE version=?",
                                    (version["id"],)).fetchone()
     if not count:
@@ -267,29 +266,15 @@ def publish(db, version, folder, page_count, *, block_pending=True):
             "SELECT count(*) FROM chunks WHERE version=? AND (vec IS NULL OR length(vec)<>?)",
             (version["id"],byte_count)).fetchone()[0]:
         raise ValueError("Vector thiếu hoặc không đồng nhất kích thước")
-    # Mỗi phần tử float32 chiếm 4 byte. IDMap gắn từng nút HNSW với ID đoạn trong SQLite.
-    # Sơ đồ 01 · Bước 7 · Vector DB · HNSW.
-    # Dựng đồ thị từ vector đã lưu theo trang; mỗi nút mang ID đoạn trong SQLite.
-    graph = faiss.IndexIDMap2(faiss.IndexHNSWFlat(byte_count//4, 32, faiss.METRIC_INNER_PRODUCT))
-    faiss.downcast_index(graph.index).hnsw.efConstruction = 80
-    cursor = db.execute("SELECT id,vec FROM chunks WHERE version=? ORDER BY id", (version["id"],))
-    # Build the graph in batches of 128 vectors to bound temporary matrices. / Đọc 128 vector một lần khi dựng đồ thị để giới hạn kích thước ma trận tạm.
-    while rows := cursor.fetchmany(128):
-        ids = np.array([row["id"] for row in rows], dtype=np.int64)
-        matrix = np.stack([np.frombuffer(row["vec"], dtype="<f4") for row in rows])
-        graph.add_with_ids(matrix, ids)
-    # Bind HNSW snapshots to versioned source and filter metadata. / Manifest gắn khóa lọc và nguồn cho ảnh chụp HNSW cùng phiên bản.
-    temporary = folder / "vectors.tmp"
-    faiss.write_index(graph, str(temporary))
-    with temporary.open("rb+") as stream:
-        os.fsync(stream.fileno())
-    os.replace(temporary, folder / "vectors.faiss")
-    db_ids = [r[0] for r in db.execute("SELECT id FROM chunks WHERE version=? ORDER BY id",
-                                       (version["id"],))]
-    # Reopen the written index and compare its count and IDs with SQLite. / Mở lại tệp vừa ghi để so cả số lượng lẫn danh sách ID với SQLite.
-    restored = faiss.read_index(str(folder / "vectors.faiss"))
-    if restored.ntotal != count or faiss.vector_to_array(restored.id_map).tolist() != db_ids:
-        raise RuntimeError("Chỉ mục HNSW không khớp tập đoạn")
+    # Mỗi phần tử float32 chiếm 4 byte. Chỉ mục nhị phân gắn từng vector với ID đoạn trong SQLite.
+    # Sơ đồ 01 · Bước 7 · Vector DB · Binary + Rescore.
+    # Binary index (1 bit/dim) for candidates, float32 rows on disk for exact rescoring. / Chỉ mục nhị phân (1 bit/chiều) tìm ứng viên, hàng float32 trên đĩa để chấm lại chính xác.
+    from storage.binary_index import write as write_vectors
+    rows = db.execute("SELECT id,vec FROM chunks WHERE version=? ORDER BY id", (version["id"],)).fetchall()
+    written = write_vectors(folder, "vectors.faiss", [row["id"] for row in rows],
+                            np.stack([np.frombuffer(row["vec"], dtype="<f4") for row in rows]))
+    if written != count:
+        raise RuntimeError("Chỉ mục vector không khớp tập đoạn")
     # Passage graph serves retrieval; sentences stay the citation unit. / Đồ thị passage phục vụ truy xuất; câu vẫn là đơn vị trích dẫn.
     from .passage_builder import write_graph
     write_graph(db, version["id"], folder)

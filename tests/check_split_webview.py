@@ -39,7 +39,6 @@ def main():
         os.environ["RAG_FLOW_HISTORY"]=str(folder/"history.db")
         with closing(app.connect(app.data_root)):
             pass
-        proc=app.start_ollama(Path(cfg["models"]))
         server=app.ThreadingHTTPServer(("127.0.0.1",0),app.Handler)
         threading.Thread(target=server.serve_forever,daemon=True).start()
         threading.Thread(target=app.gpu_sampler,daemon=True).start()
@@ -58,7 +57,7 @@ def main():
                 results.append("PASS | "+name);print(results[-1],flush=True)
             try:
                 wait("document.querySelector('#check')!==null")
-                check("Header xanh quân đội và logo branding tải thành công", "document.querySelector('.brandmark').naturalWidth>0 && document.querySelector('.brandmark').getAttribute('src')==='/branding/logo-local.svg' && getComputedStyle(document.querySelector('.top')).backgroundColor==='rgb(48, 62, 42)'")
+                check("Header xanh quân đội và logo branding tải thành công", "document.querySelector('.brandmark').naturalWidth>0 && document.querySelector('.brandmark').getAttribute('src')==='/branding/logo_ban.svg' && getComputedStyle(document.querySelector('.top')).backgroundColor==='rgb(48, 62, 42)'")
                 check("1280×840 · hai cột ngang nhau","Math.abs(document.querySelector('.ingest').clientWidth-document.querySelector('.chat').clientWidth)<2 && document.querySelector('.chat').offsetLeft>document.querySelector('.ingest').offsetLeft")
                 check("Kho trống · tải bị khóa","document.querySelector('#upload').disabled")
                 check("Kho trống · thông báo hàng chờ","document.querySelector('#queue').innerText.includes('Chưa có')")
@@ -185,8 +184,6 @@ def main():
         finally:
             server.shutdown();server.server_close();app.stop.set()
             app.writers.shutdown();app.readers.shutdown()
-            if proc and proc.poll() is None:
-                proc.terminate();proc.wait()
         (ROOT/"dianostics/kiem_tra_webview_hai_luong.txt").write_text("\n".join(results),encoding="utf8")
         return int(not results or any(r.startswith("FAIL") for r in results))
 

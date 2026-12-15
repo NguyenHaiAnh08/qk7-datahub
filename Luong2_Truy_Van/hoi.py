@@ -143,7 +143,7 @@ def execute(a):
         kinds = classify(q)
         reranking = getattr(kho, "reranking", True)
         models = Models(a.models.resolve(), kho.embedding if kho else "", name,
-                        ollama_embedding=kho.ollama_embedding if kho else None, reranking=reranking)
+                        gguf_embedding=kho.gguf_embedding if kho else None, reranking=reranking)
         models.budget = policy
         # Scope caches by corpus, rules, model and user filters. / Phạm vi cache bao gồm kho, bản luật, mô hình và bộ lọc của người dùng.
         cache = Cache(getattr(kho, "root", None) if mode == "search" and not llama_runtime.external_host() else None)
@@ -492,7 +492,7 @@ if __name__ == "__main__":
     gate = nullcontext()
     if args.config.is_file():
         cfg = load_model_config(args.config)
-        if cfg["embedding_device"] != "cpu" and not cfg.get("ollama_embedding"):
+        if cfg["embedding_device"] != "cpu" and not cfg.get("gguf_embedding"):
             gate = gpu_slot((args.config.parent / cfg["data"]).resolve(),query=True)
     # Hold the GPU read lock throughout execute when configured. / Khi cấu hình yêu cầu khóa GPU, giữ khóa đọc trong suốt lượt execute.
     with gate:

@@ -166,7 +166,11 @@ def read(page, dpi):
         found = []
         for x, cy, w, h in cells:
             box = (x * scale, cy * scale, (x + w) * scale, (cy + h) * scale)
-            found.append(item(box, bang.read_cell(gray, (x, cy, w, h), TESSDATA, dpi), cell=True))
+            counts = []
+            entry = item(box, bang.read_cell(gray, (x, cy, w, h), TESSDATA, dpi, counts), cell=True)
+            if len(counts) > 1:
+                entry["n"] = counts  # chỗ ngắt dòng trong ô, chỉ để dựng lại trang; chữ vẫn là một chuỗi
+            found.append(entry)
         blocks.append(("table", (cells, found)))
         items += found
     blocks.append(("lines", rest))
@@ -513,6 +517,7 @@ def run(page, dpi=300, beams=4, min_left=0.0):
     result = {"text": fixed, "source": "ocr", "grade": grade, "valid": round(100 * share, 1),
               "marks": marks, "issues": issues, "review": review, "size": [target.rect.width, target.rect.height],
               "items": [{"b": e["b"], "t": e.get("f", e["t"]), "flag": bool(e.get("k")), "cell": bool(e.get("cell")),
+                         "n": e.get("n"),
                          "why": e.get("k"), "odd": sua_chu.strange_words(e.get("f", e["t"]))}
                         for e in items],
               # trang đã được xoay khi tiền xử lý: nơi hiển thị xoay trang gốc theo cho khớp tọa độ

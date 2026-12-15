@@ -301,7 +301,7 @@ async def sync_all_documents(req: SyncAllRequest):
     # Danh sách rỗng (thường do lỗi truy vấn phía backend) thì không dọn, kẻo xóa sạch kho
     if req.prune and req.documents:
         active_file_ids = set(doc.file_id for doc in req.documents)
-        stale_file_ids = set(c.get("file_id") for c in vector_store.chunks_cache if c.get("file_id") and c.get("file_id") not in active_file_ids)
+        stale_file_ids = set(fid for fid in vector_store.list_file_ids() if fid not in active_file_ids)
         for stale_id in stale_file_ids:
             vector_store.delete_file(stale_id)
 
@@ -391,7 +391,7 @@ async def chat_with_tutor(req: ChatRequest):
             file_id=req.file_id,
             history=req.history,
             biometric_verified=bool(req.biometric_verified),
-            all_chunks=vector_store.chunks_cache
+            all_chunks=vector_store.chunks
         )
 
         # Track metrics
@@ -461,7 +461,7 @@ async def get_study_book(file_id: str, request: Request):
     if not doc_chunks:
         # Nếu chưa có trong cache, thử tìm file tương ứng trong uploads
         # để index nhanh nếu có metadata
-        all_chunks_for_file = [c for c in vector_store.chunks_cache if c.get("file_id") == file_id]
+        all_chunks_for_file = vector_store.get_document_chunks(file_id, max_security_level=5)
         if all_chunks_for_file:
             # Có trong hệ thống nhưng cấp quyền không đủ!
             raise HTTPException(

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { RefreshCw, FileSearch, AlertTriangle, Columns2, RotateCcw } from 'lucide-react';
+import { RefreshCw, FileSearch, AlertTriangle, Columns2, RotateCcw, DatabaseZap } from 'lucide-react';
 import { Header } from '../components/common/Header';
 import { toast } from '../components/common/Toast';
 import { http } from '../services/http';
@@ -156,6 +156,27 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
     }
   };
 
+  const [confirmingSync, setConfirmingSync] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+
+  const syncAI = async () => {
+    setConfirmingSync(false);
+    setSyncing(true);
+    try {
+      const r = await http<{ ocr_queue?: { queued: number } }>('/api/ai/sync-all', { method: 'POST' });
+      const queued = r.ocr_queue?.queued || 0;
+      toast.success(
+        'Đã bắt đầu đồng bộ kho AI. Tài liệu đã đọc đủ đang được chuyển sang ngầm' +
+          (queued ? `; ${queued} tài liệu chưa đọc đã được xếp hàng.` : '.')
+      );
+      await load(true);
+    } catch (err: any) {
+      toast.error(err?.message || 'Không đồng bộ được. Kiểm tra dịch vụ AI (cổng 8001).');
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   const recheck = async (item: OcrItem) => {
     setChecking(item.file_id);
     try {
@@ -245,6 +266,16 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
           >
             <RefreshCw className={`w-3.5 h-3.5 ${checkingAll ? 'animate-spin' : ''}`} />
             <span>Kiểm tra lại tất cả văn bản có vấn đề</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setConfirmingSync(true)}
+            disabled={syncing || !data?.enabled}
+            title="Chuyển lại chữ đã đọc từ cơ sở dữ liệu sang kho AI"
+            className="px-3.5 py-2 qk7-ipad-touch-row whitespace-nowrap shrink-0 rounded-xl border border-emerald-600/50 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+          >
+            <DatabaseZap className={`w-3.5 h-3.5 ${syncing ? 'animate-pulse' : ''}`} />
+            <span>{syncing ? 'Đang đồng bộ...' : 'Đồng bộ kho AI'}</span>
           </button>
           <button
             type="button"
@@ -494,6 +525,16 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
           if (rereading) return reread(rereading);
         }}
         onCancel={() => setRereading(null)}
+      />
+
+      <ConfirmDialog
+        open={confirmingSync}
+        title="Đồng bộ kho AI?"
+        description="Chữ đã đọc của mọi tài liệu trong cơ sở dữ liệu được chuyển lại sang kho AI; tài liệu chưa đọc được xếp hàng đọc. Việc này chạy ngầm, có thể lâu và làm trợ lý AI trả lời chậm hơn trong lúc chạy."
+        confirmText="Đồng bộ" confirmVariant="warning"
+        cancelText="Thôi"
+        onConfirm={() => syncAI()}
+        onCancel={() => setConfirmingSync(false)}
       />
 
       {comparing && createPortal(

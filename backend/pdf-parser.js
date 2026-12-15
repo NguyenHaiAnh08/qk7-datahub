@@ -10,10 +10,26 @@ const CONFIG_PATH = path.join(__dirname, 'config', 'parser-patterns.json');
 
 // Số hiệu của chính văn bản: nằm ở phần đầu và không đứng ngay sau tên một văn bản khác ("Luật", "Nghị định"...)
 const CITED_BEFORE = /(Luật|Bộ luật|Pháp lệnh|Nghị định|Nghị quyết|Thông tư|Quyết định|Chỉ thị|Hiến pháp|Công văn|Kế hoạch|Điều lệ|Quy chế|Hướng dẫn|Thông báo)[^\n]{0,80}$/i;
-function findOwnCode(text) {
+// Dòng tên loại văn bản in hoa ("QUYẾT ĐỊNH", "THÔNG TƯ"...): số hiệu của văn bản luôn nằm phía trên dòng này
+const TYPE_LINE = /^(NGHI DINH|NGHI QUYET|QUYET DINH|THONG TU( LIEN TICH)?|CHI THI|KE HOACH|THONG BAO|BAO CAO|QUY CHE|QUY DINH|HUONG DAN|TO TRINH|BIEN BAN|CHUONG TRINH|PHUONG AN|PHAP LENH|LUAT)$/;
+
+/** Vùng được phép tìm số hiệu: từ dòng loại văn bản trở lên; không có dòng đó thì trước "Căn cứ", "Kính gửi"... */
+function ownCodeArea(text) {
     const lines = text.split('\n');
-    const stop = lines.findIndex((l, i) => i > 0 && /^\s*(Căn cứ|Kính gửi|Theo đề nghị|Xét đề nghị|Thực hiện)/i.test(l));
-    const head = lines.slice(0, stop > 0 ? stop : 25).join('\n');
+    let stop = lines.findIndex((l, i) => {
+        const line = l.trim();
+        return i > 0 && line === line.toUpperCase() && TYPE_LINE.test(removeDiacritics(line).toUpperCase());
+    });
+    if (stop < 0) {
+        stop = lines.findIndex((l, i) => i > 0 && /^\s*(Căn cứ|Kính gửi|Theo đề nghị|Xét đề nghị|Thực hiện)/i.test(l));
+    }
+    // "501//QĐ-BQP": OCR đọc nét số viết tay thành dấu "/", phần số không tin được nên để trống cho người đăng
+    return lines.slice(0, stop > 0 ? stop : 25).join('\n').replace(/\d{1,5}\s*\/\s*[\/-]\s*(?=[A-ZĐ])/g, '/')
+        .replace(/(S[ốo]\s*[:.]?\s*)\d{1,4}\s*\/(?!\s*20\d\d)\s*\d{1,4}\s*(?=\/)/g, '$1');
+}
+
+function findOwnCode(text) {
+    const head = ownCodeArea(text);
     const pattern = new RegExp(COMPILED.codeStandard.source, 'gi');
     let m;
     while ((m = pattern.exec(head))) {
@@ -893,7 +909,8 @@ function extractMetadata(rawText, catalog = null) {
     if (result.document_code) {
         const isSuspicious = COMPILED.suspiciousCodePatterns.some(p => p.test(result.document_code));
         if (isSuspicious) {
-            const strictMatch = text.match(COMPILED.codeRematchStrict);
+            // Tìm lại cũng chỉ trong phần đầu, không lấy số của văn bản được trích dẫn ở phần căn cứ
+            const strictMatch = ownCodeArea(text).match(COMPILED.codeRematchStrict);
             if (strictMatch) {
                 const fixedCode = `${strictMatch[1]}/${strictMatch[2]}`.replace(/\s+/g, '');
                 if (fixedCode.length > result.document_code.length) {

@@ -4,7 +4,7 @@
 > Đây là tra cứu nhanh "tệp nào, endpoint nào, quyền gì, đụng bảng nào", không thay cho việc đọc mã.
 > Cột "Quyền/lớp gác" lấy từ các hàm `require…`/`…Limiter` ghi cạnh route. Route không có lớp gác riêng vẫn có thể được bảo vệ bởi lớp chung ở `server.js` (xem mục 3).
 
-Số tệp: 65 · Số route trích được: 232 · Dòng có route nhưng viết dạng lạ, không trích được: 2
+Số tệp: 66 · Số route trích được: 232 · Dòng có route nhưng viết dạng lạ, không trích được: 2
 
 ## 1. Danh sách tệp
 
@@ -15,8 +15,9 @@ Số tệp: 65 · Số route trích được: 232 · Dòng có route nhưng vi�
 | `src/admin-2fa-ticket.js` | 214 |  | Opaque server-side ticket cho Admin 2FA Login (chống forge JWT) Thiết kế: |
 | `src/admin-routes.js` | 3041 | 82 | _(chưa có mô tả)_ |
 | `src/agent-crypto.js` | 58 |  | Bảo mật tầng ứng dụng cho kênh Backend <-> Fingerprint Agent. Mục tiêu: kênh vẫn an toàn dù TLS bị diệt virus/proxy ký lại hoặc không xác minh được chứng chỉ. |
+| `src/ai-chat-helpers.js` | 163 |  | Phần xử lý câu hỏi của trợ lý AI không cần đến model - Câu hỏi đếm / liệt kê tài liệu: trả lời thẳng từ SQL Server |
 | `src/ai-guard.js` | 38 |  | Hậu kiểm câu trả lời của AI theo cấp mật trong CSDL Kho AI là bản sao, có thể lệch CSDL (nạp sai cấp, đổi cấp hoặc xóa khi AI đang tắt). |
-| `src/ai-routes.js` | 748 | 12 | AI Gateway Proxy + Smart SQL Fallback Permission checks + Clearance Enforcement + Audit Trail |
+| `src/ai-routes.js` | 811 | 12 | AI Gateway Proxy + Smart SQL Fallback Permission checks + Clearance Enforcement + Audit Trail |
 | `src/app-mode.js` | 18 |  | backend/src/app-mode.js — Một công tắc cho cả hệ thống: APP_MODE trong backend/.env APP_MODE=dev      phát triển / thử nghiệm |
 | `src/approval-authority.js` | 115 |  | Thẩm quyền duyệt dựa trên BẢNG QUYỀN (không khóa cứng theo vai trò) level 'FINAL'    — Admin (ROL-01) hoặc Chỉ huy (ROL-02) có quyền duyệt: duyệt là CHÍNH THỨC ngay. |
 | `src/approval-workflow.js` | 643 |  | Nguyên tắc 4 mắt cho hành động nguy hiểm. Hỗ trợ STRICT_APPROVAL để chặn fail-open cho route write chưa khai báo quyền. |
@@ -224,18 +225,18 @@ Số tệp: 65 · Số route trích được: 232 · Dòng có route nhưng vi�
 
 | Method | Đường dẫn | Dòng | Dài | Quyền/lớp gác | Bảng đụng tới |
 |---|---|---:|---:|---|---|
-| GET | `/api/ai/health` | 145 | 18 |  |  |
-| POST | `/api/ai/chat` | 163 | 245 | `requirePermission('AI_QUERY')` | DOCUMENT, USER |
-| GET | `/api/ai/study-book/:fileId` | 408 | 45 | `requirePermission('AI_STUDY_BOOK')` | DOCUMENT |
-| POST | `/api/ai/sync-all` | 453 | 40 | `requirePermission('AI_SYNC')` | DOCUMENT |
-| GET | `/api/ai/ocr-progress` | 493 | 81 | `requirePermission('AI_SYNC')` | DOCUMENT, DOCUMENT_PAGE, OCR_JOB |
-| GET | `/api/ai/ocr-progress/:fileId/file` | 574 | 19 | `requirePermission('AI_SYNC')` |  |
-| GET | `/api/ai/ocr-progress/:fileId/pages` | 593 | 21 | `requirePermission('AI_SYNC')` | DOCUMENT_PAGE |
-| PUT | `/api/ai/ocr-progress/:fileId/pages/:page` | 614 | 74 | `requirePermission('AI_SYNC')` | DOCUMENT_PAGE |
-| POST | `/api/ai/ocr-progress/recheck-all` | 688 | 16 | `requirePermission('AI_SYNC')` |  |
-| POST | `/api/ai/ocr-progress/:fileId/recheck` | 704 | 16 | `requirePermission('AI_SYNC')` |  |
-| POST | `/api/ai/ocr-progress/:fileId/reread` | 720 | 17 | `requirePermission('AI_SYNC')` |  |
-| GET | `/api/ai/media/search` | 737 | 12 | `requirePermission('AI_QUERY')` |  |
+| GET | `/api/ai/health` | 146 | 18 |  |  |
+| POST | `/api/ai/chat` | 164 | 306 | `requirePermission('AI_QUERY')` | DOCUMENT, DOCUMENT_PAGE, USER |
+| GET | `/api/ai/study-book/:fileId` | 470 | 45 | `requirePermission('AI_STUDY_BOOK')` | DOCUMENT |
+| POST | `/api/ai/sync-all` | 515 | 41 | `requirePermission('AI_SYNC')` | DOCUMENT |
+| GET | `/api/ai/ocr-progress` | 556 | 81 | `requirePermission('AI_SYNC')` | DOCUMENT, DOCUMENT_PAGE, OCR_JOB |
+| GET | `/api/ai/ocr-progress/:fileId/file` | 637 | 19 | `requirePermission('AI_SYNC')` |  |
+| GET | `/api/ai/ocr-progress/:fileId/pages` | 656 | 21 | `requirePermission('AI_SYNC')` | DOCUMENT_PAGE |
+| PUT | `/api/ai/ocr-progress/:fileId/pages/:page` | 677 | 74 | `requirePermission('AI_SYNC')` | DOCUMENT_PAGE |
+| POST | `/api/ai/ocr-progress/recheck-all` | 751 | 16 | `requirePermission('AI_SYNC')` |  |
+| POST | `/api/ai/ocr-progress/:fileId/recheck` | 767 | 16 | `requirePermission('AI_SYNC')` |  |
+| POST | `/api/ai/ocr-progress/:fileId/reread` | 783 | 17 | `requirePermission('AI_SYNC')` |  |
+| GET | `/api/ai/media/search` | 800 | 12 | `requirePermission('AI_QUERY')` |  |
 
 ### `src/command-routes.js` (gắn dưới `/api/command`)
 

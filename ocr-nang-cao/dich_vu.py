@@ -31,7 +31,7 @@ BEAMS = int(os.environ.get("OCR_NC_BEAMS", "4"))
 MAX_BYTES = 200 * 1024 * 1024
 # TĂNG SỐ NÀY mỗi khi nâng cấp làm chữ đọc ra khác đi (model, tiền xử lý, ghép dòng). Trang Tiến độ đọc toàn văn
 # dựa vào đó để báo tài liệu nào đọc bằng bản cũ. Sửa việc vặt (log, cảnh báo) thì giữ nguyên.
-PHIEN_BAN = "1.0.0"
+PHIEN_BAN = "1.0.1"
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("ocr-nang-cao")
@@ -108,6 +108,7 @@ def layout_of(page, result):
         w, h = result["size"]
         # "k": lý do dòng cần người kiểm, "x": các từ không phải tiếng Việt
         items = [{"b": [round(float(v), 1) for v in e["b"]], "t": e["t"], **({"cell": True} if e.get("cell") else {}),
+                  **({"n": e["n"]} if e.get("n") else {}),  # số ký tự mỗi dòng trong ô bảng
                   **({"k": e["why"]} if e.get("why") else {}), **({"x": e["odd"]} if e.get("odd") else {})}
                  for e in result["items"] if e["t"].strip() or e.get("cell")]
     else:

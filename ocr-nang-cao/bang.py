@@ -34,18 +34,33 @@ def ocr_image(gray, tessdata, dpi, sort=True):
     return [line.strip() for line in text.splitlines() if line.strip()]
 
 
-def line_masks(gray, dpi):
+# Đường kẻ trong bản quét có khi là nét xám nhạt: ngưỡng Otsu (theo chữ đen) làm đứt nét, các ô dính vào nhau.
+# Các số này chỉ dùng để tìm đường kẻ, ảnh đưa vào đọc chữ không đổi.
+LINE_GRAY = 235  # lượt dò nét nhạt: xám tối hơn mức này được coi là mực
+LINE_THICKEN = 3  # làm dày nét theo chiều vuông góc (điểm ảnh) để đường hơi nghiêng vẫn liền
+SOLID = 15  # mảng xám đặc rộng hơn chừng này (hình ảnh, nền tô) không phải đường kẻ
+
+
+def line_masks(gray, dpi, faint=False):
     ink = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)[1]
     # đường kẻ phải dài ít nhất khoảng 0,4 inch, dài hơn mọi nét chữ
     k = max(20, int(dpi * 0.4))
-    horizontal = cv2.morphologyEx(ink, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, (k, 1)))
-    vertical = cv2.morphologyEx(ink, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, (1, k)))
+    rect = lambda w, h: cv2.getStructuringElement(cv2.MORPH_RECT, (w, h))
+    across, down = ink, ink
+    if faint:
+        soft = (gray < LINE_GRAY).astype(np.uint8) * 255
+        soft = cv2.subtract(soft, cv2.morphologyEx(soft, cv2.MORPH_OPEN, rect(SOLID, SOLID)))
+        soft = cv2.bitwise_or(ink, soft)
+        across = cv2.dilate(soft, rect(1, LINE_THICKEN))
+        down = cv2.dilate(soft, rect(LINE_THICKEN, 1))
+    horizontal = cv2.morphologyEx(across, cv2.MORPH_OPEN, rect(k, 1))
+    vertical = cv2.morphologyEx(down, cv2.MORPH_OPEN, rect(1, k))
     return ink, horizontal, vertical
 
 
-def find_tables(gray, dpi):
-    """Trả về [(khung bảng, [khung ô, ...]), ...] sắp từ trên xuống. Khung = (x, y, w, h)."""
-    ink, horizontal, vertical = line_masks(gray, dpi)
+def grid_tables(gray, dpi, faint):
+    """Một lượt dò bảng. Trả về [(khung bảng, [khung ô, ...]), ...]. Khung = (x, y, w, h)."""
+    _, horizontal, vertical = line_masks(gray, dpi, faint)
     grid = cv2.dilate(cv2.bitwise_or(horizontal, vertical), np.ones((3, 3), np.uint8))
     tables = []
     for contour in cv2.findContours(grid, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[0]:
@@ -62,6 +77,22 @@ def find_tables(gray, dpi):
             cells.append((x + cx, y + cy, cw, ch))
         if len(cells) >= 4:
             tables.append(((x, y, w, h), cells))
+    return tables
+
+
+def find_tables(gray, dpi):
+    """Trả về [(khung bảng, [khung ô, ...]), ...] sắp từ trên xuống. Khung = (x, y, w, h).
+
+    Lượt dò nét nhạt chỉ được chia nhỏ thêm ô của bảng đã tìm thấy, không tạo bảng mới và không làm bớt ô.
+    """
+    tables = grid_tables(gray, dpi, False)
+    if tables:
+        finer = grid_tables(gray, dpi, True)
+        near = dpi * 0.1
+        for i, (box, cells) in enumerate(tables):
+            for other, more in finer:
+                if len(more) > len(cells) and all(abs(a - b) <= near for a, b in zip(box, other)):
+                    tables[i] = (other, more)
     return sorted(tables, key=lambda t: t[0][1])
 
 
@@ -82,7 +113,8 @@ def is_cross(ink):
     return on > 0 and (glyph & diag).sum() / on > 0.75 and glyph[7:14, 7:14].any()
 
 
-def read_cell(gray, box, tessdata, dpi):
+def read_cell(gray, box, tessdata, dpi, counts=None):
+    """Chữ trong một ô, một chuỗi. counts (nếu đưa vào) nhận số ký tự (không kể dấu cách) của từng dòng trong ô."""
     x, y, w, h = box
     pad = 3  # bỏ phần viền còn sót
     crop = gray[y + pad:y + h - pad, x + pad:x + w - pad]
@@ -103,6 +135,8 @@ def read_cell(gray, box, tessdata, dpi):
     tight = np.clip(tight.astype(np.float32) * 255.0 / background, 0, 255).astype(np.uint8)
     tight = cv2.copyMakeBorder(tight, 30, 30, 30, 30, cv2.BORDER_CONSTANT, value=255)
     lines = ocr_image(tight, tessdata, dpi, sort=False)  # giữ thứ tự dòng của Tesseract trong ô
+    if counts is not None:
+        counts[:] = [len("".join(line.split())) for line in lines]
     text = " ".join(lines)
     if len(text) == 1 and text.isalpha() and text not in "xXI":
         return "[?]"  # ký tự đơn lẻ (thường là số thứ tự bị đọc thành chữ): không đoán

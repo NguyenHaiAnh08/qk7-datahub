@@ -21,6 +21,7 @@ SECURITY_LEVEL_NAMES = {
 }
 
 NO_DATA_FALLBACK_MESSAGE = "Báo cáo đồng chí, nội dung này không có trong các văn bản thuộc phạm vi cấp quyền hiện tại."
+NOT_ENOUGH_EVIDENCE_MESSAGE = "Chưa tìm thấy đủ bằng chứng để trả lời câu hỏi này."
 
 
 _DOC_CODE_RE = re.compile(r'\d[\d.]*(?:[/\-_][\w.]+)+')
@@ -40,6 +41,80 @@ def find_doc_codes(query: str) -> List[str]:
         if any(ch.isalpha() for ch in m):
             found.append(m)
     return found
+
+
+# Từ hỏi và từ đệm, bỏ đi trước khi xét đoạn trích có nhắc đến điều được hỏi hay không
+_QUESTION_PHRASES = sorted([
+    "như thế nào", "thế nào", "là gì", "làm sao", "bao nhiêu", "liên quan đến", "liên quan tới", "liên quan",
+    "có thông tin về", "thông tin về", "nói về", "đề cập đến", "đề cập", "nhắc đến", "viết về", "quy định về",
+    "cho tôi biết", "cho biết", "đồng chí", "trợ lý", "nội dung", "tài liệu", "văn bản", "tìm kiếm", "tra cứu",
+    "tóm tắt", "giải thích", "trình bày", "liệt kê", "so sánh", "còn", "nữa", "thêm", "thế", "trong", "nào", "gì", "có", "là", "về", "của", "các", "những", "hãy", "xin", "giúp", "tôi", "không", "ạ",
+    "nhé", "được", "thì", "ai", "khi", "đâu", "sao", "tìm", "hỏi", "vậy", "này", "đó", "và", "với", "cho",
+], key=len, reverse=True)
+
+
+def _plain(text: str) -> str:
+    """Chữ thường chuẩn NFC, bỏ dấu câu, gộp khoảng trắng, đệm hai đầu."""
+    text = unicodedata.normalize("NFC", str(text or "")).lower()
+    words = re.sub(r"[^\w\s]", " ", text).split()
+    return " " + " ".join(words) + " "
+
+
+def query_terms(query: str) -> List[str]:
+    """Các cặp tiếng liền nhau của câu hỏi (từ tiếng Việt phần lớn gồm hai tiếng)."""
+    text = _plain(query)
+    for phrase in _QUESTION_PHRASES:
+        while f" {phrase} " in text:
+            text = text.replace(f" {phrase} ", " | ")
+    terms: List[str] = []
+    for segment in text.split("|"):
+        words = segment.split()
+        if len(words) == 1 and len(words[0]) > 1:
+            terms.append(f" {words[0]} ")
+        terms.extend(f" {a} {b} " for a, b in zip(words, words[1:]))
+    return list(dict.fromkeys(terms))
+
+
+def related_chunks(query: str, chunks: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Giữ các đoạn có nhắc đến điều được hỏi. Câu hỏi không còn từ nội dung nào thì giữ nguyên."""
+    terms = query_terms(query)
+    if not terms:
+        return chunks
+    # Gõ không dấu thì so bỏ dấu
+    norm = _plain if not query.isascii() else (lambda t: _plain(fold_text(t)))
+    if query.isascii():
+        terms = [_plain(fold_text(t)) for t in terms]
+    need = min(len(terms), 2) if len(terms) <= 3 else -(-len(terms) // 3)
+    kept = []
+    for c in chunks:
+        body = norm(f"{c.get('title', '')} . {c.get('text', '')}")
+        if sum(t in body for t in terms) >= need:
+            kept.append(c)
+    return kept
+
+
+def best_sentence(query: str, chunks: List[Dict[str, Any]]) -> Optional[Tuple[str, Dict[str, Any]]]:
+    """Câu khớp câu hỏi nhất trong các đoạn. Hỏi "Điều N" thì chỉ nhận câu mở đầu bằng đúng Điều đó."""
+    article = re.search(r"điều\s+(\d{1,3})(?!\d)", unicodedata.normalize("NFC", query or "").lower())
+    asked = _DOC_CODE_RE.sub(" ", query or "")
+    asked = re.sub(r"(?<!\w)[A-Za-zĐđ]{1,5}\d{2,6}\w*", " ", asked)  # tên tệp kiểu QD6984BQP
+    terms = query_terms(asked)
+    need = min(len(terms), 2)
+    best, best_score = None, 0
+    for chunk in chunks[:5]:
+        text = unicodedata.normalize("NFC", str(chunk.get("text", "")))
+        for sentence in re.split(r"\n+|(?<=[^\d\s][.;!?])\s+", text):
+            sentence = sentence.strip()
+            if len(sentence) <= 15:
+                continue
+            if article:
+                if re.match(rf"điều\s*{article.group(1)}\s*[.:]", sentence.lower()):
+                    return sentence, chunk
+                continue
+            score = sum(term in _plain(sentence) for term in terms)
+            if score >= need and score > best_score:
+                best, best_score = (sentence, chunk), score
+    return best
 
 
 class AgentTutor:
@@ -318,7 +393,10 @@ class AgentTutor:
                 # Kiểm tra trong toàn bộ kho tài liệu (all_chunks) xem tài liệu có tồn tại không và cấp bảo mật thực tế
                 matching_all = []
                 effective_all_chunks = all_chunks if all_chunks is not None else getattr(self, "chunks_cache", None)
-                if effective_all_chunks:
+                if hasattr(effective_all_chunks, "find_containing"):
+                    # Kho SQLite: lọc sẵn bằng SQL, không nạp cả kho lên RAM
+                    matching_all = effective_all_chunks.find_containing([fold_text(cm) for cm in doc_code_matches])
+                elif effective_all_chunks:
                     for c in effective_all_chunks:
                         c_code = fold_text(c.get("document_code"))
                         c_title = fold_text(c.get("title"))
@@ -453,6 +531,10 @@ class AgentTutor:
                 valid_chunks = raw_valid
         else:
             valid_chunks = raw_valid
+
+        # Chỉ giữ đoạn thật sự nhắc đến điều được hỏi. Hỏi theo số hiệu hoặc hỏi trong một tài liệu thì không lọc
+        if not file_id and not doc_code_matches and not target_file_id:
+            valid_chunks = related_chunks(query, valid_chunks) or related_chunks(query, raw_valid)
 
         if not valid_chunks:
             fallback_answer = (
@@ -848,40 +930,14 @@ class AgentTutor:
         salutation: str = "Báo cáo đồng chí,"
     ) -> str:
         """
-        Extractive Grounding Synthesizer:
-        Tổng hợp câu trả lời mạch lạc từ các đoạn văn bản tin cậy nhất kèm trích dẫn [p.X].
+        Dự phòng khi model không trả lời được: đúng MỘT câu trích nguyên văn khớp rõ với câu hỏi,
+        không có câu nào khớp thì nói chưa đủ bằng chứng (không trích đại đoạn đầu tiên).
         """
-        primary_chunk = chunks[0]
-        doc_code = primary_chunk.get("document_code", "Văn bản quân sự")
-        title = primary_chunk.get("title", "")
-        page = primary_chunk.get("page", 1)
-        raw_text = primary_chunk.get("text", "").strip()
-
-        # Rút gọn đoạn văn tiêu biểu
-        sentences = [s.strip() for s in raw_text.split(".") if len(s.strip()) > 15]
-        highlight_text = ". ".join(sentences[:3]) + "." if sentences else raw_text[:300] + "..."
-
-        # Tách rời câu mở đầu thành các câu hội thoại dứt khoát như người đang nhắn tin trực tiếp
         salut_clean = salutation.rstrip(",. ").strip()
-        answer_parts = [
-            f"{salut_clean}.",
-            f"Căn cứ theo **{doc_code}** (*{title}*), tại **Trang {page} [p.{page}]**.",
-            "Nội dung quy định như sau:\n",
-            f"> \"{highlight_text}\" [p.{page}]"
-        ]
-
-        # Nếu có thêm tài liệu hỗ trợ khác trang
-        secondary_chunks = [c for c in chunks[1:3] if c.get("page") != page or c.get("document_code") != doc_code]
-        if secondary_chunks:
-            answer_parts.append("\nĐồng thời, đối chiếu với các nội dung liên quan:")
-            for sc in secondary_chunks:
-                sc_code = sc.get("document_code", "Văn bản")
-                sc_page = sc.get("page", 1)
-                sc_text = sc.get("text", "")[:160].strip() + "..."
-                answer_parts.append(f"- Theo **{sc_code}** [p.{sc_page}]: \"{sc_text}\"")
-
-        answer_parts.append(
-            f"\nĐồng chí có thể mở trực tiếp văn bản tại trang trích dẫn bên dưới để kiểm tra chi tiết."
-        )
-
-        return "\n".join(answer_parts)
+        found = best_sentence(query, chunks)
+        if not found:
+            return f"{salut_clean}.\n{NOT_ENOUGH_EVIDENCE_MESSAGE}"
+        sentence, chunk = found
+        code = chunk.get("document_code", "Văn bản")
+        page = chunk.get("page", 1)
+        return f"{salut_clean}.\n{sentence} [p.{page}]\n(Trích nguyên văn từ {code}.)"

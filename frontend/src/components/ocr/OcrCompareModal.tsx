@@ -20,6 +20,7 @@ interface Item {
   b: [number, number, number, number];
   t: string;
   cell?: boolean;
+  n?: number[]; // ô bảng: số ký tự (không kể dấu cách) của từng dòng trong bản quét
   k?: string; // lý do máy nghi ngờ
   x?: string[]; // từ không phải tiếng Việt
   o?: string; // bản máy đọc, trước khi sửa tay
@@ -110,6 +111,72 @@ const paragraphs = (layout: Layout): number[][] => {
   return groups;
 };
 
+const LINE_STEP = 1.15;
+
+/** Ngắt dòng như bản quét: mỗi chỗ ngắt đặt ở ranh giới từ gần tỉ lệ ký tự đã đọc nhất, nên vẫn dùng được khi
+    chữ bị sửa nhẹ (bỏ dấu đầu dòng, dính từ). Chữ khác xa bản đọc thì trả null để tự xuống dòng. */
+const breakLikeScan = (words: string[], counts: number[]): string[] | null => {
+  const read = counts.reduce((a, b) => a + b, 0);
+  const now = words.reduce((a, w) => a + w.length, 0);
+  if (!read || Math.abs(now - read) > read * 0.15) return null;
+  const lines: string[] = [];
+  let i = 0;
+  let used = 0;
+  let target = 0;
+  counts.forEach((n, line) => {
+    target += (n * now) / read;
+    const from = i;
+    while (i < words.length && (line === counts.length - 1 || used + words[i].length / 2 <= target)) {
+      used += words[i].length;
+      i += 1;
+    }
+    if (i > from) lines.push(words.slice(from, i).join(' '));
+  });
+  return lines;
+};
+
+/** Chữ trong ô bảng: tự xuống dòng, lấy cỡ lớn nhất (không quá cỡ chữ thân trang) còn vừa khung.
+    widthOf: bề ngang của chuỗi ở cỡ chữ 1. */
+const fitCell = (text: string, width: number, height: number, max: number, widthOf: (s: string) => number, counts?: number[]) => {
+  const words = text.split(/\s+/).filter(Boolean);
+  const widths = words.map(widthOf);
+  const space = widthOf(' ');
+  const kept = counts ? breakLikeScan(words, counts) : null;
+  const widest = kept ? Math.max(...kept.map(widthOf)) : 0;
+  const wrap = (size: number): string[] | null => {
+    if (kept) return widest * size <= width ? kept : null;
+    const lines: string[] = [];
+    let used = 0;
+    for (let i = 0; i < words.length; i += 1) {
+      const need = widths[i] * size;
+      if (need > width) return null; // một từ đã rộng hơn ô: phải thu cỡ chữ
+      if (lines.length && used + space * size + need <= width) {
+        lines[lines.length - 1] += ` ${words[i]}`;
+        used += space * size + need;
+      } else {
+        lines.push(words[i]);
+        used = need;
+      }
+    }
+    return lines;
+  };
+  const fits = (size: number) => {
+    const lines = wrap(size);
+    return lines && lines.length * size * LINE_STEP <= height ? lines : null;
+  };
+  const whole = fits(max);
+  if (whole) return { size: max, lines: whole };
+  let low = 0;
+  let high = max;
+  let best: string[] = [text];
+  for (let i = 0; i < 10; i += 1) {
+    const mid = (low + high) / 2;
+    const lines = fits(mid);
+    if (lines) { low = mid; best = lines; } else high = mid;
+  }
+  return { size: low || Math.min(max, height / LINE_STEP), lines: best };
+};
+
 /** Đặt từng dòng đúng khung đã đọc được; chữ co giãn ngang cho khớp bề rộng dòng */
 const LayoutSheet: React.FC<{ layout: Layout; width: number; selected: number[]; image: string; onSelect: (index: number) => void }> = ({ layout, width, selected, image, onSelect }) => {
   const heights = layout.items.filter((i) => !i.cell).map((i) => i.b[3] - i.b[1]).sort((a, b) => a - b);
@@ -144,12 +211,22 @@ const LayoutSheet: React.FC<{ layout: Layout; width: number; selected: number[];
           );
         }
         if (item.cell) {
-          const size = Math.max(3, Math.min(body, h * 0.8, unit ? (w - 3) / unit : body));
+          // từ lạ được tô đậm nên rộng hơn: đo đúng kiểu chữ sẽ vẽ
+          const widthOf = (s: string) => s.split(/(\p{L}+)/u).reduce((sum, part) => {
+            measure.font = `${item.x?.includes(part) ? 'bold ' : ''}100px "Times New Roman", serif`;
+            return sum + measure.measureText(part).width / 100;
+          }, 0);
+          const { size, lines } = fitCell(item.t, w - 3, h - 1, body, widthOf, item.n);
+          measure.font = '100px "Times New Roman", serif';
           return (
             <g key={index} className="cursor-pointer" onClick={() => onSelect(index)}>
               {mark}
               <rect x={x0} y={y0} width={w} height={h} fill="none" stroke="#737373" strokeWidth={0.5} />
-              <text x={x0 + 1.5} y={y0 + size} fontSize={size} fontFamily="Times New Roman, serif" fill="#0f172a">{marked(item)}</text>
+              <text fontSize={size} fontFamily="Times New Roman, serif" fill="#0f172a">
+                {lines.map((line, n) => (
+                  <tspan key={n} x={x0 + 1.5} y={y0 + size * (0.95 + n * LINE_STEP)}>{marked({ ...item, t: line })}</tspan>
+                ))}
+              </text>
             </g>
           );
         }

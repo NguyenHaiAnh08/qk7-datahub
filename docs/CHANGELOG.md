@@ -4,6 +4,106 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.81-chat-hieu-nghia-va-ngu-canh] — 2026-12-15
+
+- **Hỏi tiếp không cần nhắc tên văn bản:** chat dùng văn bản người dùng nhắc gần nhất trong hội thoại.
+- **Câu hỏi tự do về một văn bản được hiểu theo nghĩa** (model nhúng `bge-m3` qua Ollama, không cần model sinh chữ): chọn đúng đoạn rồi trích nguyên văn kèm số trang.
+- Muốn thêm cách nói mới cho ý "ngày ký / người ký / nội dung / các điều": thêm câu mẫu vào `backend/src/ai-intents.json`, không sửa mã.
+- Câu trả lời trích thẳng ghi rõ "Trong <số hiệu>:"; nhờ dòng này chat nhớ đang nói về văn bản nào dù hỏi nối nhiều câu.
+- **Nhật ký câu hỏi chưa trả lời được** (`backend/src/ai-unanswered.js`): mọi lần chat không trả lời được đều ghi một dòng JSON vào `cau-hoi-chua-tra-loi.jsonl`. Lý do: `khong-khop-y`, `ai-khong-co-cau-tra-loi`, `ai-qua-han`, `ai-tat-hoac-loi`, `ai-bi-bo-trich-dan`, `khong-tim-thay`. Không ghi người hỏi, không ghi tên văn bản; câu cắt 200 ký tự; tệp quá 2 MB tự chuyển sang `.cu.jsonl`.
+  - Nơi ghi: biến `QK7_QUESTION_LOG_DIR` nếu đặt; không thì thư mục `qk7-nhat-ky-chat` nằm cạnh thư mục dự án (đổi nhánh, chạy bản sao, máy chủ tạm đều ghi về một chỗ); không ghi được thì `backend/logs`. Mỗi dòng có tên nhánh và tên máy.
+  - Gom báo cáo: `node scripts/cau-hoi-chua-tra-loi.js [thư mục]`. Thay nhật ký `.md` cũ.
+- Chat trả lời được thêm: tiêu đề Điều (phạm vi, đối tượng, giải thích từ ngữ, nguyên tắc, hiệu lực, thi hành, chuyển tiếp, kinh phí, xử lý, khen thưởng), số chương, chuẩn hoá từ chỉ loại văn bản khi so ý, thêm nhiều nhóm câu mẫu trong `ai-intents.json`.
+- Bộ câu hỏi mẫu: `docs/guides/BO_CAU_HOI_CHAT.md`. Kiểm thử `backend/test/` (17 ca, không cần CSDL/Ollama), chạy `npm test`.
+- Câu "có hiệu lực từ khi nào", "ai phải thực hiện" không còn bị nhầm thành hỏi ngày ban hành, người ký (nhóm `noidung` trong tệp câu mẫu).
+- Phần quốc hiệu đầu trang không còn được đưa ra làm câu trả lời; câu "văn bản nào …" vẫn tìm trên cả kho.
+- **Nhật ký câu hỏi chưa hiểu:** câu hỏi về một văn bản mà chat không khớp ý nào và không tìm được đoạn phù hợp được ghi vào `backend/logs/cau-hoi-chua-hieu.md` (không ghi người hỏi, mỗi câu một lần mỗi lần chạy, tối đa 200 KB). Đọc tệp này rồi thêm câu mẫu vào `ai-intents.json`.
+- **Tóm tắt theo bố cục, không cần model:** "tóm tắt <văn bản>" trả trích yếu, ngày ban hành, người ký, căn cứ, câu đầu mỗi Điều, bảng kèm theo (số dòng, tên cột) và nơi nhận, toàn nguyên văn kèm số trang. Văn bản mật cấp 3 trở lên vẫn cần vân tay. Muốn AI diễn giải thì hỏi "AI tóm tắt chi tiết" (đi đường AI như cũ).
+- **Thêm các câu hỏi về bố cục văn bản** (`backend/src/ai-facts.js`, không cần model): số hiệu và ý nghĩa ký hiệu, loại văn bản, cơ quan ban hành, nơi ban hành, giờ ký số, quốc hiệu, số trang, danh sách căn cứ, số cột và tên cột của bảng, phụ lục ở trang nào, mục Lưu. Chữ đã đọc không có thì báo "chưa thấy", không đoán.
+- Câu hỏi về bảng chỉ trả hàng tiêu đề và dòng khớp câu hỏi (thay vì cả bảng); dòng "Theo đề nghị của…" thành đoạn riêng.
+- "…được quy định tại văn bản nào" nay hiểu là hỏi trong văn bản đang nói (chỉ "văn bản nào có…" mới tìm trên cả kho); chữ giống tên tệp như "S130" không làm mất văn bản đang nói tới.
+- Câu "có … không?" chỉ trả đoạn trích khi đoạn đủ sát (điểm ≥ 0,57), không thì để AI xét.
+- **Sửa từ rà soát mã:** hỏi "Điều N" ở văn bản có mục lục không còn trả nhầm dòng mục lục (lấy lần xuất hiện có nội dung); "điều 1 đến 50" báo rõ chỉ lấy 20 Điều đầu; bản tóm tắt không còn đếm dòng "Theo đề nghị" vào số căn cứ (văn bản 6984 có 3 căn cứ, đã từng báo 4).
+- **Có kiểm thử trong dự án:** `backend/test/ai-article.test.js` (12 bài: Điều/khoản/mục lục, câu hỏi nối tiếp, phân quyền cấp mật và vân tay, tóm tắt, thông tin bố cục), chạy bằng `npm test`.
+- Backend nạp sẵn model nhúng khi khởi động và giữ trong RAM 30 phút sau lần dùng cuối (khoảng 1,2 GB).
+
+---
+
+## [v1.8.80-hoi-dieu-khoan-tra-loi-thang] — 2026-12-15
+
+- **Chat AI trả lời thẳng câu hỏi "Điều N / khoản M" của một văn bản:** trích nguyên văn từ toàn văn đã đọc, kèm số trang, không cần model. Nhận văn bản theo số hiệu, tên tệp (`QD6984BQP`) hoặc "quyết định 6984". Kiểm quyền, cấp mật, vân tay ở backend (`backend/src/ai-article.js`).
+- Hỏi nhiều Điều ("điều 1 2 3", "điều 1 đến 3") hoặc cả văn bản ("gồm mấy điều", "gồm những gì") cũng trả thẳng.
+- Câu "… là gì", "ngày ban hành …", "ai ký …" lấy từ thông tin đã đăng ký của văn bản.
+- **Câu dự phòng khi model không trả lời được:** chỉ còn một câu trích khớp câu hỏi, không khớp thì báo chưa đủ bằng chứng; không còn đổ ra đoạn đầu tiên tìm được.
+
+---
+
+## [v1.8.79-o-bang-ngat-dong-nhu-ban-quet] — 2026-12-15
+
+- **Ô bảng ở màn So sánh ngắt dòng giống bản quét:** OCR nâng cao lưu thêm số ký tự của từng dòng trong ô (trường `n` ở vị trí dòng); chữ lưu trong cơ sở dữ liệu vẫn là một chuỗi. Tài liệu đã đọc trước đó cần "Đọc lại" mới có, chưa có thì ô tự xuống dòng.
+- Ô có từ tô đậm được đo theo chữ đậm, không còn tràn mép.
+
+---
+
+## [v1.8.78-o-bang-tu-xuong-dong] — 2026-12-15
+
+- **Màn So sánh: chữ trong ô bảng không còn bị thu nhỏ thành một dòng:** ô tự xuống dòng, lấy cỡ chữ lớn nhất còn vừa khung ô (không quá cỡ chữ thân trang). Chỉ đổi cách hiển thị, không cần OCR lại.
+
+---
+
+## [v1.8.77-bang-net-ke-nhat] — 2026-12-15
+
+- **OCR nâng cao (8003) không còn gộp ô khi đường kẻ bảng là nét xám nhạt:** dò thêm một lượt cho nét nhạt, chỉ dùng để chia nhỏ ô của bảng đã tìm thấy (không tạo bảng mới, không bớt ô, bỏ mảng xám đặc như hình ảnh).
+- Phiên bản động cơ lên `1.0.1`: tài liệu đã đọc bằng bản cũ cần bấm "Đọc lại" mới có bảng mới.
+
+---
+
+## [v1.8.76-so-hieu-chi-tim-phan-dau] — 2026-12-14
+
+- **Số hiệu chỉ tìm từ dòng tên loại văn bản trở lên**, kể cả bước tìm lại khi kết quả đáng ngờ. Trước đây bước này quét cả trang nên lấy nhầm số của văn bản được trích dẫn (QĐ 5041 bị điền `36/2018/QH14`).
+- Số viết tay bị OCR đọc thành có dấu `/` (`501//QĐ-BQP`, `2/6/2026/TT-BQP`) thì để trống phần số cho người đăng nhập.
+
+---
+
+## [v1.8.75-chi-hien-tai-lieu-lien-quan] — 2026-12-14
+
+- **Câu tra cứu trả thẳng từ CSDL, không cần model:** gõ tên người, từ khoá, hoặc "văn bản nào nói về X" thì chỉ liệt kê văn bản thật sự chứa cụm từ đó (số hiệu, tên, trích yếu, **người ký**, chữ trong trang), kèm số trang; không có thì nói không tìm thấy. Vẫn lọc theo cấp mật; chữ trong trang chỉ dò ở cấp 1-2.
+- **Trợ lý AI bỏ các đoạn không liên quan** trước khi trả lời; không còn đoạn nào thì trả lời "không có" và không kèm trích dẫn. Đoạn trích dự phòng bắt đầu từ câu có nhắc đến điều được hỏi.
+- Sửa tìm dự phòng lấy nhầm cụm "thông tin" trong câu "có thông tin về ...".
+
+---
+
+## [v1.8.74-cho-ai-lau-hon] — 2026-12-14
+
+- **Backend chờ trợ lý AI 150 giây thay vì 75** (`AI_CHAT_TIMEOUT_MS` vẫn ghi đè được), để máy yếu không báo `AI_TIMEOUT` trong lúc `boxchat` còn đang xử lý.
+
+---
+
+## [v1.8.73-nha-model-tim-sau-moi-cau] — 2026-12-14
+
+- **AI nhả model tìm theo nghĩa (`bge-m3`) ngay sau mỗi câu hỏi**, để không nằm trong RAM cùng model viết câu trả lời. Mỗi câu chậm thêm khoảng 2 giây để nạp lại (đo trên máy dev). Lúc nạp tài liệu vẫn giữ model giữa các mẻ. Máy đủ RAM: đặt `OLLAMA_QUERY_EMBED_KEEP_ALIVE=3m`.
+
+---
+
+## [v1.8.72-chat-ai-dem-va-du-phong] — 2026-12-14
+
+- **Câu hỏi đếm và liệt kê tài liệu** ("có bao nhiêu văn bản cấp 1", "liệt kê sách") trả lời thẳng từ SQL Server, không qua model, theo đúng cấp mật và khoá xem của trang danh sách. Chỉ nhận khi mọi từ trong câu đều thuộc nhóm đã biết; câu có chủ đề ("... nói về an ninh mạng") vẫn do AI trả lời. Danh sách không nêu tên văn bản cấp 3 trở lên.
+- **Sửa lỗi:** AI đã trả lời nhưng câu kiểm tra quyền trong CSDL quá hạn thì câu trả lời bị thay bằng "Không tìm thấy". Nay thử lại một lần; vẫn lỗi thì báo hệ thống đang bận. Câu trả lời chưa kiểm tra quyền vẫn không được hiển thị.
+- **Đường dự phòng khi AI không chạy** tra theo từ khoá (tên, tóm tắt, số hiệu, và toàn văn với cấp 1-2) thay vì đem cả câu đi so khớp; ghi rõ đây là kết quả tra cứu.
+- Câu trả lời "không có trong các văn bản" không còn kèm trích dẫn.
+
+---
+
+## [v1.8.71-kho-ai-sqlite] — 2026-12-14 (chạy thử)
+
+- **Kho đoạn văn bản của AI chuyển từ tệp `metadata_chunks.json` sang SQLite FTS5** (`boxchat/core/chunk_store.py`, tệp `chunks.sqlite3` cạnh kho Qdrant). Không còn nạp cả kho vào RAM, không quét cả kho mỗi câu hỏi. SQL Server và backend không đổi.
+- Công thức chấm điểm từ khoá giữ nguyên; FTS5 chỉ lọc 200 đoạn ứng viên. Cấp mật lọc ngay trong chỉ mục và lọc lại ở câu SQL.
+- Lần chạy đầu tự chuyển kho cũ sang, tệp JSON đổi tên thành `metadata_chunks.migrated.json`. Đọc JSON lỗi thì dịch vụ dừng, không coi là kho rỗng.
+- **Nút "Đồng bộ kho AI"** ở trang Tiến độ đọc văn bản (quyền `AI_SYNC`, có hỏi xác nhận): chuyển lại chữ đã đọc từ SQL Server sang kho AI. Đồng bộ không còn nạp sách Thư viện số theo cách cũ, tránh lớp chữ PDF ghi đè chữ đã OCR.
+- **Quay về bản cũ:** trả mã về mốc `refs/checkpoints/truoc-fts5-boxchat-14-12`, đổi tên tệp JSON lại như cũ (bản sao kho: `C:\QK7_DataHub\_checkpoints\kho-ai-truoc-fts5-14-12`), rồi đồng bộ kho AI để nạp lại tài liệu thêm sau đó.
+
+---
+
 ## [v1.8.70-ma-bai-giang-tu-sinh] — 2026-12-14
 
 - **Mã bài giảng do máy chủ sinh**, không tự đặt được nữa: `<mã đơn vị người đăng>-<chữ đầu mọi từ trong tiêu đề, giữ Đ>-<số thứ tự>`, ví dụ `KBC-TQSQK-B1CTTCĐĐBB-01`. Số là một dãy chung cho toàn bộ bài giảng, đã cấp thì không dùng lại (kể cả bài vào thùng rác hay xoá vĩnh viễn). Bài cũ giữ mã cũ.

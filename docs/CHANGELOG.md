@@ -4,6 +4,17 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.82-pwa-icons-and-dropzone-polish] — 2026-12-15
+
+### 1. Cập nhật Biểu tượng PWA & Cache-Busting Manifest
+- **Biểu tượng & Logo (`frontend/public/`, `backend/public/`):** Cập nhật `Logo_QSQK7.png`, `apple-touch-icon.png`, `favicon.ico`, `favicon.png`, `icon-192.png`, `icon-512.png`.
+- **Manifest & HTML (`frontend/index.html`, `backend/public/index.html`, `manifest.webmanifest`):** Bổ sung tham số `?v=3` và thuộc tính `purpose: "any"` cho các icon PWA để làm mới cache trên iPadOS/trình duyệt.
+
+### 2. Tinh chỉnh Dropzone & Kiểu dáng Toàn cục
+- **`Dropzone.tsx`, `LecturePackageDropzone.tsx`, `LibraryPdfDropzone.css`, `frontend/src/index.css`:** Tinh chỉnh khoảng cách, trạng thái kéo-thả và CSS nền tảng giao diện.
+
+---
+
 ## [v1.8.81-chat-hieu-nghia-va-ngu-canh] — 2026-12-15
 
 - **Hỏi tiếp không cần nhắc tên văn bản:** chat dùng văn bản người dùng nhắc gần nhất trong hội thoại.

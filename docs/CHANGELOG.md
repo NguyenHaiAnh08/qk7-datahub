@@ -4,6 +4,22 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.85-device-mode-auto-fix] — 2026-12-16
+
+### 1. Sửa lỗi công tắc Máy tính / iPad luôn kẹt "Tay", không tự nhận diện
+- **Nguyên nhân:** `frontend/src/contexts/DeviceModeContext.tsx` lưu lựa chọn gạt tay vào `localStorage` vĩnh viễn (và còn chép giá trị cũ từ `sessionStorage` sang). Chỉ cần bấm nút 💻/📱 một lần, kể cả nút đang sáng sẵn, là mọi lần vào sau đều hiện "Tay" và bỏ qua tự nhận diện.
+- **Sửa:** lựa chọn tay chỉ lưu trong `sessionStorage` (khoá `qk7_manual_device_mode`): mở lại web là về **Auto**. Bấm đúng chế độ máy đã tự nhận ra thì giữ Auto. Khi tải trang, tự xoá giá trị cũ còn kẹt trong `localStorage`. Bỏ đồng bộ giữa các tab qua sự kiện `storage`.
+- **Kiểm thử (agent-browser):** PC 1920×1080 có giá trị cũ kẹt → `pc` Auto, khoá cũ bị xoá; iPad 1024×1366 và 1180×820 → `ipad`; chọn tay giữ trong phiên, phiên mới về Auto.
+
+---
+## [v1.8.84-dongbocode-bat] — 2026-12-15
+
+### 1. Kịch bản đồng bộ sang ổ di động `scripts/dongbocode.bat` (mới)
+- Menu 3 lựa chọn: **[1]** chép toàn bộ `D:\QK7_DataHub\qk7-datahub` sang `F:\QK7_Migrate` kể cả skill; **[2]** chép toàn bộ nhưng dọn sạch và loại trừ skill (`.agents`, `.agent`, `.claude`, `.design-references`, `ANTIGRAVITY_MASTER_BRAIN.md`, `skills-lock.json`, `CLAUDE.md`); **[3]** thoát.
+- Cả [1] và [2] đều chép thêm `ocr-nang-cao\venv` (giải Junction), `Python313`, `ollama_models`, backup mới nhất `QK7_ThuVienSo.bak`, đặt sẵn `cai-dat-may-moi-offline.bat` ở gốc ổ, rồi kiểm định 15 hạng mục. Có thanh % tiến trình và báo cáo file thêm / sửa / xoá.
+- **Sửa lỗi bấm đúp không mở được cửa sổ:** đổi xuống dòng LF sang CRLF; bỏ `&` trong `title`; tách dòng điều khiển một dòng dài thành nhiều dòng; bước xin quyền Admin giờ dùng `cmd /s /c` và nếu UAC bị từ chối thì báo cảnh báo + `pause` rồi chạy tiếp ở chế độ thường thay vì tắt ngay; truyền `LOCALAPPDATA`/`USERPROFILE` của tài khoản gốc sang phiên Admin.
+
+---
 ## [v1.8.83-ocr-sua-chu-fix-and-bai-giang-so-docs] — 2026-12-15
 
 ### 1. Sửa lỗi `token_type_ids` trong `ocr-nang-cao/sua_chu.py`

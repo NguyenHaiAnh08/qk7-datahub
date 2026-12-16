@@ -43,6 +43,16 @@ Cột "Nhóm" là tên nhóm trong `ai-intents.json`.
 | (tóm tắt) | Tóm tắt văn bản · Tóm tắt tài liệu này · Nội dung chính của văn bản? · Tổng quan văn bản? | Trực tiếp (theo bố cục). "AI tóm tắt chi tiết" → AI |
 | (theo số Điều) | Điều 2 · Điều 2 của quyết định 6984 · khoản 2 Điều 3 · điều 1, 2, 3 · điều 2 đến 5 | Trực tiếp |
 
+### A2b. Mục lớn La Mã, hỏi nối tiếp, theo người ký
+
+Nhận bằng luật trong mã (`ai-sections.js`, `ai-followup.js`), không thêm qua `ai-intents.json`.
+
+| Loại | Cách hỏi | Cách chat trả lời |
+|---|---|---|
+| Theo mục | Mục II là gì? · Phần V nói gì? · Có bao nhiêu mục lớn? · Các mục chính | Trực tiếp |
+| Hỏi nối tiếp | (sau câu "… có mấy điều?") Vậy tài liệu XYZ thì sao? | Trực tiếp |
+| Theo người ký | Tài liệu nào do ông A ký? · Do ông ấy ký · Xem thêm · Tiêu đề của từng tài liệu | Trực tiếp |
+
 ### A3. Nội dung quy phạm: lấy theo tên Điều
 
 Văn bản thông tư và nghị định hầu hết có các Điều tên chuẩn. Chat lấy đúng Điều có tên đó, người hỏi không cần biết số Điều.

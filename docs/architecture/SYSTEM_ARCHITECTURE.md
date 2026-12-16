@@ -45,6 +45,7 @@
 36. [Kiến Trúc Bảng Đo Hiệu Năng Từng Bước (v1.8.13)](#36-kiến-trúc-bảng-đo-hiệu-năng-từng-bước-v1813)
 37. [Kiến Trúc Phân Hệ Thư Viện Số, Phòng Đọc 3D & Tương Tác Độc Giả (v1.8.21 – v1.8.27)](#37-kiến-trúc-phân-hệ-thư-viện-số-phòng-đọc-3d--tương-tác-độc-giả-v1821--v1827)
 38. [Kiến Trúc Mã PIN Xem Lại Bằng Vân Tay (v1.8.26)](#38-kiến-trúc-mã-pin-xem-lại-bằng-vân-tay-v1826)
+39. [Chat Hỏi Đáp Văn Bản: Theo Mục, Giữ Mạch & Cài Đặt AI](#39-chat-hỏi-đáp-văn-bản-theo-mục-giữ-mạch--cài-đặt-ai)
 
 ---
 
@@ -219,7 +220,8 @@ qk7-datahub/
 │   └── requirements.txt                    # Dependencies: websockets, aiohttp...
 │
 ├── ocr-service/                            # 🟡 MICROSERVICE OCR AIR-GAPPED OFFLINE (:8002 - FastAPI)
-│   ├── main.py                             # Entry point FastAPI PaddleOCR PP-OCRv3 offline
+│   ├── main.py                             # Entry point FastAPI: PaddleOCR PP-OCRv5 + VietOCR, chạy offline
+│   ├── dong_co_moi.py                      # Nối sang ocr-nang-cao (:8003) để đọc toàn văn
 │   ├── start-ocr.bat                       # Script khởi động tự động kiểm tra virtualenv & dependencies
 │   └── requirements.txt                    # Dependencies: paddlepaddle, paddleocr, fastapi...
 │
@@ -642,6 +644,8 @@ Toàn bộ API được đặc tả chi tiết tại Swagger UI: **[http://local
 | `GET` | `/api/ai/health` | Mọi cấp | — | Kiểm tra trạng thái microservice AI (:8001), model LLM và tổng số chunk vector hiện có. |
 | `POST` | `/api/ai/ingest` | Cấp ≥ 3 (Văn thư) | `{ file_id }` | Trích xuất văn bản PDF và nạp các vector embedding vào kho Qdrant cục bộ. |
 | `GET` | `/api/ai/media/timeline` | Mọi cấp (≥ 1) | `?file_id=...` | Bóc tách và hiển thị dòng thời gian sự kiện, chiến dịch quân sự từ văn kiện. |
+| `GET` / `PUT` | `/api/ai/settings` | Quản trị viên (`ROL-01`) | `{ mode, model, top_k, num_ctx, num_predict, temperature, timeout_s }` | Xem cấu hình máy chạy AI, đọc và lưu thông số chat (mục 39). |
+| `POST` | `/api/ai/ocr-progress/:fileId/cancel`, `/api/ai/ocr-progress/cancel-all` | `AI_SYNC` | — | Hủy việc đọc toàn văn đang chờ; việc đang chạy không bị hủy. |
 
 ### 9.2. Nhóm Xác Thực Sinh Trắc Học Vân Tay (Fingerprint Biometric)
 | Phương Thức | Đường Dẫn API | Phân Quyền | Tham Số / Body | Mô Tả Chức Năng |
@@ -1026,7 +1030,7 @@ Hệ thống được thiết kế và kiểm thử thực tế trên thiết b�
 - **Quy chuẩn Apple Human Interface Guidelines:** Vùng chạm tối thiểu (Touch Target) đạt chuẩn **≥ 44 × 44 px**, khoảng cách an toàn (padding/margin) mở rộng chống bấm nhầm ngón tay khi tác chiến khẩn trương.
 
 ### 14.3. Mô-Đun Quản Lý Trạng Thái Thiết Bị (`DeviceModeContext` & `useDeviceMode`)
-- **Trạng thái lưu trữ bền vững:** Lưu cấu hình qua `localStorage.getItem('qk7_device_mode')` (`'pc' | 'ipad'`), tự động khôi phục chế độ người dùng lựa chọn sau mỗi phiên làm việc.
+- **Tự nhận diện là mặc định:** mở web là chế độ **Auto**. Gạt tay chỉ lưu trong `sessionStorage` (khoá `qk7_manual_device_mode`), mở lại web lại về Auto; chọn đúng chế độ máy đã nhận ra thì vẫn là Auto. Giá trị cũ còn trong `localStorage` được xoá khi tải trang.
 - **Hook `useDeviceMode`:** Cung cấp thuộc tính `deviceMode`, `isPC`, `isIPad` và hàm `setDeviceMode` cho toàn bộ cây component React.
 - **Bộ chuyển đổi thông minh `DeviceModeSwitch`:**
   - Đặt tại góc phải thanh Header (bên cạnh đồng hồ hệ thống).
@@ -1459,7 +1463,8 @@ Toàn bộ danh mục 13 sự cố kỹ thuật điển hình đã từng gặp 
 ### 4.3. Phân Hệ OCR Microservice (:8002 - PaddleOCR & PyMuPDF)
 - **Vai trò:** Xử lý offload các tác vụ nhận dạng ký tự quang học nặng (OCR), tách biệt hoàn toàn khỏi luồng Event Loop của Gateway.
 - **Công nghệ lõi:**
-  - **PaddleOCR (PP-OCRv3 — `en_PP-OCRv3_det_infer` + `latin_PP-OCRv3_rec_infer` + `ch_ppocr_mobile_v2.0_cls_infer`):** Nhận diện tiếng Việt (`lang='vi'`), tự động xoay hướng văn bản (`use_angle_cls=True`), phân tích bố cục văn bản hành chính 2 cột.
+  - **PaddleOCR 3.7 (`PP-OCRv5_mobile_det`) + VietOCR:** tìm dòng chữ rồi đọc tiếng Việt, phân tích bố cục văn bản hành chính 2 cột.
+  - **`ocr-nang-cao` (`:8003`, chỉ nghe nội bộ):** đọc toàn văn ngầm; tắt hoặc lỗi thì dùng lại PaddleOCR + VietOCR.
   - **PyMuPDF (fitz):** Render trang PDF trực tiếp ra bitmap bộ nhớ với hiệu năng C-speed và DPI tối ưu (150 DPI).
 - **Định tuyến thông minh (`pdf-router.js`):** Phân loại `TextBased`, `Scanned`, `Mixed` trong vòng 7ms, chỉ gửi các trang cần bóc tách metadata (Trang 1) sang microservice OCR, giảm tải 95% thời gian tính toán.
 - **Fallback an toàn:** Nếu tiến trình `:8002` không phản hồi hoặc timeout (15s), Gateway kích hoạt cơ chế dự phòng an toàn (local Tesseract) bị chặn trần tối đa trang để tránh nghẽn server.
@@ -1753,3 +1758,22 @@ Tệp: backend/uploads/thu-vien-so/YYYY/MM/   |   Xem/tải: /api/files/:fileId/
 - **Quên / nghi lộ (v1.8.31):** quên mã → người dùng tự quét vân tay ở nút chuông (`POST /api/pin/request` trả `409 PIN_VIEWABLE`). Nghi lộ → Quản trị viên hoặc người có quyền `USER_PIN_GENERATE` bấm "Đổi PIN mới". Yêu cầu chỉ nhận khi chưa có PIN hoặc PIN cũ không xem lại được; duyệt yêu cầu PIN cũ sẽ cấp mã mới.
 - **Giới hạn tần suất:** `pin-verify`, `pin-reveal`, `pin-request` đếm riêng, mỗi loại 5 lượt/phút/người.
 - **Lưu ý bảo mật:** vì PIN xem lại được bằng vân tay, người có phiên đăng nhập và vân tay của chính chủ sẽ lấy được PIN; hai yếu tố "vân tay + PIN" của tài liệu Cấp 4-5 không còn độc lập hoàn toàn.
+
+---
+
+## 39. Chat Hỏi Đáp Văn Bản: Theo Mục, Giữ Mạch & Cài Đặt AI
+
+### 39.1. Câu trả lời lấy thẳng từ SQL (không cần model)
+- **Theo mục lớn La Mã** (`ai-sections.js`, nối ở `ai-article.js`): "mục II là gì", "phần V nói gì", "có bao nhiêu mục lớn". Trích nguyên văn kèm số trang; văn bản không chia mục La Mã thì đi đường AI.
+- **Giữ mạch** (`ai-followup.js`): sau một câu hỏi, "vậy tài liệu XYZ?" hỏi lại đúng câu đó cho văn bản XYZ. Backend nhận 20 lượt gần nhất, model chỉ nhận 6.
+- **Theo người ký:** "tài liệu nào do ông A ký?" hiện 4 tài liệu mới nhất; "xem thêm" hiện toàn bộ mã số; "tiêu đề của từng tài liệu" mới hiện tiêu đề. Lọc theo cấp mật; tiêu đề cấp 3 trở lên ẩn khi chưa xác thực vân tay.
+
+### 39.2. Chữ trong kho AI
+Chữ gốc trong SQL Server không đổi. Trước khi nạp Qdrant, `pdf_processor.py` làm sạch chữ, gắn tên mục cho đoạn; vector tính trên "tên văn bản + mục + nội dung". Tài liệu nạp trước đó phải nạp lại mới có hiệu lực.
+
+### 39.3. Cài đặt AI
+- Nút **"Cài đặt AI"** trong menu tài khoản (chỉ quản trị viên). `boxchat/core/hardware.py` dò CPU, RAM, GPU, model đã cài (`GET /ai/hardware`).
+- `ai-settings.js` đề xuất mức theo phần cứng; chọn "Tự động" hoặc "Tự chỉnh". Đổi máy thì tự quay về tự động. Lưu ở `backend/config/ai-settings.json` (không đưa lên git), đổi thông số có ghi nhật ký kiểm toán.
+- Áp dụng từ câu hỏi kế tiếp. Số câu xử lý cùng lúc vẫn đặt bằng `OLLAMA_NUM_PARALLEL`. Mức cho máy có GPU chưa được đo trên máy thật.
+- Thời gian trả lời ghi vào `backend/logs/thoi-gian-chat.log`, không ghi nội dung câu hỏi.
+

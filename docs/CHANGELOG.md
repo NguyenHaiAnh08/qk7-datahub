@@ -4,6 +4,13 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.88-cap-nhat-tai-lieu] — 2026-12-16
+
+- Đối chiếu tài liệu đến commit `dc737dcf`: `README.md`, `SYSTEM_ARCHITECTURE.md` (chế độ Máy tính/iPad, OCR, API cài đặt AI và hủy việc đọc, mục 39 về chat), `BO_CAU_HOI_CHAT.md` (loại câu hỏi mới), `SETUP_SERVER.md` (Cài đặt AI, `dongbocode.bat`), `BE_CODE_MAP.md`.
+- Bổ sung mục còn thiếu: `scripts/cai-dat-may-moi-offline.bat` nay sửa `pyvenv.cfg` cho cả `ocr-nang-cao`.
+
+---
+
 ## [v1.8.85-device-mode-auto-fix] — 2026-12-16
 
 ### 1. Sửa lỗi công tắc Máy tính / iPad luôn kẹt "Tay", không tự nhận diện

@@ -218,6 +218,11 @@ Hệ thống tích hợp quy trình kiểm toán tự động hóa hoàn toàn t
 * **Tổng hợp bước / Tài nguyên:** thống kê theo từng loại bước; CPU, RAM, ổ đĩa, CSDL, dịch vụ, tiến trình.
 * Số liệu giữ trong bộ nhớ (mất khi khởi động lại). Trình duyệt không cho đo % CPU, % RAM, % GPU của máy con.
 
+### 19. Chat hỏi đáp văn bản theo mạch & Cài đặt AI
+* Hỏi theo mục La Mã ("mục II là gì"), hỏi nối tiếp ("vậy tài liệu XYZ?"), liệt kê tài liệu theo người ký; lọc theo cấp mật ở backend.
+* Quản trị viên chỉnh model và thông số theo cấu hình máy bằng nút **Cài đặt AI**. Chi tiết: mục 39 trong [SYSTEM_ARCHITECTURE.md](./docs/architecture/SYSTEM_ARCHITECTURE.md).
+
+
 ---
 
 ## 📁 Cấu Trúc Dự Án Toàn Diện

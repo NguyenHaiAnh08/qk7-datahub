@@ -93,6 +93,8 @@ BACKEND_API_URL=http://127.0.0.1:8000
 QDRANT_STORAGE_PATH=./local_storage/qdrant_data
 ```
 
+Quản trị viên chỉnh model và thông số chat trên web (menu tài khoản → **Cài đặt AI**), không cần sửa tệp này hay khởi động lại.
+
 ---
 
 ### 5. Cài đặt dependencies (Chỉ lần đầu)
@@ -309,6 +311,13 @@ python -m venv venv
 Quy trình chuẩn khi cần chuyển toàn bộ hệ thống (mã nguồn, `node_modules`, `ocr-service\venv`, trọng số AI/OCR, dữ liệu PDF `uploads`, vector Qdrant, `.env`, CSDL SQL Server và model Ollama) sang một máy chủ mới **hoàn toàn Offline** thông qua ổ cứng di động (ví dụ ổ **`F:\`**).
 
 > **Lưu ý quan trọng:** Không nén trực tiếp thư mục dự án bằng trình nén mặc định của Windows Explorer hoặc WinRAR vì `backend\node_modules\qk7-datahub` có thể chứa Junction trỏ vòng về thư mục gốc gây lỗi `Path too long` hoặc treo nén. Luôn dùng **`robocopy /XJ`** (bỏ qua Junction) để sao chép sạch sẽ.
+
+### Cách nhanh — `scripts\dongbocode.bat`
+Chạy trên máy nguồn: chép dự án (có hoặc không kèm skill), `ocr-nang-cao\venv`, Python, model Ollama và bản sao lưu CSDL sang `F:\QK7_Migrate`, rồi tự kiểm tra gói. Script chép kiểu **mirror**: tệp thừa trong các thư mục đích bị xoá.
+
+> ⚠️ **Gói trên ổ di động chứa `.env` (mật khẩu, khoá bí mật), toàn bộ `uploads` (kể cả văn bản mật) và bản sao lưu CSDL, không được mã hoá.** Bảo quản ổ như tài liệu mật.
+
+Các bước thủ công dưới đây dùng khi không chạy script.
 
 ### Giai đoạn 1 — Đóng gói từ Máy trạm cũ sang ổ di động (`F:\QK7_Migrate`)
 

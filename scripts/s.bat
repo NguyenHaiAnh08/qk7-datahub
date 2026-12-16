@@ -66,7 +66,7 @@ if exist "%ROOT%ocr-nang-cao\venv\Scripts\python.exe" (
     echo [CANH BAO] Chua cai ocr-nang-cao ^(chay ocr-nang-cao\setup.bat^). OCR dung dong co cu.
 )
 
-REM --- 3. OCR Microservice (MonkeyOCRv2 / PaddleOCR) ---
+REM --- 3. OCR Microservice (PaddleOCR + VietOCR) ---
 echo [3/3] Khoi dong OCR Microservice (:%PORT_OCR%)...
 if exist "%ROOT%ocr-service\start-ocr.bat" (
     start "QK7 OCR" cmd /k "cd /d "%ROOT%ocr-service" && set "PORT=%PORT_OCR%" && set "OCR_PORT=%PORT_OCR%" && start-ocr.bat"

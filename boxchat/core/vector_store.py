@@ -252,6 +252,21 @@ class HybridVectorStore:
         """
         return self.delete_file(file_id) if self.chunks.has_level_below(file_id, security_level_id) else 0
 
+    @staticmethod
+    def _embedding_input(chunk: Dict[str, Any]) -> str:
+        """
+        Chữ dùng để tính vector: tên văn bản + mục đang đứng + nội dung đoạn.
+        Nhờ vậy đoạn nằm dưới "Điều 5" vẫn khớp với câu hỏi nhắc tới Điều 5 hay tên văn bản.
+        Chỉ dùng để tính vector; chữ lưu và hiển thị vẫn là nguyên văn đoạn.
+        """
+        text = (chunk.get("text") or "").strip()
+        head = []
+        for key in ("title", "section_title"):
+            val = " ".join(str(chunk.get(key) or "").split())[:150]
+            if val and val not in head and val not in text[:200]:
+                head.append(val)
+        return ("\n".join(head) + "\n" + text) if head else text
+
     def add_chunks(self, chunks: List[Dict[str, Any]], pause_s: float = 0.0) -> int:
         """
         Nạp mảng chunks vào kho vector và metadata store.
@@ -293,7 +308,7 @@ class HybridVectorStore:
             batch_size = 16
             for i in range(0, len(normalized_chunks), batch_size):
                 batch = normalized_chunks[i:i + batch_size]
-                batch_texts = [b.get("text", "") for b in batch]
+                batch_texts = [self._embedding_input(b) for b in batch]
                 embeddings = self._get_embeddings(batch_texts)
 
                 if embeddings and len(embeddings) == len(batch):

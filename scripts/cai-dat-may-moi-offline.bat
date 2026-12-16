@@ -1022,7 +1022,7 @@ $requiredProjectPaths = @(
     'boxchat\.env',
     'boxchat\local_storage\qdrant_data',
     'ocr-service\venv\Scripts\python.exe',
-    'ocr-service\model_weight\MonkeyOCRv2-B-Parsing\model.safetensors',
+    'ocr-service\model_weight\vietocr\vgg_seq2seq.pth',
     'scripts\s.bat'
 )
 

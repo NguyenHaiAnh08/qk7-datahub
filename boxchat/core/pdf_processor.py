@@ -8,6 +8,7 @@ import os
 import sys
 import re
 import json
+import unicodedata
 import requests
 from typing import List, Dict, Any, Optional
 
@@ -125,22 +126,30 @@ class PDFProcessor:
         c_counter = 0
         for page_res in sorted(pages, key=lambda p: int(p.get("page") or 1)):
             page_num = int(page_res.get("page") or 1)
-            clean_text = self._clean_text(page_res.get("text") or "")
+            clean_text = self._clean_page_text(page_res.get("text") or "")
             if not clean_text or len(clean_text) < 20:
                 continue
             for ct in self._split_text_to_chunks(clean_text, chunk_size, chunk_overlap, max_chunk_size):
                 ct = ct.strip()
                 if len(ct) < 20:
                     continue
+                # Đoạn mở đầu bằng tiêu đề -> lấy tiêu đề đó; ngược lại giữ mục của đoạn trước.
                 if self._is_heading(ct):
                     current_section_title = self._extract_section_title(ct)
+                chunk_section = current_section_title
+                # Tiêu đề nằm giữa đoạn: đoạn này vẫn thuộc mục cũ, nhưng các đoạn sau thuộc mục mới.
+                inner = self._inner_headings(ct)
+                if inner:
+                    if not chunk_section:
+                        chunk_section = inner[0]  # đoạn đầu văn bản chưa có mục nào -> lấy mục đầu tiên trong đoạn
+                    current_section_title = inner[-1]
                 c_counter += 1
                 chunks.append({
                     "chunk_id": f"{file_id}_p{page_num}_c{c_counter}",
                     "file_id": file_id,
                     "document_code": document_code,
                     "title": title,
-                    "section_title": current_section_title,
+                    "section_title": chunk_section,
                     "security_level_id": int(security_level_id),
                     "page": page_num,
                     "bbox": [0, 0, 0, 0],
@@ -498,6 +507,39 @@ class PDFProcessor:
 
         return False
 
+    # Dòng tiêu đề mục nằm giữa đoạn: "I. MỤC ĐÍCH", "Điều 5. ...", "Chương II ..."
+    # Số La Mã chỉ nhận I..XX viết hoa (không nhận C., D., M. của danh sách). Chương/Mục/Điều/Phần phải viết hoa chữ đầu
+    # (hoặc hoa toàn bộ) và có dấu chấm/hai chấm/gạch sau số (tránh dòng trích dẫn "Điều 26 Luật…" hay "mục hệ thống…" bị xuống dòng).
+    _ROMAN = r'(?=[IVX])X{0,2}(?:IX|IV|V?I{0,3})'
+    _INNER_HEADING = re.compile(
+        r'^(?:(?:Chương|Mục|Điều|Phần|CHƯƠNG|MỤC|ĐIỀU|PHẦN)\s+(?:[0-9]+|' + _ROMAN + r')\s*(?:[.:\-–]|$)|' + _ROMAN + r'\.\s+\S)'
+    )
+    # OCR hay đọc hỏng số La Mã trên dòng tiêu đề in đậm: "III." thành "HI." / "Hl."
+    _OCR_ROMAN = {"HI": "III", "Hl": "III", "IIl": "III", "Ill": "III", "lII": "III", "IlI": "III", "Il": "II", "lI": "II"}
+    _OCR_HEADING = re.compile(r'^(HI|Hl|IIl|Ill|lII|IlI|Il|lI)\.\s+(\S.*)$')
+
+    @staticmethod
+    def _upper_ratio(text: str) -> float:
+        letters = [c for c in text if c.isalpha()]
+        if len(letters) < 3:
+            return 0.0
+        return sum(1 for c in letters if c.isupper()) / len(letters)
+
+    @classmethod
+    def _inner_headings(cls, text: str) -> List[str]:
+        """Các tiêu đề mục nằm ở dòng thứ 2 trở đi của đoạn (dòng đầu đã xét bằng _is_heading)."""
+        found: List[str] = []
+        for line in text.split("\n")[1:]:
+            s = line.strip()
+            if not 3 <= len(s) <= 120:
+                continue
+            fixed = cls._OCR_HEADING.match(s)
+            if fixed and cls._upper_ratio(fixed.group(2)) >= 0.6:
+                found.append(f"{cls._OCR_ROMAN[fixed.group(1)]}. {fixed.group(2)}"[:150])
+            elif cls._INNER_HEADING.match(s) and cls._is_heading(s):
+                found.append(s[:150])
+        return found
+
     @staticmethod
     def _extract_section_title(text: str) -> str:
         first_line = text.strip().split("\n")[0].strip()
@@ -507,11 +549,54 @@ class PDFProcessor:
     def _clean_text(raw_text: str) -> str:
         if not raw_text:
             return ""
+        # Chuẩn hóa Unicode (chữ có dấu viết kiểu tổ hợp -> dựng sẵn) để từ khóa và vector khớp nhau
+        text = unicodedata.normalize("NFC", raw_text)
+        # Bỏ ký tự điều khiển, ký tự rộng bằng 0, dấu gạch nối mềm và ký tự lỗi U+FFFD; giữ xuống dòng và tab
+        text = re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f​-‍⁠﻿­�]', '', text)
+        text = text.replace(' ', ' ')
         # Chuẩn hóa khoảng trắng và ngắt dòng
-        text = re.sub(r'\r\n', '\n', raw_text)
+        text = re.sub(r'\r\n', '\n', text)
         text = re.sub(r'[\t ]+', ' ', text)
         text = re.sub(r'\n{3,}', '\n\n', text)
         return text.strip()
+
+    # Số trang đứng riêng ở mép trang: "12", "- 12 -", "Trang 3", "Trang 3/10"
+    _PAGE_NUMBER_LINE = re.compile(r'^\s*(?:[-–—]\s*)?(?:(?:trang|page)\s*)?\d{1,4}(?:\s*/\s*\d{1,4})?\s*(?:[-–—])?\s*$', re.IGNORECASE)
+    # Dòng mở đầu một mục (danh sách, điều khoản): không được nối vào dòng trước
+    _LINE_STARTS_ITEM = re.compile(r'^\s*(?:[-–•+*]\s|[a-zđ][.)]\s|\d+(?:\.\d+)*[.)]\s|(?:chương|mục|điều|khoản|phần)\s+\S)', re.IGNORECASE)
+
+    @classmethod
+    def _clean_page_text(cls, raw_text: str) -> str:
+        """
+        Làm sạch chữ của một trang (đã quét) trước khi cắt đoạn và vector hóa:
+        - như _clean_text;
+        - bỏ số trang đứng riêng ở dòng đầu hoặc dòng cuối trang;
+        - nối dòng bị ngắt giữa câu (dòng trước chưa kết thúc câu, dòng sau viết thường và không phải đầu mục).
+        Chữ gốc trong SQL Server không bị đổi.
+        """
+        text = cls._clean_text(raw_text)
+        if not text:
+            return ""
+        lines = [ln.strip() for ln in text.split("\n")]
+        # Số trang chỉ bỏ ở mép trang, và chỉ khi trang còn đủ nội dung khác
+        body = [ln for ln in lines if ln]
+        if len(body) > 3:
+            if cls._PAGE_NUMBER_LINE.match(body[0]):
+                lines[lines.index(body[0])] = ""
+            if cls._PAGE_NUMBER_LINE.match(body[-1]):
+                idx = len(lines) - 1 - lines[::-1].index(body[-1])
+                lines[idx] = ""
+        merged: List[str] = []
+        for ln in lines:
+            if (merged and ln and merged[-1]
+                    and not re.search(r'[.!?…;:]["”’»)\]]*$', merged[-1])
+                    and ln[0].islower()
+                    and not cls._LINE_STARTS_ITEM.match(ln)):
+                merged[-1] = merged[-1] + " " + ln
+            else:
+                merged.append(ln)
+        out = "\n".join(merged)
+        return re.sub(r'\n{3,}', '\n\n', out).strip()
 
     @staticmethod
     def _split_text_to_chunks(

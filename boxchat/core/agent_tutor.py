@@ -11,6 +11,10 @@ import unicodedata
 import time
 import requests
 from typing import List, Dict, Any, Optional, Tuple, Set
+from contextvars import ContextVar
+
+# Thông số model cho riêng câu hỏi đang xử lý (màn hình "Cài đặt AI"); rỗng = dùng thông số trong .env
+LLM_OVERRIDE: ContextVar[Dict[str, Any]] = ContextVar("llm_override", default={})
 
 SECURITY_LEVEL_NAMES = {
     1: "Công khai",
@@ -150,7 +154,7 @@ class AgentTutor:
         tránh reload lại model khi đổi context window và không làm tràn VRAM sang RAM hệ thống.
         """
         opts: Dict[str, Any] = {
-            "num_ctx": self.num_ctx,
+            "num_ctx": LLM_OVERRIDE.get().get("num_ctx", self.num_ctx),
         }
         if self.num_gpu >= 0:
             opts["num_gpu"] = self.num_gpu
@@ -829,22 +833,23 @@ class AgentTutor:
                 f"TRẢ LỜI:"
             )
 
+            override = LLM_OVERRIDE.get()
             payload = {
-                "model": self.model_name,
+                "model": override.get("model", self.model_name),
                 "prompt": prompt,
                 "stream": False,
                 "keep_alive": self.keep_alive,
                 "options": self._build_ollama_options({
-                    "temperature": self.temperature,
+                    "temperature": override.get("temperature", self.temperature),
                     "top_p": 0.9,
-                    "num_predict": 600
+                    "num_predict": override.get("num_predict", 600)
                 })
             }
 
             resp = requests.post(
                 f"{self.ollama_url}/api/generate",
                 json=payload,
-                timeout=self.timeout
+                timeout=(2.0, override["timeout_s"]) if "timeout_s" in override else self.timeout
             )
 
             if resp.status_code == 200:

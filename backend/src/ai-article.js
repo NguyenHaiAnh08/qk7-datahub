@@ -6,6 +6,7 @@
 // ============================================================
 const { foldText, findDocCodes } = require('./doc-code');
 const { FACTS } = require('./ai-facts');
+const { romanToInt, intToRoman, findSections, sectionBody } = require('./ai-sections');
 
 const ARTICLE_LIMIT = 4000;
 const NOT_ENOUGH = 'Chưa tìm thấy đủ bằng chứng để trả lời câu hỏi này.';
@@ -29,6 +30,10 @@ const LIST_WORDS = new Set('gồm mấy bao nhiêu những các tất cả toàn
 // "điều 1 2 3", "điều 1, 2 và điều 3", "điều 1 đến 3"
 const ARTICLES_RE = /(?<![\p{L}])điều\s+\d{1,3}(?:\s*(?:,|và|&|đến|-)?\s*(?:điều\s+)?\d{1,3})*(?![\p{N}])/u;
 const MAX_ARTICLES = 20;
+// "mục II", "phần III" (số La Mã); và "có bao nhiêu mục lớn", "gồm mấy phần", "các mục chính"
+const SECTION_RE = /(?<![\p{L}])(?:mục|phần)\s+([ivx]{1,4})(?![\p{L}\p{N}])/u;
+const SECTIONS_RE = /(?:(?:mấy|bao nhiêu) (?:mục|phần)(?: lớn| chính)?|gồm (?:có )?(?:những |các |mấy )?(?:mục|phần)(?: lớn| chính)?|(?:những|các) (?:mục|phần)(?: lớn| chính)?)/u;
+const SECTION_WORDS = new Set('có gồm mấy bao nhiêu những các lớn chính'.split(' '));
 
 /** @returns {{numbers:number[], cut:boolean}} cut = người hỏi xin nhiều hơn MAX_ARTICLES Điều nên đã bị cắt. */
 function articleNumbers(phrase) {
@@ -93,6 +98,17 @@ function parseDocQuestion(query) {
   const clause = text.match(/(?<![\p{L}])khoản (\d{1,2})(?![\p{N}])/u);
   if (article) text = text.replace(article[0], ' ');
   if (clause) text = text.replace(clause[0], ' ');
+
+  // Hỏi theo mục lớn La Mã: chỉ nhận khi cả câu chỉ có từ đã biết, câu nhiều ý để AI xử lý
+  const section = !article && text.match(SECTION_RE);
+  const sections = !article && !section && text.match(SECTIONS_RE);
+  if (section || sections) {
+    const roman = section ? romanToInt(section[1].toUpperCase()) : 0;
+    if (section && !roman) return null;
+    const rest = text.replace((section || sections)[0], ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').filter(Boolean);
+    if (rest.some((w) => !ALLOWED.has(w) && !SECTION_WORDS.has(w))) return null;
+    return section ? { kind: 'section', roman, ref } : { kind: 'sections', ref };
+  }
 
   const all = !article && ALL_RE.test(text);
   const intent = article || all ? null : INTENTS.find(([, re]) => re.test(text))?.[0];
@@ -344,6 +360,27 @@ async function answerDocQuestion({ pool, sql, parsed, clearance, fileId, salutat
     const fact = FACTS[parsed.kind](d, pages);
     if (!fact) return reply(`Chưa thấy thông tin này trong chữ đã đọc của ${name} (có thể do chữ trên ảnh chưa đọc được).`, [cite(d, 1, cleanTitle(d.title))]);
     return reply(`Trong ${name}:\n${fact.text}`, [cite(d, fact.page, fact.text.slice(0, 220))], true);
+  }
+  if (parsed.kind === 'section' || parsed.kind === 'sections') {
+    const pages = (await pool.request().input('f', sql.VarChar(50), d.file_id)
+      .query('SELECT page_no, content FROM DOCUMENT_PAGE WHERE file_id = @f ORDER BY page_no')).recordset || [];
+    const lines = flatLines(pages);
+    const found = findSections(lines);
+    // Văn bản không chia mục La Mã, hoặc không có mục được hỏi: để đường tìm theo nghĩa và AI trả lời như trước
+    if (!found.length) return null;
+    if (parsed.kind === 'sections') {
+      const list = found.map((s) => `- ${s.roman}. ${shorten(s.title, 160)} [p.${s.page}]`).join('\n');
+      return reply(`Trong ${name}:\nGồm ${found.length} mục lớn:\n${list}`, [cite(d, found[0].page, found[0].title)], true);
+    }
+    const k = found.findIndex((s) => s.n === parsed.roman);
+    if (k < 0) {
+      return reply(`Trong ${name}:\nChỉ thấy ${found.length} mục lớn (${found.map((s) => s.roman).join(', ')}), không có mục ${intToRoman(parsed.roman)}.`,
+        [cite(d, found[0].page, found[0].title)], true);
+    }
+    const body = sectionBody(lines, found, k, ARTICLE_LIMIT);
+    const span = body.lastPage > found[k].page ? ` (mục này kéo dài đến trang ${body.lastPage})` : '';
+    const note = body.cut ? '\n(Mục dài nên chỉ lấy phần đầu, đồng chí hỏi từng ý để xem tiếp.)' : '';
+    return reply(`Trong ${name}:\n${body.text} [p.${found[k].page}]${span}${note}`, [cite(d, found[k].page, body.text.slice(0, 220))], true);
   }
   if (!['article', 'articles', 'all', 'summary'].includes(parsed.kind)) {
     const value = {

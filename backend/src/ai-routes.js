@@ -13,6 +13,9 @@ const { foldText, findDocCodes } = require('./doc-code');
 const { parseDocQuestion, answerDocQuestion, answerBySemantic, refFromHistory } = require('./ai-article');
 const semantic = require('./ai-semantic');
 const { createUnansweredLog } = require('./ai-unanswered');
+const { parseSwitchQuestion, answerSignerList } = require('./ai-followup');
+const { logChatTime } = require('./ai-timing');
+const aiSettings = require('./ai-settings');
 const { parseStatsQuestion, queryStats, formatStats, extractKeywords, isNoAnswer,
   parseLookupQuestion, lookupDocs, formatLookup } = require('./ai-chat-helpers');
 
@@ -171,6 +174,56 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
     }
   });
 
+  // Cấu hình máy chạy AI, hỏi chat AI rồi nhớ 5 phút
+  let hardwareCache = { at: 0, value: null };
+  async function aiHardware(refresh) {
+    if (!refresh && hardwareCache.value && Date.now() - hardwareCache.at < 300000) return hardwareCache.value;
+    try {
+      const value = await callAI('/ai/hardware', 'GET', null, 8000);
+      if (value && Array.isArray(value.models)) hardwareCache = { at: Date.now(), value };
+    } catch (err) {
+      console.warn('[Cài đặt AI] Chưa dò được cấu hình máy chạy AI:', err.message);
+    }
+    return hardwareCache.value;
+  }
+
+  // ─── Cài đặt AI: chỉ quản trị viên ───
+  const adminOnly = (req, res, next) => ((req.user?.roles || []).includes('ROL-01')
+    ? next()
+    : res.status(403).json({ error: 'FORBIDDEN', message: 'Chỉ quản trị viên được xem và đổi cài đặt AI.' }));
+  const settingsView = (settings, hardware) => ({
+    settings,
+    hardware,
+    tier: hardware ? aiSettings.tierFor(hardware).label : null,
+    effective: aiSettings.effective(settings, hardware),
+    recommended: aiSettings.recommend(hardware),
+    device_changed: aiSettings.deviceChanged(settings, hardware),
+    models: (hardware?.models || []).filter((m) => !aiSettings.isEmbedding(m)),
+    limits: aiSettings.LIMITS,
+  });
+
+  router.get('/settings', requirePermission('AI_QUERY'), adminOnly, async (req, res) => {
+    res.json(settingsView(aiSettings.load(), await aiHardware(true)));
+  });
+
+  router.put('/settings', requirePermission('AI_QUERY'), adminOnly, async (req, res) => {
+    try {
+      const hardware = await aiHardware(true);
+      const wanted = aiSettings.sanitize(req.body);
+      const installed = (hardware?.models || []).filter((m) => !aiSettings.isEmbedding(m));
+      if (wanted.mode === 'manual' && wanted.model && !installed.includes(wanted.model)) {
+        return res.status(400).json({ error: 'MODEL_NOT_INSTALLED', message: `Model "${wanted.model}" chưa được cài trên máy chạy AI.` });
+      }
+      // Dấu máy lấy từ máy đang chạy, không nhận từ trình duyệt
+      const saved = aiSettings.save({ ...wanted, hardware_key: aiSettings.hardwareKey(hardware) });
+      await logAudit(req, 'AI_SETTINGS', `Đổi cài đặt AI: ${JSON.stringify(saved)}`, null);
+      res.json(settingsView(saved, hardware));
+    } catch (err) {
+      console.error('[PUT /api/ai/settings]', err);
+      res.status(500).json({ error: 'Không lưu được cài đặt AI' });
+    }
+  });
+
   // ─── 2. CHAT (with Smart SQL Fallback & Audit Trail & Biometric Guard) ───
   router.post('/chat', requirePermission('AI_QUERY'), async (req, res) => {
     try {
@@ -178,7 +231,9 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
       if (!query || !query.trim()) return res.status(400).json({ error: 'Thiếu câu hỏi' });
 
       const user_clearance = req.user.clearance_level_id || 1;
-      const history = Array.isArray(req.body.history) ? req.body.history.slice(-6) : [];
+      // Giữ mạch văn bản đang hỏi cần nhiều lượt hơn; model chỉ nhận 6 lượt gần nhất
+      const history = Array.isArray(req.body.history) ? req.body.history.slice(-20) : [];
+      logChatTime(res, user_clearance);
 
       let user_name = req.user.full_name || '';
       let user_position = req.user.position || '';
@@ -229,6 +284,25 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
         file_id || null
       );
 
+      // Tài liệu theo người ký, "xem thêm", "tiêu đề của từng tài liệu"
+      if (!file_id) {
+        const list = await answerSignerList({ pool: await getPool(), sql, query, history, clearance: user_clearance,
+          salutation, isUnlocked: isBiometricTrustedForDoc });
+        if (list) {
+          if (docViewGate && !(await docViewGate(req, res, 'DOC_VIEW'))) return;
+          return res.json({
+            ...list,
+            retrieval_mode: 'sql_signer',
+            synthesis_mode: 'sql_signer',
+            reasoning: {
+              mem: `[Danh sách SQL] Cấp quyền ${user_clearance}`,
+              think: 'Câu hỏi liệt kê theo người ký nên lấy trực tiếp từ cơ sở dữ liệu.',
+              tool_call: '[SQL Server] Lọc theo người ký với security_level_id <= cấp quyền của người hỏi.',
+            },
+          });
+        }
+      }
+
       // Câu hỏi đếm/liệt kê tài liệu: model không đếm được, lấy thẳng từ CSDL theo đúng cấp mật
       const stats = file_id ? null : parseStatsQuestion(query);
       if (stats) {
@@ -264,7 +338,8 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
       const asker = { sql, clearance: user_clearance, fileId: file_id || null, salutation, isUnlocked: isBiometricTrustedForDoc };
 
       // "Điều N", ngày ban hành, người ký, các điều; không nêu tên thì dùng văn bản nhắc ở câu trước
-      const docQuestion = parseDocQuestion(query);
+      // "vậy tài liệu xyz?" thì hỏi lại câu trước cho xyz
+      const docQuestion = (file_id ? null : parseSwitchQuestion(query, history)) || parseDocQuestion(query);
       if (docQuestion) {
         if (!docQuestion.ref && !file_id) docQuestion.ref = refFromHistory(history);
         const reply = await answerDocQuestion({ ...asker, pool: await getPool(), parsed: docQuestion });
@@ -334,6 +409,10 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
         isMicroserviceAlive = false;
       }
 
+      // Thông số model theo màn hình Cài đặt AI; thời hạn chờ phải dài hơn hạn của model
+      const llm = isMicroserviceAlive ? aiSettings.effective(aiSettings.load(), await aiHardware()) : null;
+      const chatTimeoutMs = Math.max(AI_CHAT_TIMEOUT_MS, llm?.timeout_s ? (llm.timeout_s + 60) * 1000 : 0);
+
       // Bước 2: Nếu :8001 còn sống, thử gọi LLM. Hạn chờ phải dài hơn hạn của boxchat (OLLAMA_TIMEOUT 70s) cộng phần tìm đoạn
       let aiRes = null;
       if (isMicroserviceAlive) {
@@ -346,16 +425,17 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
             user_rank,
             user_clearance,
             file_id: file_id || null,
-            history,
+            history: history.slice(-6),
             biometric_verified,
-          }, AI_CHAT_TIMEOUT_MS);
+            ...(llm ? { llm } : {}),
+          }, chatTimeoutMs);
         } catch (chatErr) {
           if (chatErr.name === 'AbortError') {
-            console.error(`[AI chat] Quá thời gian chờ phản hồi LLM (${AI_CHAT_TIMEOUT_MS / 1000}s), từ chối fallback do chậm.`);
-            noteUnanswered('ai-qua-han', query, { ctx: Boolean(file_id), ms: AI_CHAT_TIMEOUT_MS });
+            console.error(`[AI chat] Quá thời gian chờ phản hồi LLM (${chatTimeoutMs / 1000}s), từ chối fallback do chậm.`);
+            noteUnanswered('ai-qua-han', query, { ctx: Boolean(file_id), ms: chatTimeoutMs });
             return res.status(504).json({
               error: 'AI_TIMEOUT',
-              message: `Trợ lý AI đang xử lý câu hỏi phức tạp vượt quá thời gian quy định (${AI_CHAT_TIMEOUT_MS / 1000}s). Vui lòng thử lại với câu hỏi ngắn gọn hoặc cụ thể hơn.`,
+              message: `Trợ lý AI đang xử lý câu hỏi phức tạp vượt quá thời gian quy định (${chatTimeoutMs / 1000}s). Vui lòng thử lại với câu hỏi ngắn gọn hoặc cụ thể hơn.`,
             });
           }
           console.warn('[AI chat] Microservice :8001 lỗi thực thi hoặc ngắt kết nối:', chatErr.message);
@@ -688,6 +768,7 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
           running: count('running'),
           queued: count('queued'),
           failed: count('failed'),
+          cancelled: count('cancelled'),
           not_queued: count('none'),
           needs_admin: items.filter((i) => i.needs_admin).length,
           pages_total: pagesTotal,
@@ -851,6 +932,33 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
     } catch (err) {
       console.error('[ocr-recheck-all]', err.message);
       res.status(500).json({ error: 'Không kiểm tra lại được' });
+    }
+  });
+
+  // Hủy việc đang chờ: một tài liệu, hoặc toàn bộ. Việc đang chạy không bị hủy.
+  router.post('/ocr-progress/cancel-all', requirePermission('AI_SYNC'), async (req, res) => {
+    try {
+      if (!ocrQueue || !ocrQueue.isEnabled()) return res.status(409).json({ error: 'Hàng đợi đọc ngầm chưa bật' });
+      const result = await ocrQueue.cancel(null);
+      await logAudit(req, 'AI_SYNC', `Hủy toàn bộ việc đọc toàn văn đang chờ: ${result.cancelled} việc`);
+      res.json(result);
+    } catch (err) {
+      console.error('[ocr-cancel-all]', err.message);
+      res.status(500).json({ error: 'Không hủy được' });
+    }
+  });
+
+  router.post('/ocr-progress/:fileId/cancel', requirePermission('AI_SYNC'), async (req, res) => {
+    try {
+      if (!ocrQueue || !ocrQueue.isEnabled()) return res.status(409).json({ error: 'Hàng đợi đọc ngầm chưa bật' });
+      const fileId = String(req.params.fileId || '').slice(0, 50);
+      const result = await ocrQueue.cancel(fileId);
+      if (!result.ok) return res.status(409).json({ error: result.error });
+      await logAudit(req, 'AI_SYNC', `Hủy việc đọc toàn văn đang chờ ${fileId}`, fileId);
+      res.json(result);
+    } catch (err) {
+      console.error('[ocr-cancel]', err.message);
+      res.status(500).json({ error: 'Không hủy được' });
     }
   });
 

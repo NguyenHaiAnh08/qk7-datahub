@@ -22,6 +22,7 @@ import {
   Bot,
   Camera,
   Gauge,
+  Settings,
 } from 'lucide-react';
 import { PERF_MONITOR_TOGGLE_EVENT } from './PerfMonitorGate';
 import {
@@ -41,6 +42,7 @@ import { DeviceModeSwitch } from './DeviceModeSwitch';
 import { ROUTE_PATHS } from '../../routes/routePaths';
 import { useApprovalContext } from '../../contexts/ApprovalContext';
 import { UserViewPinModal } from '../users/UserViewPinModal';
+import { AiSettingsModal } from './AiSettingsModal';
 
 interface HeaderProps {
   title?: string;
@@ -190,6 +192,7 @@ export const Header: React.FC<HeaderProps> = ({
   // 🔔 PIN notification state
   const [hasNewPin, setHasNewPin] = useState<boolean>(false);
   const [showPinModal, setShowPinModal] = useState<boolean>(false);
+  const [showAiSettings, setShowAiSettings] = useState<boolean>(false);
 
   // Tự động đóng menu tài khoản khi mở khung Trợ lý AI hoặc hộp thoại PIN để tránh đè lớp
   useEffect(() => {
@@ -612,6 +615,24 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       )}
 
+      {/* Cài đặt Trợ lý AI — chỉ Quản trị viên */}
+      {isSuperAdmin && (
+        <div className="my-1">
+          <button
+            type="button"
+            onClick={() => {
+              setUserPopoverOpen(false);
+              setDropdownOpen(false);
+              setShowAiSettings(true);
+            }}
+            className="w-full flex items-center gap-2 px-3 py-1.5 qk7-ipad-touch-row bg-slate-50 hover:bg-emerald-50 dark:bg-slate-800/60 dark:hover:bg-emerald-950/40 text-slate-700 dark:text-slate-200 rounded-xl border border-slate-200 dark:border-slate-700/60 transition text-left cursor-pointer"
+          >
+            <Settings className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <span className="font-medium">Cài đặt AI</span>
+          </button>
+        </div>
+      )}
+
       <div className="border-t border-slate-100 dark:border-slate-800 pt-1">
         <button
           onClick={() => {
@@ -672,13 +693,16 @@ export const Header: React.FC<HeaderProps> = ({
 
   // 🔔 Modal xem PIN — render 1 lần, dùng Portal nội bộ của UserViewPinModal
   const pinViewModal = (
-    <UserViewPinModal
-      open={showPinModal}
-      onClose={() => {
-        setShowPinModal(false);
-        setHasNewPin(false); // ẩn chấm đỏ ngay; poll kế tiếp sẽ xác nhận từ server
-      }}
-    />
+    <>
+      <UserViewPinModal
+        open={showPinModal}
+        onClose={() => {
+          setShowPinModal(false);
+          setHasNewPin(false); // ẩn chấm đỏ ngay; poll kế tiếp sẽ xác nhận từ server
+        }}
+      />
+      {isSuperAdmin && <AiSettingsModal open={showAiSettings} onClose={() => setShowAiSettings(false)} />}
+    </>
   );
 
   // ══════════════════════════════════════════════════════════════════════

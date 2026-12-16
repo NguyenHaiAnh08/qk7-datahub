@@ -7,6 +7,8 @@
 > **Kỹ sư phụ trách:** Senior Multi-Role Solution Architect & DevOps/Security Engineer  
 > **Môi trường hoạt động:** VLAN nội bộ Quân khu 7 (`192.168.1.0/24`), chế độ cách ly hoàn toàn Internet (Air-Gapped).
 
+> ⚠️ **Tài liệu lịch sử (11/11/2026), không còn đúng với hệ thống hiện tại.** MonkeyOCRv2 đã được gỡ khỏi dự án, PaddleOCR đã lên 3.7 (PP-OCRv5) kèm VietOCR, và có thêm `ocr-nang-cao`. Hiện trạng xem [ocr-service/README.md](../../ocr-service/README.md).
+
 ---
 
 ## 1. TỔNG QUAN HỆ THỐNG & MỤC TIÊU TRIỂN KHAI

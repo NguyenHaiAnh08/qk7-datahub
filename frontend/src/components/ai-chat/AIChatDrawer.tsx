@@ -233,7 +233,7 @@ export const AIChatDrawer: React.FC = () => {
 
     const history = messages
       .filter((m) => m.id !== 'welcome')
-      .slice(-6)
+      .slice(-20)
       .map((m) => ({
         role: m.sender === 'user' ? 'user' : 'assistant',
         content: m.text,
@@ -549,6 +549,18 @@ export const AIChatDrawer: React.FC = () => {
                             }
                           }}
                         />
+                      )}
+
+                      {/* Danh sách theo người ký còn tài liệu chưa hiện */}
+                      {msg.sender !== 'user' && msg.text.includes('gõ "xem thêm"') && (
+                        <button
+                          type="button"
+                          disabled={loading}
+                          onClick={() => handleSend('xem thêm')}
+                          className="mt-2.5 min-h-[44px] px-4 rounded-xl text-xs font-bold border border-emerald-700/40 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-700/10 cursor-pointer disabled:opacity-50"
+                        >
+                          Xem thêm
+                        </button>
                       )}
 
                       {/* NÚT QUÉT VÂN TAY NẾU CÓ CỜ requires_biometric */}

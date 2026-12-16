@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { RefreshCw, FileSearch, AlertTriangle, Columns2, RotateCcw, DatabaseZap } from 'lucide-react';
+import { RefreshCw, FileSearch, AlertTriangle, Columns2, RotateCcw, DatabaseZap, Ban } from 'lucide-react';
 import { Header } from '../components/common/Header';
 import { toast } from '../components/common/Toast';
 import { http } from '../services/http';
@@ -39,6 +39,7 @@ interface OcrSummary {
   running: number;
   queued: number;
   failed: number;
+  cancelled?: number;
   not_queued: number;
   needs_admin: number;
   pages_total: number;
@@ -125,6 +126,7 @@ const FILTERS: { key: string; label: string }[] = [
   { key: 'queued', label: 'Đang chờ' },
   { key: 'done', label: 'Đã xong' },
   { key: 'failed', label: 'Lỗi' },
+  { key: 'cancelled', label: 'Đã hủy' },
   { key: 'none', label: 'Chưa xếp hàng' },
 ];
 
@@ -191,6 +193,37 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
       toast.error(err?.message || 'Không kiểm tra lại được');
     } finally {
       setChecking(null);
+    }
+  };
+
+  const [cancelling, setCancelling] = useState<string | null>(null);
+  const [confirmingCancelAll, setConfirmingCancelAll] = useState(false);
+
+  const cancelOne = async (item: OcrItem) => {
+    setCancelling(item.file_id);
+    try {
+      await http(`/api/ai/ocr-progress/${encodeURIComponent(item.file_id)}/cancel`, { method: 'POST' });
+      toast.success('Đã hủy việc đang chờ. Muốn đọc lại thì bấm "Kiểm tra lại".');
+    } catch (err: any) {
+      toast.error(err?.message || 'Không hủy được');
+    } finally {
+      setCancelling(null);
+      await load(true);
+    }
+  };
+
+  const cancelAll = async () => {
+    setConfirmingCancelAll(false);
+    setCancelling('*');
+    try {
+      const r = await http<{ cancelled: number }>('/api/ai/ocr-progress/cancel-all', { method: 'POST' });
+      if (r.cancelled) toast.success(`Đã hủy ${r.cancelled} việc đang chờ. Việc đang đọc vẫn chạy tiếp.`);
+      else toast.info('Không có việc nào đang chờ để hủy.');
+    } catch (err: any) {
+      toast.error(err?.message || 'Không hủy được');
+    } finally {
+      setCancelling(null);
+      await load(true);
     }
   };
 
@@ -266,6 +299,16 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
           >
             <RefreshCw className={`w-3.5 h-3.5 ${checkingAll ? 'animate-spin' : ''}`} />
             <span>Kiểm tra lại tất cả văn bản có vấn đề</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setConfirmingCancelAll(true)}
+            disabled={cancelling !== null || !data?.summary?.queued}
+            title="Hủy mọi việc đang chờ; việc đang đọc vẫn chạy tiếp"
+            className="px-3.5 py-2 qk7-ipad-touch-row whitespace-nowrap shrink-0 rounded-xl border border-red-600/50 text-red-700 dark:text-red-400 hover:bg-red-500/10 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+          >
+            <Ban className="w-3.5 h-3.5" />
+            <span>Hủy tất cả đang chờ{data?.summary?.queued ? ` (${data.summary.queued})` : ''}</span>
           </button>
           <button
             type="button"
@@ -494,6 +537,18 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
                           <RefreshCw className={`w-3 h-3 ${checking === i.file_id ? 'animate-spin' : ''}`} />
                           <span>{i.status === 'none' ? 'Đọc' : 'Kiểm tra lại'}</span>
                         </button>
+                        {i.status === 'queued' && (
+                          <button
+                            type="button"
+                            onClick={() => cancelOne(i)}
+                            disabled={cancelling !== null}
+                            title="Hủy việc đang chờ của tài liệu này"
+                            className="ml-1.5 px-2.5 py-1.5 qk7-ipad-touch-row rounded-lg border border-red-600/50 text-red-700 dark:text-red-400 hover:bg-red-500/10 text-[11px] font-bold cursor-pointer disabled:opacity-40 inline-flex items-center gap-1"
+                          >
+                            <Ban className="w-3 h-3" />
+                            <span>Hủy</span>
+                          </button>
+                        )}
                         {(i.status === 'failed' || (i.status === 'done' && versionState(i, data?.current_version) !== 'latest')) && (
                           <button
                             type="button"
@@ -518,13 +573,23 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
       <ConfirmDialog
         open={Boolean(rereading)}
         title="Đọc lại từ đầu? Việc này sẽ rất lâu"
-        description={rereading ? `${rereading.document_code || rereading.title || rereading.file_id}: ${rereadEstimate(rereading)}, chưa kể thời gian chờ đến lượt. Chữ cũ vẫn dùng được cho tới khi từng trang được đọc đè. Trang đã sửa tay được giữ nguyên. Đã xếp hàng thì không hủy được trên trang này.` : ''}
+        description={rereading ? `${rereading.document_code || rereading.title || rereading.file_id}: ${rereadEstimate(rereading)}, chưa kể thời gian chờ đến lượt. Chữ cũ vẫn dùng được cho tới khi từng trang được đọc đè. Trang đã sửa tay được giữ nguyên. Việc đang chờ hủy được bằng nút Hủy; việc đang đọc thì không.` : ''}
         confirmText="Đọc lại" confirmVariant="warning"
         cancelText="Thôi"
         onConfirm={() => {
           if (rereading) return reread(rereading);
         }}
         onCancel={() => setRereading(null)}
+      />
+
+      <ConfirmDialog
+        open={confirmingCancelAll}
+        title="Hủy mọi việc đang chờ?"
+        description={`${data?.summary?.queued ?? 0} tài liệu đang chờ sẽ không được đọc nữa. Việc đang đọc vẫn chạy tiếp. Tài liệu đã hủy không tự xếp lại khi đồng bộ; muốn đọc lại thì bấm "Kiểm tra lại" ở từng dòng.`}
+        confirmText="Hủy tất cả" confirmVariant="danger"
+        cancelText="Thôi"
+        onConfirm={() => cancelAll()}
+        onCancel={() => setConfirmingCancelAll(false)}
       />
 
       <ConfirmDialog

@@ -27,6 +27,7 @@ EXTRACT_MAX_PAGES = int(os.environ.get("OCR_NC_EXTRACT_MAX_PAGES", "3"))
 logger = logging.getLogger("ocr-service")
 _session = requests.Session()
 _session.trust_env = False  # chỉ gọi trong máy, không đi qua proxy
+HEALTH_TIMEOUT = float(os.environ.get("OCR_NC_HEALTH_TIMEOUT", "5"))  # giây chờ /health; quá hạn coi là đang bận
 _checked = (0.0, False)
 _phien_ban = None
 _so_bo_doc = 1
@@ -41,8 +42,12 @@ def san_sang() -> bool:
     if time.time() - when < 5:
         return ok
     try:
-        now = _session.get(f"{URL}/health", timeout=2).status_code == 200
-    except requests.RequestException:
+        now = _session.get(f"{URL}/health", timeout=HEALTH_TIMEOUT).status_code == 200
+    except requests.ReadTimeout:
+        # Đã kết nối nhưng chưa trả lời kịp (ConnectTimeout, tức không kết nối được, rơi xuống nhánh dưới). Đang bận đọc trang (CPU kín) nên trả lời chậm, khác với đã tắt: giữ nguyên trạng thái lần trước,
+        # nếu không sẽ nhấp nháy "sẵn sàng / chưa sẵn sàng" và trang đang gửi bị đọc bằng động cơ cũ
+        now = ok
+    except requests.RequestException:  # không kết nối được: động cơ mới thật sự tắt
         now = False
     if now != ok or not when:
         logger.info("[OCR] Động cơ mới %s", "sẵn sàng" if now else "chưa sẵn sàng, dùng động cơ cũ")

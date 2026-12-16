@@ -381,24 +381,16 @@ echo.
 
 :step_5
 REM ========================================================================
-REM BUOC 5: KIEM TRA AI MODELS VA MONKEYOCRV2 WEIGHTS
+REM BUOC 5: KIEM TRA AI MODELS VA TRONG SO OCR
 REM ========================================================================
-echo [5/8] Kiem tra AI Models va MonkeyOCRv2 Weights...
+echo [5/8] Kiem tra AI Models va trong so OCR...
 
-REM Kiem tra MonkeyOCRv2 Weights
-if exist "%ROOT%ocr-service\model_weight\MonkeyOCRv2-B-Parsing\model.safetensors" (
-    echo   [OK] Da tim thay MonkeyOCRv2 Model Weights tai:
-    echo        ocr-service\model_weight\MonkeyOCRv2-B-Parsing
+REM Kiem tra trong so OCR (VietOCR)
+if exist "%ROOT%ocr-service\model_weight\vietocr\vgg_seq2seq.pth" (
+    echo   [OK] Da tim thay trong so VietOCR.
 ) else (
-    echo.
-    echo   ======================================================================
-    echo   [CANH BAO DO] KHONG TIM THAY TRONG SO MONKEYOCRV2!
-    echo   Thieu file: ocr-service\model_weight\MonkeyOCRv2-B-Parsing\model.safetensors
-    echo   Trong moi truong Air-Gap, vui long copy thu muc model_weight tu may khac:
-    echo   Nguon: MonkeyOCRv2-B-Parsing\
-    echo   Dich:  %ROOT%ocr-service\model_weight\MonkeyOCRv2-B-Parsing\
-    echo   ======================================================================
-    echo.
+    echo   [CANH BAO] Thieu ocr-service\model_weight\vietocr\vgg_seq2seq.pth
+    echo              Che do Air-Gap: copy thu muc ocr-service\model_weight tu may khac.
 )
 
 REM Kiem tra Ollama Models
@@ -499,7 +491,7 @@ echo ========================================================================
 echo   [+] Node.js Backend va Frontend: SAN SANG
 echo   [+] Python Services (Boxchat, OCR, Fingerprint): SAN SANG
 echo   [+] Security Scanners (Gitleaks, Semgrep): SAN SANG
-echo   [+] MonkeyOCRv2 Model Weights: DA KIEM TRA
+echo   [+] Trong so OCR: DA KIEM TRA
 echo   [+] Static Assets: Da build san tai backend\public\index.html
 echo.
 echo   Luu y quan trong:

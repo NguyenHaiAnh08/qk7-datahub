@@ -1138,7 +1138,7 @@ if ($needPathUpdate) {
 
 # Kiem tra & sua pyvenv.cfg trong ocr-service (va cac venv khac neu co)
 $pyVerNum = ($pyVer -replace '^Python\s+', '').Trim()
-foreach ($svcName in @('ocr-service', 'boxchat', 'fingerprint')) {
+foreach ($svcName in @('ocr-service', 'ocr-nang-cao', 'boxchat', 'fingerprint')) {
     $venvDir = Join-Path $TargetDir "$svcName\venv"
     $cfgPath = Join-Path $venvDir 'pyvenv.cfg'
     if (-not (Test-Path $cfgPath)) { continue }

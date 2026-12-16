@@ -208,6 +208,10 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
 
   router.put('/settings', requirePermission('AI_QUERY'), adminOnly, async (req, res) => {
     try {
+      // Không đọc được nội dung thì từ chối, đừng lưu mặc định rồi báo thành công
+      if (!['auto', 'manual'].includes(req.body?.mode)) {
+        return res.status(400).json({ error: 'INVALID_SETTINGS', message: 'Máy chủ không nhận được nội dung cài đặt, chưa lưu gì.' });
+      }
       const hardware = await aiHardware(true);
       const wanted = aiSettings.sanitize(req.body);
       const installed = (hardware?.models || []).filter((m) => !aiSettings.isEmbedding(m));

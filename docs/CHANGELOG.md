@@ -4,6 +4,11 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.90-sua-luu-cai-dat-ai] — 2026-12-16
+
+- **Sửa lỗi "Cài đặt AI" không lưu được** (`AiSettingsModal.tsx`): giao diện gửi thiếu `Content-Type: application/json`, máy chủ không đọc được, lưu mặc định (Tự động, model theo `.env`) mà vẫn báo "Đã lưu".
+- `PUT /api/ai/settings` nay trả 400 khi không nhận được nội dung, không ghi đè cài đặt.
+
 ## [v1.8.89-chan-uploads] — 2026-12-16
 
 - `.gitignore`: chặn toàn bộ `backend/uploads/`, chỉ giữ `.gitkeep`. Trước đây chỉ chặn một số thư mục con, tệp nằm chỗ khác có thể bị đưa lên git. Các luật riêng theo thư mục con được bỏ vì đã nằm trong luật chung.

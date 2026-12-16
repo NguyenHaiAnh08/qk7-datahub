@@ -57,7 +57,8 @@ export const AiSettingsModal: React.FC<{ open: boolean; onClose: () => void }> =
     if (!form) return;
     setSaving(true);
     try {
-      const data = await http<View>('/api/ai/settings', { method: 'PUT', body: JSON.stringify(form) });
+      // Phải báo là JSON, nếu không máy chủ không đọc được nội dung
+      const data = await http<View>('/api/ai/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) });
       setView(data);
       setForm(data.settings);
       toast.success('Đã lưu. Áp dụng từ câu hỏi kế tiếp.', { title: 'CÀI ĐẶT AI' });

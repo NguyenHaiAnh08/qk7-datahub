@@ -19,11 +19,11 @@ SETUP_client/client.info
 dist/
 backend/public/assets/
 
-# # Uploaded documents (Do not commit sensitive military PDFs)
-# backend/uploads/**
-# !backend/uploads/
-# !backend/uploads/**/
-# !backend/uploads/.gitkeep
+# Uploaded documents (Do not commit sensitive military PDFs)
+# Chặn mọi tệp trong backend/uploads, chỉ giữ .gitkeep
+backend/uploads/**
+!backend/uploads/**/
+!backend/uploads/**/.gitkeep
 
 # Logs and system artifacts
 *.log
@@ -39,20 +39,6 @@ mergecode*.txt
 *mergecode*.txt
 *FullSourceCode*.txt
 QK7_FullSourceCode.txt
-backend/uploads/scorm/*
-!backend/uploads/scorm/.gitkeep
-backend/uploads/lectures/*
-!backend/uploads/lectures/.gitkeep
-backend/uploads/temp/*
-!backend/uploads/temp/.gitkeep
-backend/uploads/van-ban-so/**
-!backend/uploads/van-ban-so/.gitkeep
-backend/uploads/bai-giang-so/**
-!backend/uploads/bai-giang-so/.gitkeep
-backend/uploads/thu-vien-so/**
-!backend/uploads/thu-vien-so/.gitkeep
-backend/uploads/**/20261113_LECTURE_*
-backend/uploads/**/*_LECTURE_*
 
 # Python cache & artifacts
 __pycache__/

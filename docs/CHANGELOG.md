@@ -4,6 +4,10 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.89-chan-uploads] — 2026-12-16
+
+- `.gitignore`: chặn toàn bộ `backend/uploads/`, chỉ giữ `.gitkeep`. Trước đây chỉ chặn một số thư mục con, tệp nằm chỗ khác có thể bị đưa lên git. Các luật riêng theo thư mục con được bỏ vì đã nằm trong luật chung.
+
 ## [v1.8.88-cap-nhat-tai-lieu] — 2026-12-16
 
 - Đối chiếu tài liệu đến commit `dc737dcf`: `README.md`, `SYSTEM_ARCHITECTURE.md` (chế độ Máy tính/iPad, OCR, API cài đặt AI và hủy việc đọc, mục 39 về chat), `BO_CAU_HOI_CHAT.md` (loại câu hỏi mới), `SETUP_SERVER.md` (Cài đặt AI, `dongbocode.bat`), `BE_CODE_MAP.md`.

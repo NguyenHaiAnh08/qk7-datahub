@@ -260,7 +260,7 @@ Sau khi thiết lập hoàn tất, mở trình duyệt từ máy Client hoặc S
 * **Giao diện Web TRƯỜNG QUÂN SỰ QUÂN KHU 7 DATAHUB:** 👉 **`https://192.168.1.229:8000`** *(hoặc `https://trungtamdulieuso.tqsqk7.edu` nếu đã bật HTTPS/DNS nội bộ; `http://192.168.1.229:8000` nếu tắt HTTPS)*
 * **Tài liệu Swagger API:** `https://192.168.1.229:8000/api-docs` *(khi `APP_MODE=dev`)*
 * **Microservice AI boxchat:** `http://127.0.0.1:8001/docs`
-* **Microservice OCR (MonkeyOCRv2 / PaddleOCR):** `http://127.0.0.1:8002/docs`
+* **Microservice OCR (PaddleOCR + VietOCR):** `http://127.0.0.1:8002/docs`
 * **Trạm kiểm soát vân tay nội bộ:** `http://127.0.0.1:9001/device-id`
 
 ---
@@ -289,13 +289,18 @@ cd d:\QK7_DataHub\qk7-datahub\ocr-service
 # Bước 2: Tạo môi trường ảo Virtualenv
 python -m venv venv
 
-# Bước 3: Cài đặt dependencies (PaddleOCR 2.9.1 + PaddlePaddle 2.6.2 ổn định)
+# Bước 3: Cài PaddlePaddle trước (bản CPU; bản GPU xem ghi chú trong requirements.txt)
+.\venv\Scripts\pip install paddlepaddle==3.3.0
+
+# Bước 4: Cài các thư viện còn lại (PaddleOCR 3.7, VietOCR)
 .\venv\Scripts\pip install -r requirements.txt
 
-# Bước 4: Khởi động thử nghiệm
+# Bước 5: Khởi động thử nghiệm
 .\start-ocr.bat
 ```
 *Dịch vụ sẽ tự động mở trên cổng `8002` khi bạn chạy `s.bat` từ thư mục gốc của hệ thống.*
+
+**OCR nâng cao (`ocr-nang-cao/`, cổng `8003`, tùy chọn):** đọc toàn văn ngầm chính xác hơn. Cách cài và ba thư mục model cần chép tay xem [ocr-nang-cao/README.md](../../ocr-nang-cao/README.md). Không cài thì hệ thống vẫn đọc bằng PaddleOCR + VietOCR.
 
 ---
 

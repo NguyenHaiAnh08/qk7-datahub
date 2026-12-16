@@ -2672,7 +2672,7 @@ async function parsePdfRequest(req, res) {
           const ocrData = await ocrResponse.json();
           if (ocrData.success && ocrData.combined_text) {
             preExtractedText = ocrData.combined_text;
-            usedEngine = ocrData.engine_used || 'monkey-ocr';
+            usedEngine = ocrData.engine_used || 'paddleocr';
             source = 'ocr';
             if (Number.isInteger(ocrData.total_pages) && ocrData.total_pages > 0) {
               ocrTotalPages = ocrData.total_pages;

@@ -1,12 +1,12 @@
 # QK7 DataHub — OCR Microservice (:8002)
 
-Dịch vụ trích xuất ký tự quang học (OCR) chuyên dụng phục vụ việc đọc tự động và điền form văn bản hành chính/quân sự quét scan, tích hợp MonkeyOCRv2, PaddleOCR (PP-OCRv3: `en_PP-OCRv3_det_infer` + `latin_PP-OCRv3_rec_infer`) và PyMuPDF.
+Dịch vụ trích xuất ký tự quang học (OCR) chuyên dụng phục vụ việc đọc tự động và điền form văn bản hành chính/quân sự quét scan, dùng PaddleOCR (PP-OCRv5), VietOCR và PyMuPDF. Đọc toàn văn ngầm được chuyển sang [`ocr-nang-cao`](../ocr-nang-cao/README.md) (cổng `8003`).
 
 ---
 
 ## 1. Tính Năng Chính
 
-- **Nhận dạng tiếng Việt chính xác cao:** Sử dụng bộ weights `PP-OCRv3` (`en_PP-OCRv3_det_infer` + `latin_PP-OCRv3_rec_infer`) kết hợp bộ phân loại góc xoay văn bản (`use_angle_cls=True`) và từ điển tiếng Việt (`lang='vi'`).
+- **Nhận dạng tiếng Việt chính xác cao:** `PP-OCRv5_mobile_det` tìm dòng chữ, VietOCR (`vgg_seq2seq`) đọc. Không nạp được VietOCR (hoặc `USE_VIETOCR=0`) thì PaddleOCR tự đọc bằng `latin_PP-OCRv5_mobile_rec`.
 - **Phân tích bố cục văn bản hành chính:** Xử lý hiệu quả văn bản dạng 2 cột (Quốc hiệu / Cơ quan ban hành), bảng biểu, văn bản bị nghiêng hoặc có dấu mộc đỏ đè lên chữ.
 - **Render ảnh siêu tốc:** Sử dụng `PyMuPDF` (fitz) viết bằng C render ảnh từ PDF trực tiếp trong bộ nhớ với độ phân giải tùy biến (150 DPI), không phụ thuộc binary Poppler ngoài.
 - **Sắp xếp thứ tự đọc tự nhiên:** Tự động sắp xếp các khối chữ theo tọa độ hình học $(y, x)$, đảm bảo thứ tự đọc chuẩn xác cho văn bản hành chính.
@@ -20,10 +20,10 @@ Dịch vụ trích xuất ký tự quang học (OCR) chuyên dụng phục vụ 
 | :--- | :--- |
 | **Framework** | FastAPI + Uvicorn |
 | **Cổng dịch vụ** | `8002` (mặc định) |
-| **Engine OCR** | `paddleocr==2.9.1`, `paddlepaddle==2.6.2` |
+| **Engine OCR** | `paddleocr` 3.7, `paddlepaddle` 3.3.0, `vietocr` 0.3.13 (Python 3.13) |
 | **Bộ render PDF** | `PyMuPDF` (fitz $\ge$ 1.24.0) |
 | **Hỗ trợ định dạng** | PDF (Tất cả phiên bản, bao gồm nén JBIG2) |
-| **Độ trễ xử lý trang** | ~4.5 giây / trang (trên CPU thông thường) |
+| **Độ trễ xử lý trang** | Tùy máy và tài liệu; số đo trên máy dev ở [`ocr-nang-cao/README.md`](../ocr-nang-cao/README.md) |
 
 ---
 

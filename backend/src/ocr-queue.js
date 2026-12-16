@@ -171,7 +171,7 @@ async function enqueue(fileId, { replace = false } = {}) {
     await pool.request()
       .input('f', sql.VarChar(50), fileId)
       .input('prio', sql.TinyInt, stored.startsWith(BOOK_PREFIX) ? BOOK_PRIORITY : 5)
-      .query(`/*OCRQ:enqueue*/ IF NOT EXISTS (SELECT 1 FROM OCR_JOB WHERE file_id = @f AND status IN ('queued', 'running', 'done'))
+      .query(`/*OCRQ:enqueue*/ IF NOT EXISTS (SELECT 1 FROM OCR_JOB WHERE file_id = @f AND status IN ('queued', 'running', 'done', 'cancelled'))
                 INSERT INTO OCR_JOB (file_id, priority) VALUES (@f, @prio)`);
     schedule(0);
     return true;
@@ -216,7 +216,7 @@ async function backfill() {
     `/*OCRQ:backfill*/ INSERT INTO OCR_JOB (file_id, priority)
      SELECT d.file_id, CASE WHEN d.stored_path LIKE '${BOOK_PREFIX}%' THEN ${BOOK_PRIORITY} ELSE 5 END FROM DOCUMENT d
      WHERE d.deleted_at IS NULL AND (d.stored_path LIKE '${DOC_PREFIX}%' OR d.stored_path LIKE '${BOOK_PREFIX}%')
-       AND NOT EXISTS (SELECT 1 FROM OCR_JOB j WHERE j.file_id = d.file_id AND j.status IN ('queued', 'running', 'done'));
+       AND NOT EXISTS (SELECT 1 FROM OCR_JOB j WHERE j.file_id = d.file_id AND j.status IN ('queued', 'running', 'done', 'cancelled'));
      SELECT @@ROWCOUNT AS n;
      UPDATE OCR_JOB SET ai_synced_at = NULL WHERE status = 'done';`
   )).recordset[0].n;
@@ -234,6 +234,34 @@ const STALE_RUNNING_MIN = 10;
  * nếu bị ngắt giữa chừng hoặc thiếu trang thì xếp lại để đọc tiếp từ trang thiếu đầu tiên (từ tệp đã lưu trên ổ đĩa).
  * Không bao giờ đọc lại những trang đã có chữ.
  */
+/**
+ * Hủy việc đang chờ. Việc đang chạy không hủy (đang ghi dở từng trang). Việc đã hủy không tự xếp lại
+ * khi đồng bộ toàn bộ; muốn đọc lại thì bấm "Kiểm tra lại".
+ * @param {string|null} fileId một tài liệu, hoặc null = mọi việc đang chờ
+ * @returns {Promise<{ok:boolean, cancelled:number, error?:string}>}
+ */
+async function cancel(fileId = null) {
+  if (!enabled) return { ok: false, cancelled: 0, error: 'Hàng đợi đọc ngầm chưa bật' };
+  const { sql, getPool } = deps;
+  const pool = await getPool();
+  const request = pool.request();
+  if (fileId) request.input('f', sql.VarChar(50), fileId);
+  // Chỉ đổi trạng thái khi vẫn còn 'queued' lúc ghi: việc vừa được nhận làm thì không bị hủy
+  const result = await request.query(`/*OCRQ:cancel*/ UPDATE OCR_JOB SET status = 'cancelled', locked_by = NULL, locked_at = NULL,
+            updated_at = SYSDATETIME() WHERE status = 'queued'${fileId ? ' AND file_id = @f' : ''}`);
+  const cancelled = result.rowsAffected[0] || 0;
+  if (fileId && !cancelled) {
+    const job = (await pool.request().input('f', sql.VarChar(50), fileId)
+      .query(`/*OCRQ:cancel_job*/ SELECT TOP 1 status FROM OCR_JOB WHERE file_id = @f ORDER BY job_id DESC`)).recordset[0];
+    const why = !job ? 'Tài liệu này chưa có việc đọc nào'
+      : job.status === 'running' ? 'Việc đang chạy, không hủy được. Chờ đọc xong hoặc bị ngắt'
+      : job.status === 'cancelled' ? 'Việc này đã được hủy rồi'
+      : 'Việc này không còn ở trạng thái đang chờ';
+    return { ok: false, cancelled: 0, error: why };
+  }
+  return { ok: true, cancelled };
+}
+
 async function recheck(fileId) {
   if (!enabled) return { ok: false, error: 'Hàng đợi đọc ngầm chưa bật' };
   const { sql, getPool } = deps;
@@ -987,4 +1015,4 @@ async function sweepAI() {
   }
 }
 
-module.exports = { onTextEdited, init, stop, isEnabled, enqueue, onDocumentChanged, backfill, recheck, recheckAll, reread, serviceStatus, holdForeground, pushToAI, sweepAI };
+module.exports = { onTextEdited, init, stop, isEnabled, enqueue, onDocumentChanged, backfill, cancel, recheck, recheckAll, reread, serviceStatus, holdForeground, pushToAI, sweepAI };

@@ -129,3 +129,6 @@ backend/public/**/*.gz
 
 # Log do hieu nang
 backend/logs/
+
+# Cài đặt AI riêng của từng máy
+backend/config/ai-settings.json

@@ -13,24 +13,13 @@ if exist "%LOCALAPPDATA%\Microsoft\WinGet\Links" (
 
 echo ==========================================
 echo   QK7 DataHub - OCR 
-echo   Engine: MonkeyOCRv2 / PaddleOCR
+echo   Engine: PaddleOCR + VietOCR
 echo   Port  : 8002
 echo ==========================================
 echo.
 
 REM --- 1. Kiem tra va kich hoat moi truong Python ---
 set "PYTHON_EXE=python"
-
-REM Kiem tra xem co Conda env 'MonkeyOCRv2Parsing' khong
-where conda >nul 2>&1
-if %ERRORLEVEL% equ 0 (
-    call conda activate MonkeyOCRv2Parsing >nul 2>&1
-    if %ERRORLEVEL% equ 0 (
-        echo [OK] Da kich hoat Conda env: MonkeyOCRv2Parsing
-        set "PYTHON_EXE=python"
-        goto :env_ready
-    )
-)
 
 REM Kiem tra thu muc venv cuc bo
 if exist "%~dp0venv\Scripts\python.exe" (
@@ -84,24 +73,6 @@ set "FLAGS_allocator_strategy=auto_growth"
 set "FLAGS_fraction_of_gpu_memory_to_use=0.25"
 if not defined PADDLE_DEVICE set "PADDLE_DEVICE=auto"
 
-REM Uu tien model weight noi bo neu ton tai
-if exist "%~dp0model_weight\MonkeyOCRv2-B-Parsing" (
-    if not defined MONKEY_MODEL_ID set "MONKEY_MODEL_ID=%~dp0model_weight\MonkeyOCRv2-B-Parsing"
-)
-
-REM OCR_ENGINE: "auto"      = thu MonkeyOCRv2 truoc, fallback PaddleOCR
-REM             "monkey"    = chi MonkeyOCRv2
-REM             "paddleocr" = chi PaddleOCR (hieu nang nhanh hon)
-if not defined OCR_ENGINE set "OCR_ENGINE=auto"
-
-REM Device: "cpu"  = Phuong an nhuong 100%% VRAM cho Ollama AI Boxchat,
-REM                  chay PaddleOCR PP-OCRv3 sieu nhe tren CPU (~60-400MB RAM, 0MB VRAM)
-REM         "auto" = tu dong chon CUDA neu co GPU >= 8GB VRAM, nguoc lai CPU
-if not defined MONKEY_DEVICE set "MONKEY_DEVICE=cpu"
-
-echo    OCR_ENGINE   = %OCR_ENGINE%
-echo    MONKEY_DEVICE= %MONKEY_DEVICE%
-echo    MONKEY_MODEL = %MONKEY_MODEL_ID%
 echo    PORT         = %PORT%
 if not defined HOST set "HOST=127.0.0.1"
 echo    HOST         = %HOST%

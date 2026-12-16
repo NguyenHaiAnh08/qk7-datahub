@@ -38,7 +38,8 @@ if os.path.exists(_LOCAL_ENV):
 # Import core modules
 from core.pdf_processor import PDFProcessor
 from core.vector_store import HybridVectorStore
-from core.agent_tutor import AgentTutor
+from core.agent_tutor import AgentTutor, LLM_OVERRIDE
+from core import hardware
 from core.study_book_gen import StudyBookGenerator
 from core.media_timeline import MediaTimelineManager
 from core.metrics import (
@@ -137,6 +138,16 @@ app.add_middleware(
 )
 
 
+class LLMOptions(BaseModel):
+    """Giới hạn cứng để một yêu cầu không làm cạn bộ nhớ máy chạy AI."""
+    model: Optional[str] = Field(None, max_length=100)
+    num_ctx: Optional[int] = Field(None, ge=2048, le=32768)
+    top_k: Optional[int] = Field(None, ge=3, le=15)
+    temperature: Optional[float] = Field(None, ge=0, le=1)
+    num_predict: Optional[int] = Field(None, ge=200, le=2000)
+    timeout_s: Optional[float] = Field(None, ge=30, le=600)
+
+
 class ChatRequest(BaseModel):
     query: str = Field(..., description="Nội dung câu hỏi của quân nhân")
     user_id: Optional[str] = Field("USR-GUEST", description="Mã quân nhân")
@@ -147,6 +158,7 @@ class ChatRequest(BaseModel):
     file_id: Optional[str] = Field(None, description="Mã tệp cụ thể nếu đang mở tài liệu")
     history: Optional[List[Dict[str, Any]]] = Field(default_factory=list, description="Lịch sử trao đổi đa lượt")
     biometric_verified: Optional[bool] = Field(False, description="Cờ xác nhận đã quét vân tay ZK9500 hợp lệ")
+    llm: Optional["LLMOptions"] = Field(None, description="Thông số model từ màn hình Cài đặt AI")
 
 
 class IngestRequest(BaseModel):
@@ -345,6 +357,12 @@ async def delete_document_chunks(file_id: str):
     return {"success": True, "file_id": file_id, "chunks_removed": removed}
 
 
+@app.get("/ai/hardware")
+async def ai_hardware():
+    """Cấu hình máy chạy AI (chỉ đọc) cho màn hình Cài đặt AI."""
+    return await run_in_threadpool(hardware.detect, agent_tutor.ollama_url)
+
+
 @app.post("/ai/chat")
 async def chat_with_tutor(req: ChatRequest):
     """
@@ -368,7 +386,7 @@ async def chat_with_tutor(req: ChatRequest):
             query=rewritten_query,
             max_security_level=req.user_clearance,
             file_id=req.file_id,
-            top_k=5
+            top_k=(req.llm and req.llm.top_k) or 5
         )
 
         # Detect clearance leak (should never happen)
@@ -380,6 +398,7 @@ async def chat_with_tutor(req: ChatRequest):
             retrieved_chunks = [c for c in retrieved_chunks if int(c.get("security_level_id", 1)) <= req.user_clearance]
 
         # 2. Sinh câu trả lời Grounded RAG qua AgentTutor (có áp Biometric Guard)
+        LLM_OVERRIDE.set(req.llm.model_dump(exclude_none=True) if req.llm else {})
         result = agent_tutor.answer_query(
             query=req.query,
             user_id=req.user_id or "USR-GUEST",

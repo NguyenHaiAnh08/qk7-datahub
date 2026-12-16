@@ -9,6 +9,20 @@ Dùng để:
 
 Quy ước cột "Cách chat trả lời": **Trực tiếp** = lấy thẳng từ cơ sở dữ liệu, dưới 1 giây, không cần model. **Theo nghĩa** = chọn đoạn sát nghĩa bằng model nhúng (bge-m3), vài trăm mili giây. **AI** = cần model sinh chữ, chậm.
 
+**Chấm tự động** (thư mục chứa các tệp `questions*.json`, mỗi câu có các cụm `must` phải xuất hiện):
+
+```cmd
+:: Chỉ đường trả lời trực tiếp: đọc PDF trong thư mục, không cần model sinh chữ, không ghi CSDL (cần pdftotext và Ollama có bge-m3)
+node scripts\cham-cau-hoi.js <thu-muc> [--kind=numeric] [--doc=D2] [--chi-tiet]
+
+:: Qua chat thật (đăng nhập, gọi /api/ai/chat, gồm quyền, ngữ cảnh và AI). Tài liệu phải đã nằm trong hệ thống.
+:: Tài khoản đặt bằng biến môi trường, không viết mật khẩu vào lệnh lưu lại.
+set QK7_USER=...& set QK7_PASS=...
+node scripts\cham-cau-hoi-http.js <thu-muc> [--url=https://127.0.0.1:8000] [--id=Q001] [--hoi-tiep] [--chi-tiet]
+```
+
+Kết quả mỗi câu: ĐÚNG (đủ mọi cụm `must`), SAI (trả lời nhưng thiếu cụm), AI (đường trực tiếp không trả lời được), LỖI. Câu `out_of_scope` đúng khi chat không khẳng định gì.
+
 ---
 
 ## Phần A. Câu hỏi chung cho mọi văn bản

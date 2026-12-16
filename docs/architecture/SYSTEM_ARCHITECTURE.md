@@ -187,7 +187,19 @@ qk7-datahub/
 │   │   ├── db.js                           # Kết nối và quản lý Connection Pool Microsoft SQL Server
 │   │   ├── admin-routes.js                 # Toàn bộ API nghiệp vụ quản trị CRUD (Users, Roles, Units, Permissions...)
 │   │   ├── ai-routes.js                    # Cổng giao tiếp với boxchat (:8001) & Smart SQL Fallback
+│   │   ├── ai-article.js                   # Trả thẳng từ SQL câu hỏi "Điều N" / "mục II" (qua kiểm tra cấp mật + vân tay)
+│   │   ├── ai-sections.js                  # Nhận diện mục lớn La Mã (I..XX) trong chữ OCR, sửa số đọc hỏng ("HI." -> III)
+│   │   ├── ai-followup.js                  # Hỏi tiếp: liệt kê tài liệu theo người ký, "xem thêm", giữ mạch 20 lượt
+│   │   ├── ai-facts.js                     # Lấy thẳng từ chữ đã đọc: số hiệu, loại văn bản, cơ quan ban hành, địa danh, số trang...
+│   │   ├── ai-semantic.js                  # Hiểu ý câu hỏi bằng model nhúng bge-m3 theo câu mẫu trong ai-intents.json
+│   │   ├── ai-unanswered.js                # Ghi câu chat chưa trả lời được (cau-hoi-chua-tra-loi.jsonl) để bổ sung câu mẫu
+│   │   ├── ai-settings.js                  # Cài đặt AI (tự động theo máy / tự chỉnh), lưu backend/config/ai-settings.json
+│   │   ├── ai-timing.js                    # Ghi thời gian trả lời chat vào backend/logs/thoi-gian-chat.log
+│   │   ├── ocr-queue.js                    # Hàng đợi đọc toàn văn ngầm (xếp, chạy, hủy việc đang chờ)
 │   │   └── fingerprint-ws.js               # WebSocket Server (/ws/fingerprint) điều phối máy quét ZK9500
+│   │
+│   ├── config/ai-settings.json             # Cài đặt AI riêng từng máy (Git ignored, tự tạo khi lưu)
+│   ├── logs/                               # Log hiệu năng & thoi-gian-chat.log (Git ignored)
 │   │
 │   ├── uploads/                            # KHO LƯU TRỮ VẬT LÝ FILE PDF THẬT (Git ignored)
 │   │   ├── 2026/10/                        # Lưu trữ theo cây thư mục Năm/Tháng & mã hash SHA-256
@@ -206,6 +218,7 @@ qk7-datahub/
 │   │   ├── pdf_processor.py                # Trích xuất văn bản PDF quân sự, phân trang, làm sạch nội dung
 │   │   ├── vector_store.py                 # Hybrid Vector Store (Qdrant), embedding văn kiện, auto-index
 │   │   ├── agent_tutor.py                  # Agent RAG trả lời câu hỏi kèm trích dẫn và luồng suy nghĩ
+│   │   ├── hardware.py                     # Dò CPU / RAM / GPU và model Ollama đã cài (GET /ai/hardware)
 │   │   ├── study_book_gen.py               # Biên soạn cẩm nang học tập, tóm tắt tác chiến, trắc nghiệm quân sự
 │   │   └── media_timeline.py               # Quản lý dòng thời gian và tài liệu đa phương tiện
 │   │
@@ -220,10 +233,14 @@ qk7-datahub/
 │   └── requirements.txt                    # Dependencies: websockets, aiohttp...
 │
 ├── ocr-service/                            # 🟡 MICROSERVICE OCR AIR-GAPPED OFFLINE (:8002 - FastAPI)
-│   ├── main.py                             # Entry point FastAPI: PaddleOCR PP-OCRv5 + VietOCR, chạy offline
-│   ├── dong_co_moi.py                      # Nối sang ocr-nang-cao (:8003) để đọc toàn văn
-│   ├── start-ocr.bat                       # Script khởi động tự động kiểm tra virtualenv & dependencies
-│   └── requirements.txt                    # Dependencies: paddlepaddle, paddleocr, fastapi...
+│   ├── main.py                             # FastAPI: quét điền form (PaddleOCR PP-OCRv5 tìm dòng + VietOCR đọc)
+│   ├── dong_co_moi.py                      # Chuyển việc đọc toàn văn sang ocr-nang-cao (:8003), tự lùi về PaddleOCR khi :8003 tắt
+│   ├── model_weight/vietocr/               # Trọng số VietOCR vgg_seq2seq.pth (Git ignored, chép tay khi Air-Gap)
+│   ├── start-ocr.bat                       # Khởi động bằng ocr-service\venv
+│   └── requirements.txt                    # paddlepaddle 3.3.0, paddleocr 3.7, vietocr, pymupdf, fastapi...
+│
+├── ocr-nang-cao/                           # 🟠 OCR NÂNG CAO (:8003, chỉ nghe 127.0.0.1, tùy chọn)
+│   └── ...                                 # Tesseract + PP-OCRv6 đối chiếu số + ProtonX sửa dấu (xem ocr-nang-cao/README.md)
 │
 ├── frontend/                               # 🔵 GIAO DIỆN CLIENT REACT 18 + TYPESCRIPT + ANT DESIGN
 │   ├── index.html                          # DUY NHẤT 1 file HTML vỏ bọc cho toàn ứng dụng
@@ -598,6 +615,21 @@ Nhằm đạt tiêu chuẩn sẵn sàng cao (High Availability), Express Gateway
   - Áp dụng nghiêm ngặt bộ lọc `security_level_id <= user_clearance`.
   - Đóng gói dữ liệu trả về với cấu trúc tương thích hoàn toàn giao diện `AIChatWidget`, giúp người dùng vẫn tra cứu được thông tin văn bản ổn định 100%.
 
+### 7.3. Đường Trả Lời Trực Tiếp Từ SQL & Hội Thoại Nhiều Lượt
+Trước khi gọi model, Gateway thử trả lời thẳng từ SQL Server, luôn qua kiểm tra cấp mật và vân tay như nhánh xem văn bản:
+- **"Điều N" và mục lớn La Mã** (`ai-article.js` + `ai-sections.js`): "mục II là gì", "phần V nói gì" trích nguyên văn mục kèm số trang; "có bao nhiêu mục lớn" liệt kê tên mục. Chỉ nhận số La Mã hợp lệ I..XX viết hoa, các mục phải đi lần lượt; số OCR đọc hỏng ("HI.", "Hl.") được sửa ở nhãn hiển thị, **chữ OCR trong SQL không bị sửa**. Câu nhiều ý vẫn đi đường AI.
+- **Hỏi tiếp** (`ai-followup.js`): backend nhớ 20 lượt (model vẫn nhận 6); "tài liệu nào do ông A ký" hiện 4 tài liệu mới nhất, "xem thêm" hiện đủ. Lọc theo cấp mật; tiêu đề cấp 3 trở lên ẩn khi chưa xác thực vân tay.
+- **Kho AI** (`boxchat/core/pdf_processor.py`, `vector_store.py`): chữ từng trang được làm sạch (NFC, bỏ ký tự lạ, bỏ số trang đứng riêng, nối dòng ngắt giữa câu) và vector tính trên "tên văn bản + mục + nội dung". Sau khi đổi cần khởi động lại chat AI và đồng bộ lại kho (`sync-all`).
+- **Hiểu ý câu hỏi** (`ai-semantic.js` + `ai-facts.js`): nhận ý hỏi (ngày ký, người ký, nội dung, các điều...) bằng model nhúng `bge-m3` so với câu mẫu trong `backend/src/ai-intents.json`, rồi lấy thông tin có sẵn trong bố cục văn bản. Thêm cách hỏi mới thì thêm câu mẫu vào `ai-intents.json`, không sửa mã (xem [BO_CAU_HOI_CHAT.md](../guides/BO_CAU_HOI_CHAT.md)).
+- **Đo thời gian** (`ai-timing.js`): mỗi câu ghi thời điểm, mili-giây, mã HTTP, chế độ, cấp quyền vào `backend/logs/thoi-gian-chat.log`, **không ghi nội dung câu hỏi**.
+- **Câu chưa trả lời được** (`ai-unanswered.js`): ghi vào `cau-hoi-chua-tra-loi.jsonl` để quản trị viên gom và bổ sung câu mẫu. Không ghi người hỏi và tên văn bản. Thư mục ghi, theo thứ tự ưu tiên: biến `QK7_QUESTION_LOG_DIR`, thư mục `qk7-nhat-ky-chat` **nằm cạnh thư mục dự án** (để đổi nhánh Git không làm mất), cuối cùng là `backend/logs`.
+
+### 7.4. Cài Đặt AI Theo Cấu Hình Máy (Chỉ Quản Trị Viên)
+- Nút **"Cài đặt AI"** trong menu tài khoản (`frontend/src/components/common/AiSettingsModal.tsx`), chỉ hiện với vai trò `ROL-01`. Backend chặn lại lần nữa: `GET/PUT /api/ai/settings` cần quyền `AI_QUERY` **và** vai trò `ROL-01`, mỗi lần lưu ghi nhật ký kiểm toán.
+- **Tự động theo máy:** boxchat dò CPU/RAM/GPU và model Ollama đã cài (`GET /ai/hardware`, `boxchat/core/hardware.py`). Có GPU thì chọn model Qwen lớn nhất phù hợp mức VRAM (7–20GB, 20–40GB, từ 40GB). Không GPU: RAM dưới 16GB dùng 4 đoạn / 400 token / chờ 180 giây; từ 16GB dùng 5 đoạn / 600 token / chờ 150 giây; model vẫn theo `.env`. Các mức này là điểm khởi đầu, chưa đo trên máy GPU.
+- **Tự chỉnh:** model đã cài, số đoạn (`top_k` 3–15), ngữ cảnh (`num_ctx` 2048–32768), độ dài trả lời (200–2000), độ tự do (0–1), thời gian chờ (30–600 giây). Giới hạn cứng kẹp ở cả backend và boxchat; model chưa cài bị từ chối.
+- Lưu ở `backend/config/ai-settings.json` (Git ignored) kèm "dấu máy": chép sang máy có CPU/RAM/GPU khác thì tự quay về tự động. Thông số gửi kèm mỗi câu hỏi (`llm` trong `/ai/chat`) nên có hiệu lực ngay, không phải khởi động lại. Số câu xử lý song song vẫn đặt bằng `OLLAMA_NUM_PARALLEL` (khởi động lại Ollama).
+
 ---
 
 ## 8. Kiến Trúc Xác Thực Sinh Trắc Học Vân Tay (ZKTeco ZK9500 Biometric Engine)
@@ -644,8 +676,12 @@ Toàn bộ API được đặc tả chi tiết tại Swagger UI: **[http://local
 | `GET` | `/api/ai/health` | Mọi cấp | — | Kiểm tra trạng thái microservice AI (:8001), model LLM và tổng số chunk vector hiện có. |
 | `POST` | `/api/ai/ingest` | Cấp ≥ 3 (Văn thư) | `{ file_id }` | Trích xuất văn bản PDF và nạp các vector embedding vào kho Qdrant cục bộ. |
 | `GET` | `/api/ai/media/timeline` | Mọi cấp (≥ 1) | `?file_id=...` | Bóc tách và hiển thị dòng thời gian sự kiện, chiến dịch quân sự từ văn kiện. |
-| `GET` / `PUT` | `/api/ai/settings` | Quản trị viên (`ROL-01`) | `{ mode, model, top_k, num_ctx, num_predict, temperature, timeout_s }` | Xem cấu hình máy chạy AI, đọc và lưu thông số chat (mục 39). |
-| `POST` | `/api/ai/ocr-progress/:fileId/cancel`, `/api/ai/ocr-progress/cancel-all` | `AI_SYNC` | — | Hủy việc đọc toàn văn đang chờ; việc đang chạy không bị hủy. |
+| `GET` | `/api/ai/settings` | `AI_QUERY` + vai trò `ROL-01` | — | Đọc Cài đặt AI hiện tại, cấu hình máy chạy AI và mức đề xuất (mục 39). |
+| `PUT` | `/api/ai/settings` | `AI_QUERY` + vai trò `ROL-01` | `{ mode, model, top_k, num_ctx, num_predict, temperature, timeout_s }` | Lưu Cài đặt AI (kẹp giới hạn, từ chối model chưa cài), ghi nhật ký kiểm toán. |
+| `POST` | `/api/ai/ocr-progress/:fileId/cancel` | `AI_SYNC` | — | Hủy một việc đọc toàn văn đang chờ (`queued` → `cancelled`), ghi nhật ký kiểm toán. |
+| `POST` | `/api/ai/ocr-progress/cancel-all` | `AI_SYNC` | — | Hủy toàn bộ việc đọc toàn văn đang chờ, ghi nhật ký kiểm toán. |
+
+Boxchat (:8001, chỉ Gateway gọi) có thêm `GET /ai/hardware` (dò CPU/RAM/GPU, model đã cài) và nhận trường `llm` trong `/ai/chat`.
 
 ### 9.2. Nhóm Xác Thực Sinh Trắc Học Vân Tay (Fingerprint Biometric)
 | Phương Thức | Đường Dẫn API | Phân Quyền | Tham Số / Body | Mô Tả Chức Năng |
@@ -1460,11 +1496,13 @@ Toàn bộ danh mục 13 sự cố kỹ thuật điển hình đã từng gặp 
 *Tài liệu kiến trúc hệ thống TRƯỜNG QUÂN SỰ QUÂN KHU 7 DATAHUB được cập nhật và phê duyệt chính thức bởi Trường Quân sự Quân khu 7.*
 
 
-### 4.3. Phân Hệ OCR Microservice (:8002 - PaddleOCR & PyMuPDF)
+### 4.3. Phân Hệ OCR Microservice (:8002 PaddleOCR + VietOCR, :8003 ocr-nang-cao)
 - **Vai trò:** Xử lý offload các tác vụ nhận dạng ký tự quang học nặng (OCR), tách biệt hoàn toàn khỏi luồng Event Loop của Gateway.
 - **Công nghệ lõi:**
-  - **PaddleOCR 3.7 (`PP-OCRv5_mobile_det`) + VietOCR:** tìm dòng chữ rồi đọc tiếng Việt, phân tích bố cục văn bản hành chính 2 cột.
-  - **`ocr-nang-cao` (`:8003`, chỉ nghe nội bộ):** đọc toàn văn ngầm; tắt hoặc lỗi thì dùng lại PaddleOCR + VietOCR.
+  - **Quét điền form (`ocr-service`, :8002, người dùng đang chờ):** PaddleOCR 3.7 `PP-OCRv5_mobile_det` tìm dòng chữ, VietOCR (`vgg_seq2seq`) đọc tiếng Việt; phân tích bố cục văn bản hành chính 2 cột. Không nạp được VietOCR (hoặc `USE_VIETOCR=0`) thì PaddleOCR tự đọc bằng `latin_PP-OCRv5_mobile_rec`.
+  - **Đọc toàn văn ngầm (`ocr-nang-cao`, :8003, chỉ nghe 127.0.0.1):** Tesseract + PP-OCRv6 đối chiếu số + ProtonX sửa dấu. `ocr-service/dong_co_moi.py` gọi sang (biến `OCR_NC_URL`, `OCR_NC_HEALTH_TIMEOUT` mặc định 5 giây); :8003 tắt hoặc lỗi thì tự dùng lại PaddleOCR + VietOCR.
+  - **Hàng đợi đọc toàn văn (`backend/src/ocr-queue.js`):** việc ở trạng thái `queued` có thể hủy từng việc hoặc hủy tất cả (trang "Tiến độ đọc toàn văn"); việc đang chạy không bị hủy, việc đã hủy không tự xếp lại khi đồng bộ kho AI.
+  - **MonkeyOCRv2 đã được gỡ** (mã, thư viện `transformers`/`accelerate`/`qwen_vl_utils`, biến `OCR_ENGINE`/`MONKEY_*`, Conda env `MonkeyOCRv2Parsing`).
   - **PyMuPDF (fitz):** Render trang PDF trực tiếp ra bitmap bộ nhớ với hiệu năng C-speed và DPI tối ưu (150 DPI).
 - **Định tuyến thông minh (`pdf-router.js`):** Phân loại `TextBased`, `Scanned`, `Mixed` trong vòng 7ms, chỉ gửi các trang cần bóc tách metadata (Trang 1) sang microservice OCR, giảm tải 95% thời gian tính toán.
 - **Fallback an toàn:** Nếu tiến trình `:8002` không phản hồi hoặc timeout (15s), Gateway kích hoạt cơ chế dự phòng an toàn (local Tesseract) bị chặn trần tối đa trang để tránh nghẽn server.

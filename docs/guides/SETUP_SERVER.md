@@ -161,8 +161,9 @@ New-NetFirewallRule -DisplayName "QK7 Internal DNS 53" -Direction Inbound -Local
 
 ## PHẦN B — CHẠY SERVER (HÀNG NGÀY)
 
-1. **Khởi động hệ thống máy chủ (Backend `:8000`/`:443`, AI boxchat `:8001`, OCR Service `:8002`, DNS nội bộ `:53`):**
+1. **Khởi động hệ thống máy chủ (Backend `:8000`/`:443`, AI boxchat `:8001`, OCR Service `:8002`, OCR nâng cao `:8003`, DNS nội bộ `:53`):**
    - Click đúp vào tệp `s.bat` ở thư mục gốc (hoặc chạy `scripts\s.bat`).
+   - `ocr-nang-cao` chỉ được bật khi đã có `ocr-nang-cao\venv\Scripts\python.exe` (cài bằng `ocr-nang-cao\setup.bat`); chưa cài thì `s.bat` báo cảnh báo và OCR dùng PaddleOCR + VietOCR.
 2. **Khởi động trạm quét vân tay trên máy chủ (nếu server có cắm máy quét ZK9500):**
    ```cmd
    cd /d D:\QK7_DataHub\qk7-datahub\fingerprint
@@ -181,6 +182,27 @@ New-NetFirewallRule -DisplayName "QK7 Internal DNS 53" -Direction Inbound -Local
 | `PERF_SAMPLE_MS` | `2000` | Chu kỳ lấy mẫu tài nguyên máy chủ (ms) |
 
 Xem số liệu: đăng nhập tài khoản ROL-01, nhấn `Ctrl+Shift+M`. Sau khi cập nhật mã cần build lại giao diện và khởi động lại backend.
+
+### Cài đặt AI & nhật ký thời gian chat
+
+- **Cài đặt AI:** đăng nhập tài khoản ROL-01 → menu tài khoản → **Cài đặt AI**. Chọn "Tự động theo máy" (mặc định) hoặc "Tự chỉnh". Lưu ở `backend\config\ai-settings.json` (không đưa lên Git, tự tạo khi bấm lưu); có hiệu lực từ câu hỏi kế tiếp. Chép file này sang máy có CPU/RAM/GPU khác thì tự quay về chế độ tự động. Chi tiết xem [SYSTEM_ARCHITECTURE.md §7.4](../architecture/SYSTEM_ARCHITECTURE.md).
+- **Số câu chat xử lý song song:** đặt biến môi trường hệ thống `OLLAMA_NUM_PARALLEL` cho Ollama rồi khởi động lại Ollama (màn hình Cài đặt AI không chỉnh được mục này).
+- **Thời gian trả lời chat:** ghi ở `backend\logs\thoi-gian-chat.log` (thời điểm, mili-giây, mã HTTP, chế độ, cấp quyền; không ghi nội dung câu hỏi).
+- **Câu chat chưa trả lời được:** ghi ở `cau-hoi-chua-tra-loi.jsonl`, mặc định trong thư mục `qk7-nhat-ky-chat` **nằm cạnh** thư mục dự án (ví dụ `D:\QK7_DataHub\qk7-nhat-ky-chat\`), đổi bằng biến `QK7_QUESTION_LOG_DIR`. Thư mục này nằm ngoài dự án nên `dongbocode.bat` không chép; cần giữ lại thì chép tay.
+- **Sau khi cập nhật bản có thay đổi kho AI** (làm sạch chữ, tên mục): khởi động lại boxchat rồi chạy "Đồng bộ kho AI" (`sync-all`) để tài liệu cũ có vector theo cách mới.
+
+### Biến môi trường OCR (`ocr-service\.env`, tùy chọn)
+
+| Biến | Mặc định | Ý nghĩa |
+| :--- | :--- | :--- |
+| `HOST` / `PORT` | `127.0.0.1` / `8002` | Địa chỉ nghe của ocr-service (chỉ mở `0.0.0.0` khi backend ở máy khác và đã chặn tường lửa) |
+| `USE_VIETOCR` | `1` | `0` thì PaddleOCR tự đọc bằng `latin_PP-OCRv5_mobile_rec` |
+| `PADDLE_DEVICE` / `VIETOCR_DEVICE` | `auto` / `cpu` | Thiết bị chạy PaddleOCR / VietOCR |
+| `OCR_DEFAULT_DPI` / `OCR_MAX_DPI` | `150` / `300` | Độ phân giải render trang |
+| `OCR_NC_URL` | `http://127.0.0.1:8003` | Địa chỉ ocr-nang-cao |
+| `OCR_NC_HEALTH_TIMEOUT` | `5` | Giây chờ `/health` của ocr-nang-cao; quá hạn lúc đang bận thì giữ trạng thái lần trước |
+
+Các biến `OCR_ENGINE`, `MONKEY_*` của MonkeyOCRv2 **không còn dùng**, có thể xóa khỏi `.env` cũ.
 
 ---
 
@@ -320,6 +342,8 @@ Chạy trên máy nguồn: chép dự án (có hoặc không kèm skill), `ocr-n
 Các bước thủ công dưới đây dùng khi không chạy script.
 
 ### Giai đoạn 1 — Đóng gói từ Máy trạm cũ sang ổ di động (`F:\QK7_Migrate`)
+
+> **Cách nhanh:** chạy `scripts\dongbocode.bat`. Chọn **[1]** để chép toàn bộ kể cả skill, hoặc **[2]** để chép mà không lấy skill (`.agents`, `.agent`, `.claude`, `.design-references`, `ANTIGRAVITY_MASTER_BRAIN.md`, `skills-lock.json`, `CLAUDE.md`). Script tự làm các bước 1–4 bên dưới: chép dự án, chép `ocr-nang-cao\venv` thật (giải Junction), `Python313`, `ollama_models`, backup `QK7_ThuVienSo.bak` mới nhất. Sau đó nó đặt sẵn `cai-dat-may-moi-offline.bat` ở gốc ổ, kiểm định 15 hạng mục và báo file thêm / sửa / xóa. Các bước thủ công dưới đây dùng khi cần làm từng phần.
 
 1. **Copy toàn bộ thư mục dự án (bỏ qua Junction vòng lặp, cache biên dịch & file `.lock` tạm của Qdrant):**
    ```cmd

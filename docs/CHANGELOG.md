@@ -4,6 +4,82 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.92-dong-bo-tai-lieu-sau-merge-161] — 2026-12-16
+
+Đồng bộ tài liệu với mã sau khi hợp nhất PR #161 (nhánh `thang`) vào `haianh-dev`.
+
+- **CHANGELOG trùng số phiên bản:** hai nhánh cùng dùng v1.8.82–v1.8.85. Giữ số của nhánh `haianh-dev` (đã đẩy lên và được nhắc trong `BAI_GIANG_SO.md` và sổ kiểm toán); đánh số lại các mục từ nhánh `thang` theo thứ tự thời gian, giữ nguyên slug: `huy-viec-doc-cho` 1.8.82→**1.8.86**, `hoi-thoai-chat` 1.8.84→**1.8.87**, `cai-dat-ai` 1.8.85→**1.8.88**, `de-xuat-cau-hinh-ai` 1.8.86→**1.8.89**, `tai-lieu-ocr` 1.8.87→**1.8.90**, `lam-sach-chu-kho-ai` 1.8.83→**1.8.91**. Nội dung các mục không đổi.
+- **`docs/architecture/SYSTEM_ARCHITECTURE.md`:** cây mã nguồn thêm `ai-article/ai-sections/ai-followup/ai-facts/ai-semantic/ai-unanswered/ai-settings/ai-timing/ocr-queue.js`, `backend/config/ai-settings.json`, `backend/logs/`, `boxchat/core/hardware.py`, `ocr-service/dong_co_moi.py`, `ocr-nang-cao/`. Mục OCR (§4.3) bỏ PP-OCRv3, ghi PP-OCRv5 + VietOCR, `ocr-nang-cao` :8003, hủy việc đọc đang chờ, MonkeyOCRv2 đã gỡ. Thêm §7.3 (trả thẳng từ SQL, hỏi tiếp, làm sạch kho AI, câu chưa trả lời được) và §7.4 (Cài đặt AI). Bảng API §9.1 thêm `GET/PUT /api/ai/settings`, `POST /api/ai/ocr-progress/:fileId/cancel`, `POST /api/ai/ocr-progress/cancel-all`, boxchat `GET /ai/hardware`.
+- **`docs/guides/SETUP_SERVER.md`:** `s.bat` bật thêm `ocr-nang-cao` :8003 khi đã cài; mục "Cài đặt AI & nhật ký thời gian chat" (`ai-settings.json`, `OLLAMA_NUM_PARALLEL`, `thoi-gian-chat.log`, `cau-hoi-chua-tra-loi.jsonl` nằm ngoài thư mục dự án, `sync-all` sau khi cập nhật); bảng biến môi trường `ocr-service` (bỏ `OCR_ENGINE`, `MONKEY_*`); Giai đoạn 1 di chuyển máy trỏ tới `scripts\dongbocode.bat`.
+- **`README.md`:** mục 19 "Cài đặt AI theo máy & hỏi đáp nhiều lượt"; cây thư mục thêm `ocr-nang-cao/`, `dong_co_moi.py`, `dongbocode.bat`, `cai-dat-may-moi-offline.bat`, `cham-cau-hoi*.js`.
+- **`docs/guides/BO_CAU_HOI_CHAT.md`:** cách chạy `scripts/cham-cau-hoi.js` và `scripts/cham-cau-hoi-http.js`.
+- **`docs/guides/TROUBLESHOOTING_HISTORY.md`:** ghi chú hiện trạng cho Sự cố 29 (MonkeyOCR/HuggingFace đã gỡ) và Sự cố 31 (`ocr-service` nay cố ý chỉ nghe `127.0.0.1`).
+- **`docs/design/DESIGN.md`:** mô tả cơ chế Auto của `DeviceModeContext` và thêm dòng "Công tắc Máy tính / iPad" vào bảng lỗi thường gặp.
+- **`docs/guides/BE_CODE_MAP.md`:** sinh lại bằng `node scripts/gen-be-map.js` (66→74 tệp, 232→236 route). Lưu ý: bản đồ chỉ hiện `requirePermission('AI_QUERY')` cho `/api/ai/settings`, chưa hiện middleware `adminOnly` (ROL-01).
+- **Sửa logic `scripts/dongbocode.bat`:** hạng mục kiểm định `ocr-service` đổi từ trọng số `MonkeyOCRv2-B-Parsing\model.safetensors` (đã gỡ) sang `model_weight\vietocr\vgg_seq2seq.pth`, khớp `kiem-tra-du-an-100.bat` và `setup.bat`.
+- Checkpoint `refs/checkpoints/truoc-cap-nhat-doc-sau-merge-161`.
+
+---
+## [v1.8.91-lam-sach-chu-kho-ai] — 2026-12-16
+
+- **Làm sạch chữ trước khi nạp kho AI** (`boxchat/core/pdf_processor.py`): chữ từng trang lấy từ SQL được chuẩn hóa Unicode NFC, bỏ ký tự điều khiển / ký tự rộng bằng 0 / `U+FFFD`, bỏ **số trang đứng riêng** ở dòng đầu hoặc cuối trang (chỉ khi trang còn hơn 3 dòng), nối dòng bị ngắt giữa câu (dòng trước chưa hết câu, dòng sau viết thường và không phải đầu mục `a)`, `1.`, `Điều…`). Hàm mới `_clean_page_text`, chỉ dùng ở `chunks_from_pages`; `_clean_text` thêm NFC và bỏ ký tự lạ. **Chữ gốc trong SQL Server không đổi.**
+- **Vector kèm tên văn bản và mục** (`boxchat/core/vector_store.py`, hàm `_embedding_input`): vector tính trên "tên văn bản + mục + nội dung" để đoạn dưới "Điều 5" khớp được câu hỏi nhắc Điều 5. Chữ lưu và hiển thị vẫn là nguyên văn đoạn.
+- Thử trên 362 trang thật: 706 → 690 đoạn; 271 trang bị bỏ chữ, tất cả đều là dòng số trang; không trang nào mất quá 12 ký tự. Cần khởi động lại chat AI và đồng bộ lại kho AI (`sync-all`) thì tài liệu cũ mới có vector theo cách mới.
+
+- **Nhận diện tên mục giữa đoạn** (`boxchat/core/pdf_processor.py`, `_inner_headings`, chỉ đường SQL `chunks_from_pages`): trước đây chỉ nhận tiêu đề ở dòng đầu đoạn nên `section_title` hay trống. Nay quét cả các dòng sau: "I. MỤC ĐÍCH", "Điều 5.", "Chương II" (số La Mã phải viết hoa; Chương/Mục/Điều/Phần phải viết hoa chữ đầu và có dấu `.`/`:`/`-` sau số, tránh dòng trích dẫn "Điều 26 Luật…"). Đoạn giữ mục cũ, các đoạn sau lấy mục mới; đoạn đầu chưa có mục thì lấy mục đầu tiên trong đoạn. Thử trên 362 trang: đoạn trống mục 96 → 76 trên 690. Chữ lưu không đổi. Cần khởi động lại chat AI và nạp lại tài liệu để có tên mục.
+
+- **Hỏi theo mục lớn La Mã, trả thẳng từ SQL** (`backend/src/ai-sections.js` mới, nối vào `parseDocQuestion`/`answerDocQuestion` ở `ai-article.js`): "mục II là gì", "phần V nói gì" trích nguyên văn mục đó kèm số trang; "có bao nhiêu mục lớn", "các mục chính" liệt kê tên mục. Chỉ nhận khi cả câu chỉ có từ đã biết, câu nhiều ý ("mục II liên quan gì mục V", "mục đích của hội nghị") vẫn đi đường AI. Văn bản không chia mục La Mã thì trả null để đi đường cũ. Vẫn qua kiểm tra cấp quyền và vân tay như nhánh "Điều N".
+- Luật tìm mục: chỉ nhận số La Mã hợp lệ I..XX viết hoa (không nhận C., D., M.); mục phải đi lần lượt I, II, III…; OCR đọc hỏng số ("III." thành "HI.", "Hl.") thì sửa theo bảng nhầm lẫn; thiếu đúng một số giữa chuỗi (II rồi IV) mà giữa có đúng một dòng đề mục in hoa thì coi là số còn thiếu. Chữ OCR trong SQL không bị sửa, chỉ nhãn số khi hiển thị.
+- Cùng luật số La Mã hợp lệ và sửa "HI." áp cho nhãn `section_title` của kho AI (`boxchat/core/pdf_processor.py`, `_inner_headings`).
+- Thử trên văn bản 143-KH/BTGDVTW thật (gọi thẳng hàm, chưa qua giao diện): "mục I/II/III là gì", "phần V nói gì", "có bao nhiêu mục lớn" (5 mục) đều đúng; "mục VII" báo chỉ có 5 mục; "mục đích của hội nghị là gì", "mục II liên quan kinh phí mục V", "mục C là gì" đều không bị nhánh mới bắt. Tiêu đề mục III vẫn hiển thị chữ OCR hỏng "PIA PIEM" vì không sửa chữ OCR.
+
+---
+
+## [v1.8.90-tai-lieu-ocr] — 2026-12-16
+
+- **Tài liệu OCR theo đúng hiện trạng** (`README.md`, `ocr-service/README.md`, `docs/guides/SETUP_SERVER.md`): PaddleOCR 3.7 (PP-OCRv5) + VietOCR, đọc toàn văn bằng `ocr-nang-cao`; MonkeyOCRv2 không còn dùng. `OCR_DEPLOYMENT_REPORT.md` thêm ghi chú là tài liệu cũ.
+- **Gỡ MonkeyOCRv2**: mã trong `ocr-service/main.py`, thư viện `transformers`, `accelerate`, `qwen_vl_utils`, `sentencepiece`, `modelscope` trong `requirements.txt`; xóa `download_model.py`, `fix_torch.bat`, `setup_environment.md`; viết lại `setup.bat`, `setup.sh`; sửa script khởi động, kiểm tra và cài máy mới. Bỏ biến `OCR_ENGINE`, `MONKEY_*`; API `/health`, `/engines`, `/weights-status` không còn trường MonkeyOCR. Không còn kích hoạt Conda env `MonkeyOCRv2Parsing`, dịch vụ dùng `ocr-service\venv`. Checkpoint `truoc-don-monkeyocr`.
+
+---
+
+## [v1.8.89-de-xuat-cau-hinh-ai] — 2026-12-16
+
+- "Cài đặt AI" có khung **Đề xuất cho máy này** và nút "Dùng đề xuất".
+- Máy không GPU chia hai mức và chế độ tự động áp dụng thật: RAM dưới 16GB (4 đoạn, trả lời 400 token, chờ 180 giây); RAM từ 16GB (5 đoạn, 600 token, chờ 150 giây). Model vẫn theo `.env`. Thay cho quy tắc cũ "máy yếu giữ nguyên .env".
+- Cài đặt tự chỉnh lưu kèm cấu hình máy; đổi CPU, RAM hoặc GPU thì tự quay về tự động và báo trên màn hình.
+- Thử: hàm chọn mức với ba cấu hình giả và trường hợp đổi máy; giao diện trên trình duyệt tự động với dữ liệu giả. Các con số là ước lượng, chưa đo trên máy khác. Checkpoint `truoc-de-xuat-cau-hinh`.
+
+---
+
+## [v1.8.88-cai-dat-ai] — 2026-12-16
+
+- **Nút "Cài đặt AI"** trong menu tài khoản (chỉ quản trị viên, ROL-01): xem CPU/RAM/GPU của máy chạy AI, chọn "Tự động theo máy" hoặc "Tự chỉnh" (model đã cài, số đoạn đưa cho AI, ngữ cảnh, độ dài trả lời, độ tự do, thời gian chờ). Áp dụng từ câu hỏi kế tiếp, không cần khởi động lại.
+- Tự động: GPU dưới 7GB giữ thông số trong `.env`; 7–20GB, 20–40GB, từ 40GB chọn model Qwen đã cài lớn nhất phù hợp mức và tăng ngữ cảnh, số đoạn. Các số này mới là điểm khởi đầu, chưa đo trên máy có GPU.
+- `backend/src/ai-settings.js`, `GET/PUT /api/ai/settings` (có ghi nhật ký kiểm toán), lưu `backend/config/ai-settings.json` (không đưa lên git). Chat AI thêm `GET /ai/hardware` và nhận `llm` trong `/ai/chat` với giới hạn cứng (`boxchat/core/hardware.py`, `main.py`, `agent_tutor.py`).
+- Số câu xử lý cùng lúc vẫn đặt bằng `OLLAMA_NUM_PARALLEL` (cần khởi động lại Ollama).
+- Thử: chọn mức theo VRAM giả, kẹp giới hạn, chặn người không phải quản trị, từ chối model chưa cài, chat AI nhận thông số thật (ngữ cảnh 2048). Chưa thử trên trình duyệt và chưa thử lưu qua giao diện. Checkpoint `truoc-cai-dat-ai`.
+
+---
+
+## [v1.8.87-hoi-thoai-chat] — 2026-12-16
+
+- **Giữ mạch văn bản**: backend nhớ 20 lượt (trước là 6, model vẫn chỉ nhận 6); câu chỉ nêu văn bản khác ("vậy tài liệu xyz?") hỏi lại câu trước cho văn bản đó.
+- **Liệt kê theo người ký** (`backend/src/ai-followup.js`): "tài liệu nào do ông A ký (ban hành)?", "do ông ấy ký" hiện 4 tài liệu mới nhất; "xem thêm" (hoặc nút Xem thêm) hiện toàn bộ mã số; "tiêu đề của từng tài liệu" mới hiện tiêu đề. Lọc theo cấp mật; tiêu đề cấp 3 trở lên ẩn khi chưa xác thực vân tay. Lấy từ trường "người ký" đã nhập.
+- **Ghi thời gian trả lời** vào `backend/logs/thoi-gian-chat.log` (thời điểm, mili-giây, mã HTTP, chế độ, cấp quyền; không ghi nội dung câu hỏi).
+- Sửa: "vậy xyz thì sao?" hỏi ngay sau câu liệt kê bị đẩy sang AI; nay bỏ qua các câu liệt kê khi tìm câu hỏi trước.
+- Thử: danh sách theo người ký bằng dữ liệu giả trong bộ nhớ (cấp 2 và 5); giữ mạch trên SQL thật với 6256/QĐ-BQP. Giao diện build được; nút "Xem thêm" chưa bấm thử trên trình duyệt. Checkpoint `truoc-hoi-thoai-chat`.
+
+---
+
+## [v1.8.86-huy-viec-doc-cho] — 2026-12-15
+
+- **Hủy việc đọc toàn văn đang chờ** (trang Tiến độ đọc toàn văn): nút "Hủy" ở từng dòng "Đang chờ" và nút "Hủy tất cả đang chờ" (có hộp xác nhận).
+- Backend: `POST /api/ai/ocr-progress/:fileId/cancel` và `POST /api/ai/ocr-progress/cancel-all` (quyền `AI_SYNC`, có ghi nhật ký kiểm toán); hàm `cancel` trong `ocr-queue.js` chỉ đổi việc `queued` sang `cancelled`, việc đang chạy không bị hủy.
+- Việc đã hủy **không tự xếp lại** khi "Đồng bộ kho AI" hay khi đăng lại; muốn đọc lại thì bấm "Kiểm tra lại". Thêm mục lọc "Đã hủy" và số đếm `cancelled` trong tóm tắt.
+- **OCR service hết nhấp nháy "Động cơ mới chưa sẵn sàng"** (`ocr-service/dong_co_moi.py`): kiểm tra `/health` của ocr-nang-cao chờ 5 giây (biến `OCR_NC_HEALTH_TIMEOUT`, trước là 2 giây). Quá hạn lúc đang bận đọc trang thì giữ nguyên trạng thái lần trước, chỉ coi là chưa sẵn sàng khi không kết nối được hoặc trả mã lỗi. Trước đây máy bận CPU làm trang rơi sang động cơ cũ lúc có lúc không.
+
+---
+
 ## [v1.8.85-device-mode-auto-fix] — 2026-12-16
 
 ### 1. Sửa lỗi công tắc Máy tính / iPad luôn kẹt "Tay", không tự nhận diện
@@ -12,6 +88,7 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 - **Kiểm thử (agent-browser):** PC 1920×1080 có giá trị cũ kẹt → `pc` Auto, khoá cũ bị xoá; iPad 1024×1366 và 1180×820 → `ipad`; chọn tay giữ trong phiên, phiên mới về Auto.
 
 ---
+
 ## [v1.8.84-dongbocode-bat] — 2026-12-15
 
 ### 1. Kịch bản đồng bộ sang ổ di động `scripts/dongbocode.bat` (mới)
@@ -20,6 +97,7 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 - **Sửa lỗi bấm đúp không mở được cửa sổ:** đổi xuống dòng LF sang CRLF; bỏ `&` trong `title`; tách dòng điều khiển một dòng dài thành nhiều dòng; bước xin quyền Admin giờ dùng `cmd /s /c` và nếu UAC bị từ chối thì báo cảnh báo + `pause` rồi chạy tiếp ở chế độ thường thay vì tắt ngay; truyền `LOCALAPPDATA`/`USERPROFILE` của tài khoản gốc sang phiên Admin.
 
 ---
+
 ## [v1.8.83-ocr-sua-chu-fix-and-bai-giang-so-docs] — 2026-12-15
 
 ### 1. Sửa lỗi `token_type_ids` trong `ocr-nang-cao/sua_chu.py`
@@ -41,54 +119,6 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 - **`Dropzone.tsx`, `LecturePackageDropzone.tsx`, `LibraryPdfDropzone.css`, `frontend/src/index.css`:** Tinh chỉnh khoảng cách, trạng thái kéo-thả và CSS nền tảng giao diện.
 
 ---
-
-## [v1.8.83-lam-sach-chu-kho-ai] — 2026-12-16
-
-- **Làm sạch chữ trước khi nạp kho AI** (`boxchat/core/pdf_processor.py`): chữ từng trang lấy từ SQL được chuẩn hóa Unicode NFC, bỏ ký tự điều khiển / ký tự rộng bằng 0 / `U+FFFD`, bỏ **số trang đứng riêng** ở dòng đầu hoặc cuối trang (chỉ khi trang còn hơn 3 dòng), nối dòng bị ngắt giữa câu (dòng trước chưa hết câu, dòng sau viết thường và không phải đầu mục `a)`, `1.`, `Điều…`). Hàm mới `_clean_page_text`, chỉ dùng ở `chunks_from_pages`; `_clean_text` thêm NFC và bỏ ký tự lạ. **Chữ gốc trong SQL Server không đổi.**
-- **Vector kèm tên văn bản và mục** (`boxchat/core/vector_store.py`, hàm `_embedding_input`): vector tính trên "tên văn bản + mục + nội dung" để đoạn dưới "Điều 5" khớp được câu hỏi nhắc Điều 5. Chữ lưu và hiển thị vẫn là nguyên văn đoạn.
-- Thử trên 362 trang thật: 706 → 690 đoạn; 271 trang bị bỏ chữ, tất cả đều là dòng số trang; không trang nào mất quá 12 ký tự. Cần khởi động lại chat AI và đồng bộ lại kho AI (`sync-all`) thì tài liệu cũ mới có vector theo cách mới.
-
-- **Nhận diện tên mục giữa đoạn** (`boxchat/core/pdf_processor.py`, `_inner_headings`, chỉ đường SQL `chunks_from_pages`): trước đây chỉ nhận tiêu đề ở dòng đầu đoạn nên `section_title` hay trống. Nay quét cả các dòng sau: "I. MỤC ĐÍCH", "Điều 5.", "Chương II" (số La Mã phải viết hoa; Chương/Mục/Điều/Phần phải viết hoa chữ đầu và có dấu `.`/`:`/`-` sau số, tránh dòng trích dẫn "Điều 26 Luật…"). Đoạn giữ mục cũ, các đoạn sau lấy mục mới; đoạn đầu chưa có mục thì lấy mục đầu tiên trong đoạn. Thử trên 362 trang: đoạn trống mục 96 → 76 trên 690. Chữ lưu không đổi. Cần khởi động lại chat AI và nạp lại tài liệu để có tên mục.
-
-- **Hỏi theo mục lớn La Mã, trả thẳng từ SQL** (`backend/src/ai-sections.js` mới, nối vào `parseDocQuestion`/`answerDocQuestion` ở `ai-article.js`): "mục II là gì", "phần V nói gì" trích nguyên văn mục đó kèm số trang; "có bao nhiêu mục lớn", "các mục chính" liệt kê tên mục. Chỉ nhận khi cả câu chỉ có từ đã biết, câu nhiều ý ("mục II liên quan gì mục V", "mục đích của hội nghị") vẫn đi đường AI. Văn bản không chia mục La Mã thì trả null để đi đường cũ. Vẫn qua kiểm tra cấp quyền và vân tay như nhánh "Điều N".
-- Luật tìm mục: chỉ nhận số La Mã hợp lệ I..XX viết hoa (không nhận C., D., M.); mục phải đi lần lượt I, II, III…; OCR đọc hỏng số ("III." thành "HI.", "Hl.") thì sửa theo bảng nhầm lẫn; thiếu đúng một số giữa chuỗi (II rồi IV) mà giữa có đúng một dòng đề mục in hoa thì coi là số còn thiếu. Chữ OCR trong SQL không bị sửa, chỉ nhãn số khi hiển thị.
-- Cùng luật số La Mã hợp lệ và sửa "HI." áp cho nhãn `section_title` của kho AI (`boxchat/core/pdf_processor.py`, `_inner_headings`).
-- Thử trên văn bản 143-KH/BTGDVTW thật (gọi thẳng hàm, chưa qua giao diện): "mục I/II/III là gì", "phần V nói gì", "có bao nhiêu mục lớn" (5 mục) đều đúng; "mục VII" báo chỉ có 5 mục; "mục đích của hội nghị là gì", "mục II liên quan kinh phí mục V", "mục C là gì" đều không bị nhánh mới bắt. Tiêu đề mục III vẫn hiển thị chữ OCR hỏng "PIA PIEM" vì không sửa chữ OCR.
-
-## [v1.8.87-tai-lieu-ocr] — 2026-12-16
-
-- **Tài liệu OCR theo đúng hiện trạng** (`README.md`, `ocr-service/README.md`, `docs/guides/SETUP_SERVER.md`): PaddleOCR 3.7 (PP-OCRv5) + VietOCR, đọc toàn văn bằng `ocr-nang-cao`; MonkeyOCRv2 không còn dùng. `OCR_DEPLOYMENT_REPORT.md` thêm ghi chú là tài liệu cũ.
-- **Gỡ MonkeyOCRv2**: mã trong `ocr-service/main.py`, thư viện `transformers`, `accelerate`, `qwen_vl_utils`, `sentencepiece`, `modelscope` trong `requirements.txt`; xóa `download_model.py`, `fix_torch.bat`, `setup_environment.md`; viết lại `setup.bat`, `setup.sh`; sửa script khởi động, kiểm tra và cài máy mới. Bỏ biến `OCR_ENGINE`, `MONKEY_*`; API `/health`, `/engines`, `/weights-status` không còn trường MonkeyOCR. Không còn kích hoạt Conda env `MonkeyOCRv2Parsing`, dịch vụ dùng `ocr-service\venv`. Checkpoint `truoc-don-monkeyocr`.
-
-## [v1.8.86-de-xuat-cau-hinh-ai] — 2026-12-16
-
-- "Cài đặt AI" có khung **Đề xuất cho máy này** và nút "Dùng đề xuất".
-- Máy không GPU chia hai mức và chế độ tự động áp dụng thật: RAM dưới 16GB (4 đoạn, trả lời 400 token, chờ 180 giây); RAM từ 16GB (5 đoạn, 600 token, chờ 150 giây). Model vẫn theo `.env`. Thay cho quy tắc cũ "máy yếu giữ nguyên .env".
-- Cài đặt tự chỉnh lưu kèm cấu hình máy; đổi CPU, RAM hoặc GPU thì tự quay về tự động và báo trên màn hình.
-- Thử: hàm chọn mức với ba cấu hình giả và trường hợp đổi máy; giao diện trên trình duyệt tự động với dữ liệu giả. Các con số là ước lượng, chưa đo trên máy khác. Checkpoint `truoc-de-xuat-cau-hinh`.
-
-## [v1.8.85-cai-dat-ai] — 2026-12-16
-
-- **Nút "Cài đặt AI"** trong menu tài khoản (chỉ quản trị viên, ROL-01): xem CPU/RAM/GPU của máy chạy AI, chọn "Tự động theo máy" hoặc "Tự chỉnh" (model đã cài, số đoạn đưa cho AI, ngữ cảnh, độ dài trả lời, độ tự do, thời gian chờ). Áp dụng từ câu hỏi kế tiếp, không cần khởi động lại.
-- Tự động: GPU dưới 7GB giữ thông số trong `.env`; 7–20GB, 20–40GB, từ 40GB chọn model Qwen đã cài lớn nhất phù hợp mức và tăng ngữ cảnh, số đoạn. Các số này mới là điểm khởi đầu, chưa đo trên máy có GPU.
-- `backend/src/ai-settings.js`, `GET/PUT /api/ai/settings` (có ghi nhật ký kiểm toán), lưu `backend/config/ai-settings.json` (không đưa lên git). Chat AI thêm `GET /ai/hardware` và nhận `llm` trong `/ai/chat` với giới hạn cứng (`boxchat/core/hardware.py`, `main.py`, `agent_tutor.py`).
-- Số câu xử lý cùng lúc vẫn đặt bằng `OLLAMA_NUM_PARALLEL` (cần khởi động lại Ollama).
-- Thử: chọn mức theo VRAM giả, kẹp giới hạn, chặn người không phải quản trị, từ chối model chưa cài, chat AI nhận thông số thật (ngữ cảnh 2048). Chưa thử trên trình duyệt và chưa thử lưu qua giao diện. Checkpoint `truoc-cai-dat-ai`.
-
-## [v1.8.84-hoi-thoai-chat] — 2026-12-16
-
-- **Giữ mạch văn bản**: backend nhớ 20 lượt (trước là 6, model vẫn chỉ nhận 6); câu chỉ nêu văn bản khác ("vậy tài liệu xyz?") hỏi lại câu trước cho văn bản đó.
-- **Liệt kê theo người ký** (`backend/src/ai-followup.js`): "tài liệu nào do ông A ký (ban hành)?", "do ông ấy ký" hiện 4 tài liệu mới nhất; "xem thêm" (hoặc nút Xem thêm) hiện toàn bộ mã số; "tiêu đề của từng tài liệu" mới hiện tiêu đề. Lọc theo cấp mật; tiêu đề cấp 3 trở lên ẩn khi chưa xác thực vân tay. Lấy từ trường "người ký" đã nhập.
-- **Ghi thời gian trả lời** vào `backend/logs/thoi-gian-chat.log` (thời điểm, mili-giây, mã HTTP, chế độ, cấp quyền; không ghi nội dung câu hỏi).
-- Sửa: "vậy xyz thì sao?" hỏi ngay sau câu liệt kê bị đẩy sang AI; nay bỏ qua các câu liệt kê khi tìm câu hỏi trước.
-- Thử: danh sách theo người ký bằng dữ liệu giả trong bộ nhớ (cấp 2 và 5); giữ mạch trên SQL thật với 6256/QĐ-BQP. Giao diện build được; nút "Xem thêm" chưa bấm thử trên trình duyệt. Checkpoint `truoc-hoi-thoai-chat`.
-
-## [v1.8.82-huy-viec-doc-cho] — 2026-12-15
-
-- **Hủy việc đọc toàn văn đang chờ** (trang Tiến độ đọc toàn văn): nút "Hủy" ở từng dòng "Đang chờ" và nút "Hủy tất cả đang chờ" (có hộp xác nhận).
-- Backend: `POST /api/ai/ocr-progress/:fileId/cancel` và `POST /api/ai/ocr-progress/cancel-all` (quyền `AI_SYNC`, có ghi nhật ký kiểm toán); hàm `cancel` trong `ocr-queue.js` chỉ đổi việc `queued` sang `cancelled`, việc đang chạy không bị hủy.
-- Việc đã hủy **không tự xếp lại** khi "Đồng bộ kho AI" hay khi đăng lại; muốn đọc lại thì bấm "Kiểm tra lại". Thêm mục lọc "Đã hủy" và số đếm `cancelled` trong tóm tắt.
-- **OCR service hết nhấp nháy "Động cơ mới chưa sẵn sàng"** (`ocr-service/dong_co_moi.py`): kiểm tra `/health` của ocr-nang-cao chờ 5 giây (biến `OCR_NC_HEALTH_TIMEOUT`, trước là 2 giây). Quá hạn lúc đang bận đọc trang thì giữ nguyên trạng thái lần trước, chỉ coi là chưa sẵn sàng khi không kết nối được hoặc trả mã lỗi. Trước đây máy bận CPU làm trang rơi sang động cơ cũ lúc có lúc không.
 
 ## [v1.8.81-chat-hieu-nghia-va-ngu-canh] — 2026-12-15
 

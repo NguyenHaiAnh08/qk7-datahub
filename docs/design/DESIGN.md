@@ -130,7 +130,7 @@ Không dùng màu tím AI (`#722ED1`, violet, indigo) hay màu pastel ngẫu nhi
 
 ## 4. Bố cục & Công thái học Đa Nền tảng (Layout & Dual-Platform)
 
-Hệ thống hỗ trợ song song hai chế độ qua `DeviceModeContext` (`frontend/src/contexts/DeviceModeContext.tsx`):
+Hệ thống hỗ trợ song song hai chế độ qua `DeviceModeContext` (`frontend/src/contexts/DeviceModeContext.tsx`). Mặc định **Auto**: nhận diện theo User-Agent (iPad, Safari iPadOS báo "Macintosh" kèm cảm ứng), số điểm chạm và tỉ lệ khung hình, cập nhật khi xoay màn hình. Người dùng gạt tay sang chế độ khác thì chỉ giữ trong phiên (`sessionStorage`); huy hiệu "Tay" bấm vào để về Auto.
 
 1. **Desktop PC Widescreen (`deviceMode === 'pc'`):**
    - Tối ưu thao tác chuột và phím, mật độ cột bảng cao, phản hồi tức thì (`0ms` độ trễ thao tác chọn chế độ, không ép hiệu ứng trượt rườm rà lên nút công cụ PC).
@@ -209,3 +209,4 @@ Kỹ sư bắt buộc tái sử dụng các thành phần đã chuẩn hóa dư�
 | **Nền mờ Modal / Drawer ("layout sau")** | Dùng `bg-black/*` hoặc `bg-slate-950/*` đơn lẻ làm tối sầm màn hình khi đang ở Light Mode. | Dùng đồng bộ `bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200` (Light trắng mờ / Dark tối mờ). |
 | **Avatar Người dùng & Chatbox** | Để Tailwind `text-white` bị Light Mode adapter ghi đè thành chữ tối chìm trên nền xanh/đậm. | Luôn gắn `qk7-avatar-white !text-white` cho mọi avatar chữ/icon trên nền màu ở cả Header, bảng và Chatbox AI. |
 | **Mặc định Giao diện Light Mode** | Lưu `qk7_theme` vĩnh viễn vào `localStorage` khiến lần sau mở trang/khởi động bị kẹt Dark Mode. | Lưu tạm theo phiên tab trong `sessionStorage` (`qk7_theme_session`) + xóa khóa `localStorage` cũ để luôn mở mới ở Light Mode. |
+| **Công tắc Máy tính / iPad** | Lưu lựa chọn gạt tay vĩnh viễn vào `localStorage`, khiến mọi lần vào sau đều kẹt "Tay" và bỏ qua tự nhận diện. | Gạt tay chỉ lưu theo phiên trong `sessionStorage` (`qk7_manual_device_mode`), mở mới luôn **Auto**; bấm trùng chế độ máy tự nhận ra thì giữ Auto; tự xóa khóa `localStorage` cũ. |

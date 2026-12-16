@@ -683,6 +683,8 @@
 
 ### Sự cố 29: HuggingFace Hub ngầm gọi mạng kiểm tra cập nhật (phone-home) và timeout khi tải code thực thi từ xa (`trust_remote_code=True`) trong mạng Air-Gapped
 
+> ⚠️ **Lịch sử, không còn áp dụng (16/12/2026):** MonkeyOCRv2 và thư viện `transformers` đã được gỡ khỏi `ocr-service`. Hiện trạng OCR xem [ocr-service/README.md](../../ocr-service/README.md).
+
 * **Triệu chứng:**
   Khi khởi động OCR Microservice (:8002) trong mạng không có kết nối Internet (mạng nội bộ Quân khu 7 / Air-Gapped VLAN), tiến trình Python bị kẹt từ 30 đến 60 giây ở bước `AutoModelForCausalLM.from_pretrained(...)` rồi văng ngoại lệ:
   ```text
@@ -758,6 +760,8 @@
 ---
 
 ### Sự cố 31: Uvicorn OCR Microservice gán cứng lắng nghe loopback `127.0.0.1` gây cô lập máy chủ trong VLAN (`192.168.1.0/24`) và chiến lược điều phối suy luận thích ứng (Adaptive Fallback) bảo đảm SLA < 10s
+
+> ⚠️ **Hiện trạng khác (16/12/2026):** `ocr-service` không có xác thực nên nay **mặc định chỉ nghe `HOST=127.0.0.1`** là cố ý. Chỉ đặt `HOST=0.0.0.0` khi backend chạy ở máy khác và đã chặn tường lửa chỉ cho IP backend (xem `ocr-service/.env.example`). Nhánh định tuyến MonkeyOCRv2 (GPU/CPU) mô tả bên dưới đã bị gỡ; OCR hiện dùng PaddleOCR + VietOCR và `ocr-nang-cao`.
 
 * **Triệu chứng:**
   1. Sau khi khởi động `ocr-service` trên máy chủ trạm, lệnh kiểm tra trên máy chủ `curl http://127.0.0.1:8002/health` trả về kết quả tốt. Tuy nhiên, khi các máy trạm khác trong mạng VLAN nội bộ hoặc Gateway Express `:8000` gọi qua địa chỉ IP LAN thật (`http://192.168.1.229:8002/health`), yêu cầu bị timeout (`Invoke-RestMethod : The operation has timed out`) hoặc từ chối kết nối (`Connection refused`).

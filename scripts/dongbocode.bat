@@ -840,7 +840,7 @@ $auditItems = @(
     @{ Name = 'qk7-datahub\backend\uploads';            Ok = (Test-Path -LiteralPath (Join-Path $DestProject 'backend\uploads')) },
     @{ Name = 'qk7-datahub\frontend\node_modules';      Ok = (Test-Path -LiteralPath (Join-Path $DestProject 'frontend\node_modules')) },
     @{ Name = 'qk7-datahub\boxchat + qdrant_data';      Ok = ((Test-Path -LiteralPath (Join-Path $DestProject 'boxchat\.env')) -and (Test-Path -LiteralPath (Join-Path $DestProject 'boxchat\local_storage\qdrant_data'))) },
-    @{ Name = 'qk7-datahub\ocr-service (venv + model)'; Ok = ((Test-Path -LiteralPath (Join-Path $DestProject 'ocr-service\venv\Scripts\python.exe')) -and (Test-Path -LiteralPath (Join-Path $DestProject 'ocr-service\model_weight\MonkeyOCRv2-B-Parsing\model.safetensors'))) },
+    @{ Name = 'qk7-datahub\ocr-service (venv + model)'; Ok = ((Test-Path -LiteralPath (Join-Path $DestProject 'ocr-service\venv\Scripts\python.exe')) -and (Test-Path -LiteralPath (Join-Path $DestProject 'ocr-service\model_weight\vietocr\vgg_seq2seq.pth'))) },
     @{ Name = 'qk7-datahub\ocr-nang-cao (venv + model)';Ok = ((Test-Path -LiteralPath (Join-Path $DestProject 'ocr-nang-cao\venv\Scripts\python.exe')) -and (Test-Path -LiteralPath (Join-Path $DestProject 'ocr-nang-cao\model\model.safetensors'))) },
     @{ Name = 'cai-dat-may-moi-offline.bat (1-Click)';  Ok = ((Test-Path -LiteralPath (Join-Path $DestProject 'scripts\cai-dat-may-moi-offline.bat')) -and (Test-Path -LiteralPath $topInstallerBat)) },
     @{ Name = 'Python313\python.exe';                   Ok = (Test-Path -LiteralPath (Join-Path $DestPython 'python.exe')) },

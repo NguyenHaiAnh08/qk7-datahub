@@ -218,6 +218,13 @@ Hệ thống tích hợp quy trình kiểm toán tự động hóa hoàn toàn t
 * **Tổng hợp bước / Tài nguyên:** thống kê theo từng loại bước; CPU, RAM, ổ đĩa, CSDL, dịch vụ, tiến trình.
 * Số liệu giữ trong bộ nhớ (mất khi khởi động lại). Trình duyệt không cho đo % CPU, % RAM, % GPU của máy con.
 
+### 19. Cài Đặt AI Theo Máy & Hỏi Đáp Văn Bản Nhiều Lượt
+* **Cài đặt AI (chỉ ROL-01):** menu tài khoản → **Cài đặt AI**. "Tự động theo máy" chọn model và thông số theo CPU/RAM/GPU của máy chạy AI; "Tự chỉnh" cho nhập model đã cài, số đoạn, ngữ cảnh, độ dài trả lời, thời gian chờ. Backend chặn lại bằng quyền `AI_QUERY` + vai trò `ROL-01` và ghi nhật ký kiểm toán. Lưu ở `backend/config/ai-settings.json` (không đưa lên Git).
+* **Trả thẳng từ SQL:** "Điều 5 là gì", "mục II là gì", "có bao nhiêu mục lớn" trích nguyên văn kèm số trang, vẫn qua kiểm tra cấp mật và vân tay.
+* **Hỏi tiếp:** nhớ 20 lượt; "tài liệu nào do ông A ký" liệt kê theo người ký (lọc cấp mật, ẩn tiêu đề cấp 3+ khi chưa xác thực vân tay); "vậy văn bản xyz?" hỏi lại câu trước cho văn bản khác.
+* **Hủy việc đọc toàn văn đang chờ** ở trang Tiến độ đọc toàn văn (quyền `AI_SYNC`).
+* **Đo thời gian trả lời** vào `backend/logs/thoi-gian-chat.log` (không ghi nội dung câu hỏi). Chấm bộ câu hỏi mẫu bằng `scripts/cham-cau-hoi.js` (đường trả lời trực tiếp) và `scripts/cham-cau-hoi-http.js` (qua chat thật), xem [BO_CAU_HOI_CHAT.md](./docs/guides/BO_CAU_HOI_CHAT.md).
+
 ---
 
 ## 📁 Cấu Trúc Dự Án Toàn Diện
@@ -249,7 +256,10 @@ qk7-datahub/
 │
 ├── ocr-service/                                # 🟡 MICROSERVICE NHẬN DẠNG KÝ TỰ QUANG HỌC (:8002 - FastAPI)
 │   ├── main.py                                 # Engine bóc tách văn bản scan đa tầng (PaddleOCR + VietOCR)
+│   ├── dong_co_moi.py                          # Chuyển đọc toàn văn sang ocr-nang-cao (:8003)
 │   └── start-ocr.bat                           # Khởi động dịch vụ OCR
+│
+├── ocr-nang-cao/                               # 🟠 OCR NÂNG CAO (:8003, chỉ nghe nội bộ, tùy chọn)
 │
 ├── deploy/                                     # 🛡️ CẤU HÌNH TRIỂN KHAI MẠNG QUÂN SỰ BẢO MẬT (HTTPS, RootCA)
 │
@@ -263,6 +273,9 @@ qk7-datahub/
 │   ├── s.bat / s-dev.bat                       # Khởi động toàn bộ microservice
 │   ├── start-ai.bat                            # Khởi động AI Boxchat & Ollama GPU Server
 │   ├── start-dns.bat / dns-server.js           # Máy chủ DNS nội bộ phục vụ LAN không cần sửa hosts
+│   ├── dongbocode.bat                          # Đồng bộ dự án + DB .bak sang ổ di động F:\QK7_Migrate (có/không skill)
+│   ├── cai-dat-may-moi-offline.bat             # Cài máy mới 1-click từ gói F:\QK7_Migrate (Air-Gap)
+│   ├── cham-cau-hoi.js / cham-cau-hoi-http.js  # Chấm bộ câu hỏi mẫu cho chat (trực tiếp / qua HTTP)
 │   └── cai-dat-may-con.bat                     # Tự động hóa cài đặt RootCA và cấu hình trạm máy con
 │
 ├── data/                                       # 📦 DỮ LIỆU TĨNH (Traineddata Tesseract / OCR)

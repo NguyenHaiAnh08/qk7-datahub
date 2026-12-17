@@ -17,6 +17,7 @@ if __package__ in (None, ""):
 from ingestion_services.flow_metrics import event, ranked, report, retrieved, stage
 from evidence import PURPOSE_QUERY, check_evidence, gather
 from facts import direct_facts
+from passage_quotes import cited_sources, passage_facts
 from kiem import verify
 from kho import Kho
 from models_local import Models
@@ -94,7 +95,7 @@ def execute(a):
     q = rewritten
     overview = plan.overview
     unresolved = False
-    if mode == "search" and not a.doc and not plan.comparison:
+    if mode == "search" and not a.doc and not plan.comparison and len(cited_sources(q, scope)) < 2:  # Openings cited from several sources keep them all / Trích đoạn nhiều nguồn giữ đủ nguồn
         a.doc = named_document(q, scope)
         if a.doc:
             scope = kho.scope()
@@ -149,7 +150,7 @@ def execute(a):
         cache = Cache(getattr(kho, "root", None) if mode == "search" and not llama_runtime.external_host() else None)
         model = llama_runtime.model_path(a.models.resolve(), name)
         identity = (str(model), model.stat().st_mtime_ns, model.stat().st_size) if model else (name,)
-        prefix = cache_key("rag-field-search-v8-named-passages", verifier_identity(), policy.profile, overview, sorted(a.acl),
+        prefix = cache_key("rag-field-search-v9-cited-openings", verifier_identity(), policy.profile, overview, sorted(a.acl),
                            corpus.revision, mode, a.doc,
                            a.date, a.number, identity, llama_runtime.external_host(), reranking, rules,
                            str(a.config.resolve()))
@@ -183,7 +184,8 @@ def execute(a):
             evidence_by_part = {}
             relevance = {}
             retrieval_start = perf_counter()
-            facts = []
+            # Cited openings (“…”) are located one by one, before any shared retrieval. / Đoạn mở đầu được dẫn định vị riêng từng đoạn.
+            facts = passage = passage_facts(kho, scope, q) if scope and mode == "search" and not overview and not a.rules else []
             packed = cache.get(4, key)
             if packed:
                 _, active_rows = citation_snapshot(kho, packed["ids"])
@@ -194,7 +196,7 @@ def execute(a):
                 else:
                     evidence_by_part = {part: dict.fromkeys(ids_) for part, ids_ in packed["parts"].items()}
                     report("Cache RAG", {"Tầng": "L4", "Kết quả": "Trúng"})
-            for part in ([] if packed else parts):
+            for part in ([] if packed or facts else parts):
                 if not scope or part in evidence_by_part:
                     continue
                 # Conversational references help retrieval without adding required subquestions. / Tham chiếu hội thoại giúp truy xuất, không thêm vế hỏi bắt buộc.
@@ -279,7 +281,7 @@ def execute(a):
                     focused = [item for item in checked if item["id"] in section]
                     if section and len(focused) == len(section):
                         checked = focused
-                facts = anchored_facts(q, facts)
+                facts = facts if passage and facts == passage else anchored_facts(q, facts)
                 # Summary, list and figure questions get evidence shaped for them. / Câu tóm tắt, liệt kê, số liệu có bằng chứng theo dạng.
                 checked = plan_evidence(kho, checked, kinds, q) if mode == "search" and not facts else checked
                 attach_signers(evidence_by_part, checked)
@@ -401,7 +403,7 @@ def execute(a):
                 output.extend(with_address(text) for text in compose(composed, kinds))
                 if facts:
                     # Recompute deterministic answers on the rows checked for publication. / Tính lại câu trả lời tất định từ các hàng đã kiểm tra để công bố.
-                    fresh = direct_facts(kho, snapshot[0], list(publication_rows.values()), q)
+                    fresh = passage_facts(kho, snapshot[0], q, publication_rows) or direct_facts(kho, snapshot[0], list(publication_rows.values()), q)
                     valid = {(text, tuple(sources)) for text, sources, _ in fresh}
                     for text, sources, _ in facts:
                         if (text, tuple(sources)) not in valid:

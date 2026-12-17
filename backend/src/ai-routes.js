@@ -10,7 +10,8 @@ const jwt = require('jsonwebtoken');
 const { sql, getPool } = require('./db');
 const { findBlockedCitations } = require('./ai-guard');
 const { foldText, findDocCodes } = require('./doc-code');
-const { parseDocQuestion, answerDocQuestion, answerBySemantic, refFromHistory } = require('./ai-article');
+const { parseDocQuestion, answerDocQuestion, answerBySemantic, refFromHistory, findRef } = require('./ai-article');
+const { answerWholeDoc } = require('./ai-whole-doc');
 const semantic = require('./ai-semantic');
 const { createUnansweredLog } = require('./ai-unanswered');
 const { parseSwitchQuestion, answerSignerList } = require('./ai-followup');
@@ -341,11 +342,36 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
       };
       const asker = { sql, clearance: user_clearance, fileId: file_id || null, salutation, isUnlocked: isBiometricTrustedForDoc };
 
+      // Tài liệu ngắn: model đọc cả tài liệu. Lỗi hoặc không hợp thì trả null, đi tiếp đường cũ
+      const sendWholeDoc = async () => {
+        let reply = null;
+        try {
+          const llm = aiSettings.effective(aiSettings.load(), await aiHardware());
+          reply = await answerWholeDoc({ ...asker, pool: await getPool(), query, history, llm });
+        } catch (wholeErr) {
+          console.warn('[AI chat] Đọc cả tài liệu lỗi:', wholeErr.message);
+        }
+        if (!reply) return false;
+        if (reply.citations.length && docViewGate && !(await docViewGate(req, res, 'DOC_VIEW'))) return true;
+        const { found, ...body } = reply;
+        res.json({
+          ...body,
+          retrieval_mode: 'sql_whole_doc',
+          synthesis_mode: 'ai_whole_doc',
+          reasoning: { mem: `[Cả tài liệu] Cấp quyền ${user_clearance}`, think: 'Tài liệu ngắn nên để model đọc toàn văn.', tool_call: '[SQL Server] Lấy toàn bộ trang đã đọc.' },
+        });
+        return true;
+      };
+
       // "Điều N", ngày ban hành, người ký, các điều; không nêu tên thì dùng văn bản nhắc ở câu trước
       // "vậy tài liệu xyz?" thì hỏi lại câu trước cho xyz
       const docQuestion = (file_id ? null : parseSwitchQuestion(query, history)) || parseDocQuestion(query);
       if (docQuestion) {
         if (!docQuestion.ref && !file_id) docQuestion.ref = refFromHistory(history);
+        // Hỏi nội dung ("nói về gì", "điểm quan trọng"): tên văn bản chưa đủ, cho model đọc cả tài liệu
+        // Riêng "<số hiệu> là gì" thì tên văn bản là câu trả lời đúng
+        const asksTitle = findRef(` ${query.toLowerCase()} `).ref && /là (văn bản |tài liệu )?(cái )?gì\s*\??\s*$/iu.test(query.normalize('NFC'));
+        if (docQuestion.kind === 'about' && !asksTitle && await sendWholeDoc()) return;
         const reply = await answerDocQuestion({ ...asker, pool: await getPool(), parsed: docQuestion });
         if (reply) return await sendDoc(reply, 'Câu hỏi chỉ đích danh văn bản nên trích nguyên văn, không để model viết lại.');
       }
@@ -397,6 +423,8 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
           });
         }
       }
+
+      if (await sendWholeDoc()) return;
 
       const bySense = await trySemantic(false);
       if (bySense) return await sendDoc(bySense, think);

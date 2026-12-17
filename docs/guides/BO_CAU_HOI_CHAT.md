@@ -287,6 +287,21 @@ Ký 25-11-2026. Hợp nhất từ Nghị định 34/2014/NĐ-CP ngày 29/4/2014.
 
 ---
 
+## Phần B2. Đọc cả tài liệu (thử trên 6256/QĐ-BQP)
+
+Hỏi kèm số hiệu ở câu đầu, các câu sau hỏi nối tiếp.
+
+| Câu hỏi | Đáp án theo văn bản |
+|---|---|
+| ai ký quyết định này, chức vụ gì ? | Trung tướng Trần Minh Đức, Chủ nhiệm Tổng cục Hậu cần - Kỹ thuật |
+| lý do thu hồi là gì ? | Người hành nghề tự đề nghị thu hồi |
+| những ai công tác ở Bệnh viện quân y 105 ? | 3 người |
+| số giấy phép của Nguyễn Văn Biên và lý do thu hồi là gì ? | QY180100; cá nhân tự đề nghị thu hồi |
+| ai ký quyết định này và có mấy điều ? | Trần Minh Đức; 5 Điều |
+| mức tiền phạt trong 6256/QĐ-BQP là bao nhiêu ? | Văn bản không có |
+
+---
+
 ## Phần C. Văn bản chưa có chữ để chat trả lời
 
 | Tệp | Tình trạng | Cần làm |

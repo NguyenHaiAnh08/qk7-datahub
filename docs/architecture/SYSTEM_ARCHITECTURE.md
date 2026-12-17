@@ -1815,3 +1815,14 @@ Chữ gốc trong SQL Server không đổi. Trước khi nạp Qdrant, `pdf_proc
 - Áp dụng từ câu hỏi kế tiếp. Số câu xử lý cùng lúc vẫn đặt bằng `OLLAMA_NUM_PARALLEL`. Mức cho máy có GPU chưa được đo trên máy thật.
 - Thời gian trả lời ghi vào `backend/logs/thoi-gian-chat.log`, không ghi nội dung câu hỏi.
 
+### 39.4. Đọc cả tài liệu (`ai-whole-doc.js`, `ai-doc-tools.js`)
+Câu hỏi tự do về **một văn bản đã biết** (đang mở, nêu số hiệu hoặc tên, nhắc ở câu trước). Chỉ cấp 1–2; cấp 3 trở lên đi đường cũ có xác thực vân tay.
+
+1. **Mã trả thẳng khi chắc chắn:** lọc hàng trong bảng theo chữ không dấu (ai ở đơn vị nào, số giấy phép của ai); câu hai vế nối bằng "và" được tách để trả lời từng vế.
+2. **Văn bản ngắn** (mặc định khoảng 6.000 ký tự, tính theo `num_ctx`): đưa trọn chữ cho model.
+3. **Văn bản dài:** chọn đoạn theo từ khoá và vectơ rồi mới đưa cho model.
+4. **Kiểm lại:** trang trích dẫn và chức vụ người ký do mã xác định; số trong câu trả lời không có trong đoạn đã đưa thì không hiển thị.
+
+Backend gọi thẳng Ollama (mặc định `qwen2.5:3b`, hoặc model trong Cài đặt AI), không qua chat AI cổng 8001 và hàng đợi của nó.
+
+**Giới hạn đã biết** (đo trên máy không GPU): văn bản dài mất hơn 2 phút ở câu đầu, 20–30 giây ở câu sau; model 3b còn ghép nhầm ý giữa các đoạn nên câu trả lời có dòng nhắc đối chiếu bản gốc. Chưa thử khi nhiều người hỏi cùng lúc.

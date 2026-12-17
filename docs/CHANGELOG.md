@@ -4,6 +4,21 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.97-noi-han-doc-trang-ocr] — 2026-12-17
+
+- **Nới hạn đọc một trang OCR từ 170 lên 300 giây** (`ocr-service/dong_co_moi.py`, `OCR_NC_PAGES_TIMEOUT`) và hạn chờ của hàng đợi backend từ 180 lên 330 giây (`backend/src/ocr-queue.js`, `OCR_BG_REQUEST_TIMEOUT_MS`). Nguyên nhân: trang bảng dày (vd. trang 4 của 6820/QĐ-BQP) trên máy không GPU mất khoảng 212 giây, hàng đợi ngắt và báo "Read timed out" liên tục. Biến môi trường vẫn ghi đè được.
+
+## [v1.8.96-cap-nhat-tai-lieu] — 2026-12-16
+
+- Đối chiếu tài liệu đến commit `6a403cdd`. Bổ sung phần chat đọc cả tài liệu (chưa commit) vào `README.md`, `SYSTEM_ARCHITECTURE.md` (39.4), `BO_CAU_HOI_CHAT.md`, `BE_CODE_MAP.md`.
+
+## [v1.8.95-doc-ca-tai-lieu] — 2026-12-16
+
+- **Chat AI đọc cả tài liệu ngắn** (`backend/src/ai-whole-doc.js`): câu hỏi tự do về một văn bản đã biết (đang mở, nêu số hiệu, nhắc ở câu trước) đưa toàn bộ chữ đã đọc cho model (mặc định `qwen2.5:3b`), gọi thẳng Ollama. Chỉ áp dụng cấp 1–2; đưa trọn khi văn bản đủ ngắn so với `num_ctx` (mặc định khoảng 6.000 ký tự).
+- Trang trích dẫn và chức vụ người ký do mã xác định, không lấy theo model. Câu trích nguyên văn (Điều, các Điều, ngày, người ký) giữ như cũ.
+- **Phần làm bằng mã** (`ai-doc-tools.js`, ý tưởng tham khảo dự án của đồng nghiệp, nhánh `s0n9`): so khớp không dấu; lọc hàng trong bảng (ai ở đơn vị nào, số giấy phép của ai); tách câu hỏi hai vế; nhận văn bản theo tên; số trong câu trả lời không có trong tài liệu thì không đưa ra.
+- Văn bản dài: chọn đoạn theo từ khoá và vectơ rồi mới đưa cho model. Trên máy không GPU câu đầu mất hơn 2 phút, các câu sau 20–30 giây.
+
 ## [v1.8.94-sua-luu-cai-dat-ai] — 2026-12-16
 
 - **Sửa lỗi "Cài đặt AI" không lưu được** (`AiSettingsModal.tsx`): giao diện gửi thiếu `Content-Type: application/json`, máy chủ không đọc được, lưu mặc định (Tự động, model theo `.env`) mà vẫn báo "Đã lưu".
@@ -86,7 +101,6 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 - Backend: `POST /api/ai/ocr-progress/:fileId/cancel` và `POST /api/ai/ocr-progress/cancel-all` (quyền `AI_SYNC`, có ghi nhật ký kiểm toán); hàm `cancel` trong `ocr-queue.js` chỉ đổi việc `queued` sang `cancelled`, việc đang chạy không bị hủy.
 - Việc đã hủy **không tự xếp lại** khi "Đồng bộ kho AI" hay khi đăng lại; muốn đọc lại thì bấm "Kiểm tra lại". Thêm mục lọc "Đã hủy" và số đếm `cancelled` trong tóm tắt.
 - **OCR service hết nhấp nháy "Động cơ mới chưa sẵn sàng"** (`ocr-service/dong_co_moi.py`): kiểm tra `/health` của ocr-nang-cao chờ 5 giây (biến `OCR_NC_HEALTH_TIMEOUT`, trước là 2 giây). Quá hạn lúc đang bận đọc trang thì giữ nguyên trạng thái lần trước, chỉ coi là chưa sẵn sàng khi không kết nối được hoặc trả mã lỗi. Trước đây máy bận CPU làm trang rơi sang động cơ cũ lúc có lúc không.
->>>>>>> haianh-dev
 
 ---
 

@@ -20,7 +20,7 @@ BASE_DPI = 150  # khung trả về quy đổi về cỡ này để cách ghép d
 # và đọc sai số hiệu, sót người ký ở TT177, nên mặc định vẫn dùng động cơ cũ. Đặt OCR_NC_QUET_NHANH=1 để dùng động cơ mới.
 QUET_NHANH = os.environ.get("OCR_NC_QUET_NHANH") == "1"
 IMAGE_TIMEOUT = float(os.environ.get("OCR_NC_IMAGE_TIMEOUT", "110"))
-PAGES_TIMEOUT = float(os.environ.get("OCR_NC_PAGES_TIMEOUT", "170"))  # nhỏ hơn hạn 180s của backend
+PAGES_TIMEOUT = float(os.environ.get("OCR_NC_PAGES_TIMEOUT", "300"))  # nhỏ hơn hạn 330s của backend (trang bảng dày trên CPU mất tới ~210s)
 # /api/ocr/extract nhiều trang: động cơ mới chậm hơn, bên gọi hết giờ chờ, nên tệp dài vẫn dùng động cơ cũ
 EXTRACT_MAX_PAGES = int(os.environ.get("OCR_NC_EXTRACT_MAX_PAGES", "3"))
 

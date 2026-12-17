@@ -221,6 +221,7 @@ Hệ thống tích hợp quy trình kiểm toán tự động hóa hoàn toàn t
 ### 19. Cài Đặt AI Theo Máy & Hỏi Đáp Văn Bản Nhiều Lượt
 * **Cài đặt AI (chỉ ROL-01):** menu tài khoản → **Cài đặt AI**. "Tự động theo máy" chọn model và thông số theo CPU/RAM/GPU của máy chạy AI; "Tự chỉnh" cho nhập model đã cài, số đoạn, ngữ cảnh, độ dài trả lời, thời gian chờ. Backend chặn lại bằng quyền `AI_QUERY` + vai trò `ROL-01` và ghi nhật ký kiểm toán. Lưu ở `backend/config/ai-settings.json` (không đưa lên Git). Chi tiết: mục 39 trong [SYSTEM_ARCHITECTURE.md](./docs/architecture/SYSTEM_ARCHITECTURE.md).
 * **Trả thẳng từ SQL:** "Điều 5 là gì", "mục II là gì", "có bao nhiêu mục lớn" trích nguyên văn kèm số trang, vẫn qua kiểm tra cấp mật và vân tay.
+* **Đọc cả tài liệu:** hỏi tự do về một văn bản (cấp 1–2), model đọc toàn văn hoặc các đoạn liên quan; lọc người trong bảng và câu hỏi hai vế do mã xử lý. Xem mục 39.4.
 * **Hỏi tiếp:** nhớ 20 lượt; "tài liệu nào do ông A ký" liệt kê theo người ký (lọc cấp mật, ẩn tiêu đề cấp 3+ khi chưa xác thực vân tay); "vậy văn bản xyz?" hỏi lại câu trước cho văn bản khác.
 * **Hủy việc đọc toàn văn đang chờ** ở trang Tiến độ đọc toàn văn (quyền `AI_SYNC`).
 * **Đo thời gian trả lời** vào `backend/logs/thoi-gian-chat.log` (không ghi nội dung câu hỏi). Chấm bộ câu hỏi mẫu bằng `scripts/cham-cau-hoi.js` (đường trả lời trực tiếp) và `scripts/cham-cau-hoi-http.js` (qua chat thật), xem [BO_CAU_HOI_CHAT.md](./docs/guides/BO_CAU_HOI_CHAT.md).

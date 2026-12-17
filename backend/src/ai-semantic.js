@@ -134,4 +134,4 @@ function tableRowsFor(text, question) {
   return [...header, ...picked].join('\n');
 }
 
-module.exports = { detectIntent, findPassages, splitPassages, warmUp, tableRowsFor };
+module.exports = { detectIntent, findPassages, splitPassages, warmUp, tableRowsFor, embedCached };

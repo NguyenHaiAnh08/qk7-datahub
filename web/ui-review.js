@@ -45,9 +45,15 @@ async function saveReviewChoice(session,card,decision){
   const result=await sourceRequest(session,{action:"choose",page:card.page,index:card.index,signature:card.signature,confirmed:true,...decision});
   card.choice=decision;
   delete card.pendingDecision;
+  // Same dispute elsewhere: apply the remembered choice and skip it. / Cùng chỗ khác biệt ở thẻ khác: áp dụng lựa chọn đã nhớ, bỏ qua thẻ đó.
+  let same=0;
+  for(const item of result.remembered||[]){
+   const other=session.cards.find(c=>c.page===item.page&&c.index===item.index&&!c.choice);
+   if(other){other.choice=item.choice;same++;}
+  }
   const next=session.cards.findIndex((c,i)=>i>session.index&&!c.choice),first=session.cards.findIndex(c=>!c.choice);
   session.index=next>=0?next:first>=0?first:session.index;
-  session.message=result.resumed?"Đã lưu và tiếp tục xử lý trong phiên hiện tại.":"Đã lưu vùng đã xác minh.";
+  session.message=(result.resumed?"Đã lưu và tiếp tục xử lý trong phiên hiện tại.":"Đã lưu vùng đã xác minh.")+(same?` Đã tự áp dụng cho ${same} thẻ giống nhau.`:"");
   if(session.cards.every(c=>c.choice)){session.finished=true;session.message="Đã lưu tất cả vùng; đang xử lý trong phiên hiện tại.";}
   await docs();
  }catch(e){

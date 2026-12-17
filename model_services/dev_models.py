@@ -143,7 +143,10 @@ def apply(base, selected):
             config[engine+"_local"] = decision == "local"
     if selected.get("tables") in ("FAST", "ACCURATE", "off"):
         config["runners"].pop("docling", None)
-    config["llm_source_review"] = selected.get("verify") == "llm"
+    if selected.get("verify") not in (None, "auto"):
+        # Only an explicit Dev choice overrides the library setting. / Chỉ lựa chọn Dev rõ ràng mới ghi đè cấu hình thư viện.
+        config["llm_source_review"] = selected["verify"] == "llm"
+    config.setdefault("llm_source_review", False)
     config["dev_models"] = selected
     return config
 

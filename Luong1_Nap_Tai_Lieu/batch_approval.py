@@ -127,17 +127,38 @@ def finish_choices(db,version):
     return approve_many(db,version,decisions)
 
 
+def remember_matching(db,version):
+    """C9/C10: after a choice, resolve other cards whose every disputed word was just verified.
+    Sau một lựa chọn, tự giải các thẻ khác mà mọi từ nghi vấn đều vừa được xác minh."""
+    root=verified_lexicon.library_root(db)
+    if not root: return []
+    found=[]
+    with closing(verified_lexicon.connect(root)) as lexicon:
+        for card in pending_cards(db,version):
+            if card['choice'] is not None or card['cells'] or card['image_only'] or len(card['options'])<=1: continue
+            remembered=verified_lexicon.memory_choice(lexicon,card['focus'])
+            if not remembered: continue
+            save_choice(db,version,dict(page=card['page'],index=card['index'],signature=card['signature'],confirmed=True,
+                                        text=remembered['text']),memory=remembered['memory'],incremental=True)
+            found.append(dict(page=card['page'],index=card['index'],choice=dict(text=remembered['text'],memory=remembered['memory'])))
+    return found
+
+
 def populate_automatic_choices(db,version,*,optional=True,incremental=False):
     """Resolve safe choices on review open / Tự chọn bản an toàn khi mở xác minh."""
     from .auto_source_review import auto_choice
     from .auto_source_review import accept_active_text
     from .source_layout.decorations import resolve_ornament_reviews
+    from .vote_source_review import library_lexicon, review_page as vote_page
+    # Other documents may be READY now: vote again with the fuller lexicon. / Tài liệu khác có thể đã READY: bỏ phiếu lại với từ điển đầy đủ hơn.
+    lexicon=library_lexicon(db,version) if optional else None
     # Reuse durable extraction for older pending runs / Dùng bản trích đã lưu của phiên chờ.
     with db:
         for page,raw,raw_reviews in db.execute('SELECT page,regions,reviews FROM extraction_pages WHERE version=?',(version,)).fetchall():
             regions,reviews=map(json.loads,(raw,raw_reviews))
             resolve_ornament_reviews(regions,reviews)
             for review in reviews: accept_active_text(regions,review,page)
+            if lexicon is not None: vote_page(regions,reviews,page,lexicon)
             db.execute('UPDATE extraction_pages SET regions=?,reviews=? WHERE version=? AND page=?',
                        (json.dumps(regions,ensure_ascii=False),json.dumps(reviews,ensure_ascii=False),version,page))
     cards=pending_cards(db,version)

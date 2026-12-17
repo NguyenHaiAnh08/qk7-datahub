@@ -38,7 +38,7 @@ def approve_source(version, request):
     """Commit source review and resume processing / Lưu xác minh nguồn và tiếp tục xử lý."""
     from Luong1_Nap_Tai_Lieu.duyet import approve
     from Luong1_Nap_Tai_Lieu.ingestion_locks import version_lock
-    from Luong1_Nap_Tai_Lieu.batch_approval import pending_cards, save_choice, finish_choices, populate_automatic_choices
+    from Luong1_Nap_Tai_Lieu.batch_approval import pending_cards, save_choice, finish_choices, populate_automatic_choices, remember_matching
     from Luong1_Nap_Tai_Lieu.transaction_manager import retry_busy
     if request.get('action') not in ('cards','finish') and request.get('confirmed') is not True:
         raise ValueError('Cần xác nhận đã đối chiếu trực tiếp PDF nguồn.')
@@ -56,6 +56,9 @@ def approve_source(version, request):
                 return dict(cards=cards,version=version,name=row['name']) if not cards and row['status']!='READY' else {'cards':cards}
             if action=='choose':
                 saved=save_choice(db,version,request,incremental=True)
+                # C9/C10: the words just verified resolve other cards with the same dispute.
+                # Từ vừa xác minh tự giải các thẻ khác có cùng chỗ khác biệt.
+                saved=dict(saved,remembered=remember_matching(db,version) if s.cfg.get('auto_source_review',True) else [])
                 return dict(saved,version=version,name=row['name']) if saved['page_ready'] else saved
             if action=='finish': new_id=finish_choices(db,version)
             else:
@@ -69,7 +72,7 @@ def approve_source(version, request):
                 key='doc-'+str(version)
                 job=s.jobs.get(key) or s.new_job(key,result['name'],request.get('dev') is True)
                 s.queue_read(job,version)
-                return dict(saved=True,id=key,resumed=True,cards=result.get('cards',[]))
+                return dict(saved=True,id=key,resumed=True,cards=result.get('cards',[]),remembered=result.get('remembered',[]))
             return {'id':s.schedule(result['version'],result['name'],'QUEUED',request.get('dev') is True)}
     return result
 

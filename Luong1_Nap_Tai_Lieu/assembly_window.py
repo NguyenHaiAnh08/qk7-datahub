@@ -112,10 +112,18 @@ def _save_stream(db, stream, identifier, config, corrections, extracted, total, 
                 # Accept exact 100/100 even when optional auto-review is off. / Luôn tự chọn điểm chính xác 100/100 dù tắt tự chọn tùy chọn.
 
                 auto_accept(regions,reviews,page,optional=config.get('auto_source_review',True))
+                if config.get('auto_source_review',True) and config.get('vote_source_review',True):
+                    # Agreement between readings (A1-A3, B6, B7). / Đồng thuận giữa các bản đọc.
+                    from .vote_source_review import library_lexicon, review_page as vote_page
+                    vote_page(regions,reviews,page,library_lexicon(db,identifier))
                 if config.get('llm_source_review'):
                     # Experimental Dev option: shared LLM checks the remaining cards. / Tùy chọn Dev thử nghiệm: LLM dùng chung soát các thẻ còn lại.
                     from .llm_source_review import review_page
                     review_page(regions,reviews,page,check=check_pause)
+                if config.get('defer_source_review'):
+                    # C8: publish now with the best readings, look later. / Công bố ngay với bản đọc tốt nhất, rà lại sau.
+                    from .vote_source_review import defer_page
+                    defer_page(regions,reviews,page)
                 if len(json.dumps([regions,reviews],ensure_ascii=False).encode())>config['prefetch_bytes']:
                     raise ValueError('EXTRACTION_PAGE_EXCEEDS_PREFETCH_BYTES')
                 check_pause()

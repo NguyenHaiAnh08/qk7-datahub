@@ -20,7 +20,7 @@ SYSTEM = ("Bạn là người soát lỗi nhận dạng chữ (OCR) cho văn b�
 SCHEMA = {"type": "object", "properties": {"text": {"type": "string"}, "certain": {"type": "boolean"}},
           "required": ["text", "certain"]}
 # Plain prose only: odd symbols usually mean OCR debris. / Chỉ chữ thường; ký tự lạ thường là rác OCR.
-PLAIN = re.compile(r"[\w\s,.;:()/%\"'“”‘’–-]+")
+PLAIN = re.compile(r"[\w\s,.;:()/%\"'“”‘’–+-]+")
 MAX_CANDIDATES, MAX_TEXT, TIMEOUT = 5, 400, 180
 
 
@@ -97,7 +97,7 @@ def review_page(regions, reviews, page, *, ask=ask_model, check=lambda: None):
             continue
         members = [r for r in regions if r.get("owner_id") == review.get("owner_id")]
         # Tables need a valid cell grid, which text alone cannot prove. / Bảng cần lưới ô hợp lệ, chữ không chứng minh được.
-        if len(members) != 1 or members[0].get("kind") == "table":
+        if not members or any(r.get("kind") == "table" for r in members):
             continue
         found = candidates(review)
         if not found:

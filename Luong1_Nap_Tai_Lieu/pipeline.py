@@ -283,4 +283,7 @@ def run_version(db, root, version, config, vision, embedder):
     with position(version=identifier,pages_total=total):
         if not publish(db,version,folder,total,block_pending=config.get('block_pending_review',True)):
             raise ReadingPaused()
+        # Keep the new version in RAM for the first questions. / Giữ phiên bản mới trong RAM cho các câu hỏi đầu.
+        from Luong2_Truy_Van.recent_documents import warm_later
+        warm_later(identifier)
         progress('publication',1,1,unit='version')

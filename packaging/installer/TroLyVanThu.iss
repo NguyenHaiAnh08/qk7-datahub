@@ -1,6 +1,6 @@
 ﻿#define AppDir "Local_PDF_RAG_v4"
 ; Release version, same as packaging\VERSION. / Phiên bản phát hành, trùng packaging\VERSION.
-#define AppVersion "4.0.5"
+#define AppVersion "4.0.7"
 #ifndef PythonRuntime
   #define PythonRuntime AddBackslash(SourcePath) + "runtime"
 #endif
@@ -10,7 +10,7 @@
 
 [Setup]
 AppId=TroLyVanThu-v4
-AppName=Trợ lý văn thư
+AppName=Trợ lý Tri Thức Số
 AppVersion={#AppVersion}
 VersionInfoVersion={#AppVersion}
 DefaultDirName={localappdata}\Programs\TroLyVanThu
@@ -20,20 +20,37 @@ ArchitecturesInstallIn64BitMode=x64os
 MinVersion=10.0.19041
 DisableProgramGroupPage=yes
 OutputDir=dist
-OutputBaseFilename=TroLyVanThu_setup_v{#AppVersion}
+OutputBaseFilename=TroLyTriThucSo_setup_v{#AppVersion}
 SetupIconFile=..\..\..\branding\logo_ban.ico
-UninstallDisplayIcon={app}\{#AppDir}\LocalPDFRAG-v{#AppVersion}.exe
+UninstallDisplayIcon={app}\{#AppDir}\TroLyTriThucSo.exe
+UninstallDisplayName=Trợ lý Tri Thức Số
 DiskSpanning=yes
-DiskSliceSize=max
+; GitHub release assets must stay under 2 GiB each. / Mỗi tệp đính kèm bản phát hành GitHub phải dưới 2 GiB.
+DiskSliceSize=2000000000
 Compression=none
 SolidCompression=no
 SetupMutex=TroLyVanThuSetupV4
 
-[Dirs]
-Name: "{app}\{#AppDir}\data"; Flags: uninsneveruninstall
+[Types]
+Name: "standard"; Description: "Tiêu chuẩn (khuyến nghị)"
+Name: "full"; Description: "Đầy đủ (thêm nhận dạng công thức và xác minh nguồn bằng LLM)"
+Name: "custom"; Description: "Tự chọn"; Flags: iscustom
+
+[Components]
+Name: "main"; Description: "Chương trình và các model mặc định"; Types: standard full custom; Flags: fixed
+Name: "oxr"; Description: "Nhận dạng công thức – OXR-1.0 (2,95 GB)"; Types: full
+
+[Tasks]
+Name: "desktopicon"; Description: "Tạo lối tắt trên màn hình chính"; GroupDescription: "Lối tắt:"
+
+[InstallDelete]
+; Launchers of older versions had the version in their name. / Trình khởi chạy bản cũ có số phiên bản trong tên.
+Type: files; Name: "{app}\{#AppDir}\LocalPDFRAG-v*.exe"
 
 [Files]
-Source: "..\..\LocalPDFRAG-v{#AppVersion}.exe"; DestDir: "{app}\{#AppDir}"; Flags: ignoreversion
+Source: "..\..\TroLyTriThucSo.exe"; DestDir: "{app}\{#AppDir}"; Flags: ignoreversion
+; Installed version, read by Settings > Update. / Phiên bản đã cài, dùng cho Cài đặt > Cập nhật.
+Source: "..\VERSION"; DestDir: "{app}\{#AppDir}"; Flags: ignoreversion
 ; Every application module, packages included; build tools, tests and data stay out.
 ; Mọi module ứng dụng, kể cả các gói con; công cụ build, test và dữ liệu không được chép.
 Source: "..\..\*.py"; DestDir: "{app}\{#AppDir}"; Excludes: "\tests\*,\tools\*,\installer\*,\pyinstaller\*,\packaging\*,\.venv\*,\.claude\*,\.archify\*,\data\*,__pycache__,vision_backup.py"; Flags: recursesubdirs ignoreversion
@@ -53,20 +70,75 @@ Source: "..\..\..\tools\tesseract\tessdata\osd.traineddata"; DestDir: "{app}\too
 {#AddModel("bge-reranker-v2-m3-int8")}
 ; Docling: Heron layout and TableFormer; the optional ONNX layout stays out. / Docling: Heron và TableFormer; bỏ bản bố cục ONNX tùy chọn.
 Source: "..\..\..\models\docling\*"; DestDir: "{app}\models\docling"; Excludes: ".cache,__pycache__,*.lock,*.incomplete,docling-project--docling-layout-heron-onnx"; Flags: recursesubdirs ignoreversion
-{#AddModel("OXR-1.0")}
+Source: "..\..\..\models\OXR-1.0\*"; DestDir: "{app}\models\OXR-1.0"; Excludes: ".cache,__pycache__,*.lock,*.incomplete"; Components: oxr; Flags: recursesubdirs ignoreversion
 {#AddModel("PaddleOCR-VL-1.6")}
 ; PaddleOCR-VL's loader requires the PP-DocLayoutV3 folder. / Bộ nạp PaddleOCR-VL cần thư mục PP-DocLayoutV3.
 {#AddModel("PP-DocLayoutV3")}
 {#AddModel("protonx-tc-v1.4")}
 {#AddModel("qwen3.5-tokenizer")}
-; llama-server runs qwen3.5:4b (answers, grammar review) and qwen3-embedding:0.6b; CPU and CUDA builds only.
-; llama-server chạy qwen3.5:4b (trả lời, rà ngữ pháp) và qwen3-embedding:0.6b; chỉ gói bản CPU và CUDA.
+; llama-server runs qwen3.5:4b (answers, grammar review) and qwen3-embedding:0.6b; CPU build plus CUDA 12 (widest driver support).
+; llama-server chạy qwen3.5:4b (trả lời, rà ngữ pháp) và qwen3-embedding:0.6b; bản CPU cộng CUDA 12 (hỗ trợ nhiều driver nhất).
 Source: "..\..\..\models\gguf\qwen3.5-4b-Q4_K_M.gguf"; DestDir: "{app}\models\gguf"; Flags: ignoreversion
 {#AddModel("Qwen3-Embedding-0.6B-GGUF")}
-Source: "..\..\..\tools\llama.cpp\*"; DestDir: "{app}\tools\llama.cpp"; Excludes: "rocm_v7_1,vulkan,llama-quantize.exe"; Flags: recursesubdirs ignoreversion
+Source: "..\..\..\tools\llama.cpp\*"; DestDir: "{app}\tools\llama.cpp"; Excludes: "rocm_v7_1,vulkan,cuda_v13,llama-quantize.exe"; Flags: recursesubdirs ignoreversion
 
 [Icons]
-Name: "{userprograms}\Trợ lý văn thư"; Filename: "{app}\{#AppDir}\LocalPDFRAG-v{#AppVersion}.exe"; WorkingDir: "{app}\{#AppDir}"
+Name: "{userprograms}\Trợ lý Tri Thức Số"; Filename: "{app}\{#AppDir}\TroLyTriThucSo.exe"; WorkingDir: "{app}\{#AppDir}"
+Name: "{userprograms}\Gỡ cài đặt Trợ lý Tri Thức Số"; Filename: "{uninstallexe}"
+Name: "{userdesktop}\Trợ lý Tri Thức Số"; Filename: "{app}\{#AppDir}\TroLyTriThucSo.exe"; WorkingDir: "{app}\{#AppDir}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#AppDir}\LocalPDFRAG-v{#AppVersion}.exe"; Description: "Mở Trợ lý văn thư"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#AppDir}\TroLyTriThucSo.exe"; Description: "Mở Trợ lý Tri Thức Số"; Flags: nowait postinstall skipifsilent
+
+[Code]
+var
+  KeepData: Boolean;
+
+{ Delete everything in Dir except the entry named Keep. / Xóa mọi thứ trong Dir trừ mục tên Keep. }
+procedure DeleteAllExcept(const Dir, Keep: String);
+var
+  Found: TFindRec;
+begin
+  if FindFirst(Dir + '\*', Found) then
+  try
+    repeat
+      if (Found.Name <> '.') and (Found.Name <> '..') and (CompareText(Found.Name, Keep) <> 0) then
+      begin
+        if Found.Attributes and FILE_ATTRIBUTE_DIRECTORY <> 0 then
+          DelTree(Dir + '\' + Found.Name, True, True, True)
+        else
+          DeleteFile(Dir + '\' + Found.Name);
+      end;
+    until not FindNext(Found);
+  finally
+    FindClose(Found);
+  end;
+end;
+
+{ Ask about the library first; afterwards remove every leftover (caches, updates, logs, models). /
+  Hỏi về thư viện trước; sau đó xóa mọi tệp còn sót (cache, bản cập nhật, nhật ký, model). }
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Root: String;
+begin
+  Root := ExpandConstant('{app}');
+  if CurUninstallStep = usUninstall then
+  begin
+    KeepData := True;
+    if DirExists(Root + '\{#AppDir}\data') then
+      KeepData := SuppressibleMsgBox('Xóa cả dữ liệu thư viện (tài liệu đã nạp, chỉ mục, lịch sử hỏi đáp)?' + #13#10 +
+        'Chọn "No" để giữ lại cho lần cài sau. Dữ liệu đã xóa không lấy lại được.',
+        mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) <> IDYES;
+  end;
+  if CurUninstallStep = usPostUninstall then
+  begin
+    if KeepData and DirExists(Root + '\{#AppDir}\data') then
+    begin
+      DeleteAllExcept(Root, '{#AppDir}');
+      DeleteAllExcept(Root + '\{#AppDir}', 'data');
+    end
+    else
+      DelTree(Root, True, True, True);
+  end;
+end;
+

@@ -1,9 +1,7 @@
 """Instrument actual CLI call boundaries in separate processes. / Đo tại ranh giới lời gọi thật của hai CLI trong tiến trình riêng."""
 from contextlib import contextmanager
-from collections import Counter
 from ingestion_services import flow_metrics
 import functools
-from hashlib import sha256
 from itertools import count
 import json
 import os
@@ -122,19 +120,10 @@ def main():
     if DEV:
         flow_metrics.reporter = lambda label, values: emit('detail', label=label, values={**flow_metrics.context(),**values})
     mode, *arguments = sys.argv[1:]
-    if DEV:
-        from app_server.evaluation import OcrScores, normalize, rank_scores, read_reference
-
-        try:
-            reference = read_reference()
-        except (OSError, ValueError) as error:
-            emit("detail", label="Bản chuẩn đánh giá", values={"Trạng thái":str(error)})
-            reference = {"k":10,"ocr":{},"retrieval":{}}
     if mode == "index":
         from Luong1_Nap_Tai_Lieu import __main__ as cli, pipeline
         from Luong1_Nap_Tai_Lieu.vision import Vision
         extraction = threading.local()
-        page_scores = {}
         if DEV:
             emit("assessment",label="Tốc độ OCR",values={"Trang chạy OCR":0,"Giây/trang OCR":None,"Trang/phút OCR":None})
             emit("assessment",label="Tốc độ embedding",values={"Đoạn embedding":0,"Đoạn embedding/giây":None})
@@ -153,26 +142,6 @@ def main():
             db, version, page = args[:3]
             done = db.execute("SELECT count(*) FROM pages WHERE version=?", (version,)).fetchone()[0]
             emit("page", page=page, done=done)
-            if not DEV:
-                return
-            row = db.execute("SELECT name,sha FROM versions WHERE id=?", (version,)).fetchone()
-            pages = reference["ocr"].get(row["sha"], reference["ocr"].get(row["name"], {}))
-            if version not in page_scores:
-                page_scores[version] = OcrScores()
-                if pages:
-                    for previous, regions in db.execute("SELECT page,regions FROM page_reads WHERE version=? AND page<>?",
-                                                       (version,page)):
-                        if str(previous) in pages:
-                            page_scores[version].add(pages[str(previous)],json.loads(regions))
-            scores = page_scores[version]
-            if str(page) in pages:
-                scores.add(pages[str(page)], args[6] or [])
-            values = scores.values()
-            if not pages:
-                values["Trạng thái"] = "Chưa có bản chuẩn cho tài liệu."
-            elif str(page) not in pages:
-                values["Trạng thái"] = f"Trang {page} chưa có bản chuẩn."
-            emit("assessment", label="Độ đúng đọc tài liệu", values=values)
 
         def pages(doc, *args):
             """Publish the total page count before iteration. / Công bố tổng số trang trước khi duyệt."""
@@ -207,44 +176,9 @@ def main():
     sys.path.insert(0,str(ROOT / "Luong2_Truy_Van"))
     import evidence, kiem, kho, models_local
     if DEV:
-        rankings = {}
-        documents = set()
-        retrieval_done = False
-        cohort = sha256(json.dumps(reference["retrieval"],sort_keys=True).encode()).hexdigest()
-        def record_ranking(query, sources, scope):
-            """Keep per-query source rankings for evaluation. / Giữ xếp hạng nguồn từng truy vấn để đánh giá."""
-            rankings[query] = sources
-            documents.update(scope)
-
-        flow_metrics.rank_reporter = record_ranking
-
         def retrieved(question, started, finished):
-            """Score the completed retrieval against its reference set. / Chấm lượt truy xuất hoàn tất theo bộ tham chiếu."""
-            nonlocal retrieval_done
-            retrieval_done = True
-            fused = Counter()
-            for rank in rankings.values():
-                for i, source in enumerate(dict.fromkeys(rank),1):
-                    fused[source] += 1/(60+i)
-            k = reference["k"]
-            ranked = [source for source,_ in fused.most_common()]
-            expected = reference["retrieval"].get(normalize(question), [])
-            by_name = {}
-            for doc in documents:
-                by_name.setdefault(doc.replace("\\","/").rsplit("/",1)[-1].casefold(), []).append(doc)
-            resolved = {}
-            for label in expected:
-                doc = label["doc"]
-                matches = by_name.get(doc.replace("\\","/").rsplit("/",1)[-1].casefold(), [])
-                if doc not in documents and len(matches) == 1:
-                    doc = matches[0]
-                key = doc, label["page"]
-                resolved[key] = max(resolved.get(key, 0), label["grade"])
-            scores = rank_scores(ranked, [dict(doc=doc,page=page,grade=grade)
-                                          for (doc,page),grade in resolved.items()], k)
-            if scores is not None:
-                scores[f"Nguồn xếp hạng Top {k}"] = [f"{doc} · tr. {page}" for doc,page in ranked[:k]]
-            emit("retrieval", started=started, finished=finished, k=k, cohort=cohort, scores=scores)
+            """Report retrieval latency. / Báo độ trễ truy xuất."""
+            emit("retrieval", started=started, finished=finished)
 
         flow_metrics.retrieval_reporter = retrieved
     for module,name,label in [
@@ -259,12 +193,6 @@ def main():
     # Only CLI answers enter chat; library logs use a separate channel. / Chỉ lời đáp do CLI phát được chuyển vào hội thoại, log thư viện ở kênh riêng.
     runpy.run_path(str(ROOT / "Luong2_Truy_Van/hoi.py"),run_name="__main__",
                    init_globals={"print":lambda value, **kw: emit("answer", text=value)})
-    if DEV and not retrieval_done:
-        k = reference["k"]
-        emit("assessment",label="Độ đúng truy xuất",values={
-            f"Recall@{k}":None,f"Precision@{k}":None,"nDCG@10":None,f"MRR@{k}":None,
-            f"Tỷ lệ tìm đủ nguồn trong Top {k}":None,"p95 khi đang nạp (giây)":None,
-            "Trạng thái":"Lượt này không chạy truy xuất nguồn."})
     return 0
 
 

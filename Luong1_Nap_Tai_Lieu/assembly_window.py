@@ -112,6 +112,10 @@ def _save_stream(db, stream, identifier, config, corrections, extracted, total, 
                 # Accept exact 100/100 even when optional auto-review is off. / Luôn tự chọn điểm chính xác 100/100 dù tắt tự chọn tùy chọn.
 
                 auto_accept(regions,reviews,page,optional=config.get('auto_source_review',True))
+                if config.get('llm_source_review'):
+                    # Experimental Dev option: shared LLM checks the remaining cards. / Tùy chọn Dev thử nghiệm: LLM dùng chung soát các thẻ còn lại.
+                    from .llm_source_review import review_page
+                    review_page(regions,reviews,page,check=check_pause)
                 if len(json.dumps([regions,reviews],ensure_ascii=False).encode())>config['prefetch_bytes']:
                     raise ValueError('EXTRACTION_PAGE_EXCEEDS_PREFETCH_BYTES')
                 check_pause()

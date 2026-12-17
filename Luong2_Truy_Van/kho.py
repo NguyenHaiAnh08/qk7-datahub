@@ -110,11 +110,18 @@ class Kho:
     def chunks(self, ids, scope):
         """Recheck chunk and version IDs before reading content. / Kiểm tra lại ID và phiên bản trước khi lấy nội dung."""
         # Check both chunk and version IDs so cache hints and source opening respect scope. / Kiểm tra đồng thời ID đoạn và ID phiên bản để cả gợi ý cache lẫn thao tác mở nguồn đều tuân theo scope.
-        rows = self.db.execute("""SELECT id,version,page,raw,evidence FROM chunks
-            WHERE id IN (SELECT value FROM json_each(?))
-            AND version IN (SELECT value FROM json_each(?))""",
-            (json.dumps(list(ids)), json.dumps(list(scope))))
-        return {r["id"]: dict(r) for r in rows}
+        from Luong2_Truy_Van.recent_documents import from_ram
+        ids = list(ids)
+        # Just-ingested versions are served from RAM; the rest from SQLite. / Phiên bản vừa nạp đọc từ RAM; phần còn lại đọc SQLite.
+        found = from_ram("chunks", ids, scope)
+        missing = [cid for cid in ids if cid not in found]
+        if missing:
+            rows = self.db.execute("""SELECT id,version,page,raw,evidence FROM chunks
+                WHERE id IN (SELECT value FROM json_each(?))
+                AND version IN (SELECT value FROM json_each(?))""",
+                (json.dumps(missing), json.dumps(list(scope))))
+            found.update({r["id"]: dict(r) for r in rows})
+        return found
 
     def lexical(self, q, scope, limit=32):
         """Run lexical search without loading an encoder or FAISS. / Tìm theo từ khóa mà không nạp encoder hoặc FAISS."""

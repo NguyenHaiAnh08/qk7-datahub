@@ -61,7 +61,7 @@ def main():
                 check("1280×840 · hai cột ngang nhau","Math.abs(document.querySelector('.ingest').clientWidth-document.querySelector('.chat').clientWidth)<2 && document.querySelector('.chat').offsetLeft>document.querySelector('.ingest').offsetLeft")
                 check("Kho trống · tải bị khóa","document.querySelector('#upload').disabled")
                 check("Kho trống · thông báo hàng chờ","document.querySelector('#queue').innerText.includes('Chưa có')")
-                check("Tên ứng dụng và tên trường", "document.title==='Trợ lý văn thư' && document.querySelector('.brand').innerText.includes('TRƯỜNG QUÂN SỰ QUÂN KHU 7')")
+                check("Tên ứng dụng và tên trường", "document.title==='Trợ lý Tri Thức Số' && document.querySelector('.brand').innerText.includes('TRƯỜNG QUÂN SỰ QUÂN KHU 7')")
                 check("Tắt Dev mode · ẩn số đo, model và số luồng", "Array.from(document.querySelectorAll('[data-dev]')).every(node=>node.hidden)")
                 js("document.querySelector('#toggleIntake').click()")
                 check("Thu gọn khung nạp sang trái", "document.querySelector('#intake').hidden && document.querySelector('#toggleIntake').getAttribute('aria-expanded')==='false'")

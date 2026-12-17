@@ -1,12 +1,12 @@
-# Trợ lý văn thư — Local PDF RAG v4.0.5
+# Trợ lý Tri Thức Số — Local PDF RAG v4.0.7
 
 Trợ lý hỏi đáp văn bản chạy hoàn toàn trên máy cục bộ. Chương trình nạp PDF và ảnh scan, đọc trang bằng lớp chữ gốc hoặc OCR, lập chỉ mục theo câu, rồi trả lời câu hỏi tiếng Việt. Mỗi ý trả lời đều kèm trích dẫn nguồn (tài liệu, trang, đoạn) và đã được kiểm chứng với văn bản gốc. Ý không có bằng chứng sẽ không được đưa ra.
 
 ## Kiến trúc
 
-[Mở trang chủ Architecture & Workflow](diagrams/index.html).
-Bấm node chính để mở sơ đồ con file/module/function. Chỉ giữ một bộ sơ đồ hiện hành trong `diagrams/`; xem [cách cập nhật](docs/architecture/README.md).
-Mở trực tiếp trên máy; nếu tải từ GitHub, giữ nguyên cả thư mục `diagrams/` để các liên kết con hoạt động.
+![Kiến trúc chương trình](docs/images/kien_truc_chuong_trinh.png)
+
+Bản tương tác (bấm node để mở sơ đồ con file/hàm): tải [docs/architecture/kien_truc_chuong_trinh.html](docs/architecture/kien_truc_chuong_trinh.html) về rồi mở bằng trình duyệt. Sơ đồ do Archify sinh từ mã đã commit.
 
 | Thành phần | Thư mục | Vai trò |
 |---|---|---|
@@ -59,8 +59,13 @@ Báo cáo kiểm thử theo ngân hàng câu hỏi nằm trong `docs/pdf/` (ví 
 Số phiên bản lấy từ `packaging/VERSION`.
 
 ```powershell
-.\.venv\Scripts\python.exe packaging\pyinstaller\build.py   # tạo LocalPDFRAG-v<phiên bản>.exe
+.\.venv\Scripts\python.exe packaging\pyinstaller\build.py   # tạo TroLyTriThucSo.exe
 .\.venv\Scripts\python.exe packaging\installer\build.py     # chuẩn bị runtime và tạo bộ cài
+.\.venv\Scripts\python.exe packaging\release.py --publish   # gói cập nhật + đăng bản phát hành lên GitHub
 ```
+
+Bộ cài cho chọn lối tắt màn hình chính và thành phần tùy chọn OXR-1.0 (nhận dạng công thức); gỡ cài đặt xóa hết tệp đi kèm và hỏi trước khi xóa thư viện. Runtime chỉ mang các thư viện app dùng (`packaging/installer/dependencies.py`).
+
+Cập nhật: Cài đặt > Cập nhật kiểm tra `github.com/tuinehihi/Tro_ly_Tri_Thuc_So` khi bấm nút, tải gói mã nguồn (kiểm SHA256), đóng app, thay tệp rồi mở lại. Bản phát hành đổi runtime hoặc model thì đăng với `--full`; khi đó người dùng tải bộ cài đầy đủ.
 
 Repo không chứa EXE, bộ cài, model hay dữ liệu chỉ mục.

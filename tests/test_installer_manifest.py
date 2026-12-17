@@ -30,4 +30,15 @@ def test_installer_and_page_carry_the_release_version():
     version = (ROOT / "packaging" / "VERSION").read_text(encoding="utf-8").strip()
     assert re.search(rf'^#define AppVersion "{re.escape(version)}"$', _script(), re.M)
     assert f"<b>v{version}</b>" in (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    assert '"..\\..\\LocalPDFRAG-v{#AppVersion}.exe"' in _script()
+    assert '"..\\..\\TroLyTriThucSo.exe"' in _script()
+
+
+def test_installer_offers_desktop_shortcut_optional_models_and_clean_uninstall():
+    script = _script()
+    assert re.search(r'^Name: "desktopicon";', script, re.M) and "{userdesktop}" in script
+    # The formula model is optional, unchecked by default; source verification reuses the bundled 4B.
+    # Model công thức là tùy chọn, mặc định bỏ chọn; xác minh nguồn dùng lại model 4B có sẵn.
+    assert re.search(r'^Name: "oxr";.*Types: full', script, re.M) and 'Components: oxr' in script
+    assert "qwen3.5-2b" not in script and 'Name: "verifier"' not in script
+    # Uninstall removes generated files and asks before deleting the library. / Gỡ cài đặt xóa tệp sinh ra và hỏi trước khi xóa thư viện.
+    assert "uninsneveruninstall" not in script and "CurUninstallStepChanged" in script and "DelTree" in script

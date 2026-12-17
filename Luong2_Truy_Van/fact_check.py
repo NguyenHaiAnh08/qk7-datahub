@@ -133,14 +133,23 @@ def anchors(question):
     return dates, clocks, {n for n in numbers if len(n.replace(".", "")) >= 3}
 
 
-def anchored(question, claims, rows, context=None):
+def document_codes(question):
+    """Numbers of the document codes a question names, e.g. 6256 in "6256/QĐ-BQP". / Số của số hiệu văn bản câu hỏi nêu."""
+    return {_value(m[1]) for m in CODE.finditer(unicodedata.normalize("NFC", question))}
+
+
+def anchored(question, claims, rows, context=None, named=None):
     """Drop every claim when none carries the question's dates or numbers (an unrelated neighbour).
     context(ids) gives the section lead-in, e.g. "chỉ tiêu giai đoạn 2026 - 2030:" above a list item.
     Bỏ mọi ý khi không ý nào chứa ngày hoặc số mà câu hỏi nêu (nội dung lân cận không liên quan).
-    context(ids) trả câu dẫn của mục, ví dụ "chỉ tiêu giai đoạn 2026 - 2030:" phía trên một ý liệt kê."""
+    context(ids) trả câu dẫn của mục, ví dụ "chỉ tiêu giai đoạn 2026 - 2030:" phía trên một ý liệt kê.
+    named(ids, number) tells whether the cited document carries a document code number anywhere (e.g. its header).
+    named(ids, number) cho biết văn bản được dẫn có mang số hiệu đó ở bất kỳ đâu (ví dụ phần đầu văn bản)."""
     dates, clocks, numbers = anchors(question)
     if not (dates or clocks or numbers):
         return claims
+    # A document code names the document, not a fact of the cited passage. / Số hiệu gọi tên văn bản, không phải dữ kiện của đoạn được dẫn.
+    codes = numbers & document_codes(question) if named else set()
     for claim in claims:
         if not claim:
             continue
@@ -148,7 +157,9 @@ def anchored(question, claims, rows, context=None):
         if context:
             evidence += " " + context(claim[2])
         e_dates, e_clocks, e_numbers = figures(evidence)
-        if dates <= e_dates and clocks <= e_clocks and numbers <= e_numbers:
+        if not (dates <= e_dates and clocks <= e_clocks and numbers - codes <= e_numbers):
+            continue
+        if all(code in e_numbers or named(claim[2], code) for code in codes):
             return claims
     return [None] * len(claims)
 

@@ -1,13 +1,11 @@
 /.agents/
 /.venv/
 /.pytest_cache/
-/.archify/
-/diagrams/*.delivery.json
+# /.archify/
 /.githooks/
 /packaging/installer/dist/
 /packaging/installer/runtime/
 /build-exe-*/
-/OCR2docx/
 /mini_bench/
 /.claude/
 /benchmark_graph/

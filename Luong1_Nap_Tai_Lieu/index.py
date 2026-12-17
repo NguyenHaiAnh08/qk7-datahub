@@ -45,7 +45,11 @@ def connect(root):
     """Use the application writer when available; standalone CLI keeps local guards. / Dùng writer ứng dụng nếu có; CLI riêng giữ khóa cục bộ."""
     from storage.database_client import enabled, WriterConnection
     db=local_connect(root)
-    return WriterConnection(db) if enabled(root) else db
+    db=WriterConnection(db) if enabled(root) else db
+    # Older libraries get their document numbers once. / Thư viện cũ được điền số hiệu văn bản một lần.
+    from .document_number import backfill
+    backfill(db)
+    return db
 
 
 def _schema_ready(db):
@@ -290,6 +294,9 @@ def publish(db, version, folder, page_count, *, block_pending=True):
         if not db.execute("UPDATE versions SET status='READY',error=NULL WHERE id=? AND status='RUNNING'",
                           (version["id"],)).rowcount:
             return False
+        # The header's own number lets questions name the document. / Số hiệu ở đầu văn bản giúp câu hỏi gọi đúng văn bản.
+        from .document_number import record_number
+        record_number(db, version["id"])
         # Version-ID guards prevent old runs from rolling back the serving pointer. / Điều kiện theo ID ngăn việc chạy lại bản cũ đẩy lùi con trỏ đang phục vụ.
         db.execute("""INSERT INTO active VALUES(?,?) ON CONFLICT(doc) DO UPDATE SET version=excluded.version
                       WHERE excluded.version > active.version""", (version["doc"], version["id"]))

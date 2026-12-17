@@ -65,7 +65,7 @@ class Models:
         text = "Instruct: Retrieve relevant passages for the query\nQuery: " + q
         if self.gguf_embedding:
             import numpy as np
-            vec=np.asarray(embed(self.root, self.gguf_embedding, [text]), dtype="float32")
+            vec=np.asarray(embed(self.root, self.gguf_embedding, [text], lane="query"), dtype="float32")
             # Match index cosine normalization / Đồng nhất chuẩn cosine với chỉ mục.
             norms=np.linalg.norm(vec,axis=1,keepdims=True)
             if not np.isfinite(vec).all() or np.any(norms<=0):

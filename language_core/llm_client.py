@@ -13,6 +13,8 @@ class ModelUnavailable(RuntimeError):
 
 # Review reuses whichever answer model is resident, so one 4B model serves both. / Rà soát dùng lại model trả lời đang chạy, một model 4B phục vụ cả hai việc.
 CURRENT = "current"
+# Source verification runs on its own small server. / Xác minh nguồn chạy trên server nhỏ riêng.
+VERIFIER = "verifier"
 # Names that mean "the shared answer model": auto and the bundled default. / Các tên nghĩa là "model trả lời dùng chung": tự động và model mặc định đóng gói.
 SHARED_NAMES = {None, "", "auto", "qwen3.5:4b"}
 _STANDALONE = {}
@@ -42,13 +44,19 @@ def _endpoint(name, timeout):
     from runtime_support.rag_policy import budget
 
     profile = budget().profile
+    verify = name == VERIFIER
     if available():
+        if verify:
+            return call("verifier_endpoint", [profile], timeout=max(75, timeout))
         return call("generator_endpoint", [name, SHARED_CONTEXT, profile], timeout=max(75, timeout))
     with _LOCK:
+        # Answers and verification share one standalone server. / Trả lời và xác minh dùng chung một server độc lập.
         if "generator" not in _STANDALONE:
             _STANDALONE["generator"] = ResidentGenerator(MODELS_DIR)
             atexit.register(_STANDALONE["generator"].close)
         generator = _STANDALONE["generator"]
+    if verify:
+        return generator.endpoint("current", 4096, profile)
     return generator.endpoint(name, SHARED_CONTEXT, profile)
 
 
@@ -65,7 +73,8 @@ def request_model(endpoint, payload, timeout=8):
         # llama.cpp turns the JSON schema into a grammar, so output always parses. / llama.cpp đổi JSON schema thành grammar nên đầu ra luôn đúng cú pháp.
         body["json_schema"] = payload["format"]
     try:
-        url, token = _endpoint(model_name(payload.get("model")), timeout)
+        model = payload.get("model")
+        url, token = _endpoint(VERIFIER if model == VERIFIER else model_name(model), timeout)
         with httpx.Client(trust_env=False, follow_redirects=False,
                           headers={"Authorization": "Bearer " + token}) as client:
             response = client.post(url + "/v1/chat/completions", json=body, timeout=timeout)

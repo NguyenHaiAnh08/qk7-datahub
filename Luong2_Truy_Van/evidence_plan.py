@@ -4,6 +4,7 @@ import json
 import re
 
 from evidence import check_evidence
+from query_helpers import name_numbers
 from reference_evidence import reference_items
 from section_evidence import FOCUS_HITS, gather_sections, signer_items
 
@@ -91,3 +92,20 @@ def section_lead(kho, ids):
             "SELECT raw FROM chunks WHERE version=? AND id<? AND id>=? "
             "AND json_extract(evidence, '$.section_path')=? ORDER BY id", (row[0], cid, cid - LEAD_WINDOW, row[1]))]
     return " ".join(texts)
+
+
+def document_named(kho, ids, number):
+    """True when a cited chunk's document carries the number anywhere, e.g. "Số: 6256/QĐ-BQP" in its header.
+    Đúng khi văn bản chứa đoạn được dẫn có con số đó ở bất kỳ đâu, ví dụ "Số: 6256/QĐ-BQP" ở phần đầu."""
+    exact = re.compile(rf"(?<![\d.,]){re.escape(number)}(?![\d])")
+    marks = ",".join("?" * len(ids))
+    if not ids:
+        return False
+    # The file name counts too when OCR misread a handwritten number. / Tên tệp cũng tính khi OCR đọc sai số viết tay.
+    names = kho.db.execute(f"SELECT name FROM versions WHERE id IN (SELECT version FROM chunks WHERE id IN ({marks}))",
+                           ids).fetchall()
+    if any(number.lstrip("0") in name_numbers(name) for (name,) in names):
+        return True
+    return any(exact.search(raw) for (raw,) in kho.db.execute(
+        f"SELECT raw FROM chunks WHERE version IN (SELECT version FROM chunks WHERE id IN ({marks})) "
+        "AND instr(raw, ?) > 0", (*ids, number)))

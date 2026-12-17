@@ -26,14 +26,21 @@ def start(config, root, library=None):
     listener = Listener(("127.0.0.1", 0), authkey=key)
     from model_services.llama_runtime import ResidentGenerator
 
-    from model_services.llama_embedding import embedding_model, resident
+    from model_services.llama_embedding import close_all, embedding_model, resident
 
+    # One 4B server with two slots answers and verifies sources. / Một server 4B hai suất vừa trả lời vừa xác minh nguồn.
     generator = ResidentGenerator(root)
+    # Experimental RAM cache for query vectors and rerank scores, at most 500 MB. / Cache RAM thử nghiệm cho vector câu hỏi và điểm xếp hạng, tối đa 500 MB.
+    from runtime_support.ram_cache import ByteLRU, cached_scores, cached_vectors, key as cache_key
+    retrieval_cache = ByteLRU(int(config.get("retrieval_cache_mb", 500)) * 1024 * 1024)
+    # Just-ingested documents share the same 500 MB budget. / Tài liệu vừa nạp dùng chung ngân sách 500 MB.
+    from Luong2_Truy_Van.recent_documents import RecentDocuments
+    documents = RecentDocuments(Path(library), retrieval_cache) if library is not None else None
 
     def close_generator():
-        """Stop both llama-servers on exit. / Dừng cả hai llama-server khi thoát."""
+        """Stop all llama-servers on exit. / Dừng mọi llama-server khi thoát."""
         generator.close()
-        resident(root).close()
+        close_all(root)
 
     listener.close_generator = close_generator
     os.environ.update(RAG_MODEL_PORT=str(listener.address[1]), RAG_MODEL_KEY=key.hex())
@@ -117,17 +124,44 @@ def start(config, root, library=None):
                     from model_services.llama_runtime import model_path, ram_needed
                     from model_services.model_loaders import release_retrieval
                     path=model_path(root,values[0])
-                    # Evict idle caches only under memory pressure / Nhả cache khi thiếu RAM.
-                    if path and psutil.virtual_memory().available < ram_needed(path,values[2]):
+                    # Evict only when a server must (re)start and RAM is short; a running server needs nothing.
+                    # Chỉ nhả khi phải khởi động server và thiếu RAM; server đang chạy thì không nhả gì.
+                    if path and not generator.running(*values) and psutil.virtual_memory().available < ram_needed(path,values[2]):
                         release_ingestion()
-                        release_retrieval()
-                        # The query vector is already computed; the encoder server restarts on the next batch. / Vector truy vấn đã tính xong; server encoder khởi động lại ở lô sau.
-                        resident(root).close()
+                        # Free the document lane; the small query lane stays for the next question. / Nhả làn tài liệu; làn câu hỏi nhỏ được giữ cho câu sau.
+                        close_all(root, ("document",))
+                        retrieval_cache.clear()
+                        # The reranker (~0.6 GB, 10 s to reload) goes only if still short. / Model xếp hạng (~0,6 GB, nạp lại 10 giây) chỉ nhả khi vẫn thiếu.
+                        release_retrieval(keep_ranker=psutil.virtual_memory().available >= ram_needed(path,values[2]))
                     value = generator.endpoint(*values)
                     link.send_bytes(json.dumps({"value": value}).encode())
                     return
+                if operation == "verifier_endpoint":
+                    # Reuse the running answer model; start the 4B only when none runs. / Dùng lại model trả lời đang chạy; chỉ khởi động 4B khi chưa có.
+                    value = generator.endpoint("current", 4096, str(values[0]))
+                    link.send_bytes(json.dumps({"value": value}).encode())
+                    return
+                if operation in ("warm_document", "recent_rows"):
+                    if documents is None:
+                        raise ValueError("NO_LIBRARY")
+                    if operation == "warm_document":
+                        value = documents.warm(int(values[0]))
+                    else:
+                        kind, ids, versions = values
+                        if kind not in ("chunks", "passages", "core") or len(ids) > 4096:
+                            raise ValueError("INVALID_RECENT_REQUEST")
+                        found = documents.lookup(kind, [int(i) for i in ids],
+                                                 None if versions is None else [int(v) for v in versions])
+                        value = [[key, row] for key, row in found.items()]
+                    link.send_bytes(json.dumps({"value": value}).encode())
+                    return
                 if operation == "gguf_embedding":
-                    value = resident(root).embed(str(values[0]), [str(text) for text in values[1]])
+                    lane = str(values[2]) if len(values) > 2 else "document"
+                    texts = [str(text) for text in values[1]]
+                    encoder = resident(root, lane)
+                    # A repeated question reuses its vector. / Câu hỏi lặp lại dùng lại vector đã có.
+                    value = (cached_vectors(retrieval_cache, str(values[0]), texts, lambda t: encoder.embed(str(values[0]), t))
+                             if lane == "query" else encoder.embed(str(values[0]), texts))
                     link.send_bytes(json.dumps({"value": value}).encode())
                     return
                 if operation == "embedding_identity":
@@ -156,6 +190,12 @@ def start(config, root, library=None):
                     result = search(library, versions, vector, limit, graph)
                     link.send_bytes(json.dumps({"value": result}).encode())
                     return
+                if operation == "rank" and values:
+                    # All pairs scored before: answer without waiting for the reranker. / Mọi cặp đã có điểm: trả ngay, không chờ bộ xếp hạng.
+                    known = [retrieval_cache.get(cache_key("rank", q, p)) for q, p in values]
+                    if None not in known:
+                        link.send_bytes(json.dumps({"value": known}).encode())
+                        return
                 circuit=circuits.get(operation)
                 if circuit is not None:
                     circuit.enter();entered=True
@@ -175,7 +215,8 @@ def start(config, root, library=None):
                     if operation == "rank":
                         from torch.nn import Sigmoid
 
-                        result = ranker(path).predict(values, activation_fn=Sigmoid()).tolist()
+                        result = cached_scores(retrieval_cache, values,
+                                               lambda pairs: ranker(path).predict(pairs, activation_fn=Sigmoid()).tolist())
                     elif operation == "protonx":
                         result = corrected(path, values)
                     else:

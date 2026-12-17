@@ -18,6 +18,11 @@ GGUF_FILES = {"qwen3-embedding:0.6b": "Qwen3-Embedding-0.6B-GGUF/qwen3-embedding
 # Each of the 2 slots gets 1024 tokens: longest chunk is ~320 tokens; about 0.7 GB RAM in total.
 # Mỗi suất trong 2 suất có 1024 token: đoạn dài nhất ~320 token; tổng khoảng 0,7 GB RAM.
 CONTEXT, SLOTS, BATCH = 2048, 2, 512
+# Questions get their own 1-slot server so they never queue behind a document batch; the GGUF is
+# memory-mapped, so both servers share the weight pages and the query lane adds only ~60 MB of buffers.
+# Câu hỏi có server 1 suất riêng để không xếp hàng sau lô tài liệu; GGUF được map bộ nhớ nên hai
+# server dùng chung trang trọng số, làn câu hỏi chỉ thêm khoảng 60 MB bộ đệm.
+LANES = {"document": (CONTEXT, SLOTS, BATCH), "query": (512, 1, 512)}
 REQUEST_SECONDS = 300
 
 
@@ -60,9 +65,10 @@ def identity(root, name):
 class ResidentEncoder:
     """One llama-server per process; it unloads weights itself when idle. / Một llama-server mỗi tiến trình; tự nhả trọng số khi rảnh."""
 
-    def __init__(self, root):
-        """Remember where models live. / Ghi nhớ thư mục model."""
+    def __init__(self, root, lane="document"):
+        """Remember where models live and which lane this server serves. / Ghi nhớ thư mục model và làn phục vụ."""
         self.root = Path(root)
+        self.lane = lane
         self.lock = Lock()
         self.stack = ExitStack()
         self.key = self.url = self.client = None
@@ -95,13 +101,15 @@ class ResidentEncoder:
             # The small encoder fits beside the answer model only on a dedicated GPU. / Encoder nhỏ chỉ lên GPU khi có GPU rời đủ chỗ.
             profile = hardware()
             gpu = gpu_environment(str(executable), profile) if profile == "balanced" else None
-            threads = str(llama_threads())
+            context, slots, batch = LANES[self.lane]
+            # One short question needs few threads; leave the cores to the document lane. / Một câu hỏi ngắn cần ít luồng; chừa lõi cho làn tài liệu.
+            threads = str(llama_threads() if self.lane == "document" else min(2, llama_threads()))
             token = token_urlsafe(32)
             with socket.socket() as sock:
                 sock.bind(("127.0.0.1", 0))
                 port = sock.getsockname()[1]
             command = [str(executable), "-m", str(path), "--embedding", "--pooling", "last",
-                       "-c", str(CONTEXT), "-np", str(SLOTS), "-b", str(BATCH), "-ub", str(BATCH),
+                       "-c", str(context), "-np", str(slots), "-b", str(batch), "-ub", str(batch),
                        "-t", threads, "-tb", threads, "-ngl", "99" if gpu else "0",
                        "--host", "127.0.0.1", "--port", str(port), "--api-key", token]
             command += resource_flags(str(executable), revision)
@@ -150,20 +158,29 @@ _RESIDENT = {}
 _RESIDENT_LOCK = Lock()
 
 
-def resident(root):
-    """Per-process encoder for a models folder. / Encoder dùng chung trong tiến trình cho một thư mục model."""
-    key = str(Path(root).resolve())
+def resident(root, lane="document"):
+    """Per-process encoder for a models folder and lane. / Encoder dùng chung trong tiến trình theo thư mục model và làn."""
+    if lane not in LANES:
+        raise ValueError("EMBEDDING_LANE_UNKNOWN")
+    key = (str(Path(root).resolve()), lane)
     with _RESIDENT_LOCK:
         if key not in _RESIDENT:
-            _RESIDENT[key] = ResidentEncoder(root)
+            _RESIDENT[key] = ResidentEncoder(root, lane)
             atexit.register(_RESIDENT[key].close)
         return _RESIDENT[key]
 
 
-def embed(root, name, texts):
+def close_all(root, lanes=tuple(LANES)):
+    """Stop the encoder servers of the given lanes. / Dừng server encoder của các làn đã chọn."""
+    for lane in lanes:
+        resident(root, lane).close()
+
+
+def embed(root, name, texts, lane="document"):
     """Encode via the shared model host, or a local server in a standalone CLI. / Mã hóa qua tiến trình model dùng chung, hoặc server riêng khi chạy CLI độc lập."""
     from model_services.model_client import available, call
 
     if available():
-        return call("gguf_embedding", [name, list(texts)], timeout=REQUEST_SECONDS + 75)
-    return resident(root).embed(name, texts)
+        timeout = 60 if lane == "query" else REQUEST_SECONDS + 75
+        return call("gguf_embedding", [name, list(texts), lane], timeout=timeout)
+    return resident(root, lane).embed(name, texts)

@@ -182,3 +182,39 @@ def test_passages_work_through_the_app_writer_and_old_libraries_get_tables(tmp_p
 
     assert pb.store_passages(Writer(db), 7, _encode) == 1
     db.close()
+
+
+def test_rerank_is_skipped_only_when_hits_and_passage_vectors_agree(monkeypatch):
+    # Agreement on the top passage skips BGE; disagreement still reranks. / Cùng passage đầu thì bỏ BGE; khác nhau vẫn xếp hạng.
+    import passage_retrieval as pr
+
+    db = _library()
+    pb.store_passages(db, 7, _encode)
+    owner = pr.core_passages(type("K", (), {"db": db})(), range(1, 9))
+
+    class Kho:
+        def __init__(self):
+            self.db, self.revision, self.root = db, "rev", None
+
+        def chunks(self, ids, scope):
+            rows = db.execute("SELECT id,version,page,raw,evidence FROM chunks WHERE id IN (SELECT value FROM json_each(?))",
+                              (json.dumps(list(ids)),))
+            return {r[0]: dict(id=r[0], version=r[1], page=r[2], raw=r[3], evidence=r[4]) for r in rows}
+
+    class Models:
+        calls = 0
+
+        def score(self, pairs):
+            Models.calls += 1
+            return [0.5] * len(pairs)
+
+    kho = Kho()
+    hits = [kho.chunks([1], {7: {}})[1], kho.chunks([8], {7: {}})[8]]
+    other = owner[8] if owner[8] != owner[1] else None
+    assert other is not None
+    monkeypatch.setattr(pr, "dense_passages", lambda *a: [owner[1], other])
+    pr.select(kho, Models(), {7: {}}, "bồi thường", hits, np.ones(2, "f4"), None, budget=10_000)
+    assert Models.calls == 0
+    monkeypatch.setattr(pr, "dense_passages", lambda *a: [other, owner[1]])
+    pr.select(kho, Models(), {7: {}}, "bồi thường", hits, np.ones(2, "f4"), None, budget=10_000)
+    assert Models.calls == 1

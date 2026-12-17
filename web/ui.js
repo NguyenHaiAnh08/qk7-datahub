@@ -9,12 +9,32 @@ const paths = {
  chip:"M6 6h12v12H6z M9 9h6v6H9z M9 2v4 M15 2v4 M9 18v4 M15 18v4 M2 9h4 M2 15h4 M18 9h4 M18 15h4",
  expand:"M14 4h6v6 M20 4l-7 7 M10 20H4v-6 M4 20l7-7",
  copy:"M8 8h12v12H8z M16 8V4H4v12h4",
- refresh:"M20 10a8 8 0 0 0-14-4L3 9 M3 4v5h5 M4 14a8 8 0 0 0 14 4l3-3 M21 20v-5h-5"
+ refresh:"M20 10a8 8 0 0 0-14-4L3 9 M3 4v5h5 M4 14a8 8 0 0 0 14 4l3-3 M21 20v-5h-5",
+ stop:"M7 7h10v10H7z"
 };
 function drawIcon(el,name){
  el.innerHTML='<svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[name]+'"/></svg>';
 }
 document.querySelectorAll('[data-icon]').forEach(el=>drawIcon(el,el.dataset.icon));
+// Header logos flip every 1.25 s, every 0.3 s while answering. / Logo header lật mỗi 1,25 giây, mỗi 0,3 giây khi đang trả lời.
+const brandFlip=(()=>{
+ const box=$("brandFlip"), card=box.querySelector(".brandcard"), text=document.querySelector(".brandtext"), still=matchMedia("(prefers-reduced-motion: reduce)");
+ let fast=false, turns=0, timer;
+ function flip(){
+  turns++;
+  card.style.transform="rotateY("+turns*180+"deg)";
+  // Restart the slight zoom on every flip. / Khởi động lại hiệu ứng phóng to nhẹ mỗi lần lật.
+  box.classList.toggle("pop-a",turns%2===1);box.classList.toggle("pop-b",turns%2===0);
+  // Unit name slides with the logo on show. / Tên đơn vị trượt theo logo đang hiện.
+  text.classList.toggle("back",turns%2===1);
+ }
+ function schedule(){
+  clearInterval(timer);box.classList.toggle("fast",fast);text.classList.toggle("fast",fast);
+  if(!still.matches)timer=setInterval(flip,fast?300:1250);
+ }
+ still.addEventListener("change",schedule);schedule();
+ return {fast(on){if(on!==fast){fast=on;schedule();}}};
+})();
 function element(tag,text,cls){
  const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;
 }
@@ -23,25 +43,6 @@ const answerModel=$("answerModel"), answerModelStatus=$("answerModelStatus");
 const pipelineSettings=$("pipelineModelSettings"), pipelineModels=$("pipelineModels"),
  pipelineModelStatus=$("pipelineModelStatus");
 const modelHeaders={"X-RAG":"1","X-RAG-Dev":"1","Content-Type":"application/json"};
-const evaluationSettings=$("evaluationSettings"), evaluationInput=$("evaluationReference"),
- evaluationStatus=$("evaluationStatus");
-evaluationSettings.ontoggle=async()=>{
- if(!evaluationSettings.open||!dev.checked)return;
- try{
-  const {present}=await api("/api/dev/evaluation-reference",{headers:modelHeaders});
-  evaluationStatus.textContent=present?"Đang dùng bản chuẩn đã nạp.":"Chưa nạp bản chuẩn.";
- }catch(error){evaluationStatus.textContent=error.message;}
-};
-evaluationInput.onchange=async()=>{
- const file=evaluationInput.files[0];
- if(!file)return;
- evaluationInput.disabled=true;
- try{
-  const saved=await api("/api/dev/evaluation-reference",{method:"POST",headers:modelHeaders,body:file});
-  evaluationStatus.textContent="Đã lưu chuẩn cho "+saved.documents+" tài liệu và "+saved.questions+" câu hỏi. K = "+saved.k+".";
- }catch(error){evaluationStatus.textContent=error.message;}
- finally{evaluationInput.value="";evaluationInput.disabled=false;}
-};
 async function loadPipelineModels(){
  pipelineModels.replaceChildren();
  pipelineModelStatus.textContent="Đang đọc cấu hình công đoạn…";
@@ -156,6 +157,7 @@ function taskMessage(job, intake=false){
   return intake?"Tài liệu đang chờ đến lượt xử lý.":"Câu hỏi đang chờ đến lượt xử lý.";
  }
  if(job.status==="needs_review")return "Đã trích xuất tài liệu · cần xác minh nguồn trước khi công bố.";
+ if(job.status==="cancelled")return "Đã hủy câu hỏi.";
  if(job.status==="failed")return intake?"Không thể hoàn tất việc nạp tài liệu.":"Không thể hoàn tất câu trả lời.";
  if(job.status==="ready")return intake?"Đã lập chỉ mục. Tài liệu sẵn sàng để tra cứu.":"Đã hoàn tất câu trả lời.";
  const descriptions={

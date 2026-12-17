@@ -25,7 +25,6 @@ from Luong1_Nap_Tai_Lieu.pipeline import IMAGE_EXTENSIONS, open_document, worker
 from model_services.llama_embedding import embedding_revision
 from model_services import llama_runtime
 from model_services import dev_models
-from app_server.evaluation import validate as validate_reference
 from runtime_support.resource_paths import APP_ROOT as ROOT
 
 LOCK = threading.RLock()
@@ -43,7 +42,6 @@ PAUSE_STAGE = "Tạm dừng đọc"
 active_ingest = {}
 recent_ingest = deque(maxlen=256)
 overlap_delays = deque(maxlen=256)
-retrieval_scores = {}
 
 
 def configure_ingestion():
@@ -66,7 +64,7 @@ def assessment(job, label, values):
 
 
 def record_retrieval(job, event):
-    """Aggregate labeled retrieval quality and latency during ingestion. / Tổng hợp chất lượng truy xuất và độ trễ khi nạp tài liệu."""
+    """Aggregate retrieval latency during ingestion. / Tổng hợp độ trễ truy xuất khi đang nạp tài liệu."""
     start, end = event["started"], event["finished"]
     duration = end-start
     overlaps = (any(t < end for t in active_ingest.values()) or
@@ -78,18 +76,6 @@ def record_retrieval(job, event):
         "Truy xuất khi đang nạp": "Có" if overlaps else "Không",
         "p95 khi đang nạp (giây)":sorted(overlap_delays)[ceil(.95*n)-1] if n else None,
         "Số mẫu p95":n})
-    k, scores = event["k"], event["scores"]
-    cohort = (event["cohort"], k)
-    if scores is None:
-        scores = {f"Recall@{k}":None,f"Precision@{k}":None,"nDCG@10":None,
-                  f"RR@{k}":None,f"Đủ nguồn trong Top {k}":None,
-                  "Trạng thái":"Chưa có nguồn liên quan được gán chuẩn cho câu hỏi."}
-    else:
-        count, rr, full = retrieval_scores.get(cohort,(0,0.,0))
-        retrieval_scores[cohort] = count+1, rr+scores[f"RR@{k}"], full+scores[f"Đủ nguồn trong Top {k}"]
-    count, rr, full = retrieval_scores.get(cohort,(0,0.,0))
-    assessment(job,"Độ đúng truy xuất", {**scores,f"MRR@{k}":rr/count if count else None,
-        f"Tỷ lệ tìm đủ nguồn trong Top {k}":full/count if count else None,"Lượt đã chấm trong phiên":count})
 
 
 def settings():
@@ -331,12 +317,12 @@ def run(key,mode,args,ticket=None):
     try:
         with subprocess.Popen([sys.executable,"-u","-m","ingestion_services.flow_worker",mode,*args],
                cwd=ROOT,env=dict(os.environ,PYTHONUTF8="1",RAG_DEV_MODE="1" if job["dev"] else "0",
-                                 RAG_EVAL_REFERENCE=str(data_root/"eval_reference.json"),
                                  RAG_MODEL_OVERRIDES=json.dumps(job.get("pipeline_models", {}))),stdout=subprocess.PIPE,stderr=subprocess.PIPE,
                text=True,encoding="utf8",errors="replace",creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0)) as proc:
             with LOCK:
                 children.add(proc)
-                if stop.is_set():
+                job["_proc"] = proc
+                if stop.is_set() or job.get("_cancelled"):
                     proc.terminate()
             # Stdout is reserved for structured telemetry. Drain logs separately. / Stdout dành cho sự kiện có cấu trúc; đọc log ở luồng riêng.
             def drain_logs():
@@ -360,9 +346,12 @@ def run(key,mode,args,ticket=None):
             finally:
                 with LOCK:
                     children.discard(proc)
+                    job.pop("_proc", None)
         with LOCK:
             finish_metrics(job,True)
-            if job["status"]=="pausing":
+            if job.get("_cancelled"):
+                job.update(status="cancelled",stage="Đã hủy")
+            elif job["status"]=="pausing":
                 job.update(status="paused",stage="Đã tạm dừng")
             elif mode=='index':
                 # DB publication is authoritative, never infer READY from exit code alone. / Trạng thái công bố trong DB mới quyết định READY, không chỉ mã thoát.
@@ -384,7 +373,9 @@ def run(key,mode,args,ticket=None):
             if job.pop("_verified_preview", False):
                 job["text"] = ""
             finish_metrics(job,False)
-            if job["status"]=="pausing":
+            if job.get("_cancelled"):
+                job.update(status="cancelled",stage="Đã hủy")
+            elif job["status"]=="pausing":
                 job.update(status="paused",stage="Đã tạm dừng")
             else:
                 job.update(status="failed",stage="Xử lý thất bại",error=str(exc))
@@ -392,6 +383,25 @@ def run(key,mode,args,ticket=None):
         if mode == "index":
             with LOCK:
                 recent_ingest.append((active_ingest.pop(key,time.perf_counter()),time.perf_counter()))
+
+
+def cancel_chat(key, owner):
+    """Stop a question that is waiting or being answered. / Dừng câu hỏi đang chờ hoặc đang được trả lời."""
+    with LOCK:
+        job = jobs.get(key)
+        # Only the asker can cancel, and only questions (documents use pause). / Chỉ người hỏi được hủy, chỉ áp dụng cho câu hỏi.
+        if not job or key.startswith("doc-") or job.get("_owner") != owner:
+            return None
+        if job["status"] in {"queued", "running"}:
+            job["_cancelled"] = True
+            if job["status"] == "queued":
+                job.update(status="cancelled", stage="Đã hủy")
+        proc = job.get("_proc")
+        result = public_job(job)
+    if proc is not None and proc.poll() is None:
+        # Closing the worker drops its stream, so llama-server stops generating. / Đóng worker làm đứt luồng nên llama-server dừng sinh.
+        proc.terminate()
+    return result
 
 
 def schedule(version,name,status,dev=False):
@@ -466,4 +476,20 @@ def control_read(version, action, dev=False):
             job["dev"] = dev or job["dev"]
             queue_read(job,version)
         return {"status":ui_status}
+
+
+def control_all(action, dev=True):
+    """Dev mode: pause every waiting/running document, or resume every paused one. / Dev mode: tạm dừng mọi tài liệu đang chờ/chạy, hoặc tiếp tục mọi tài liệu đã dừng."""
+    wanted = {"pause": {"queued", "running"}, "resume": {"paused"}}[action]
+    with LOCK:
+        versions = [key[4:] for key, job in jobs.items() if key.startswith("doc-") and job["status"] in wanted]
+    changed, skipped = 0, 0
+    for version in versions:
+        try:
+            control_read(version, action, dev)
+            changed += 1
+        except ValueError:
+            # The document moved on meanwhile (finished or deleted). / Tài liệu đã đổi trạng thái trong lúc đó.
+            skipped += 1
+    return {"changed": changed, "skipped": skipped}
 

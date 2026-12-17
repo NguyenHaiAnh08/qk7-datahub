@@ -19,7 +19,7 @@ FLOWS = {
         ('Xếp lịch tài liệu', 'app_server/app_state.py', 'schedule', 'Điều phối document slots; run tạo subprocess flow_worker.py index và nhận sự kiện @flow.'),
         ('Khóa và chọn bản', 'Luong1_Nap_Tai_Lieu/__main__.py', 'process', 'Bỏ READY/DELETED/PAUSED; NEEDS_REVIEW chỉ chạy khi gọi đúng mã (chạy tiếp sau xác minh). version_lock và worker_lock bảo vệ xử lý.'),
         ('Đối chiếu checkpoint', 'Luong1_Nap_Tai_Lieu/pipeline.py', 'run_version', 'Kiểm revision embedding, bind_run, checkpoint trang và extraction_pages; chuyển RUNNING có điều kiện.'),
-        ('Đọc trang có giới hạn', 'Luong1_Nap_Tai_Lieu/assembly_window.py', 'streaming_pages', 'Producer riêng đọc PDF/DB; hỗ trợ checkpoint và trích trang dùng pool chung hoặc fallback cục bộ.'),
+        ('Đọc trang có giới hạn', 'Luong1_Nap_Tai_Lieu/assembly_window.py', 'streaming_pages', 'Producer riêng đọc PDF/DB; hỗ trợ checkpoint và trích trang dùng pool chung hoặc fallback cục bộ. Dev (thử nghiệm, mặc định tắt): qwen3.5:2b (server riêng) soát thẻ còn chờ, chỉ nhận khi trùng một bản đọc có sẵn.'),
         ('Hợp nhất nguồn trang', 'Luong1_Nap_Tai_Lieu/vision.py', 'Vision.extract', 'Chọn native/OCR/layout theo cấu hình; bảng PDF chữ số dựng ô từ PDF. Thứ tự đọc tự động lấy từ bố cục; OXR chỉ cho công thức. Mã QR, dấu mộc, chữ ký tách thành lớp ảnh.'),
         ('Cổng chất lượng sớm', 'Luong1_Nap_Tai_Lieu/pipeline.py', 'run_version', 'strict = block_pending_review AND early_quality_gate. Trang có PENDING blocking bị bỏ qua khi strict, các trang đã xác minh vẫn được lưu.'),
         ('Ghép và rà câu', 'Luong1_Nap_Tai_Lieu/pipeline.py', 'normalize', 'assembled_pages ghép qua trang; apply_language_approvals, annotate và LanguageReview.review; chia câu giữ độ phủ.'),

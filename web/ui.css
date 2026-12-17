@@ -16,11 +16,8 @@
 #answerModelStatus{margin-top:6px;font-size:12px;overflow-wrap:anywhere}
 #pipelineModelSettings{margin-top:14px;border-top:1px solid #dcdedb;padding-top:12px}
 #pipelineModelSettings summary{cursor:pointer;font-weight:650}
-#evaluationSettings,#feedbackSettings{margin-top:14px;border-top:1px solid #dcdedb;padding-top:12px}
-#evaluationSettings summary,#feedbackSettings summary{cursor:pointer;font-weight:650}
-#evaluationSettings a{color:inherit}
-#evaluationReference{max-width:100%;margin-top:8px}
-#evaluationStatus{font-size:12px;margin-top:6px;overflow-wrap:anywhere}
+#feedbackSettings{margin-top:14px;border-top:1px solid #dcdedb;padding-top:12px}
+#feedbackSettings summary{cursor:pointer;font-weight:650}
 .pipeline-model{display:grid;gap:4px;margin-top:10px}
 .pipeline-model select{width:100%;min-width:0;padding:6px;border:1px solid #dcdedb;border-radius:7px;background:#fff;color:inherit}
 .pipeline-model small,#pipelineModelStatus{font-size:12px;overflow-wrap:anywhere}
@@ -414,3 +411,24 @@
 
 /* Text selection in chat / Cho phép bôi đen và sao chép nội dung chat. */
 .messages,.messages .chat-turn,.messages .bubble,.messages .answer-prose,.messages .answer-prose *,.messages .source-excerpt blockquote{-webkit-user-select:text!important;user-select:text!important;cursor:text}.messages button,.messages .answer-prose button{cursor:pointer}
+/* Stop answering button / Nút dừng trả lời */
+.send.stop{background:#963729}.cancel-note{display:block;color:#686b73;font-size:11px;font-style:italic}
+[data-theme="dark"] .send.stop{background:#e39a8c;color:#2a1410}
+/* Dev: pause/resume all / Dev: dừng/tiếp tục tất cả */
+.queue-all{padding:4px 9px;font-size:11px}#pauseAll{margin-left:auto}
+/* Flipping header logos with a slight zoom / Logo header lật kèm phóng to nhẹ */
+.brandflip{display:block;flex:none;width:34px;height:44px;perspective:240px}
+.brandcard{position:relative;display:block;width:100%;height:100%;transform-style:preserve-3d;transition:transform .6s cubic-bezier(.45,.05,.35,1)}
+.brandface{position:absolute;inset:0;backface-visibility:hidden}
+.brandface.back{transform:rotateY(180deg)}
+.brandflip.pop-a{animation:brand-pop-a .6s ease}.brandflip.pop-b{animation:brand-pop-b .6s ease}
+.brandflip.fast .brandcard{transition-duration:.26s}.brandflip.fast.pop-a,.brandflip.fast.pop-b{animation-duration:.26s}
+@keyframes brand-pop-a{50%{transform:scale(1.14)}}@keyframes brand-pop-b{50%{transform:scale(1.14)}}
+/* Unit names stacked in one cell; one slides up as the other slides in. / Hai tên đơn vị chồng một ô; tên này trượt lên khi tên kia trượt vào. */
+.brandtext{display:inline-grid;overflow:hidden;vertical-align:middle}
+.brandline{grid-area:1/1;white-space:nowrap;transition:transform .6s cubic-bezier(.45,.05,.35,1),opacity .6s}
+.brandline+.brandline{transform:translateY(100%);opacity:0}
+.brandtext.back .brandline:first-child{transform:translateY(-100%);opacity:0}
+.brandtext.back .brandline+.brandline{transform:none;opacity:1}
+.brandtext.fast .brandline{transition-duration:.26s}
+@media(prefers-reduced-motion:reduce){.brandcard,.brandline{transition:none}.brandflip.pop-a,.brandflip.pop-b{animation:none}}

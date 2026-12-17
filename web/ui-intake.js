@@ -60,6 +60,18 @@ async function removeDocument(job){
   $("uploadstatus").textContent="Đã xóa "+job.name+" khỏi kho tra cứu.";
  }catch(error){$("uploadstatus").textContent=error.message;}
 }
+// Dev mode: pause or resume every document at once. / Dev mode: tạm dừng hoặc tiếp tục mọi tài liệu cùng lúc.
+for(const [id,action] of [["pauseAll","pause"],["resumeAll","resume"]]){
+ $(id).onclick=async()=>{
+  $(id).disabled=true;
+  try{
+   const result=await api("/api/documents/"+action+"-all",{method:"POST",headers:{"X-RAG":"1","X-RAG-Dev":"1"},body:"{}"});
+   $("uploadstatus").textContent=(action==="pause"?"Đã tạm dừng ":"Đã tiếp tục ")+result.changed+" tài liệu.";
+   await docs();
+  }catch(error){$("uploadstatus").textContent=error.message;}
+  finally{$(id).disabled=false;}
+ };
+}
 async function docs(){
  try{const list=await api("/api/docs");
  // Remove superseded cards from both lists / Gỡ thẻ đã thay thế khỏi danh sách và bộ chọn chẩn đoán.

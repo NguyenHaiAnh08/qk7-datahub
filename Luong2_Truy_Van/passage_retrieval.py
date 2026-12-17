@@ -9,6 +9,8 @@ from ingestion_services.flow_metrics import report, stage
 # Chi phí cross-encoder trên CPU tăng theo độ dài: chấm tối đa 6 cửa sổ khoảng 600 ký tự.
 RERANK_PASSAGES = 6
 RERANK_CHARS = 600
+# Skip BGE when sentence hits and passage vectors agree on the top passage. / Bỏ BGE khi câu trúng và vector passage cùng chọn passage đầu.
+SKIP_ON_AGREEMENT = True
 
 
 def _ids(values):
@@ -17,22 +19,32 @@ def _ids(values):
 
 def core_passages(kho, chunk_ids):
     """Map each sentence to the passage that owns it. / Ánh xạ mỗi câu tới passage sở hữu nó."""
+    from Luong2_Truy_Van.recent_documents import from_ram
+    found = from_ram("core", chunk_ids)
+    missing = [cid for cid in chunk_ids if cid not in found]
+    if not missing:
+        return found
     try:
         rows = kho.db.execute("SELECT chunk, passage FROM passage_members WHERE core=1 AND chunk IN "
-                              "(SELECT value FROM json_each(?))", (_ids(chunk_ids),))
-        return dict(rows.fetchall())
+                              "(SELECT value FROM json_each(?))", (_ids(missing),))
+        return {**found, **dict(rows.fetchall())}
     except sqlite3.OperationalError:
         return {}  # Library created before passages. / Thư viện tạo trước khi có passage.
 
 
 def passage_rows(kho, passage_ids, scope):
     """Passage text and member sentences, limited to authorized versions. / Chữ passage và các câu thành viên, chỉ trong phiên bản được phép."""
+    from Luong2_Truy_Van.recent_documents import from_ram
+    cached = from_ram("passages", passage_ids, scope)
+    missing = [pid for pid in passage_ids if pid not in cached]
     rows = kho.db.execute("SELECT id, version, heading, text FROM passages WHERE id IN (SELECT value FROM json_each(?)) "
-                          "AND version IN (SELECT value FROM json_each(?))", (_ids(passage_ids), _ids(scope)))
+                          "AND version IN (SELECT value FROM json_each(?))", (_ids(missing), _ids(scope))) if missing else []
     found = {pid: dict(version=v, heading=h, text=t, members=[]) for pid, v, h, t in rows}
     for pid, cid in kho.db.execute("SELECT passage, chunk FROM passage_members WHERE passage IN "
-                                   "(SELECT value FROM json_each(?)) ORDER BY passage, chunk", (_ids(found),)):
+                                   "(SELECT value FROM json_each(?)) ORDER BY passage, chunk", (_ids(found),)) if found else []:
         found[pid]["members"].append(cid)
+    # Copies: callers may edit members. / Bản sao: nơi gọi có thể sửa members.
+    found.update({pid: dict(row, members=list(row["members"])) for pid, row in cached.items()})
     return found
 
 
@@ -69,16 +81,22 @@ def select(kho, models, scope, query, found, vector, rerank, budget, limit=12):
         return None
     # Fuse sentence hits and passage vectors by reciprocal rank. / Hợp nhất câu trúng và vector passage theo nghịch hạng.
     fused = Counter()
-    for pos, pid in enumerate(dict.fromkeys(owner[r["id"]] for r in found if r["id"] in owner), 1):
+    lexical = list(dict.fromkeys(owner[r["id"]] for r in found if r["id"] in owner))
+    for pos, pid in enumerate(lexical, 1):
         fused[pid] += 1 / (60 + pos)
+    dense = []
     if vector is not None:
         with stage("HNSW · Tìm passage"):
-            for pos, pid in enumerate(dense_passages(kho, scope, vector, limit), 1):
+            dense = dense_passages(kho, scope, vector, limit)
+            for pos, pid in enumerate(dense, 1):
                 fused[pid] += 1 / (60 + pos)
     candidates = passage_rows(kho, [pid for pid, _ in fused.most_common(limit * 2)], scope)
     order = [pid for pid, _ in fused.most_common() if pid in candidates][:limit]
     relevance = {}
-    if order and rerank != 0 and getattr(models, "reranking", True):
+    agreed = SKIP_ON_AGREEMENT and lexical[:1] == dense[:1] == order[:1] and bool(order)
+    if agreed and rerank != 0:
+        report("BGE", {"Kết quả": "Bỏ qua · câu trúng và vector passage cùng chọn passage đầu"})
+    if order and rerank != 0 and not agreed and getattr(models, "reranking", True):
         pool = order[:RERANK_PASSAGES if rerank is None else min(RERANK_PASSAGES, max(rerank, 4))]
         hit_text = {}
         for r in found:

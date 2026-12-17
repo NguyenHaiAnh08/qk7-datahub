@@ -1,4 +1,5 @@
 """Fact-by-fact check of model-written sentences. / Kiểm chứng từng dữ kiện của câu model tự viết."""
+import json
 import sys
 from pathlib import Path
 
@@ -155,3 +156,35 @@ def test_a_quote_whose_lines_sit_in_separate_nearby_chunks_is_split_per_line():
 def test_a_passive_rewrite_with_boi_keeps_its_facts():
     quotes = ["TRƯỚNG BAN", "Trịnh Văn Quyết"]
     assert problems("Kế hoạch được ký bởi đồng chí Trịnh Văn Quyết.", quotes, quotes, "Ai ký Kế hoạch?") == []
+
+
+def test_a_document_code_in_the_question_is_checked_against_the_cited_document():
+    # The code names the document; only the cited document must carry it. / Số hiệu gọi tên văn bản; chỉ văn bản được dẫn phải mang số hiệu đó.
+    rows = {185: {"raw": "Điều 1. Thu hồi 04 giấy phép hành nghề/chứng chỉ hành nghề khám bệnh,"}}
+    claims = [("Điều 1. Thu hồi 04 giấy phép hành nghề/chứng chỉ hành nghề khám bệnh, [185]", {}, [185])]
+    question = "Quyết định số 6256/QĐ-QBP thu hồi bao nhiêu giấy phép hành nghề"
+    assert anchored(question, claims, rows) == [None]
+    assert anchored(question, claims, rows, named=lambda ids, number: number == "6256") == claims
+    assert anchored(question, claims, rows, named=lambda ids, number: False) == [None]
+    # A plain number in the question is still required in the evidence. / Số thường trong câu hỏi vẫn phải có trong bằng chứng.
+    assert anchored("Quyết định 6256/QĐ-BQP cấp giấy phép năm 2025 nào?", claims, rows,
+                    named=lambda ids, number: True) == [None]
+
+
+def test_an_overlong_or_mixed_quote_keeps_its_valid_opening():
+    # The model quoted past the chunk or glued another line on; the opening still cites the fact.
+    # Model trích lố đoạn hoặc ghép thêm dòng khác; phần đầu vẫn dẫn được dữ kiện.
+    from claim_support import rebase_quotes
+    window = {1036: "đề gửi về Ban Tuyên giáo và Dân vận Trung ương trước ngày 22/7/2026 để tổng",
+              1037: "hợp báo cáo Thường trực Ban Bí thư."}
+    line = json.dumps({"text": "Gửi trước ngày 22/7/2026.", "sources": [{"id": 1036, "quote":
+        "gửi về Ban Tuyên giáo và Dân vận Trung ương trước ngày 22/7/2026 để tổng hợp báo cáo Thường trực Ban Bí thư. ương trước ngày 20/7/2026."}]},
+        ensure_ascii=False)
+    refs = json.loads(rebase_quotes([line], lambda cid: window)[0])["sources"]
+    assert [r["id"] for r in refs] == [1036, 1037] and "22/7/2026" in refs[0]["quote"]
+
+
+def test_a_quote_contained_in_another_is_not_repeated():
+    from query_helpers import joined_quotes
+    assert joined_quotes(["gửi Ban Tuyên giáo trước ngày 20/7/2026", "trước ngày 20/7/2026"]) == \
+        "gửi Ban Tuyên giáo trước ngày 20/7/2026"

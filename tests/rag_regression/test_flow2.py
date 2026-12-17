@@ -97,22 +97,20 @@ def test_retrieval_quality_baseline(sample_store):
     store, ids = sample_store
     scope = store.scope()
     ranks, durations = [], []
-    from app_server.evaluation import rank_scores
-    labels = {cid: place for place, cid in ids.items()}
-    metrics = []
+    precision = []
     for case in CASES:
         gold = ids[case["file"], int(case["page"])]
         started = perf_counter()
         found = [row["id"] for row in store.lexical(case["question"], scope, 8)]
         durations.append((perf_counter() - started) * 1000)
         ranks.append(found.index(gold) + 1 if gold in found else 0)
-        metrics.append(rank_scores([labels[cid] for cid in found],
-                                   [{"doc": case["file"], "page": int(case["page"]), "grade": 1}], 8))
+        # One relevant page per question. / Mỗi câu hỏi có một trang liên quan.
+        precision.append((gold in found[:8]) / 8)
     recall = sum(bool(rank) for rank in ranks) / len(ranks)
     mrr = sum(1 / rank for rank in ranks if rank) / len(ranks)
     p95 = statistics.quantiles(durations, n=20, method="inclusive")[-1]
     print(f"Lexical page benchmark n={len(ranks)} Recall@8={recall:.3f} MRR@8={mrr:.3f} P95={p95:.2f}ms")
-    print(f"Precision@8={statistics.mean(row['Precision@8'] for row in metrics):.3f}")
+    print(f"Precision@8={statistics.mean(precision):.3f}")
     assert recall >= .69 and mrr >= .51
     assert not store.chunks(ids.values(), {})
 

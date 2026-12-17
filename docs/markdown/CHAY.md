@@ -6,13 +6,13 @@ Cột trái ghi tài liệu vào hàng đợi SQLite trước khi mở lại nú
 
 ## Cập nhật dự án hiện có
 
-Bấm đúp `LocalPDFRAG-v<phiên bản>.exe` (ví dụ `LocalPDFRAG-v4.0.1.exe`, số lấy từ `packaging\VERSION`) trong thư mục v4 để mở WebView2. EXE dùng `app.py` và `.venv` cùng thư mục. Các tài nguyên tiếp tục được đọc từ cấu hình v4 và các thư mục dùng chung. Khi cần tạo lại EXE, chạy `.\.venv\Scripts\python.exe packaging\pyinstaller\build.py` trong môi trường đã có PyInstaller.
+Bấm đúp `TroLyTriThucSo.exe` (phiên bản ghi trong `packaging\VERSION`) trong thư mục v4 để mở WebView2. EXE dùng `app.py` và `.venv` cùng thư mục. Các tài nguyên tiếp tục được đọc từ cấu hình v4 và các thư mục dùng chung. Khi cần tạo lại EXE, chạy `.\.venv\Scripts\python.exe packaging\pyinstaller\build.py` trong môi trường đã có PyInstaller.
 
 ## Bộ cài Windows
 
 Giữ `TroLyVanThu_setup.exe` và tệp dữ liệu `TroLyVanThu_setup-1.bin` cùng thư mục rồi chạy EXE. Bộ cài dùng Python 3.13 và các thư viện trong thư mục ứng dụng, kèm các checkpoint dùng trực tiếp và Tesseract. Kho mới được tạo khi khởi động. WebView2 Runtime cần có trên Windows.
 
-Không cần cài Ollama. Bộ cài kèm llama.cpp và hai model GGUF: `models\gguf\qwen3.5-4b-Q4_K_M.gguf` (trả lời, rà ngữ pháp) và `models\Qwen3-Embedding-0.6B-GGUF` (embedding). Muốn đổi model trả lời, đặt tệp `.gguf` vào `models\gguf`, mở **Cài đặt → Model trả lời**, bấm **Làm mới** và chọn model. Lựa chọn áp dụng từ câu hỏi tiếp theo và được giữ khi mở lại ứng dụng.
+Không cần cài Ollama. Bộ cài kèm llama.cpp và các model GGUF: `models\gguf\qwen3.5-4b-Q4_K_M.gguf` (trả lời, rà ngữ pháp, xác minh nguồn – dùng chung một server) và `models\Qwen3-Embedding-0.6B-GGUF` (embedding). Muốn đổi model trả lời, đặt tệp `.gguf` vào `models\gguf`, mở **Cài đặt → Model trả lời**, bấm **Làm mới** và chọn model. Lựa chọn áp dụng từ câu hỏi tiếp theo và được giữ khi mở lại ứng dụng.
 
 Trong **Cài đặt**, bật **Dev mode** và mở **Model theo công đoạn** để chọn bộ đọc scan, hiệu chỉnh OCR, bố cục, cấu trúc bảng, đọc lại vùng khó, thứ tự nhiều cột, bảng và công thức, embedding hoặc xếp hạng lại. Danh sách embedding có encoder GGUF chạy bằng llama.cpp và checkpoint cục bộ. Luồng nạp và truy vấn dùng chung lựa chọn embedding. Đổi embedding khi kho đang trống để dữ liệu mới dùng cùng không gian vector. Các lựa chọn được lưu cho tác vụ mới, còn model sinh câu trả lời dùng bộ chọn **Model trả lời**.
 

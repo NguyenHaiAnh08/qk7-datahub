@@ -119,6 +119,35 @@ def numeric_facts(text):
     return tuple(re.findall(r"(?<!\w)[+−-]?\d+(?:[.,]\d+)*(?:\s?%)?(?!\w)",text))
 
 
+def rebased(kho, lines, allowed):
+    """Re-anchor quotes and return the neighbour IDs this added next to prompt chunks.
+    Neo lại trích dẫn và trả các ID đoạn kề vừa được thêm cạnh đoạn trong prompt."""
+    from claim_support import rebase_quotes
+    windows = set()
+
+    def nearby(cid):
+        """Chunks of the same version around a cited id. / Các đoạn cùng phiên bản quanh ID được dẫn."""
+        window = {i: raw for i, raw in kho.db.execute(
+            "SELECT id, raw FROM chunks WHERE version=(SELECT version FROM chunks WHERE id=?) "
+            "AND id BETWEEN ? AND ? ORDER BY id", (cid, cid - 6, cid + 6))}
+        if cid in allowed:
+            windows.update(window)
+        return window
+
+    cited = lambda texts: {int(x) for text in texts for x in re.findall(r'"id":\s*(\d+)', text)}
+    result = rebase_quotes(lines, nearby)
+    return result, (cited(result) - cited(lines)) & windows
+
+
+def joined_quotes(quotes):
+    """Quotes as one text; a quote already contained in the text is not repeated. / Ghép trích dẫn; câu đã có trong phần ghép thì không lặp lại."""
+    kept = []
+    for quote in (" ".join(q.split()) for q in quotes):
+        if not any(canonical(quote) in canonical(other) for other in kept):
+            kept = [other for other in kept if canonical(other) not in canonical(quote)] + [quote]
+    return " ".join(kept)
+
+
 def verified_prose(line, kho, image, allowed=None, snapshot=None, *, trusted_fact=False, question=""):
     """Verify source statements and return the locators for the citation renderer. / Kiểm tra câu nguồn và trả vị trí cho bộ hiển thị trích dẫn."""
     references = {}
@@ -182,7 +211,7 @@ def verified_prose(line, kho, image, allowed=None, snapshot=None, *, trusted_fac
                     # the verbatim quote it rests on is shown instead, which is always faithful.
                     # Câu viết lại sai số liệu, ngày giờ, tên riêng, phủ định hoặc thêm chi tiết không được công bố;
                     # thay bằng nguyên văn câu nguồn đã trích, luôn đúng nguồn.
-                    body = " ".join(" ".join(quote.split()) for quote in quotes)
+                    body = joined_quotes(quotes)
                     if not is_supported(body, rows, ids):
                         # Unrelated quotes are kept one by one when each is a whole source statement.
                         # Các trích dẫn rời được giữ từng câu khi mỗi câu là câu nguồn trọn vẹn.
@@ -190,7 +219,7 @@ def verified_prose(line, kho, image, allowed=None, snapshot=None, *, trusted_fac
                         if not kept:
                             return None
                         ids, labels = [cid for cid, _ in kept], [str(cid) for cid, _ in kept]
-                        body = " ".join(" ".join(quote.split()) for _, quote in kept)
+                        body = joined_quotes([quote for _, quote in kept])
                     line = body + " " + "".join(f"[{label}]" for label in labels)
         if not trusted_fact and any(
             re.match(r"^\s*(?:\d+[.)]|[IVXLCDM]+[.)])\s+[^.!?…]+$", rows[cid]["raw"])
@@ -285,7 +314,13 @@ def named_document(question, scope):
         if not isinstance(configured, list):
             configured = ()
         aliases = {document_words(value) for value in (doc["doc"], name, title, number, *configured)}
-        if any(len(alias) >= 3 and f" {alias} " in f" {query} " for alias in aliases):
+        # "6256/QĐ-QBP" still names "6256/QĐ-BQP": the number before the slash decides. / Số trước dấu "/" quyết định, kể cả khi gõ sai ký hiệu.
+        # A handwritten number OCR misread is taken from the file name ("QD6256BQP.pdf"). / Số viết tay OCR đọc sai thì lấy từ tên tệp.
+        lead = re.match(r"(\d{3,})/", number)
+        leads = {lead[1]} if lead else set()
+        leads |= name_numbers(name)
+        if (any(len(alias) >= 3 and f" {alias} " in f" {query} " for alias in aliases)
+                or any(re.search(rf"(?<![\d.,]){n}\s*[-/]\s*[A-ZĐ]", question) for n in leads)):
             matches.add(doc["doc"])
         # Match shortened topic names even when filenames include numbering and extra words. / Ví dụ người hỏi viết “Chuyên đề đổi mới…” cho tệp “1. Chuyên đề về đổi mới…”.
         short_title = " ".join(word for word in document_words(title).split() if word != "ve")
@@ -293,6 +328,11 @@ def named_document(question, scope):
             relaxed.add(doc["doc"])
     matches = matches or relaxed
     return next(iter(matches)) if len(matches) == 1 else None
+
+
+def name_numbers(name):
+    """3+ digit numbers in a file name, leading zeros dropped: "143-KH_0001" → {"143", "1"}. / Các số trong tên tệp."""
+    return {n.lstrip("0") for n in re.findall(r"\d{3,}", Path(str(name)).stem) if n.lstrip("0")}
 
 
 def document_words(value):

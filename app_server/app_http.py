@@ -26,8 +26,8 @@ from model_services.llama_embedding import embedding_revision
 from model_services.model_status import inventory
 from model_services import llama_runtime
 from model_services import dev_models
-from app_server.evaluation import validate as validate_reference
 from app_server import feedback_store
+from app_server import app_updates
 from runtime_support.resource_paths import APP_ROOT as ROOT
 
 from app_server import app_state as s
@@ -93,18 +93,17 @@ class Handler(BaseHTTPRequestHandler):
             if route == "/api/settings/generator":
                 return self.respond({"connected": True, "models": [], "selected": "auto"})
             return self.respond({"error": "Chỉ có quyền hỏi đáp và đọc nguồn."}, 403)
-        if route=="/branding/logo_ban.svg":
-            return self.send_data(200,(ROOT.parent/"branding"/"logo_ban.svg").read_bytes(),"image/svg+xml")
+        # The two header logos (they flip). / Hai logo ở header (lật qua lại).
+        if route in ("/branding/logo_ban.svg", "/branding/logo-local.svg"):
+            return self.send_data(200,(ROOT.parent/"branding"/route.rsplit("/",1)[1]).read_bytes(),"image/svg+xml")
+        if route=="/api/update":
+            return self.respond(app_updates.status())
         if route=="/api/models":
             return self.respond(inventory(s.config, s.selected_generator()))
         if route=="/api/dev/pipeline-models":
             if self.headers.get("X-RAG-Dev")!="1":
                 return self.respond({"error":"Cần bật Dev mode."},403)
             return self.respond(s.pipeline_model_settings())
-        if route=="/api/dev/evaluation-reference":
-            if self.headers.get("X-RAG-Dev")!="1":
-                return self.respond({"error":"Cần bật Dev mode."},403)
-            return self.respond({"present":(s.data_root/"eval_reference.json").is_file()})
         if route in ("/api/dev/feedback", "/api/dev/feedback-export"):
             # Wrong-answer reports: a count, or the whole file for download. / Báo cáo trả lời sai: số lượng hoặc cả tệp để tải.
             if self.headers.get("X-RAG-Dev")!="1":
@@ -163,10 +162,10 @@ class Handler(BaseHTTPRequestHandler):
                 "/ui-intake.js":("ui-intake.js","text/javascript; charset=utf-8"),
                 "/ui-chat.js":("ui-chat.js","text/javascript; charset=utf-8"),
                 "/ui-feedback.js":("ui-feedback.js","text/javascript; charset=utf-8"),
+                "/ui-update.js":("ui-update.js","text/javascript; charset=utf-8"),
                 "/ui-progress.js":("ui-progress.js","text/javascript; charset=utf-8"),
                 "/ui-review.js":("ui-review.js","text/javascript; charset=utf-8"),
-                "/ui-timeline.js":("ui-timeline.js","text/javascript; charset=utf-8"),
-                "/evaluation-example.json":("evaluation-example.json","application/json")}
+                "/ui-timeline.js":("ui-timeline.js","text/javascript; charset=utf-8")}
         if route in assets:
             file,mime=assets[route]
             content = (ROOT/"web"/file).read_bytes()
@@ -190,13 +189,21 @@ class Handler(BaseHTTPRequestHandler):
                 if remote and 0 < size <= 65536:
                     self.rfile.read(size)
                 return self.respond({"error":"Yêu cầu không hợp lệ"},403)
-            if remote and self.path not in ("/api/chat", "/api/feedback"):
+            cancel = re.fullmatch(r"/api/task/([a-f0-9]{32})/cancel", self.path)
+            if remote and self.path not in ("/api/chat", "/api/feedback") and not cancel:
                 # Drain bounded bodies so Windows can deliver the TLS error before closing. / Đọc hết phần thân có giới hạn để Windows gửi lỗi TLS trước khi đóng.
                 if 0 < size <= 65536:
                     self.rfile.read(size)
                 return self.respond({"error": "Chỉ có quyền hỏi đáp và đọc nguồn."}, 403)
             if size<=0:
                 raise ValueError("Dữ liệu trống")
+            update = re.fullmatch(r"/api/update/(check|download|apply|open-page)", self.path)
+            if update and size<=4096:
+                self.rfile.read(size)
+                try:
+                    return self.respond(app_updates.act(update[1]))
+                except ValueError as exc:
+                    return self.respond({"error": str(exc)}, 409)
             if self.path=="/api/settings/generator" and size<=4096:
                 name = json.loads(self.rfile.read(size))["model"]
                 return self.respond({"selected": s.save_generator(name)})
@@ -205,18 +212,6 @@ class Handler(BaseHTTPRequestHandler):
                     return self.respond({"error":"Cần bật Dev mode."},403)
                 request = json.loads(self.rfile.read(size))
                 return self.respond(s.save_pipeline_model(request["stage"], request["value"]))
-            if self.path=="/api/dev/evaluation-reference":
-                if self.headers.get("X-RAG-Dev")!="1":
-                    return self.respond({"error":"Cần bật Dev mode."},403)
-                if size>2*1024*1024:
-                    raise ValueError("Bản chuẩn JSON tối đa 2 MiB.")
-                reference = validate_reference(json.loads(self.rfile.read(size).decode("utf-8-sig")))
-                with s.LOCK:
-                    path = s.data_root/"eval_reference.json"
-                    pending = path.with_suffix(".tmp")
-                    pending.write_text(json.dumps(reference,ensure_ascii=False),encoding="utf-8")
-                    pending.replace(path)
-                return self.respond({"documents":len(reference["ocr"]),"questions":len(reference["retrieval"]),"k":reference["k"]})
             if self.path=="/api/dev/reset" and size<=4096:
                 request = json.loads(self.rfile.read(size))
                 if self.headers.get("X-RAG-Dev")!="1":
@@ -226,6 +221,12 @@ class Handler(BaseHTTPRequestHandler):
             if remove:
                 self.rfile.read(size)
                 return self.respond({"removed":delete_document(remove[1])})
+            every = re.fullmatch(r"/api/documents/(pause|resume)-all", self.path)
+            if every:
+                self.rfile.read(size)
+                if self.headers.get("X-RAG-Dev")!="1":
+                    return self.respond({"error":"Cần bật Dev mode."},403)
+                return self.respond(s.control_all(every[1]))
             control = re.fullmatch(r"/api/documents/(\d+)/(pause|resume)", self.path)
             if control:
                 request = json.loads(self.rfile.read(size))
@@ -282,6 +283,12 @@ class Handler(BaseHTTPRequestHandler):
                 total = feedback_store.record(s.data_root, user=principal.name, job=job["id"], question=question,
                                               answer=answer, model=model, note=str(req.get("note","")))
                 return self.respond({"saved": True, "count": total})
+            if cancel and size<=256:
+                self.rfile.read(size)
+                job = s.cancel_chat(cancel.group(1), principal)
+                if job is None:
+                    return self.respond({"error":"Không còn câu hỏi này trong phiên."},404)
+                return self.respond(job)
             if self.path=="/api/chat" and size<=65536:
                 req=json.loads(self.rfile.read(size))
                 question=req["question"].strip()

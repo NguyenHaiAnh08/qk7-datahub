@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Trợ lý văn thư</title>
+    <title>Trợ lý Tri Thức Số</title>
     <link rel="stylesheet" href="/ui.css" />
     <link rel="stylesheet" href="/ui-review.css" />
     <script src="/ui-progress.js" defer></script>
@@ -12,18 +12,21 @@
     <script src="/ui.js" defer></script>
     <script src="/ui-intake.js" defer></script>
     <script src="/ui-feedback.js" defer></script>
+    <script src="/ui-update.js" defer></script>
     <script src="/ui-chat.js" defer></script>
   </head>
   <body>
     <header class="top">
       <div class="brand">
-        <img
-          class="brandmark"
-          src="/branding/logo_ban.svg"
-          alt="Logo"
-          width="34"
-          height="44"
-        />TRƯỜNG QUÂN SỰ QUÂN KHU 7
+        <span class="brandflip" id="brandFlip" role="img" aria-label="Logo"
+          ><span class="brandcard"
+            ><img class="brandmark brandface" src="/branding/logo_ban.svg" alt="" width="34" height="44" /><img
+              class="brandmark brandface back" src="/branding/logo-local.svg" alt="" width="34" height="44" /></span
+        ></span
+        ><span class="brandtext" role="text" aria-label="Trường Quân sự Quân khu 7 · Ban Khoa học quân sự"
+          ><span class="brandline" aria-hidden="true">BAN KHOA HỌC QUÂN SỰ</span
+          ><span class="brandline" aria-hidden="true">TRƯỜNG QUÂN SỰ QUÂN KHU 7</span></span
+        >
       </div>
       <span class="crumb">/</span><span>Không gian làm việc</span
       ><button
@@ -114,6 +117,16 @@
           </span>
         </label>
       </div>
+      <details id="updateSettings">
+        <summary>Cập nhật</summary>
+        <div class="setting-row">
+          <p id="updateStatus" role="status"></p>
+          <button id="updateAction" type="button" class="outline">
+            Kiểm tra cập nhật
+          </button>
+        </div>
+        <progress id="updateProgress" max="1" value="0" hidden></progress>
+      </details>
       <label class="setting-row" for="devmode"
         >Dev mode<input type="checkbox" id="devmode"
       /></label>
@@ -134,20 +147,6 @@
         <div id="pipelineModels"></div>
         <p id="pipelineModelStatus" role="status"></p>
       </details>
-      <details id="evaluationSettings" data-dev hidden>
-        <summary>Bản chuẩn đánh giá</summary>
-        <div class="setting-row">
-          <label for="evaluationReference">Nạp bản chuẩn JSON</label>
-          <a href="/evaluation-example.json" download>Tải mẫu JSON</a>
-        </div>
-        <input
-          id="evaluationReference"
-          type="file"
-          accept=".json,application/json"
-          aria-describedby="evaluationStatus"
-        />
-        <p id="evaluationStatus" role="status"></p>
-      </details>
       <details id="feedbackSettings" data-dev hidden>
         <summary>Báo cáo trả lời sai</summary>
         <div class="setting-row">
@@ -160,8 +159,8 @@
     </dialog>
     <main>
       <div class="intro">
-        <h1>Trợ lý văn thư</h1>
-        <div class="edition">LOCAL PDF RAG <b>v4.0.5</b></div>
+        <h1>Trợ lý Tri Thức Số</h1>
+        <div class="edition">LOCAL PDF RAG <b>v4.0.7</b></div>
       </div>
       <div class="workspace" id="workspace">
         <button
@@ -220,6 +219,8 @@
               <div class="listhead">
                 <h3>Hàng chờ xử lý</h3>
                 <b id="count">0</b>
+                <button type="button" id="pauseAll" class="outline queue-all" data-dev hidden>Tạm dừng tất cả</button>
+                <button type="button" id="resumeAll" class="outline queue-all" data-dev hidden>Tiếp tục tất cả</button>
               </div>
               <label class="duplicate-filter"
                 ><input id="onlyDuplicates" type="checkbox" /> Chỉ hiện tệp

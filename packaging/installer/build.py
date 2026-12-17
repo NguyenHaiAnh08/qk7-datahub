@@ -10,6 +10,8 @@ from tempfile import TemporaryDirectory
 
 
 def stage_runtime(destination, crt):
+    """Copy Python, its standard library and the needed site-packages. / Chép Python, thư viện chuẩn và các gói cần thiết."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
     base = Path(sys.base_prefix)
     destination.mkdir()
     for name in ("python.exe", "python3.dll", "python313.dll", "LICENSE.txt", "vcruntime140.dll", "vcruntime140_1.dll"):
@@ -17,9 +19,9 @@ def stage_runtime(destination, crt):
     shutil.copytree(base / "DLLs", destination / "DLLs")
     shutil.copytree(base / "Lib", destination / "Lib",
                     ignore=shutil.ignore_patterns("site-packages", "__pycache__", "test", "tests"))
-    pip_tools = shutil.ignore_patterns("__pycache__", "PyInstaller", "pyinstaller-*.dist-info",
-                                       "_pyinstaller_hooks_contrib", "pyinstaller_hooks_contrib-*.dist-info")
-    shutil.copytree(Path(site.getsitepackages()[-1]), destination / "Lib" / "site-packages", ignore=pip_tools)
+    # Only libraries the app uses; build/test tools and unused stacks stay out. / Chỉ thư viện app dùng; bỏ công cụ build/test và thư viện thừa.
+    from dependencies import ignore
+    shutil.copytree(Path(site.getsitepackages()[-1]), destination / "Lib" / "site-packages", ignore=ignore)
     for folder in (crt, *crt.parent.glob("Microsoft.VC*.OpenMP")):
         for dll in folder.glob("*.dll"):
             shutil.copy2(dll, destination)

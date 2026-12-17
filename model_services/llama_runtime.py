@@ -22,7 +22,13 @@ DEFAULT_MODEL = "auto"
 # Bundled GGUF files keep their earlier model names, so saved choices and prompt rules still apply.
 # Tệp GGUF đóng gói giữ tên model cũ để lựa chọn đã lưu và quy tắc prompt vẫn áp dụng.
 BUNDLED = {"qwen3.5-4b-Q4_K_M.gguf": "qwen3.5/4b", "qwen3-4b-instruct-2507-Q4_K_M.gguf": "qwen3/4b-instruct-2507",
-           "qwen3-4b-Q4_K_M.gguf": "qwen3/4b"}
+           "qwen3-4b-Q4_K_M.gguf": "qwen3/4b", "qwen3.5-2b-Q4_K_M.gguf": "qwen3.5/2b"}
+# Source verification uses the answer model's server (qwen3.5:4b Q4): one copy in RAM, its second slot serves reviews
+# so answers never wait for a model swap. / Xác minh nguồn dùng server của model trả lời (qwen3.5:4b Q4): một bản trong RAM,
+# suất thứ hai phục vụ rà soát nên câu trả lời không phải chờ đổi model.
+VERIFIER_MODEL = "qwen3.5/4b"
+# The former 2B verifier is no longer offered. / Model 2B xác minh cũ không còn được đưa vào lựa chọn.
+RETIRED = {"qwen3.5/2b"}
 
 
 def model_files(root):
@@ -40,6 +46,8 @@ def model_labels(root):
     labels = {}
     files = model_files(root)
     for name, path in files.items():
+        if name in RETIRED:
+            continue
         if "/" not in name:
             labels[name] = Path(name).stem
             continue
@@ -129,11 +137,12 @@ def launch(root, name, budget, client, token=None):
         number = port.getsockname()[1]
     from runtime_support.threads import llama_threads
 
-    threads = str(llama_threads())
+    threads = str(min(getattr(budget, "threads", None) or llama_threads(), llama_threads()))
     # Two slots on one unified KV pool: an answer need not wait for a grammar review sharing this model.
     # Hai suất dùng chung một vùng KV: câu trả lời không phải chờ lượt rà ngữ pháp dùng chung model này.
     command = [str(executable), "-m", str(model), "--host", "127.0.0.1", "--port", str(number),
-               "-c", str(max(budget.context, SHARED_CONTEXT)), "-np", "2", "-kvu", "-b", "256", "-ub", "128",
+               "-c", str(max(budget.context, getattr(budget, "floor", SHARED_CONTEXT))),
+               "-np", str(getattr(budget, "slots", 2)), "-kvu", "-b", "256", "-ub", "128",
                "-t", threads, "-tb", threads,
                "-ngl", gpu_layers(budget.profile, str(executable), executable.stat().st_mtime_ns)]
     command += compatible_flags(str(executable), executable.stat().st_mtime_ns)
@@ -312,9 +321,11 @@ def launch_process(command,url,client,stderr,env=None):
 class ResidentGenerator:
     """Reuse one healthy generator / Dùng lại một model sinh còn hoạt động."""
 
-    def __init__(self, root):
-        """Track the resident generator lifetime / Theo dõi vòng đời model sinh thường trú."""
+    def __init__(self, root, lane=None):
+        """Track the resident generator lifetime / Theo dõi vòng đời model sinh thường trú.
+        lane overrides floor context, slots and threads (the verifier). / lane đổi ngữ cảnh tối thiểu, số suất và luồng (server xác minh)."""
         self.root = root
+        self.lane = dict(lane or {"floor": SHARED_CONTEXT})
         self.lock = Lock()
         self.stack = ExitStack()
         self.identity = None
@@ -347,7 +358,7 @@ class ResidentGenerator:
                 raise RuntimeError("GENERATOR_GGUF_MISSING")
             stat = path.stat()
             # Record the context the server really gets. / Ghi ngữ cảnh server thực sự được cấp.
-            identity = (path, stat.st_size, stat.st_mtime_ns, max(context, SHARED_CONTEXT), profile, os.getenv("RAG_LLAMA_MMPROJ"))
+            identity = (path, stat.st_size, stat.st_mtime_ns, max(context, self.lane["floor"]), profile, os.getenv("RAG_LLAMA_MMPROJ"))
             # A running server with a larger context serves a smaller request without a reload.
             # Server đang chạy có ngữ cảnh lớn hơn phục vụ luôn yêu cầu nhỏ hơn, không nạp lại.
             if self.identity and self.identity[:3] + self.identity[4:] == identity[:3] + identity[4:] and self.identity[3] >= context:
@@ -363,11 +374,27 @@ class ResidentGenerator:
             with ExitStack() as startup:
                 client = startup.enter_context(httpx.Client(trust_env=False, headers={"Authorization": "Bearer " + token}))
                 url = startup.enter_context(
-                    launch(self.root, name, SimpleNamespace(context=context, profile=profile), client, token)
+                    launch(self.root, name, SimpleNamespace(context=context, profile=profile, **self.lane), client, token)
                 )
                 self.stack = startup.pop_all()
             self.url, self.token, self.client, self.identity = url, token, client, identity
             return url, token
+
+    def running(self, name, context, profile):
+        """True when a healthy server would be reused as is. / Đúng khi server đang chạy được dùng lại ngay, không nạp lại."""
+        with self.lock:
+            if self.closed or not self.identity:
+                return False
+            if name != "current":
+                path = model_path(self.root, name)
+                if not path or self.identity[0] != path:
+                    return False
+            if self.identity[3] < context or self.identity[4] != profile:
+                return False
+            try:
+                return self.client.get(self.url + "/health", timeout=1).is_success
+            except httpx.RequestError:
+                return False
 
     def close(self):
         """Stop the model on app exit / Dừng model khi đóng ứng dụng."""

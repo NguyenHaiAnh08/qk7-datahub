@@ -131,6 +131,34 @@ def test_embedding_server_command(tmp_path, monkeypatch, captured):
         encoder.endpoint("other-encoder")
 
 
+def test_query_lane_has_its_own_small_server(tmp_path, monkeypatch, captured):
+    """Questions never queue behind a document batch. / Câu hỏi không xếp hàng sau lô tài liệu."""
+    from model_services import llama_embedding, llama_runtime
+
+    server = _gguf(tmp_path / "llama.cpp" / "llama-server.exe")
+    _gguf(tmp_path / llama_embedding.GGUF_FILES["qwen3-embedding:0.6b"])
+    monkeypatch.setattr(llama_runtime, "server_executable", lambda root: server)
+    query = llama_embedding.resident(tmp_path, "query")
+    assert query is not llama_embedding.resident(tmp_path) and query.lane == "query"
+    query.endpoint("qwen3-embedding:0.6b")
+    command = captured[0]
+    value = lambda flag: command[command.index(flag) + 1]
+    assert value("-np") == "1" and value("-c") == "512" and value("-t") == "2"
+    llama_embedding.close_all(tmp_path)
+    with pytest.raises(ValueError, match="EMBEDDING_LANE_UNKNOWN"):
+        llama_embedding.resident(tmp_path, "other")
+
+
+def test_query_embedding_is_sent_on_query_lane(monkeypatch):
+    from model_services import llama_embedding, model_client
+
+    sent = []
+    monkeypatch.setattr(model_client, "available", lambda: True)
+    monkeypatch.setattr(model_client, "call", lambda op, values, **kw: sent.append((op, values, kw)) or [[1.0]])
+    llama_embedding.embed("models", "qwen3-embedding:0.6b", ["câu hỏi"], lane="query")
+    assert sent[0][0] == "gguf_embedding" and sent[0][1][2] == "query" and sent[0][2]["timeout"] == 60
+
+
 def test_review_request_becomes_schema_chat(monkeypatch):
     """Ollama-shaped review payloads are sent as a JSON-schema chat request. / Yêu cầu rà soát dạng Ollama được gửi thành chat có JSON schema."""
     from language_core import llm_client
@@ -185,3 +213,44 @@ def test_no_ollama_left_in_runtime_code():
     files = subprocess.run(["git", "grep", "-l", "-i", "import ollama\\|ollama_local\\|ollama_metadata\\|start_ollama",
                             "--", "*.py", ":!tests"], cwd=ROOT, capture_output=True, text=True).stdout.split()
     assert files == []
+
+
+def test_release_retrieval_can_keep_the_reranker(monkeypatch):
+    # The reranker stays resident unless memory is still short. / Model xếp hạng được giữ trừ khi vẫn thiếu RAM.
+    from functools import lru_cache
+    from model_services import model_loaders
+
+    @lru_cache(maxsize=2)
+    def ranker(path):
+        return object()
+
+    @lru_cache(maxsize=2)
+    def encoder(path, device):
+        return object()
+
+    monkeypatch.setattr(model_loaders, "ranker", ranker)
+    monkeypatch.setattr(model_loaders, "encoder", encoder)
+    ranker("r"); encoder("e", "cpu")
+    model_loaders.release_retrieval(keep_ranker=True)
+    assert ranker.cache_info().currsize == 1 and encoder.cache_info().currsize == 0
+    model_loaders.release_retrieval()
+    assert ranker.cache_info().currsize == 0
+
+
+def test_running_generator_is_reused_without_eviction(tmp_path, monkeypatch):
+    # running() is true only for a healthy server of the same model, context and profile. / Chỉ đúng khi server cùng model, ngữ cảnh, cấu hình còn sống.
+    from model_services import llama_runtime as lr
+
+    model = tmp_path / "m.gguf"; model.write_bytes(b"x")
+    monkeypatch.setattr(lr, "model_path", lambda root, name: model if name == "qwen3.5/4b" else None)
+    gen = lr.ResidentGenerator(tmp_path)
+    assert not gen.running("qwen3.5/4b", 4096, "cpu")
+
+    class Client:
+        def get(self, url, timeout):
+            return type("R", (), {"is_success": True})()
+
+    gen.identity, gen.url, gen.client = (model, 1, 1, 8192, "cpu", None), "http://x", Client()
+    assert gen.running("qwen3.5/4b", 4096, "cpu")
+    assert not gen.running("qwen3.5/4b", 4096, "light")
+    assert not gen.running("qwen3.5/2b", 4096, "cpu")

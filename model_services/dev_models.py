@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 
 from model_services.llama_embedding import GGUF_FILES, model_file
+from model_services.llama_runtime import VERIFIER_MODEL, model_path
 
 
 STAGES = {
@@ -18,6 +19,7 @@ STAGES = {
     "formula": "Đọc lại bảng và công thức",
     "embedding": "Embedding nạp và truy vấn",
     "rank": "Xếp hạng lại nguồn",
+    "verify": "Tự xác minh nguồn bằng LLM (thử nghiệm)",
 }
 
 
@@ -47,6 +49,7 @@ def local_models(path, cfg):
         "gguf-embedding": [name for name in GGUF_FILES if model_file(root, name)],
         "rank": (root / "bge-reranker-v2-m3/model.safetensors").is_file(),
         "rank-int8": (root / "bge-reranker-v2-m3-int8/model.onnx").is_file(),
+        "llm": model_path(root, VERIFIER_MODEL) is not None,
     }
 
 
@@ -110,6 +113,9 @@ def options(path, cfg, selected):
     choices("rank", "Mặc định · "+ranker,
             installed([("local", ranker, local["rank"] and runtimes["sentence"] or local["rank-int8"] and runtimes["onnx"])])
             + [("off", "Giữ thứ hạng truy xuất")])
+    # Off by default; its own small server, separate from the answer model. / Mặc định tắt; server nhỏ riêng, tách khỏi model trả lời.
+    choices("verify", "Mặc định · Tắt",
+            installed([("llm", "qwen3.5:4b · Q4_K_M · llama.cpp · dùng chung server trả lời", local["llm"])]))
     return stages
 
 
@@ -137,6 +143,7 @@ def apply(base, selected):
             config[engine+"_local"] = decision == "local"
     if selected.get("tables") in ("FAST", "ACCURATE", "off"):
         config["runners"].pop("docling", None)
+    config["llm_source_review"] = selected.get("verify") == "llm"
     config["dev_models"] = selected
     return config
 

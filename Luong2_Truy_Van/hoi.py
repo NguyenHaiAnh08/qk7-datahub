@@ -23,14 +23,14 @@ from models_local import Models
 from runtime_support.rag_policy import budget as rag_budget, complex_question
 from model_services import llama_runtime
 from storage.rag_cache import Cache, key as cache_key
-from claim_support import CLAIM_FORMAT, parse_claim, rebase_quotes, split_claims
+from claim_support import CLAIM_FORMAT, parse_claim, split_claims
 from corpus_snapshot import CorpusSnapshot
 from query_plan import QueryPlan, unanswered_parts, claim_relevant
 from session_context import recall, remember, session_question
 from query_prompt import build_prompt, pack_prompt
 from question_types import LISTING, adapt_budget, classify
 from fact_check import anchored, anchored_facts
-from evidence_plan import plan_evidence, section_lead
+from evidence_plan import document_named, plan_evidence, section_lead
 from point_cover import cover_points
 from ask_split import multi_ask
 from section_evidence import attach_signers
@@ -46,7 +46,7 @@ from page_marks_answer import marks_question, marks_answer
 from query_helpers import (
     SOURCE_CODE, CLOCK, DATE, GUIDANCE, arguments, digest, Citations, citation_snapshot,
     temporal_facts, numeric_facts, verified_prose, prompt_evidence, agenda_links, grounded_purpose,
-    named_document, document_words, content_terms, strong_lexical, asks_about_named_file, presentation_heading,
+    rebased, named_document, document_words, content_terms, strong_lexical, asks_about_named_file, presentation_heading,
     STATUS_NAMES, NOT_READY, NOT_READY_PATTERN, STATUS_PATTERNS, DOCUMENT_QUERY, inventory_answer,
 )
 
@@ -342,16 +342,15 @@ def execute(a):
                             if not parse_claim(lines[-1]) and not tail.endswith((".", "!", "?", "…")):
                                 lines.pop()
                 with stage("Đối chiếu trích dẫn đầu ra"):
-                    snapshot = citation_snapshot(kho, hints)
+                    # Neighbours a prompt quote runs into may be cited too. / Đoạn kề mà trích dẫn trong prompt chạy sang cũng được dẫn.
+                    lines, extra = rebased(kho, lines, allowed)
+                    allowed = allowed | extra
+                    snapshot = citation_snapshot(kho, [*hints, *sorted(extra)])
                     publication_rows = snapshot[1]
-                    def nearby(cid):
-                        """Chunks of the same version around a cited id. / Các đoạn cùng phiên bản quanh ID được dẫn."""
-                        return {i: raw for i, raw in kho.db.execute(
-                            "SELECT id, raw FROM chunks WHERE version=(SELECT version FROM chunks WHERE id=?) "
-                            "AND id BETWEEN ? AND ? ORDER BY id", (cid, cid - 6, cid + 6))}
-                    lines = split_claims(rebase_quotes(lines, nearby))
+                    lines = split_claims(lines)
                     claims = anchored(q, [verified_prose(line, kho, a.image, allowed, snapshot, question=q) for line in lines], snapshot[1],
-                                      lambda ids: section_lead(kho, ids))
+                                      lambda ids: section_lead(kho, ids),
+                                      lambda ids, number: document_named(kho, ids, number))
                     if mode == "search" and not overview and not purpose_ids:
                         claims = [c if c and any(claim_relevant(part, c, snapshot[1]) for part in parts) else None for c in claims]
                     if purpose_ids:

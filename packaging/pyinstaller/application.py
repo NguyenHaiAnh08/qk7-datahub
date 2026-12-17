@@ -43,5 +43,5 @@ if __name__ == "__main__":
     try:
         main()
     except (OSError, RuntimeError) as error:
-        ctypes.windll.user32.MessageBoxW(None, str(error), "Trợ lý văn thư", 0x10)
+        ctypes.windll.user32.MessageBoxW(None, str(error), "Trợ lý Tri Thức Số", 0x10)
         sys.exit(1)

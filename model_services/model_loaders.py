@@ -2,12 +2,14 @@
 from functools import lru_cache
 
 
-def release_retrieval():
-    """Drop idle retrieval weights before generation / Nhả trọng số truy xuất trước khi sinh câu."""
+def release_retrieval(keep_ranker=False):
+    """Drop idle retrieval weights before generation / Nhả trọng số truy xuất trước khi sinh câu.
+    keep_ranker keeps the small int8 reranker resident (~0.6 GB). / keep_ranker giữ model xếp hạng int8 nhỏ (~0,6 GB)."""
     import gc
     import sys
     encoder.cache_clear()
-    ranker.cache_clear()
+    if not keep_ranker:
+        ranker.cache_clear()
     gc.collect()
     torch=sys.modules.get('torch')
     if torch is not None and torch.cuda.is_available(): torch.cuda.empty_cache()

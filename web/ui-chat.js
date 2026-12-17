@@ -215,17 +215,33 @@ for(const scroller of document.querySelectorAll(".pane-scroll > *")){
  refreshFade();
 }
 
-let busy=false;
+let busy=false, current=null;
+const send=document.querySelector(".send");
+// While answering, the send button becomes a stop button. / Khi đang trả lời, nút gửi đổi thành nút dừng.
+function sendMode(stop){
+ send.classList.toggle("stop",stop);
+ send.title=send.ariaLabel=stop?"Dừng trả lời":"Gửi câu hỏi";
+ drawIcon(send.querySelector("[data-icon]"),stop?"stop":"arrow");
+}
+async function cancelQuestion(){
+ if(!current)return;
+ send.disabled=true;$("chatstatus").textContent="Đang dừng trả lời…";
+ try{await api("/api/task/"+current+"/cancel",{method:"POST",headers:{"X-RAG":"1","Content-Type":"application/json"},body:"{}"});}
+ catch(error){$("chatstatus").textContent=error.message;send.disabled=false;}
+}
 const session=sessionStorage.ragSession||(sessionStorage.ragSession=crypto.randomUUID());
 $("suggest").onclick=()=>{$("question").value="Có bao nhiêu tài liệu?";$("question").focus();};
-$("question").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();$("ask").requestSubmit();}};
+$("question").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!busy)$("ask").requestSubmit();}};
 $("ask").onsubmit=async e=>{
- e.preventDefault();const question=$("question").value.trim();if(!question||busy)return;
- busy=true;document.querySelector(".send").disabled=true;$("welcome")?.remove();
+ e.preventDefault();
+ if(busy){cancelQuestion();return;}
+ const question=$("question").value.trim();if(!question)return;
+ busy=true;send.disabled=true;$("welcome")?.remove();
  messageWithCopy(question,true);
  const {message:reply,copy,report}=messageWithCopy("Đang chuẩn bị trả lời…");
  const typing=answerTyper(reply);$("question").value="";$("chatstatus").textContent="Đang gửi câu hỏi…";
  try{const {id}=await api("/api/chat",{method:"POST",headers:{"X-RAG":"1","Content-Type":"application/json"},body:JSON.stringify({question,session,dev:dev.checked})});
+ current=id;sendMode(true);send.disabled=false;brandFlip.fast(true);
  let first=true;
  while(true){const job=await api("/api/task/"+id);tasks.chat.set(id,job);drawPanel("chat");
  if(first&&!panels.chat.box.hidden){panels.chat.select.value=id;drawPanel("chat");}first=false;
@@ -235,6 +251,14 @@ $("ask").onsubmit=async e=>{
  }
  else reply.textContent=taskMessage(job);
  $("chatstatus").textContent=taskMessage(job);
+ if(job.status==="cancelled"){
+  typing.cancel();
+  // Keep what was already shown and mark it as stopped. / Giữ phần đã hiện và ghi chú đã dừng.
+  if(!job.text)reply.textContent="Đã hủy câu hỏi.";
+  else reply.append(element("small","(Đã dừng trả lời)","cancel-note"));
+  copy.disabled=!job.text;report.disabled=true;
+  break;
+ }
  if(job.status==="ready"||job.status==="failed"){
   report.dataset.job=id;
   report.disabled=job.status!=="ready"||!job.text;
@@ -242,7 +266,7 @@ $("ask").onsubmit=async e=>{
   break;
  }await new Promise(r=>setTimeout(r,350));}
  }catch(err){typing.cancel();reply.textContent=err.message;$("chatstatus").textContent="Không thể gửi câu hỏi hoặc nhận câu trả lời.";}
- finally{busy=false;document.querySelector(".send").disabled=false;$("question").focus({preventScroll:true});}
+ finally{busy=false;current=null;sendMode(false);brandFlip.fast(false);send.disabled=false;$("question").focus({preventScroll:true});}
 };
 async function models(){
  $("check").disabled=true;$("summary").textContent="Đang kiểm tra…";

@@ -310,7 +310,9 @@ def finish_page(vision, page, folder, page_no, prepared):
                     continue
                 choice = tables if target['kind']=='table' and tables not in ('auto','off','FAST','ACCURATE') else formula
                 if choice=='off' or (choice in ('auto','local','FAST','ACCURATE') and not (
-                        'oxr' in vision.config.get('runners',{}) or vision.config.get('oxr_port') or vision.config.get('oxr_local'))):
+                        'oxr' in vision.config.get('runners',{}) or vision.config.get('oxr_port') or (vision.config.get('oxr_local')
+                        # OXR is an optional install component. / OXR là thành phần cài đặt tùy chọn.
+                        and (vision.models / 'OXR-1.0' / 'model.safetensors').is_file()))):
                     continue
                 extra = vision.optional_read('Read table/formula',vision.crop_read,'oxr',page,folder,
                                              page_no,target['box'],choice,target['kind']) or []

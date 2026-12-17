@@ -237,7 +237,8 @@ def rebase_quotes(lines, nearby):
                 refs.append(dict(ref, quote=match.group()))
                 changed = changed or match.group() != ref["quote"]
                 continue
-            pieces = spread(ref["quote"], window, ref["id"]) or by_line(ref["quote"], window)
+            pieces = (spread(ref["quote"], window, ref["id"]) or by_line(ref["quote"], window)
+                      or leading(ref["quote"], window, ref["id"]))
             refs.extend(pieces or [ref])
             changed = changed or bool(pieces)
         result.append(json.dumps(dict(written, sources=refs), ensure_ascii=False) if changed else line)
@@ -266,6 +267,29 @@ def spread(quote, window, cid):
                 if joined[lo:hi].strip():
                     pieces.append({"id": i, "quote": joined[lo:hi].strip()})
             return pieces
+    return []
+
+
+def leading(quote, window, cid, least=4):
+    """Keep the longest opening part of a quote that the source holds, when the model ran past it or mixed in other text.
+    Giữ phần đầu dài nhất của trích dẫn có thật trong nguồn, khi model trích lố hoặc trộn câu khác vào đuôi."""
+    run = [cid] if cid in window else []
+    while run and run[0] - 1 in window and cid - run[0] < 3:
+        run.insert(0, run[0] - 1)
+    while run and run[-1] + 1 in window and run[-1] - cid < 3:
+        run.append(run[-1] + 1)
+    joined = " ".join(window[i] for i in run)
+    words = quote.split()
+    for n in range(len(words) - 1, least - 1, -1):
+        prefix = " ".join(words[:n])
+        match = exact_quote(prefix, window.get(cid, ""))
+        pieces = [{"id": cid, "quote": match.group()}] if match else spread(prefix, window, cid)
+        if not pieces:
+            continue
+        # Prefer the whole statement so no qualification is cut. / Ưu tiên trọn câu nguồn để không cắt mất điều kiện.
+        found = exact_quote(prefix, joined)
+        whole = statement_span(joined, found.start(), found.end()) if found else ""
+        return (spread(whole, window, cid) if whole and whole != prefix else []) or pieces
     return []
 
 

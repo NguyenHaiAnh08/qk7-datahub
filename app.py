@@ -9,6 +9,13 @@ import threading
 from Luong1_Nap_Tai_Lieu.index import clean_deleted_files, connect
 from runtime_support.resource_paths import APP_ROOT as ROOT
 
+# Installed copy: library caches live inside the install folder, so uninstall removes them.
+# Bản cài đặt: cache của thư viện nằm trong thư mục cài, gỡ cài đặt sẽ xóa hết.
+if (ROOT / "runtime" / "python.exe").is_file():
+    for _name, _folder in (("HF_HOME", "huggingface"), ("TORCH_HOME", "torch"), ("PADDLE_PDX_CACHE_HOME", "paddlex"),
+                           ("MODELSCOPE_CACHE", "modelscope"), ("XDG_CACHE_HOME", "xdg")):
+        os.environ.setdefault(_name, str(ROOT.parent / "cache" / _folder))
+
 from app_server import app_state as s
 from app_server.app_http import Handler
 from app_server.app_access import create_server
@@ -64,6 +71,8 @@ if __name__=="__main__":
         scheme = "https" if args.lan_host else "http"
         url=f"{scheme}://{host}:{server.server_port}/"
         print(url,flush=True)
+        from app_server import app_updates
+        app_updates.server = server
         try:
             if args.browser:
                 server.serve_forever()
@@ -71,7 +80,7 @@ if __name__=="__main__":
                 import webview
                 webview.settings['ALLOW_DOWNLOADS'] = True
                 with serving(server):
-                    webview.create_window("Trợ lý văn thư",url,width=1320,height=850,min_size=(720,540),text_select=True)
+                    app_updates.window = webview.create_window("Trợ lý Tri Thức Số",url,width=1320,height=850,min_size=(720,540),text_select=True)
                     icon = ROOT.parent / "branding" / "logo_ban.ico"
                     webview.start(gui="edgechromium", icon=str(icon) if icon.is_file() else None)
         finally:
@@ -87,4 +96,6 @@ if __name__=="__main__":
             model_listener.close_generator()
             model_listener.resource_sampler.close()
             writer_listener.close()
+            # Last step: hand a verified update to the detached applier. / Bước cuối: giao gói cập nhật đã kiểm cho bộ áp tách rời.
+            app_updates.finish()
 

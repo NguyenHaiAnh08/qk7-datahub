@@ -123,6 +123,14 @@ class Kho:
             found.update({r["id"]: dict(r) for r in rows})
         return found
 
+    def table_chunks(self, scope):
+        """Chunks of table rows starting with a time, with the three chunks after each (merged cells).
+        Đoạn là hàng bảng bắt đầu bằng giờ, kèm ba đoạn sau mỗi hàng (ô gộp)."""
+        rows = self.db.execute("""SELECT id FROM chunks WHERE version IN (SELECT value FROM json_each(?))
+            AND raw LIKE '%|%' AND raw GLOB '*[0-9]h[0-9][0-9]*'""", (json.dumps(list(scope)),))
+        ids = {cid + step for (cid,) in rows for step in range(4)}
+        return list(self.chunks(sorted(ids), scope).values())
+
     def lexical(self, q, scope, limit=32):
         """Run lexical search without loading an encoder or FAISS. / Tìm theo từ khóa mà không nạp encoder hoặc FAISS."""
         # Sơ đồ 02 · Bước 4 · Tra văn bản theo từ khóa. Lấy tối đa 50 từ của câu hỏi, bỏ trùng,

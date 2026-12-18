@@ -15,10 +15,16 @@ export interface User {
   role_names?: string[];
   has_fingerprint?: boolean;
   has_pin?: boolean;
+  /** Mã PIN đang dùng đã có bản mã hóa để chính chủ xem lại bằng vân tay */
+  pin_viewable?: boolean;
   permissions?: string[];       
   created_at?: string;
   updated_at?: string;
-  pin_requested?: boolean;  
+  pin_requested?: boolean;
+  /** Cổng của phiên đăng nhập hiện tại: 'datahub' (Trung tâm dữ liệu số) | 'training' (Quản lý đào tạo) */
+  portal?: 'datahub' | 'training';
+  /** Các cổng tài khoản này được phép vào (theo vai trò) */
+  allowed_portals?: Array<'datahub' | 'training'>;
 }
 
 export interface Unit {
@@ -194,6 +200,7 @@ export interface GeneratePinResult {
   success: boolean;
   user_id: string;
   full_name: string;
-  pin: string;
+  /** NEW: cấp lần đầu · REVIEW: giữ mã cũ, mời xem lại · ROTATE: đổi mã mới. Không trả về mã PIN. */
+  mode: 'NEW' | 'REVIEW' | 'ROTATE';
   message: string;
 }

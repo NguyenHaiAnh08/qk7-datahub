@@ -14,9 +14,9 @@ graph TD
     
     Sub1["1. DỮ LIỆU SỐ<br/>(ĐÃ HOÀN THIỆN & ĐANG VẬN HÀNH)<br/>• Quản trị văn bản số, lưu trữ PDF an toàn<br/>• Kiểm soát 5 cấp độ mật quân sự<br/>• Trợ lý AI RAG & Sinh trắc học ZK9500 2FA<br/>• Giám sát kiểm toán an ninh SOC 24/7"]
     
-    Sub2["2. BÀI GIẢNG SỐ<br/>(SẮP PHÁT TRIỂN TRONG TƯƠNG LAI)<br/>• Quản lý giáo án điện tử & bài giảng tương tác<br/>• Ngân hàng câu hỏi & đề thi quân sự chuẩn hóa<br/>• Video bài giảng gắn mốc thời gian (Media Timeline)<br/>• Tự động trích xuất nội dung bài giảng qua AI"]
+    Sub2["2. BÀI GIẢNG SỐ<br/>(ĐÃ HOÀN THIỆN & ĐANG VẬN HÀNH)<br/>• Quản lý bài giảng số & gói SCORM/HTML5<br/>• Giải nén an toàn chống ZipSlip & ZipBomb<br/>• Phòng học trực tiếp LiveSessionRoom<br/>• Giám sát giảng dạy LiveMonitor thời gian thực"]
     
-    Sub3["3. THƯ VIỆN SỐ<br/>(SẮP PHÁT TRIỂN TRONG TƯƠNG LAI)<br/>• Số hóa sách, giáo trình, tạp chí quân sự<br/>• Kho tư liệu lịch sử LLVT Quân khu 7<br/>• Hệ thống mượn/trả tài liệu điện tử nội bộ<br/>• Phân loại thập phân & độc giả số"]
+    Sub3["3. THƯ VIỆN SỐ<br/>(ĐÃ HOÀN THIỆN & ĐANG VẬN HÀNH)<br/>• Kho giáo trình, sách, tạp chí, NCKH công khai (Cấp 1)<br/>• Phòng đọc lật trang 3D, chế độ tập trung & zoom chuột<br/>• Tủ sách cá nhân, lượt đọc, yêu thích & kẹp trang<br/>• KPI Thư viện số trực tiếp trên Tổng quan quản trị"]
     
     Sub4["4. HỌC LIỆU SỐ<br/>(SẮP PHÁT TRIỂN TRONG TƯƠNG LAI)<br/>• Kho mô hình 3D vũ khí, trang bị kỹ thuật<br/>• Học liệu thực tế ảo/tăng cường (AR/VR)<br/>• Mô phỏng chiến thuật & sa bàn tác chiến số<br/>• Cẩm nang học liệu tương tác đa phương tiện"]
 
@@ -33,15 +33,21 @@ graph TD
    * Trợ lý AI Boxchat Agentic RAG trả lời câu hỏi kèm trích dẫn số trang chính xác và Smart SQL Fallback.
    * Trung tâm giám sát nhật ký kiểm toán an ninh SOC thời gian thực và xuất báo cáo chuẩn Excel Quân đội.
 
-2. **Bài giảng số (Sắp phát triển trong tương lai):**
-   * Kho quản lý bài giảng điện tử tương tác dành cho giảng viên và học viên Trường Quân sự Quân khu 7.
-   * Số hóa giáo án, slide bài giảng, ngân hàng đề thi trắc nghiệm và tự luận quân sự theo từng chuyên ngành.
-   * Tích hợp AI sinh đề thi tự động từ giáo án và quản lý dòng thời gian video huấn luyện (`MediaTimelineManager`).
+2. **Bài giảng số (Đã hoàn thiện & Đang vận hành chính thức):**
+   * Kho quản lý bài giảng điện tử tương tác dành cho giảng viên và cán bộ Trường Quân sự Quân khu 7.
+   * Hỗ trợ tải lên và xử lý chuyên sâu các gói học liệu chuẩn quốc tế: SCORM 1.2, SCORM 2004 và HTML5 ActivePresenter.
+   * Cơ chế bảo vệ giải nén an toàn chống lỗ hổng nghiêm trọng: **Zip Slip (CWE-22)** và **Zip Bomb (CWE-409)** với giới hạn dung lượng tự động ngắt và lọc file thực thi độc hại.
+   * Phòng học trực tiếp (**`LiveSessionRoom`**) nhúng iframe an toàn (CSP nosniff, dynamic base href) tích hợp công cụ trắc nghiệm và điểm danh.
+   * Bảng giám sát chỉ huy thời gian thực (**`LiveMonitorPanel`**) theo dõi tiến độ %, slide hiện tại, sĩ số và cảnh báo treo lớp học.
+   * Luồng phê duyệt bài giảng điện tử đa cấp (Chỉ huy Khoa / Ban Giám hiệu duyệt kèm lý do từ chối).
+   * Tài liệu kỹ thuật đầy đủ: **[BAI_GIANG_SO.md](./docs/architecture/BAI_GIANG_SO.md)**.
 
-3. **Thư viện số (Sắp phát triển trong tương lai):**
-   * Số hóa toàn bộ đầu sách, tài liệu nghiên cứu khoa học quân sự, lịch sử truyền thống Quân khu 7.
-   * Cung cấp cổng tra cứu thư viện trực tuyến, mượn/trả tài liệu điện tử có bảo vệ bản quyền số (DRM nội bộ).
-   * Tự động lập chỉ mục nội dung sách và trích xuất tóm tắt phục vụ công tác nghiên cứu học thuật.
+3. **Thư viện số (Đã hoàn thiện & Đang vận hành chính thức):**
+   * Kho lưu trữ công khai (Cấp 1) dành cho giáo trình quân sự, sách chuyên khảo, tài liệu lịch sử truyền thống, tạp chí, nghiên cứu khoa học và sáng kiến cải tiến; tự động chặn tệp trùng mã băm SHA-256 với tài liệu mật từ Cấp 2 trở lên (`409 CLASSIFIED_DUPLICATE`).
+   * **Sảnh kệ sách chuẩn 5×6 (30 cuốn/trang):** Tự động dán tem **`MỚI`** trong vòng 7 ngày kể từ khi đăng, sắp xếp 4 chiều chuẩn tiếng Việt (`COLLATE Vietnamese_100_CI_AS`), điều hướng ngang bằng nút **`‹` / `›`** (dải *Tiếp tục đọc* 3 cuốn/khung, ghim cố định chip **`Tất cả`** & **`♥ Yêu thích`**), ảnh bìa tự động `540×765px` kèm **Bìa cứng Quân sự QK7** dự phòng và thống kê phân bổ luôn mở sẵn dưới dải KPI.
+   * **Phòng đọc sách 3D & Tập trung (`LibraryBookReader`):** Lật cong 3D 2 trang (`page-flip@2.0.7`, 100% offline), chế độ 1 trang đơn lá giấy trượt mượt, chế độ cuộn dọc dự phòng, nút hợp nhất **Toàn màn hình + Tập trung (`F`)** kèm nút thoát `X` ngoài lề, con lăn chuột phóng to/thu nhỏ `75%–200%` với Lazy LRU Bitmap Cache (`≤ 18` trang), cô lập 3 chủ đề `Sáng / Sepia / Tối`, đủ 4 công cụ offline (*Mục lục*, *Lưới trang*, *Tìm kiếm tiếng Việt*, *Kẹp trang & ghi chú*) và giữ nguyên lớp Watermark + Anti-Screenshot.
+   * **Tủ sách cá nhân (`/library/reading`) & Tương tác độc giả:** Theo dõi tiến độ đọc, lượt đọc (chống cộng dồn 30 phút), yêu thích với vi thành phần `HeartBurstButton` (#022 MIT), kẹp trang có ghi chú (`LIBRARY_READING`, `LIBRARY_FAVORITE`, `LIBRARY_BOOKMARK`) và tích hợp **Khung 3: Tổng Quan Thư Viện Số** trên trang Quản trị.
+   * Tài liệu kỹ thuật đầy đủ: **[THU_VIEN_SO.md](./docs/architecture/THU_VIEN_SO.md)**.
 
 4. **Học liệu số (Sắp phát triển trong tương lai):**
    * Kho học liệu đa phương tiện: bản đồ số hóa tác chiến, sơ đồ bố phòng, mô hình 3D vũ khí trang bị.
@@ -52,8 +58,11 @@ graph TD
 
 ## 📌 Danh Mục Tài Liệu Kỹ Thuật Dự Án
 
-* 🧠 **[ANTIGRAVITY_MASTER_BRAIN.md](./ANTIGRAVITY_MASTER_BRAIN.md)**: **Hiến pháp tối cao của dự án — AI Agent bắt buộc phải đọc đầu tiên**.
+* 🧠 **ANTIGRAVITY_MASTER_BRAIN.md**: **Hiến pháp tối cao của dự án — AI Agent bắt buộc phải đọc đầu tiên** *(tệp cấu hình nội bộ máy trạm, được bảo vệ qua `.gitignore`, lưu cục bộ trên máy phát triển)*.
 * 👉 **[SYSTEM_ARCHITECTURE.md](./docs/architecture/SYSTEM_ARCHITECTURE.md)**: Kiến trúc toàn diện 5 tầng, ERD, luồng dữ liệu, phân quyền bảo mật 3 lớp.
+* 👉 **[VAN_BAN_SO.md](./docs/architecture/VAN_BAN_SO.md)**: Tài liệu kỹ thuật chuyên sâu phân hệ Văn bản số.
+* 👉 **[BAI_GIANG_SO.md](./docs/architecture/BAI_GIANG_SO.md)**: Tài liệu kỹ thuật & cơ chế tính năng phân hệ Bài giảng số (SCORM/HTML5 ActivePresenter, Cổng cách ly `:8443`, Duyệt 2 tầng, Ca giảng dạy & Sơ đồ Radar Giảng đường).
+* 👉 **[THU_VIEN_SO.md](./docs/architecture/THU_VIEN_SO.md)**: Tài liệu kỹ thuật & cơ chế tính năng phân hệ Thư viện số (Phòng đọc 3D, Tủ sách cá nhân, tương tác độc giả & KPI quản trị).
 * 👉 **[SETUP_SERVER.md](./docs/guides/SETUP_SERVER.md)**: Sổ tay hướng dẫn cài đặt Server, Client, ZKTeco SDK và kết nối phần cứng.
 * 👉 **[SECURITY.md](./docs/security/SECURITY.md)**: Chính sách an ninh thông tin, danh mục Security Headers và **DevSecOps Pipeline (4 Chốt Chặn)**.
 * 👉 **[SECURITY_AUDIT_REPORT.md](./docs/security/SECURITY_AUDIT_REPORT.md)**: Báo cáo khắc phục toàn diện kiểm toán an ninh v4.0.
@@ -61,7 +70,7 @@ graph TD
 * 👉 **[ROUTING_CONVENTION.md](./docs/guides/ROUTING_CONVENTION.md)**: Quy chuẩn định tuyến Frontend Auto-Discovery.
 * 👉 **[TROUBLESHOOTING_HISTORY.md](./docs/guides/TROUBLESHOOTING_HISTORY.md)**: **Sổ tay tổng hợp toàn bộ sự cố kỹ thuật từ trước đến nay và phương án khắc phục dứt điểm**.
 * 👉 **[ENTERPRISE_RESTRUCTURING_REPORT.md](./docs/guides/ENTERPRISE_RESTRUCTURING_REPORT.md)**: Báo cáo thực thi thiết lập Bộ Não Tổng & Tái cấu trúc mã nguồn.
-* 👉 **[DESIGN.md](./docs/design/DESIGN.md)** & **[SKILL.md](./docs/design/SKILL.md)**: Quy chuẩn thiết kế UI/UX Anti-AI-Slop và Design System Bản sắc Quân đội.
+* 👉 **[docs/design/README.md](./docs/design/README.md)** & **[DESIGN.md](./docs/design/DESIGN.md)**: Hệ thống Tài liệu Thiết kế UX/UI Chuẩn Kỹ sư (`TOKENS.md`, `COMPONENTS_AND_PATTERNS.md`, `REVIEW_CHECKLIST.md`).
 * 👉 **[docs/CHANGELOG.md](./docs/CHANGELOG.md)**: Nhật ký thay đổi và các mốc phát hành phiên bản.
 
 ---
@@ -158,13 +167,14 @@ graph TD
 
 
 
-### 15. Phân hệ OCR Microservice & Trích xuất PDF Siêu tốc (PaddleOCR PP-OCRv4 + Smart PDF Router)
-* **Giải quyết dứt điểm nút thắt cổ chai PDF Scan 5MB (121 trang):** Thay thế pipeline cũ chạy đồng bộ (gây treo Event Loop và 121 lỗi `Jbig2Error`) bằng kiến trúc 3 tầng bất đồng bộ chuyên biệt.
-* **Tầng 1 - Bộ định tuyến PDF siêu tốc (`pdf-router.js`):** Phân loại tài liệu (`TextBased`, `Scanned`, `Mixed`) chỉ trong **7-11ms**. Xác định và chỉ quét trang trọng yếu chứa metadata hành chính (Trang 1).
+### 15. Phân hệ OCR Microservice & Trích xuất PDF Siêu tốc (PaddleOCR PP-OCRv5 + VietOCR, ocr-nang-cao)
+* **Giải quyết dứt điểm nút thắt cổ chai PDF Scan 5MB (121 trang):** Thay thế pipeline cũ chạy đồng bộ (gây treo Event Loop và 121 lỗi `Jbig2Error`) bằng kiến trúc bất đồng bộ chuyên biệt.
+* **Tầng 1 - Module tiện ích phân loại PDF (`pdf-router.js` & `pdfWatermarkServer.js`):** Cung cấp bộ phân loại `TextBased`/`Scanned`/`Mixed` và đóng dấu watermark PDF server-side phục vụ xử lý văn bản PDF.
 * **Tầng 2 - Microservice OCR độc lập (`ocr-service/`, cổng `:8002`):**
-  * Sử dụng **PaddleOCR 2.9.1 (PP-OCRv4)** với khả năng nhận diện tiếng Việt (`lang='vi'`), tự động xoay góc chữ (`use_angle_cls=True`) và phân tách bố cục 2 cột (Quốc hiệu / Đơn vị ban hành).
-  * Render ảnh trực tiếp bằng thư viện C **PyMuPDF** với độ phân giải tối ưu (150 DPI), không cần binary Poppler bên ngoài.
-  * Giảm thời gian trích xuất file scan phức tạp từ $> 300s$ (treo máy) xuống còn **4.35 giây**.
+  * **Quét điền form** (người dùng đang chờ): **PaddleOCR 3.7 (PP-OCRv5 mobile)** tìm dòng chữ, **VietOCR** đọc tiếng Việt, phân tách bố cục 2 cột (Quốc hiệu / Đơn vị ban hành).
+  * **Đọc toàn văn ngầm:** chuyển sang **`ocr-nang-cao/`** (cổng `:8003`, chỉ nghe nội bộ: Tesseract + PP-OCRv6 đối chiếu số + ProtonX sửa dấu). Dịch vụ này tắt hoặc lỗi thì tự dùng lại PaddleOCR + VietOCR.
+  * Render ảnh trực tiếp bằng thư viện C **PyMuPDF**, không cần binary Poppler bên ngoài.
+  * **MonkeyOCRv2** đã được gỡ khỏi dự án.
 * **Tầng 3 - Chuẩn hóa Metadata & Fallback an toàn:**
   * Regex chuẩn hóa số hiệu có năm ban hành và ký tự OCR dung sai (ví dụ `224/2026/NĐ-CP`, `652/QĐ-TQS`).
   * Có sẵn cơ chế phòng vệ theo chiều sâu (Defense-in-depth): Nếu cổng 8002 offline, Gateway tự động fallback về Tesseract với trần giới hạn trang chặt chẽ, không bao giờ đọc tràn lan toàn bộ file.
@@ -201,65 +211,92 @@ Hệ thống tích hợp quy trình kiểm toán tự động hóa hoàn toàn t
 * 🏗️ **Build Verification:** Đảm bảo code trên `main` chắc chắn build được thành công (không bị lỗi TypeScript hay thiếu file), tránh tình trạng kéo code về máy chủ triển khai thì bị vỡ giao diện.
 
 
+### 18. Bảng Đo Hiệu Năng Từng Bước (Quản Trị Viên)
+Đăng nhập bằng tài khoản Quản trị viên (ROL-01), bấm **Đo hiệu năng** ở góc dưới trái hoặc nhấn `Ctrl+Shift+M`:
+* **Tác vụ trên máy này:** mỗi lần bấm, chuyển trang, tải trang được tách thành từng bước, kèm các bước tương ứng trên máy chủ.
+* **Máy chủ:** mọi yêu cầu gần nhất và tác vụ nền, gồm thời gian, CPU, bộ nhớ, SQL, tệp, dịch vụ ngoài.
+* **Tổng hợp bước / Tài nguyên:** thống kê theo từng loại bước; CPU, RAM, ổ đĩa, CSDL, dịch vụ, tiến trình.
+* Số liệu giữ trong bộ nhớ (mất khi khởi động lại). Trình duyệt không cho đo % CPU, % RAM, % GPU của máy con.
+
+### 19. Cài Đặt AI Theo Máy & Hỏi Đáp Văn Bản Nhiều Lượt
+* **Cài đặt AI (chỉ ROL-01):** menu tài khoản → **Cài đặt AI**. "Tự động theo máy" chọn model và thông số theo CPU/RAM/GPU của máy chạy AI; "Tự chỉnh" cho nhập model đã cài, số đoạn, ngữ cảnh, độ dài trả lời, thời gian chờ. Backend chặn lại bằng quyền `AI_QUERY` + vai trò `ROL-01` và ghi nhật ký kiểm toán. Lưu ở `backend/config/ai-settings.json` (không đưa lên Git). Chi tiết: mục 39 trong [SYSTEM_ARCHITECTURE.md](./docs/architecture/SYSTEM_ARCHITECTURE.md).
+* **Trả thẳng từ SQL:** "Điều 5 là gì", "mục II là gì", "có bao nhiêu mục lớn" trích nguyên văn kèm số trang, vẫn qua kiểm tra cấp mật và vân tay.
+* **Đọc cả tài liệu:** hỏi tự do về một văn bản (cấp 1–2), model đọc toàn văn hoặc các đoạn liên quan; lọc người trong bảng và câu hỏi hai vế do mã xử lý. Xem mục 39.4.
+* **Hỏi tiếp:** nhớ 20 lượt; "tài liệu nào do ông A ký" liệt kê theo người ký (lọc cấp mật, ẩn tiêu đề cấp 3+ khi chưa xác thực vân tay); "vậy văn bản xyz?" hỏi lại câu trước cho văn bản khác.
+* **Hủy việc đọc toàn văn đang chờ** ở trang Tiến độ đọc toàn văn (quyền `AI_SYNC`).
+* **Đo thời gian trả lời** vào `backend/logs/thoi-gian-chat.log` (không ghi nội dung câu hỏi). Chấm bộ câu hỏi mẫu bằng `scripts/cham-cau-hoi.js` (đường trả lời trực tiếp) và `scripts/cham-cau-hoi-http.js` (qua chat thật), xem [BO_CAU_HOI_CHAT.md](./docs/guides/BO_CAU_HOI_CHAT.md).
+
 ---
 
 ## 📁 Cấu Trúc Dự Án Toàn Diện
 
 ```text
 qk7-datahub/
-├── ANTIGRAVITY_MASTER_BRAIN.md                 # 🧠 Hiến pháp tối cao dự án (AI bắt buộc đọc đầu tiên)
 ├── README.md                                   # Sổ tay hướng dẫn khởi động nhanh & hệ sinh thái
 ├── docker-compose.yml                          # Điều phối container Docker cho toàn hệ thống
 ├── package.json                                # Scripts điều phối monorepo
+├── s.bat / setup.bat                           # Script khởi động & cài đặt nhanh
+│
+├── backend/                                    # 🟢 MÁY CHỦ EXPRESS 5 & WEBSOCKET GATEWAY (:8000)
+│   ├── src/                                    # API nghiệp vụ, CSDL SQL Server, phân quyền, WebSocket
+│   ├── uploads/                                # Kho lưu trữ tệp PDF số hóa & bài giảng
+│   └── public/                                 # Static build phân phối cho ứng dụng SPA
+│
+├── boxchat/                                    # 🟣 MICROSERVICE TRỢ LÝ AI TÁC CHIẾN (:8001 - FastAPI)
+│   ├── core/                                   # RAG agent tutor, PDF processor, hybrid vector store
+│   └── local_storage/                          # Cơ sở dữ liệu vector Qdrant cục bộ
+│
+├── fingerprint/                                # 🔴 DỊCH VỤ PHẦN CỨNG MÁY QUÉT VÂN TAY (:9001 - Python)
+│   ├── agent.py                                # WebSocket Client kết nối Gateway & HTTP Server :9001
+│   ├── zk_service.py                           # CTypes wrapper giao tiếp máy quét quang học ZK9500
+│   └── libzkfp.dll                             # Thư viện liên kết động C++ ZKTeco
+│
+├── frontend/                                   # 🔵 GIAO DIỆN CLIENT REACT 18 + TYPESCRIPT + ANT DESIGN
+│   ├── src/                                    # Mã nguồn React, Auto-Discovery Routing, Dual-Platform
+│   └── index.html                              # Vỏ nạp ứng dụng SPA duy nhất
+│
+├── ocr-service/                                # 🟡 MICROSERVICE NHẬN DẠNG KÝ TỰ QUANG HỌC (:8002 - FastAPI)
+│   ├── main.py                                 # Engine bóc tách văn bản scan đa tầng (PaddleOCR + VietOCR)
+│   ├── dong_co_moi.py                          # Chuyển đọc toàn văn sang ocr-nang-cao (:8003)
+│   └── start-ocr.bat                           # Khởi động dịch vụ OCR
+│
+├── ocr-nang-cao/                               # 🟠 OCR NÂNG CAO (:8003, chỉ nghe nội bộ, tùy chọn)
+│
+├── deploy/                                     # 🛡️ CẤU HÌNH TRIỂN KHAI MẠNG QUÂN SỰ BẢO MẬT (HTTPS, RootCA)
 │
 ├── docs/                                       # 📚 TOÀN BỘ TÀI LIỆU KỸ THUẬT & HỆ THỐNG
-│   ├── architecture/
-│   │   └── SYSTEM_ARCHITECTURE.md              # Tài liệu kiến trúc toàn diện 5 tầng hệ thống
-│   ├── security/
-│   │   ├── SECURITY.md                         # Chính sách an ninh thông tin & DevSecOps 4 Chốt Chặn
-│   │   ├── SECURITY_AUDIT_REPORT.md            # Báo cáo kiểm toán & khắc phục lỗ hổng an ninh
-│   │   └── strix-pentest-instructions.md       # Kịch bản kiểm thử thâm nhập tự động
-│   ├── guides/
-│   │   ├── SETUP_SERVER.md                     # Hướng dẫn cài đặt Server, Client & ZKTeco SDK
-│   │   ├── ROUTING_CONVENTION.md               # Quy chuẩn định tuyến Frontend Auto-Discovery
-│   │   ├── TROUBLESHOOTING_HISTORY.md          # Sổ tay cứu hộ, sự cố & giải pháp kỹ thuật
-│   │   ├── AGENT_WORKFLOW.md                   # Quy trình làm việc bắt buộc với AI Agent
-│   │   └── Senior Multi-Role.md                # Quy tắc vận hành kỹ sư senior đa vai trò
-│   └── design/
-│       ├── DESIGN.md                           # Chuẩn mực thiết kế UI/UX Anti-AI-Slop Bản sắc Quân đội
-│       ├── SKILL.md                            # Kỹ năng thiết kế giao diện chi tiết & tương tác vật lý
-│       └── System Architect.md                 # Chỉ dẫn kiến trúc sư hệ thống UI/UX
+│   ├── architecture/                           # Tài liệu kiến trúc 5 tầng & hạ tầng tự chủ
+│   ├── security/                               # Chính sách an ninh thông tin, DevSecOps & kiểm toán
+│   ├── guides/                                 # Sổ tay cài đặt máy chủ, sự cố & quy trình
+│   └── design/                                 # Bản sắc thiết kế UI/UX quân sự & component
 │
 ├── scripts/                                    # ⚙️ TOÀN BỘ SCRIPT TIỆN ÍCH, SCANNER & KHỞI CHẠY
-│   ├── s.bat                                   # Khởi động toàn bộ hệ thống (Backend, AI, OCR)
-│   ├── s-dev.bat                               # Khởi động chế độ Development (kèm Vite dev)
-│   ├── start-ai.bat                            # Khởi động AI Boxchat & Ollama
-│   ├── load-env.bat                            # Nạp biến môi trường từ .env
-│   ├── generate-client-config.bat              # Sinh cấu hình kết nối cho trạm quét vân tay
-│   ├── mergecode.py                            # Tiện ích gộp mã nguồn an toàn (có che giấu bí mật)
-│   └── security-scan.ps1                       # Script quét an ninh tổng hợp (Gitleaks, Trivy, CSP)
+│   ├── s.bat / s-dev.bat                       # Khởi động toàn bộ microservice
+│   ├── start-ai.bat                            # Khởi động AI Boxchat & Ollama GPU Server
+│   ├── start-dns.bat / dns-server.js           # Máy chủ DNS nội bộ phục vụ LAN không cần sửa hosts
+│   ├── dongbocode.bat                          # Đồng bộ dự án + DB .bak sang ổ di động F:\QK7_Migrate (có/không skill)
+│   ├── cai-dat-may-moi-offline.bat             # Cài máy mới 1-click từ gói F:\QK7_Migrate (Air-Gap)
+│   ├── cham-cau-hoi.js / cham-cau-hoi-http.js  # Chấm bộ câu hỏi mẫu cho chat (trực tiếp / qua HTTP)
+│   └── cai-dat-may-con.bat                     # Tự động hóa cài đặt RootCA và cấu hình trạm máy con
 │
 ├── data/                                       # 📦 DỮ LIỆU TĨNH (Traineddata Tesseract / OCR)
 │   ├── eng.traineddata                         # Dữ liệu ngôn ngữ Tiếng Anh
 │   └── vie.traineddata                         # Dữ liệu ngôn ngữ Tiếng Việt
 │
-├── reports/                                    # 📊 BÁO CÁO QUÉT BẢO MẬT [GITIGNORE]
-│   └── security/                               # Kết quả quét Trivy, ZAP, Gitleaks, SBOM
-│
-├── config/                                     # 🔧 CẤU HÌNH PHỤ TRỢ (zap.yaml, tsconfig, client.info)
-│
-├── tools/                                      # 🛠️ CÔNG CỤ CLI QUẢN TRỊ & CỨU HỘ
-│   └── admin-fingerprint-tool.js               # Công cụ chẩn đoán, reset và xóa mẫu vân tay
-│
-├── backend/                                    # 🟢 MÁY CHỦ EXPRESS 5 & WEBSOCKET GATEWAY (:8000)
-│   ├── src/
-│   │   ├── db.js                               # Kết nối Microsoft SQL Server (QK7_ThuVienSo)
-│   │   ├── admin-routes.js                     # API quản trị CRUD (Users, Roles, Units, Permissions...)
-│   │   ├── ai-routes.js                        # Cổng giao tiếp AI boxchat (:8001) & Smart SQL Fallback
-│   │   └── fingerprint-ws.js                   # WebSocket Server (/ws/fingerprint) quản lý ZK9500
+└── [TÀI NGUYÊN CỤC BỘ MÁY PHÁT TRIỂN — BẢO VỆ QUA .GITIGNORE]
+    ├── ANTIGRAVITY_MASTER_BRAIN.md             # 🧠 Hiến pháp tối cao vận hành AI Agent (lưu trên máy trạm)
+    ├── config/                                 # 🔧 Cấu hình hạ tầng phụ trợ & PKI (lưu trên máy trạm)
+    ├── tools/                                  # 🛠️ Công cụ quản trị, cứu hộ & quét mã (lưu trên máy trạm)
+    ├── reports/                                # 📊 Báo cáo kiểm toán bảo mật & rà soát (lưu trên máy trạm)
+    └── .agents/ & .agent/ & .claude/           # 🤖 Kỹ năng Agent, workflows & cấu hình AI (lưu trên máy trạm)
+```
 │   ├── uploads/                                # Kho lưu trữ tệp PDF thật (theo hash SHA-256)
 │   ├── public/                                 # Sản phẩm build tĩnh từ Frontend xuất sang
 │   └── server.js                               # Entry point Express API Gateway & Biometrics
+│
+├── .agents/                                    # 🤖 HỆ THỐNG SKILLS & WORKFLOWS ĐIỀU PHỐI AI AGENT
+│   ├── skills/                                 # 7 skills: qk7-design-orchestrator, daub-ui, design-md, unslop...
+│   └── workflows/                              # thiet-ke-ux-ui.md điều phối tự động thiết kế UI/UX
 │
 ├── ocr-service/                                # 🟡 MICROSERVICE OCR NHẬN DẠNG KÝ TỰ QUANG HỌC (:8002 - FastAPI)
 │   ├── main.py                                 # Entry point FastAPI: /health, /api/ocr/extract
@@ -285,11 +322,11 @@ qk7-datahub/
 │
 └── frontend/                                   # 🔵 GIAO DIỆN CLIENT REACT 18 + TS (DUAL-PLATFORM)
     ├── src/
-    │   ├── components/                         # common, users, dashboard, portal, document-desk, ai-chat
-    │   ├── pages/                              # PortalPage, MyUnitPage, AdminDashboardPage, UsersPage...
+    │   ├── components/                         # common, users, dashboard, portal, document-desk, lectures, ai-chat
+    │   ├── pages/                              # PortalPage, LecturesPage, MyUnitPage, AdminDashboardPage...
     │   ├── routes/                             # Auto-Discovery Routing & ProtectedRoute theo Cấp mật
     │   ├── contexts/                           # AuthContext, ThemeContext, DeviceModeContext
-    │   └── services/                           # http.ts, authService, documentService, userService...
+    │   └── services/                           # http.ts, lectureService, authService, documentService...
 ```
 
 ---
@@ -345,7 +382,9 @@ sequenceDiagram
 | **`USR-003`** | **Phạm Trường Sơn** | Trung tá QNCN / Cán bộ Cơ yếu | **Cấp 5 (Tuyệt Mật)** | Quản lý mã khóa mật mã và truyền tin |
 | **`USR-004`** | **Nguyễn Xuân Thanh**| Trung tá / Trợ lý tác chiến | **Cấp 2 (Nội bộ)** | Khai thác tài liệu thông thường, soạn thảo |
 | **`USR-005`** | **Trần Thị Ánh Tuyết**| Trung tá QNCN / Cán bộ Văn thư | **Cấp 3 (Mật)** | Tiếp nhận, đăng ký, số hóa văn kiện Mật |
-| **`USR-006`** | **Nguyễn Hải Anh** | Hạ sĩ / Nhân viên Kỹ thuật IT | **Cấp 1 (Công khai)**| Hỗ trợ kỹ thuật phần cứng, trực giám sát |
+| **`USR-006`** | **Nguyễn Hải Anh** | Trung sĩ / Nhân viên Kỹ thuật IT | **Cấp 5 (Tuyệt Mật)** | Kỹ thuật, Toàn quyền hệ thống (Admin 2FA Vân tay) |
+| **`USR-012`** | **Lê Minh Tiến** | Thượng tá / Trưởng khoa Binh Chủng | **Cấp 4 (Tối Mật)** | Chỉ huy Khoa & Giáo viên giảng dạy bài giảng số |
+| **`USR-013`** | **Đoàn Quang Linh** | Đại úy / Trưởng khoa Binh Chủng | **Cấp 2 (Nội bộ)** | Giáo viên giảng dạy, biên soạn học liệu & bài giảng số |
 
 *Mật khẩu mặc định cho toàn bộ tài khoản thử nghiệm:* **`123456789`**
 

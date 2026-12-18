@@ -4,6 +4,39 @@ import { DocumentItem, DocumentFilterParams } from '../types/document';
 import fileService from './fileService';
 
 
+export interface DuplicateDocumentRef {
+  file_id: string;
+  document_code: string | null;
+  title: string;
+  security_level_id: number;
+  uploader_name: string | null;
+  unit_name: string | null;
+  created_at: string | null;
+  state: 'ACTIVE' | 'PENDING' | 'TRASH';
+  stored_path: string;
+  file_missing: boolean;
+}
+
+export interface DuplicateReport {
+  summary: {
+    scanned_files: number;
+    groups: number;
+    extra_files: number;
+    extra_bytes: number;
+    orphan_files: number;
+    missing_records: number;
+  };
+  groups: {
+    sha256: string;
+    size: number;
+    extra_files: number;
+    extra_bytes: number;
+    active_count: number;
+    files: { path: string; size: number; refs: number; proposals: number; orphan: boolean }[];
+    documents: DuplicateDocumentRef[];
+  }[];
+}
+
 export interface ParsedDocumentMetadata {
     document_code: string | null;
     document_number: string | null;
@@ -22,11 +55,18 @@ export interface ParsedDocumentMetadata {
     unit_matched: boolean;
 }
 
+export type ReviewField =
+    'document_code' | 'title' | 'doc_type_code' | 'issued_date' | 'signer' | 'issuing_unit_id';
+
 export interface ParseDocumentResult {
     success: boolean;
     source: 'digital' | 'scan';
     usedOcr: boolean;
     missingFields: string[];
+    /** Trường cần người đăng nhập tay ('missing') hoặc đối chiếu lại ('check') */
+    review?: Partial<Record<ReviewField, 'missing' | 'check'>>;
+  /** Có khi bước đọc tự động phải dừng vì quá thời gian */
+  notice?: { code: string; message: string } | null;
     parsed: ParsedDocumentMetadata;
     sources: Record<string, string>;
     original_name?: string;
@@ -50,12 +90,21 @@ export interface ParseDocumentResult {
 export interface DuplicateMatchDoc {
   file_id: string;
   document_code?: string | null;
-  title: string;
+  title: string | null; // null khi người xem không đủ cấp mật
   security_level_id: number;
   security_name?: string;
   created_at?: string;
-  uploaded_by?: string;
-  uploaded_by_name?: string;
+  uploaded_by?: string | null;
+  uploaded_by_name?: string | null;
+}
+
+export interface PendingDuplicate {
+  proposal_id: string;
+  document_code?: string | null;
+  title?: string | null;
+  created_at?: string;
+  same_file: boolean;
+  same_code: boolean;
 }
 
 export interface CheckDuplicateResult {
@@ -63,9 +112,11 @@ export interface CheckDuplicateResult {
   is_duplicate: boolean;
   sha_duplicate: boolean;
   code_duplicate: boolean;
+  pending_duplicate?: boolean;
   matches: {
     by_sha256: DuplicateMatchDoc[];
     by_code: DuplicateMatchDoc[];
+    pending?: PendingDuplicate[];
   };
 }
 
@@ -94,6 +145,10 @@ export interface MyUnitDocumentParams {
 /**
  * Document Service — Quản lý tìm kiếm, tra cứu, tải lên và số hóa văn bản
  */
+// Sách Thư viện số (mã LIB-) xóa bằng đường riêng của thư viện; đường của Văn bản số trả 404
+const isLibraryId = (id: string) => /^LIB-/i.test(id);
+const libraryUrl = (id: string) => `/api/library/${encodeURIComponent(id)}`;
+
 export const documentService = {
   getDocuments: async (
     params: DocumentFilterParams = {}
@@ -197,8 +252,8 @@ export const documentService = {
     });
   },
 
-  deleteDocument: async (fileId: string): Promise<{ success: boolean; file_id: string }> => {
-    return http(API_ENDPOINTS.DOCUMENTS.DELETE(fileId), {
+  deleteDocument: async (fileId: string, reason?: string): Promise<{ success: boolean; file_id: string }> => {
+    return http(`${isLibraryId(fileId) ? libraryUrl(fileId) : API_ENDPOINTS.DOCUMENTS.DELETE(fileId)}${reason ? `?reason=${encodeURIComponent(reason)}` : ''}`, {
       method: 'DELETE',
     });
   },
@@ -213,6 +268,10 @@ export const documentService = {
   // SOFT DELETE / TRASH / RESTORE / PURGE
   // ═══════════════════════════════════════════════════════════
 
+  getDuplicates: async (): Promise<DuplicateReport> => {
+    return http<DuplicateReport>('/api/documents/duplicates');
+  },
+
   getTrash: async (): Promise<{ total: number; items: DocumentItem[] }> => {
     return http<{ total: number; items: DocumentItem[] }>(API_ENDPOINTS.DOCUMENTS.TRASH);
   },
@@ -226,7 +285,7 @@ export const documentService = {
   purgeDocument: async (
     fileId: string
   ): Promise<{ success: boolean; file_id: string; purged: boolean }> => {
-    return http(API_ENDPOINTS.DOCUMENTS.PURGE(fileId), {
+    return http(isLibraryId(fileId) ? `${libraryUrl(fileId)}/purge` : API_ENDPOINTS.DOCUMENTS.PURGE(fileId), {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ confirm: fileId }),

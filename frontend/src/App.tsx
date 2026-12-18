@@ -12,7 +12,8 @@ import { ToastProvider } from './components/common/Toast';
 import { NetworkStatusProvider } from './contexts/NetworkStatusContext';
 import AIChatDrawer from './components/ai-chat/AIChatDrawer';
 import { ApprovalProvider } from './contexts/ApprovalContext';
-import { AIChatProvider } from './contexts/AIChatContext'
+import { AIChatProvider } from './contexts/AIChatContext';
+import { PerfMonitorGate } from './components/common/PerfMonitorGate';
 import './index.css';
 
 /**
@@ -24,7 +25,11 @@ import './index.css';
  */
 const getCspNonce = () => {
   if (typeof document === 'undefined') return undefined;
-  return document.querySelector('meta[name="csp-nonce"]')?.getAttribute('content') || undefined;
+  return (
+    (typeof window !== 'undefined' && (window as any).__CSP_NONCE__) ||
+    document.querySelector('meta[name="csp-nonce"]')?.getAttribute('content') ||
+    undefined
+  );
 };
 
 const AntdAppWrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -45,6 +50,7 @@ const AntdAppWrapper: React.FC<{ children: React.ReactNode }> = ({ children }) =
           colorLinkHover: isDark ? '#6ee7b7' : '#15803d',
           borderRadius: 8,
           fontFamily: `'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif`,
+          fontFamilyCode: `'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif`,
           // Phân lớp bề mặt Dark/Light Mode chuẩn Quân đội & SOC
           ...(isDark
             ? {
@@ -85,6 +91,9 @@ const AntdAppWrapper: React.FC<{ children: React.ReactNode }> = ({ children }) =
             borderRadius: 8,
             colorBgContainer: isDark ? '#111827' : '#ffffff',
             colorBorder: isDark ? 'rgba(16, 185, 129, 0.3)' : '#cbd5e1',
+            optionSelectedBg: isDark ? 'rgba(16, 185, 129, 0.2)' : '#ecfdf5',
+            optionSelectedColor: isDark ? '#6ee7b7' : '#14532d',
+            optionActiveBg: isDark ? 'rgba(255, 255, 255, 0.06)' : '#f1f5f9',
           },
           TreeSelect: {
             controlHeight: 38,
@@ -162,6 +171,7 @@ export const App: React.FC = () => {
                     <ApprovalProvider pollMs={0}>
                       <RouterProvider />
                       <AIChatWrapper />
+                      <PerfMonitorGate />
                     </ApprovalProvider>
                   </AIChatProvider>
                 </AuthProvider>

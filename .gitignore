@@ -19,11 +19,11 @@ SETUP_client/client.info
 dist/
 backend/public/assets/
 
-# # Uploaded documents (Do not commit sensitive military PDFs)
-# backend/uploads/**
-# !backend/uploads/
-# !backend/uploads/**/
-# !backend/uploads/.gitkeep
+# Uploaded documents (Do not commit sensitive military PDFs)
+# Chặn mọi tệp trong backend/uploads, chỉ giữ .gitkeep
+backend/uploads/**
+!backend/uploads/**/
+!backend/uploads/**/.gitkeep
 
 # Logs and system artifacts
 *.log
@@ -35,8 +35,10 @@ Thumbs.db
 merged_code*.txt
 merged_*.txt
 *_merged.txt
-backend/uploads/scorm/*
-!backend/uploads/scorm/.gitkeep
+mergecode*.txt
+*mergecode*.txt
+*FullSourceCode*.txt
+QK7_FullSourceCode.txt
 
 # Python cache & artifacts
 __pycache__/
@@ -53,8 +55,8 @@ venv/
 .venv/
 env/
 
-# AI Vector Storage Lock & Cache
-boxchat/local_storage/qdrant_data/.lock
+# AI Vector Storage (Chỉ lưu cục bộ trên máy trạm, không đẩy lên Git)
+boxchat/local_storage/qdrant_data/
 *.lock
 
 # Certificates and Private Keys (Security)
@@ -82,4 +84,37 @@ strix_runs/
 offline_packages/
 tools/gitleaks/
 
+# Local Master Brain, Agent Skills, Config & Local Tools (Chỉ lưu trên máy cá nhân, không đẩy lên Git)
+ANTIGRAVITY_MASTER_BRAIN.md
+CLAUDE.md
+skills-lock.json
+config/
+tools/
+reports/
+.agent/
+.agents/
+.claude/
+.design-references/
 
+
+
+
+# Fingerprint agent build artifacts & secrets
+fingerprint/build_cfg/
+fingerprint/build_tmp/
+fingerprint/private-key.pem
+fingerprint/cert.pem.bak
+fingerprint/build_tmp_setup/
+
+# Goi trien khai
+QK7_release/
+deploy/https/may-chu/mkcert.exe
+
+# File nen san do backend/precompress-public.js tao
+backend/public/**/*.gz
+
+# Log do hieu nang
+backend/logs/
+
+# Cài đặt AI riêng của từng máy
+backend/config/ai-settings.json

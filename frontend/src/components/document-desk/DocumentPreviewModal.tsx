@@ -3,18 +3,18 @@ import { HIGHLIGHTER_COLORS } from './DocumentHighlighter';
 import { Highlighter, Trash2, Undo2 } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { DocumentReadingRing, ReadingProgress } from '../common/DocumentReadingRing';
 import {
   X,
-  Download,
   FileText,
   Calendar,
   Building,
   Shield,
-  ShieldAlert,
-  ShieldCheck,
   Loader2,
   AlertCircle,
   RefreshCw,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import { DocumentItem } from '../../types';
 import { fileService } from '../../services/fileService';
@@ -30,7 +30,9 @@ import {
   formatWatermarkDateTime,
 } from '../../hooks/useFloatingWatermark';
 import { stampWatermarkOnPdf } from '../../utils/pdfWatermark';
+
 import { useAntiScreenshot } from '../../hooks/useAntiScreenshot';
+import { useLibraryReading } from '../../hooks/useLibraryReading';
 import { SecurityScreenShield } from '../common/SecurityScreenShield';
 
 export interface DocumentPreviewModalProps {
@@ -39,6 +41,7 @@ export interface DocumentPreviewModalProps {
   userClearanceLevel?: number;
   initialToken?: string | null;
   page?: number;
+  isAiCitation?: boolean;
   onClose: () => void;
 }
 
@@ -48,12 +51,15 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
   userClearanceLevel: propClearanceLevel,
   initialToken: propInitialToken,
   page = 1,
+  isAiCitation = false,
   onClose,
 }) => {
   const { user, logout } = useAuth();
   const clearanceLevel = propClearanceLevel ?? (user?.clearance_level_id || 1);
 
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
+  const [isBlobWatermarked, setIsBlobWatermarked] = useState<boolean>(true);
+  const [watermarkText, setWatermarkText] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [downloading, setDownloading] = useState<boolean>(false);
@@ -63,6 +69,8 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
   const [showScanModal, setShowScanModal] = useState(false);
   const modalContainerRef = React.useRef<HTMLDivElement>(null);
   const iframeRef = React.useRef<HTMLIFrameElement>(null);
+  // 📍 Lưu vị trí cuộn trang để khôi phục chính xác 100% khi đóng xem tài liệu, chống nhảy lên đầu trang
+  const savedScrollYRef = React.useRef<number>(0);
 
   // 🖊️ Bút dạ quang ghi chú (Hỗ trợ toàn diện từ Cấp 1 đến Cấp 5)
   const [isHighlighterActive, setIsHighlighterActive] = useState<boolean>(false);
@@ -70,8 +78,37 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
   const [strokeCount, setStrokeCount] = useState<number>(0);
   const highlighterRef = React.useRef<{ undo: () => void; clear: () => void; getStrokeCount: () => number } | null>(null);
 
-  // 🛡️ Chống chụp màn hình & cảnh báo an ninh (PrintScreen, Win+Shift+S, Quá 3 lần khóa tài khoản)
-  const { isShieldActive, violationInfo, violationCount, isAccountLocked, dismissShield } = useAntiScreenshot({
+  // 🔍 Mức phóng to / thu nhỏ trực quan trên thanh header (hỗ trợ cả click nút & pinch 2 ngón iPad)
+  const PREVIEW_ZOOM_STEPS = [0.75, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2];
+  const [pdfZoom, setPdfZoom] = useState<number>(1);
+  const stepPdfZoom = (dir: -1 | 0 | 1) => {
+    if (dir === 0) {
+      setPdfZoom(1);
+      return;
+    }
+    setPdfZoom((prev) => {
+      if (dir > 0) {
+        return PREVIEW_ZOOM_STEPS.find((z) => z > prev + 0.01) ?? PREVIEW_ZOOM_STEPS[PREVIEW_ZOOM_STEPS.length - 1];
+      }
+      const lower = [...PREVIEW_ZOOM_STEPS].reverse().find((z) => z < prev - 0.01);
+      return lower ?? PREVIEW_ZOOM_STEPS[0];
+    });
+  };
+  useEffect(() => {
+    setPdfZoom(1);
+  }, [document?.file_id, open]);
+
+  // ⭕ Vòng chỉ báo hoàn thành đọc tài liệu (Document Reading Completion Ring)
+  const [readingProgress, setReadingProgress] = useState<ReadingProgress>({
+    currentPage: 1,
+    totalPages: 1,
+    percent: 0,
+    isCompleted: false,
+  });
+  const viewerRef = React.useRef<{ scrollToPage: (page: number) => void; scrollToTop: () => void; scrollToNext: () => void } | null>(null);
+
+  // 🛡️ Chống chụp màn hình & cảnh báo an ninh (PrintScreen, Win+Shift+S, iPadOS privacy shield, Quá 3 lần khóa tài khoản)
+  const { isShieldActive, isPrivacyWarningOnly, violationInfo, violationCount, isAccountLocked, dismissShield } = useAntiScreenshot({
     document,
     enabled: open && Boolean(document),
     iframeRef,
@@ -82,16 +119,62 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
   const canDownload = !document || (docLevel <= 2 && docLevel <= clearanceLevel);
   const isSecretLevel = docLevel >= 3;
 
-  // 🔒 Khóa cuộn trang web cha (document-desk) để loại bỏ 100% thanh cuộn kép (double scrollbar)
+  // 📚 Thư viện số: mở lại đúng trang đang đọc và lưu tiến độ (chỉ với tài khoản đăng nhập)
+  const isLibraryDoc = /^LIB-/i.test(document?.file_id || '');
+  const libraryReading = useLibraryReading(
+    open ? document?.file_id : undefined,
+    isLibraryDoc && Boolean(user) && user?.user_id !== 'GUEST',
+  );
+
+  // 🖥️ Tự động kích hoạt chế độ Toàn màn hình (Fullscreen) đồng nhất cho toàn hệ thống
   useEffect(() => {
     if (!open || typeof window === 'undefined') return;
+    try {
+      if (!window.document.fullscreenElement) {
+        const targetElem = modalContainerRef.current || window.document.documentElement;
+        if (targetElem && targetElem.requestFullscreen) {
+          targetElem.requestFullscreen().catch(() => {
+            window.document.documentElement.requestFullscreen().catch(() => {});
+          });
+        }
+      }
+    } catch (_) {}
+  }, [open]);
+
+  // 🔒 Khóa cuộn trang web cha và bảo toàn vị trí cuộn ban đầu (Chống tuyệt đối nhảy lên đầu trang khi đóng)
+  useEffect(() => {
+    if (!open || typeof window === 'undefined') return;
+    // Ghi nhớ chính xác tọa độ cuộn trước khi mở modal
+    const currentScrollY =
+      window.scrollY ||
+      window.pageYOffset ||
+      window.document.documentElement.scrollTop ||
+      window.document.body.scrollTop ||
+      0;
+    savedScrollYRef.current = currentScrollY;
+
+    // Khóa cuộn trang web cha để triệt tiêu tuyệt đối thanh cuộn kép và cuộn xuyên tầng
     const prevBodyOverflow = window.document.body.style.overflow;
     const prevHtmlOverflow = window.document.documentElement.style.overflow;
     window.document.body.style.overflow = 'hidden';
     window.document.documentElement.style.overflow = 'hidden';
+
     return () => {
       window.document.body.style.overflow = prevBodyOverflow;
       window.document.documentElement.style.overflow = prevHtmlOverflow;
+      // Khôi phục chính xác vị trí cuộn cho người dùng
+      const targetY = savedScrollYRef.current;
+      if (targetY > 0 && typeof window !== 'undefined') {
+        requestAnimationFrame(() => {
+          window.scrollTo({ top: targetY, left: 0, behavior: 'instant' });
+        });
+        setTimeout(() => {
+          window.scrollTo({ top: targetY, left: 0, behavior: 'instant' });
+        }, 50);
+        setTimeout(() => {
+          window.scrollTo({ top: targetY, left: 0, behavior: 'instant' });
+        }, 180);
+      }
     };
   }, [open]);
 
@@ -172,7 +255,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
         const skewSec = Math.max(1, Math.round(fileResult.clockSkewMs / 1000));
         const skewStr = skewSec >= 60 ? `${Math.round(skewSec / 60)} phút` : `${skewSec} giây`;
         setError(
-          `CẢNH BÁO AN NINH: Đồng hồ máy trạm bị sai lệch ${skewStr} so với máy chủ chuẩn QK7 (Phát hiện hành vi điều chỉnh lùi/tiến giờ hệ thống). Hệ thống từ chối mở tài liệu (${document.document_code} - Cấp ${docLevel}) để ngăn ngừa hành vi làm sai lệch bằng chứng pháp lý. Vui lòng đồng bộ lại giờ chuẩn trước khi truy cập.`
+          `CẢNH BÁO AN NINH: Đồng hồ máy trạm bị sai lệch ${skewStr} so với máy chủ chuẩn QK7 (Phát hiện hành vi điều chỉnh lùi/tiến giờ hệ thống). Hệ thống từ chối mở tài liệu (${document?.document_code || docId} - Cấp ${docLevel}) để ngăn ngừa hành vi làm sai lệch bằng chứng pháp lý. Vui lòng đồng bộ lại giờ chuẩn trước khi truy cập.`
         );
         setLoading(false);
         return;
@@ -181,13 +264,17 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
       const userDisplayName = formatUserDisplayName(user?.full_name, user?.username);
       // Sử dụng thời gian chuẩn từ máy chủ NTP (tuyệt đối không dùng new Date() của client)
       const timeStr = formatWatermarkDateTime(fileResult.serverTime);
-      const blob = await stampWatermarkOnPdf(fileResult.blob, {
+      const stampedBlob = await stampWatermarkOnPdf(fileResult.blob, {
         userDisplayName,
         timeStr,
         traceId: fileResult.traceId,
         opacity: 0.18,
       });
-      const url = URL.createObjectURL(blob);
+
+      setIsBlobWatermarked((stampedBlob as any).__isWatermarked !== false);
+      setWatermarkText(`${userDisplayName} - ${timeStr}`);
+
+      const url = URL.createObjectURL(stampedBlob);
       setBlobUrl((prev) => {
         if (prev) URL.revokeObjectURL(prev);
         return url;
@@ -208,6 +295,14 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
 
   useEffect(() => {
     if (open && document) {
+      // Đặt lại tiến độ đọc về trạng thái ban đầu (0% - Chưa đọc)
+      setReadingProgress({
+        currentPage: page || 1,
+        totalPages: 1,
+        percent: 0,
+        isCompleted: false,
+      });
+
       // Khi mở modal: ưu tiên propInitialToken, sau đó fallback sang sessionStorage per-file (đồng bộ với fileService).
       // Token được bind chặt với file_id ở server-side nên không thể dùng chéo file khác.
       // Đối với tài liệu Cấp 3+ chưa có token hợp lệ, fingerprintToken ban đầu là null nên sẽ kích hoạt quét vân tay ngay lập tức.
@@ -226,6 +321,12 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
       setLoading(false);
       setShowScanModal(false);
       clearBiometricSession();
+      setReadingProgress({
+        currentPage: 1,
+        totalPages: 1,
+        percent: 0,
+        isCompleted: false,
+      });
     }
 
     return () => {
@@ -251,25 +352,8 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
         duration: 2500,
       });
 
-      // Tải tệp gốc sạch sẽ từ server (không chứa watermark)
-      if (false && blobUrl) {
-        return () => {
-          const a = window.document.createElement('a');
-          a.href = blobUrl;
-          a.download = document.original_name || `${document.document_code}.pdf`;
-          window.document.body.appendChild(a);
-          try {
-            a.click();
-          } finally {
-            a.remove();
-          }
-          toast.success(`Đã tải xuống thành công văn bản ${document.document_code}`, {
-            title: 'TẢI TỆP HOÀN TẤT',
-            badge: 'PDF-READY',
-          });
-        };
-      }
-
+      // ⚠️ Không dùng blobUrl đang xem (đã watermark) để tải — luôn gọi server
+      // để lấy bản stream mới với traceId riêng cho hành động DOWNLOAD.
       const sanitizedFilename = (document.original_name || `${document.document_code}.pdf`).replace(/[\/\\?%*:|"<>]/g, '_');
       const release = await fileService.prepareDownload(
         document.file_id,
@@ -336,6 +420,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
   };
 
   const handleClose = () => {
+    const targetY = savedScrollYRef.current;
     setShowScanModal(false);
     clearBiometricSession();
     setIsHighlighterActive(false);
@@ -349,6 +434,19 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
       }
     } catch (_) {}
     onClose();
+
+    // 📍 Đảm bảo khôi phục vị trí cuộn trang chính xác ngay khi đóng
+    if (targetY > 0 && typeof window !== 'undefined') {
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: targetY, left: 0, behavior: 'instant' });
+      });
+      setTimeout(() => {
+        window.scrollTo({ top: targetY, left: 0, behavior: 'instant' });
+      }, 50);
+      setTimeout(() => {
+        window.scrollTo({ top: targetY, left: 0, behavior: 'instant' });
+      }, 180);
+    }
   };
 
   return (
@@ -356,7 +454,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
       <div
         key="preview-backdrop"
         ref={modalContainerRef}
-        className={`fixed inset-0 z-50 flex flex-col w-screen h-screen bg-white dark:bg-slate-900 overflow-hidden ${
+        className={`fixed inset-0 z-[70] flex flex-col w-full h-full bg-white dark:bg-slate-900 overflow-hidden overscroll-contain ${
           isSecretLevel ? 'select-none' : 'select-text'
         }`}
       >
@@ -392,14 +490,31 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
                     <Building className="w-3 h-3 text-slate-400" />
                     {document.unit_name || '—'}
                   </span>
-                  <span className="flex items-center gap-1 shrink-0">
-                    <Calendar className="w-3 h-3 text-slate-400" />
-                    {formatDate(document.issued_date || document.issue_date)}
-                  </span>
-                  <span className="flex items-center gap-1 shrink-0">
-                    <Shield className="w-3 h-3 text-amber-500" />
-                    {document.security_name || document.security_level_name || `Cấp ${document.security_level_id}`}
-                  </span>
+                  {/* Thư viện số không có ngày ban hành và không phân cấp mật */}
+                  {!isLibraryDoc && (
+                    <>
+                      <span className="flex items-center gap-1 shrink-0">
+                        <Calendar className="w-3 h-3 text-slate-400" />
+                        {formatDate(document.issued_date || document.issue_date)}
+                      </span>
+                      <span className="flex items-center gap-1 shrink-0">
+                        <Shield
+                          className={`w-3 h-3 ${
+                            docLevel >= 5
+                              ? 'text-[#b91c1c] dark:text-red-400'
+                              : docLevel === 4
+                              ? 'text-orange-600 dark:text-orange-400'
+                              : docLevel === 3
+                              ? 'text-amber-500'
+                              : docLevel === 2
+                              ? 'text-sky-600 dark:text-sky-400'
+                              : 'text-emerald-600 dark:text-emerald-400'
+                          }`}
+                        />
+                        {document.security_name || document.security_level_name || `Cấp ${document.security_level_id}`}
+                      </span>
+                    </>
+                  )}
                   {isSecretLevel ? (
                     <span className="text-[10px] text-amber-700 dark:text-amber-400 font-semibold bg-amber-500/15 border border-amber-500/30 px-1.5 py-0.5 rounded shrink-0 whitespace-nowrap">
                       Chỉ xem trực tiếp (Mật)
@@ -414,20 +529,89 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center space-x-2 shrink-0">
-              {/* 🖊️ Bút dạ quang ghi chú (Hỗ trợ toàn diện từ Cấp 1 đến Cấp 5) */}
-              <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800/90 rounded-xl border border-slate-200 dark:border-slate-700">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              {/* 🔍 Cụm phóng to / thu nhỏ PDF cho iPad & PC */}
+              {blobUrl && (
+                <div
+                  className="hidden sm:flex items-center gap-0.5 p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80"
+                  role="group"
+                  aria-label="Thu phóng văn bản PDF"
+                >
+                  <button
+                    type="button"
+                    onClick={() => stepPdfZoom(-1)}
+                    disabled={pdfZoom <= PREVIEW_ZOOM_STEPS[0]}
+                    className="qk7-ipad-action-icon p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 disabled:opacity-35 transition cursor-pointer"
+                    title="Thu nhỏ"
+                    aria-label="Thu nhỏ văn bản"
+                  >
+                    <ZoomOut className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => stepPdfZoom(0)}
+                    className="qk7-ipad-touch-btn px-1.5 py-1 rounded-lg text-[11px] font-bold tabular-nums text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700 transition cursor-pointer min-w-[44px]"
+                    title="Đặt lại 100%"
+                    aria-label="Đặt lại tỷ lệ 100%"
+                  >
+                    {Math.round(pdfZoom * 100)}%
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => stepPdfZoom(1)}
+                    disabled={pdfZoom >= PREVIEW_ZOOM_STEPS[PREVIEW_ZOOM_STEPS.length - 1]}
+                    className="qk7-ipad-action-icon p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 disabled:opacity-35 transition cursor-pointer"
+                    title="Phóng to"
+                    aria-label="Phóng to văn bản"
+                  >
+                    <ZoomIn className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+
+              {/* ⭕ Document Reading Completion Ring (Vòng chỉ báo hoàn thành đọc tài liệu) */}
+              {blobUrl && (
+                <DocumentReadingRing
+                  currentPage={readingProgress.currentPage}
+                  totalPages={readingProgress.totalPages}
+                  percent={readingProgress.percent}
+                  isCompleted={readingProgress.isCompleted}
+                  variant="header"
+                  onClick={() => {
+                    if (readingProgress.currentPage > 1 || readingProgress.percent > 0) {
+                      viewerRef.current?.scrollToTop();
+                    } else {
+                      viewerRef.current?.scrollToNext();
+                    }
+                  }}
+                />
+              )}
+
+              {/* 🖊️ Bút dạ quang ghi chú — Tương phản cao trên cả Light Mode & Dark Mode (Sắc Vàng Kim Quân Hiệu) */}
+              <div
+                className={`flex items-center gap-1.5 p-1 rounded-xl border-2 transition-all ${
+                  isHighlighterActive
+                    ? 'bg-amber-50 dark:bg-amber-950/70 border-amber-500 dark:border-amber-400 shadow-sm shadow-amber-500/20'
+                    : 'bg-amber-50/80 dark:bg-amber-500/15 border-amber-300 dark:border-amber-400/50 hover:border-amber-400 dark:hover:border-amber-400'
+                }`}
+              >
                 <button
                   type="button"
                   onClick={() => setIsHighlighterActive((prev) => !prev)}
-                  className={`px-2.5 py-1.5 rounded-lg font-bold text-xs flex items-center gap-1.5 transition cursor-pointer ${
+                  className={`qk7-ipad-touch-btn px-2.5 py-1.5 rounded-lg font-extrabold text-xs flex items-center gap-1.5 transition cursor-pointer ${
                     isHighlighterActive
-                      ? 'bg-amber-500 text-white shadow-sm shadow-amber-500/30'
-                      : 'text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
+                      ? 'bg-amber-500 dark:bg-amber-400 text-slate-950 shadow-xs'
+                      : 'text-amber-900 dark:text-amber-300 hover:bg-amber-100/80 dark:hover:bg-amber-500/25'
                   }`}
                   title={isHighlighterActive ? 'Đang bật bút dạ quang (Click để tắt và thao tác văn bản)' : 'Bật bút dạ quang ghi chú giáo trình'}
                 >
-                  <Highlighter className="w-3.5 h-3.5" />
+                  <Highlighter
+                    className={`w-3.5 h-3.5 ${
+                      isHighlighterActive
+                        ? 'text-slate-950'
+                        : 'text-amber-600 dark:text-amber-400'
+                    }`}
+                  />
                   <span className="hidden sm:inline">
                     {isHighlighterActive ? 'Đang vẽ ghi chú' : 'Bút dạ quang'}
                   </span>
@@ -435,7 +619,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
 
                 {/* Bảng chọn màu bút dạ quang & nút Hoàn tác (Undo) */}
                 {isHighlighterActive && (
-                  <div className="flex items-center gap-1 pl-1.5 border-l border-slate-300 dark:border-slate-600">
+                  <div className="flex items-center gap-1 pl-1.5 border-l border-amber-300 dark:border-amber-500/40">
                     {HIGHLIGHTER_COLORS.map((c) => (
                       <button
                         key={c.id}
@@ -491,6 +675,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
                 size="compact"
               />
               <button
+                type="button"
                 onClick={() => {
                   if (downloading || isDownloadingRef.current) {
                     toast.warning('Tệp đang được tải xuống, vui lòng chờ trong giây lát...', {
@@ -501,7 +686,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
                   }
                   handleClose();
                 }}
-                className="p-2 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                className="qk7-ipad-action-icon p-2 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                 title="Thoát tài liệu (Esc)"
                 aria-label="Thoát tài liệu (Esc)"
               >
@@ -552,17 +737,35 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
               </div>
             )}
 
-            {!loading && !error && blobUrl && (
+            {!loading && !error && blobUrl && !libraryReading.ready && (
+              <div className="flex flex-col items-center space-y-3 text-slate-600 dark:text-slate-300">
+                <Loader2 className="w-8 h-8 animate-spin text-emerald-600 dark:text-emerald-400" />
+                <p className="text-sm font-medium">Đang tìm trang đang đọc dở…</p>
+              </div>
+            )}
+
+            {!loading && !error && blobUrl && libraryReading.ready && (
               <div className="relative overflow-hidden w-full h-full flex flex-col items-center">
                 {/* 📄 Bộ hiển thị trang PDF chuẩn + Bút dạ quang ĂN CỨNG THEO TÀI LIỆU (giống Watermark) */}
                 <PdfPagesViewer
                   blobUrl={blobUrl}
                   fileId={document.file_id}
+                  initialPage={isAiCitation || page > 1 ? page : libraryReading.resumePage || page}
+                  isAiCitation={isAiCitation}
                   securityLevel={docLevel}
                   isHighlighterActive={isHighlighterActive}
                   highlighterColor={highlighterColor}
                   onStrokeCountChange={(count) => setStrokeCount(count)}
                   highlighterRef={highlighterRef}
+                  onReadingProgressChange={(prog) => {
+                    setReadingProgress(prog);
+                    libraryReading.report(prog);
+                  }}
+                  viewerRef={viewerRef}
+                  showFloatingProgressRing={true}
+                  zoom={pdfZoom}
+                  onPinchZoom={setPdfZoom}
+                  fallbackWatermarkText={!isBlobWatermarked ? watermarkText : undefined}
                 />
 
                 {/* Lá chắn cảnh báo đỏ vi phạm an ninh (Liên tục & Quá 3 lần khóa tài khoản) */}
@@ -572,6 +775,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
                   violationInfo={violationInfo}
                   violationCount={violationCount}
                   isAccountLocked={isAccountLocked}
+                  isPrivacyWarningOnly={isPrivacyWarningOnly}
                   onDismiss={dismissShield}
                   onLockoutLogout={async () => {
                     clearBiometricSession();

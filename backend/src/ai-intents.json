@@ -1,0 +1,190 @@
+{
+  "_huong_dan": "Câu mẫu cho từng ý hỏi về một văn bản. Muốn chat hiểu thêm cách nói mới thì thêm câu vào đây rồi khởi động lại backend, không phải sửa mã. Không ghi số hiệu văn bản trong câu mẫu. Nhóm noidung là câu phải tìm trong lời văn, dùng để không nhầm sang nhóm khác. Nhóm có sẵn cách trả lời trong mã: date, signer, about, all, code, kind, agency, place, signtime, quochieu, pagecount, cancu, table, phuluc, luu, chuong (ai-facts.js) và phamvi, doituong, giaithich, nguyentac, hieuluc, thihanh, chuyentiep, kinhphi, xuly, khenthuong (lấy theo tên Điều, ai-article.js). Nhóm mới tự đặt tên thì cần thêm cách trả lời. Tên loại văn bản (thông tư, nghị định, quyết định…) được đổi thành \"văn bản\" trước khi so ý, nên câu mẫu chỉ cần viết \"văn bản\".",
+  "date": [
+    "ban hành ngày nào",
+    "văn bản này ra đời khi nào",
+    "được ký hôm nào",
+    "ngày tháng năm ban hành là bao nhiêu",
+    "ra đời hôm nào",
+    "ngày tháng năm ghi dưới quốc hiệu",
+    "thời điểm ban hành văn bản",
+    "văn bản được ban hành vào ngày nào",
+    "ký ban hành hôm nào"
+  ],
+  "signer": [
+    "người ký là ai",
+    "ai là người đặt bút ký",
+    "lãnh đạo nào ký văn bản này",
+    "chữ ký của ai",
+    "tên và quân hàm của người ký là gì",
+    "ai là người ký văn bản",
+    "lãnh đạo nào ký ban hành",
+    "ai ký thay mặt bộ trưởng"
+  ],
+  "about": [
+    "văn bản này nói về vấn đề gì",
+    "trích yếu của văn bản",
+    "đây là văn bản gì",
+    "tài liệu này viết về chuyện gì",
+    "tiêu đề của văn bản là gì",
+    "tên đầy đủ của văn bản",
+    "văn bản này nói về nội dung gì",
+    "cho biết trích yếu của văn bản"
+  ],
+  "all": [
+    "văn bản này gồm mấy điều",
+    "gồm những điều khoản nào",
+    "liệt kê toàn bộ các điều",
+    "văn bản có bao nhiêu mục quy định",
+    "văn bản có tất cả bao nhiêu điều",
+    "tổng số điều của văn bản",
+    "văn bản chia làm mấy điều"
+  ],
+  "noidung": [
+    "văn bản được ban hành theo đề nghị của ai",
+    "ai là người đề nghị ban hành",
+    "thủ tục này bị bãi bỏ theo văn bản nào",
+    "văn bản này công bố nội dung gì",
+    "văn bản này quy định điều gì",
+    "văn bản bãi bỏ những gì",
+    "văn bản này có nội dung chính là gì"
+  ],
+  "code": [
+    "số hiệu của văn bản là gì",
+    "số công văn ghi trên đầu trang là bao nhiêu",
+    "ký hiệu văn bản có nghĩa là gì",
+    "chữ viết tắt trong số hiệu nghĩa là gì"
+  ],
+  "kind": [
+    "văn bản này là loại gì",
+    "đây là quyết định hay nghị định",
+    "loại văn bản là gì"
+  ],
+  "agency": [
+    "cơ quan nào ban hành văn bản này",
+    "đơn vị ban hành là ai",
+    "tên cơ quan chủ quản ghi trên đầu văn bản",
+    "cơ quan nào ban hành văn bản số"
+  ],
+  "place": [
+    "văn bản được ban hành tại đâu",
+    "địa danh ghi dưới quốc hiệu là gì",
+    "ban hành ở nơi nào"
+  ],
+  "signtime": [
+    "văn bản được ký số lúc mấy giờ",
+    "thời điểm ký điện tử là khi nào",
+    "múi giờ của chữ ký số là gì"
+  ],
+  "quochieu": [
+    "quốc hiệu và tiêu ngữ ghi trên văn bản là gì",
+    "tiêu ngữ của văn bản"
+  ],
+  "pagecount": [
+    "văn bản có bao nhiêu trang",
+    "file có tổng cộng mấy trang"
+  ],
+  "cancu": [
+    "văn bản dựa trên những căn cứ nào",
+    "liệt kê các căn cứ pháp lý",
+    "viện dẫn bao nhiêu văn bản làm căn cứ",
+    "cơ sở pháp lý để ban hành",
+    "văn bản căn cứ vào luật nào",
+    "căn cứ pháp lý của văn bản là gì"
+  ],
+  "table": [
+    "bảng có bao nhiêu cột",
+    "kể tên các cột trong bảng",
+    "bảng có bao nhiêu dòng",
+    "bảng liệt kê bao nhiêu thủ tục",
+    "phụ lục gồm bao nhiêu bảng",
+    "bảng nào liệt kê danh mục"
+  ],
+  "phuluc": [
+    "phụ lục nằm ở trang mấy",
+    "văn bản có kèm phụ lục không",
+    "tiêu đề của phụ lục là gì",
+    "văn bản có những phụ lục nào",
+    "biểu mẫu đính kèm ở đâu",
+    "có mẫu số nào kèm theo không"
+  ],
+  "luu": [
+    "mục lưu văn bản ghi gì",
+    "nơi lưu và số lưu là gì"
+  ],
+  "phamvi": [
+    "phạm vi điều chỉnh của văn bản là gì",
+    "văn bản này quy định về vấn đề gì",
+    "văn bản điều chỉnh những nội dung nào",
+    "văn bản này quy định những gì",
+    "văn bản này điều chỉnh lĩnh vực nào",
+    "văn bản quy định về việc gì"
+  ],
+  "doituong": [
+    "văn bản này áp dụng đối với ai",
+    "đối tượng áp dụng gồm những ai",
+    "những ai phải thực hiện theo văn bản này",
+    "áp dụng cho cơ quan đơn vị nào",
+    "ai thuộc diện điều chỉnh của văn bản",
+    "đối tượng nào chịu sự điều chỉnh"
+  ],
+  "giaithich": [
+    "giải thích từ ngữ trong văn bản",
+    "các thuật ngữ được hiểu như thế nào",
+    "định nghĩa các khái niệm trong văn bản",
+    "từ ngữ dưới đây được hiểu ra sao",
+    "khái niệm được định nghĩa ở đâu"
+  ],
+  "nguyentac": [
+    "nguyên tắc thực hiện là gì",
+    "văn bản nêu những nguyên tắc nào",
+    "nguyên tắc quản lý được quy định thế nào",
+    "phải tuân thủ nguyên tắc gì"
+  ],
+  "hieuluc": [
+    "văn bản có hiệu lực từ khi nào",
+    "hiệu lực thi hành tính từ ngày nào",
+    "bao giờ bắt đầu áp dụng",
+    "khi nào văn bản bắt đầu có hiệu lực",
+    "văn bản này thay thế văn bản nào",
+    "văn bản nào hết hiệu lực khi văn bản này có hiệu lực",
+    "văn bản này bãi bỏ hoặc thay thế quy định cũ nào"
+  ],
+  "thihanh": [
+    "ai chịu trách nhiệm thi hành văn bản",
+    "đơn vị nào tổ chức thực hiện",
+    "ai phải thực hiện văn bản này",
+    "cơ quan nào chịu trách nhiệm tổ chức thực hiện",
+    "trách nhiệm thi hành thuộc về ai",
+    "ai có trách nhiệm hướng dẫn thi hành"
+  ],
+  "chuyentiep": [
+    "điều khoản chuyển tiếp quy định gì",
+    "trường hợp đã tiếp nhận trước ngày có hiệu lực thì xử lý thế nào",
+    "quy định chuyển tiếp như thế nào",
+    "hồ sơ đã nộp trước đây được giải quyết ra sao"
+  ],
+  "kinhphi": [
+    "kinh phí thực hiện lấy từ đâu",
+    "nguồn kinh phí bảo đảm là gì",
+    "ngân sách nào bảo đảm cho việc thực hiện",
+    "kinh phí bảo đảm được quy định thế nào"
+  ],
+  "xuly": [
+    "xử lý vi phạm như thế nào",
+    "vi phạm bị xử lý ra sao",
+    "hình thức xử lý khi vi phạm là gì"
+  ],
+  "khenthuong": [
+    "khen thưởng được quy định thế nào",
+    "cá nhân có thành tích được khen thưởng ra sao",
+    "chế độ khen thưởng của văn bản"
+  ],
+  "chuong": [
+    "văn bản gồm mấy chương",
+    "liệt kê các chương của văn bản",
+    "các chương có tên là gì",
+    "văn bản chia thành bao nhiêu chương",
+    "chương nào quy định về điều khoản thi hành"
+  ]
+}

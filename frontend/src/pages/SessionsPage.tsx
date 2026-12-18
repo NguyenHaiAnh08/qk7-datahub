@@ -108,6 +108,7 @@ export function parseUserAgent(ua?: string): ParsedUA {
 export const SessionsPage: React.FC<SessionsPageProps> = ({ embedded = false }) => {
   const { user, hasPermission } = useAuth();
   const [sessions, setSessions] = useState<ActiveSession[]>([]);
+  const [idleTimeoutMinutes, setIdleTimeoutMinutes] = useState<number>(30);
   const [loading, setLoading] = useState(true);
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [animatingSessionId, setAnimatingSessionId] = useState<string | null>(null);
@@ -130,6 +131,9 @@ export const SessionsPage: React.FC<SessionsPageProps> = ({ embedded = false }) 
     try {
       const r = await sessionService.listActive();
       setSessions(r.items || []);
+      if (typeof r.idle_timeout_minutes === 'number' && r.idle_timeout_minutes > 0) {
+        setIdleTimeoutMinutes(r.idle_timeout_minutes);
+      }
     } catch (err: any) {
       toast.error('Lỗi tải danh sách phiên: ' + (err.message || 'Lỗi không xác định'));
     } finally {
@@ -242,7 +246,8 @@ export const SessionsPage: React.FC<SessionsPageProps> = ({ embedded = false }) 
       );
     }
 
-    if (idle <= 120) {
+    const warnThreshold = Math.max(5, Math.floor(idleTimeoutMinutes * 0.67));
+    if (idle <= warnThreshold) {
       return (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 whitespace-nowrap shadow-xs">
           <span className="relative flex h-2 w-2">
@@ -260,13 +265,15 @@ export const SessionsPage: React.FC<SessionsPageProps> = ({ embedded = false }) 
     return (
       <span
         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/30 whitespace-nowrap shadow-xs"
-        title={`Treo máy quá lâu. Sắp tự động ngắt kết nối sau ${Math.max(0, 180 - idle)} phút nữa`}
+        title={`Treo máy quá lâu. Sắp tự động ngắt kết nối sau ${Math.max(0, idleTimeoutMinutes - idle)} phút nữa`}
       >
         <span className="relative flex h-2 w-2">
           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
           <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500" />
         </span>
-        <span>Treo máy ({Math.floor(idle / 60)}h{idle % 60}p)</span>
+        <span>
+          Treo máy ({Math.floor(idle / 60) > 0 ? `${Math.floor(idle / 60)}h${idle % 60}p` : `${idle}p`})
+        </span>
       </span>
     );
   };
@@ -289,10 +296,10 @@ export const SessionsPage: React.FC<SessionsPageProps> = ({ embedded = false }) 
             <span className="font-bold text-emerald-600 dark:text-emerald-400 font-mono text-sm">
               {sessions.length}
             </span>{' '}
-            <span>phiên đang hoạt động (tương tác trong 3 giờ gần nhất)</span>
+            <span>phiên đang hoạt động (tương tác trong {idleTimeoutMinutes} phút gần nhất)</span>
             <span className="text-slate-400">•</span>
             <span className="text-rose-600 dark:text-rose-400 font-medium">
-              Tự động thoát nếu treo máy 180 phút
+              Tự động thoát nếu treo máy {idleTimeoutMinutes} phút
             </span>
           </p>
         </div>
@@ -339,7 +346,27 @@ export const SessionsPage: React.FC<SessionsPageProps> = ({ embedded = false }) 
 
       {/* 2. Bảng Dữ Liệu High-craft Grid */}
       <div className="bg-white dark:bg-slate-900/90 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden transition-colors duration-200">
-        <div className="overflow-x-auto">
+        {loading && sessions.length === 0 ? (
+          <div className="py-16 px-4 text-center text-slate-400">
+            <div className="flex flex-col items-center justify-center space-y-2">
+              <RefreshCw className="w-6 h-6 animate-spin text-emerald-600" />
+              <span className="text-xs font-medium">Đang tải danh sách phiên trực tuyến...</span>
+            </div>
+          </div>
+        ) : sessions.length === 0 ? (
+          <div className="py-16 px-4 text-center text-slate-400 dark:text-slate-500">
+            <div className="flex flex-col items-center justify-center space-y-2">
+              <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800/60 flex items-center justify-center text-slate-400">
+                <CheckCircle2 className="w-6 h-6 text-emerald-500" />
+              </div>
+              <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                Không có phiên hoạt động
+              </span>
+              <span className="text-xs text-slate-400">Hiện tại chưa có người dùng nào trực tuyến</span>
+            </div>
+          </div>
+        ) : (
+        <div className="overflow-x-auto" style={{ WebkitOverflowScrolling: 'touch' }}>
           <table className="w-full text-xs text-left min-w-[1280px]">
             <colgroup>
               <col style={{ width: '230px' }} />
@@ -358,35 +385,11 @@ export const SessionsPage: React.FC<SessionsPageProps> = ({ embedded = false }) 
                 <th className="py-3 px-4 text-center whitespace-nowrap">Đăng nhập</th>
                 <th className="py-3 px-4 text-center whitespace-nowrap">Hoạt động cuối</th>
                 <th className="py-3 px-4 text-center whitespace-nowrap">Idle</th>
-                <th className="py-3 px-4 text-center whitespace-nowrap">Thao tác</th>
+                <th className="py-3 px-4 text-center whitespace-nowrap qk7-sticky-action-th">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-              {loading && sessions.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-16 text-center text-slate-400">
-                    <div className="flex flex-col items-center justify-center space-y-2">
-                      <RefreshCw className="w-6 h-6 animate-spin text-emerald-600" />
-                      <span className="text-xs font-medium">Đang tải danh sách phiên trực tuyến...</span>
-                    </div>
-                  </td>
-                </tr>
-              ) : sessions.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-16 text-center text-slate-400 dark:text-slate-500">
-                    <div className="flex flex-col items-center justify-center space-y-2">
-                      <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800/60 flex items-center justify-center text-slate-400">
-                        <CheckCircle2 className="w-6 h-6 text-emerald-500" />
-                      </div>
-                      <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                        Không có phiên hoạt động
-                      </span>
-                      <span className="text-xs text-slate-400">Hiện tại chưa có người dùng nào trực tuyến</span>
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                sessions.map((s) => {
+              {sessions.map((s) => {
                   const parsed = parseUserAgent(s.user_agent);
                   const isCurrentUser = s.user_id === user?.user_id;
                   const isKilling = animatingSessionId === s.session_id;
@@ -471,7 +474,7 @@ export const SessionsPage: React.FC<SessionsPageProps> = ({ embedded = false }) 
                       <td className="py-3.5 px-4 text-center whitespace-nowrap">{renderIdlePill(s)}</td>
 
                       {/* 7. Cột Thao tác */}
-                      <td className="py-3.5 px-4 text-center space-x-1.5 whitespace-nowrap">
+                      <td className="py-3.5 px-4 text-center space-x-1.5 whitespace-nowrap qk7-sticky-action-td">
                         {hasPermission('SESSION_KILL') && (
                           <>
                             {isCurrentUser ? (
@@ -497,7 +500,7 @@ export const SessionsPage: React.FC<SessionsPageProps> = ({ embedded = false }) 
                                     })
                                   }
                                   disabled={isKilling}
-                                  className="px-2.5 py-1.5 rounded-xl border border-red-500/50 text-red-600 dark:text-red-400 hover:bg-red-500/10 hover:border-red-500 text-xs font-bold transition-all cursor-pointer active:scale-95 disabled:opacity-40 shadow-xs inline-flex items-center gap-1"
+                                  className="px-2.5 py-1.5 qk7-ipad-touch-row rounded-xl border border-red-500/50 text-red-600 dark:text-red-400 hover:bg-red-500/10 hover:border-red-500 text-xs font-bold transition-all cursor-pointer active:scale-95 disabled:opacity-40 shadow-xs inline-flex items-center gap-1"
                                   title="Ngắt kết nối phiên làm việc này"
                                 >
                                   <UserX className="w-3.5 h-3.5" />
@@ -516,7 +519,7 @@ export const SessionsPage: React.FC<SessionsPageProps> = ({ embedded = false }) 
                                     })
                                   }
                                   disabled={isKilling}
-                                  className="px-2.5 py-1.5 rounded-xl border border-amber-500/50 text-amber-700 dark:text-amber-400 hover:bg-amber-500/10 hover:border-amber-500 text-xs font-bold transition-all cursor-pointer active:scale-95 disabled:opacity-40 shadow-xs inline-flex items-center gap-1"
+                                  className="px-2.5 py-1.5 qk7-ipad-touch-row rounded-xl border border-amber-500/50 text-amber-700 dark:text-amber-400 hover:bg-amber-500/10 hover:border-amber-500 text-xs font-bold transition-all cursor-pointer active:scale-95 disabled:opacity-40 shadow-xs inline-flex items-center gap-1"
                                   title="Thu hồi toàn bộ phiên đăng nhập của quân nhân này trên mọi thiết bị"
                                 >
                                   <Layers className="w-3.5 h-3.5" />
@@ -529,11 +532,11 @@ export const SessionsPage: React.FC<SessionsPageProps> = ({ embedded = false }) 
                       </td>
                     </tr>
                   );
-                })
-              )}
+                })}
             </tbody>
           </table>
         </div>
+        )}
       </div>
     </>
   );
@@ -544,7 +547,7 @@ export const SessionsPage: React.FC<SessionsPageProps> = ({ embedded = false }) 
   const dangerConfirmModal = (
     <AnimatePresence>
       {confirmModal.open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200">
           <motion.div
             initial={{ opacity: 0, scale: 0.92, y: 16 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -671,7 +674,7 @@ export const SessionsPage: React.FC<SessionsPageProps> = ({ embedded = false }) 
   // STANDALONE LAYOUT (truy cập /admin/sessions trực tiếp qua URL)
   // ═══════════════════════════════════════════════════════════
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col font-sans transition-colors duration-200">
+    <div className="min-h-screen bg-slate-200 dark:bg-slate-950 flex flex-col font-sans transition-colors duration-200">
       <Header activeNav="admin" title="Trường Quân Sự Quân Khu 7" subtitle="Trung tâm dữ liệu số" />
 
       <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-5">

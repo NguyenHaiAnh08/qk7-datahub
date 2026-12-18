@@ -9,7 +9,7 @@
 ## Bối cảnh hệ thống & Kiến trúc
 
 - **Kiến trúc 5 tầng:** Client/Phần cứng (trình duyệt + máy quét ZKTeco ZK9500) → Presentation SPA (React 18 + TypeScript + Ant Design) → Gateway (Express 5, `:8000`) → AI Microservice (`boxchat` FastAPI, `:8001`, Qdrant local) → Storage (SQL Server `QK7_ThuVienSo`, ổ đĩa `uploads/`, Qdrant vector).
-- **Frontend:** SPA 1 `index.html` duy nhất, Auto-Discovery Routing qua `import.meta.glob`, tông màu Tím `#722ED1`, hỗ trợ Dual-Platform (Desktop PC Widescreen & iPad Air M4 Touch UI qua `DeviceModeContext`).
+- **Frontend:** SPA 1 `index.html` duy nhất, Auto-Discovery Routing qua `import.meta.glob`, tông màu Xanh Lục Quân `#166534` (Light) / `#10b981` (Dark), hỗ trợ Dual-Platform (Desktop PC Widescreen & iPad Air M4 Touch UI qua `DeviceModeContext`).
 - **Backend:** Express 5 Gateway, Auth & Clearance Middleware, WebSocket Server `/ws/fingerprint`, AI Gateway Router có Smart SQL Fallback.
 - **AI:** `boxchat` (FastAPI `:8001`) — PDFProcessor, HybridVectorStore (Qdrant), Agent Tutor, StudyBookGenerator, MediaTimelineManager.
 - **Sinh trắc học:** Local Fingerprint Agent (Python, `:9001`) giao tiếp `libzkfp.dll` qua ctypes, đối sánh 1:1 thuật toán zkfinger10, nối WebSocket 2 chiều tới Gateway.
@@ -44,7 +44,7 @@
 
 - Phạm vi: `boxchat/core/{pdf_processor, vector_store, agent_tutor, study_book_gen, media_timeline}.py`, FastAPI `:8001`, Qdrant cục bộ (`local_storage/qdrant_data`).
 - **An toàn dữ liệu mật là ưu tiên số một:** lọc `security_level_id <= user_clearance` ngay tại tầng truy vấn vector, không lọc sau khi đã sinh câu trả lời.
-- Toàn bộ pipeline (embedding, vector store, suy luận) chạy **cục bộ** (Qdrant local, Ollama `qwen2.5:7b` local) — không gọi AI qua Internet cho dữ liệu quân sự/nội bộ.
+- Toàn bộ pipeline (embedding, vector store, suy luận) chạy **cục bộ** (Qdrant local, Ollama `qwen2.5:3b` local) — không gọi AI qua Internet cho dữ liệu quân sự/nội bộ.
 - Mọi câu trả lời phải **có căn cứ trích dẫn** (`citations` kèm `file_id`, `page_number` xác minh được) — không bịa trích dẫn hay số trang.
 - Smart SQL Fallback khi `:8001` offline vẫn phải áp đúng điều kiện lọc cấp mật — không nới lỏng ở nhánh dự phòng.
 - `StudyBookGenerator` chỉ tổng hợp từ tài liệu đã nạp hợp lệ qua `/api/ai/ingest`, không tự suy diễn ngoài nguồn được cấp quyền.
@@ -68,6 +68,8 @@
 - Định nghĩa chính sách lưu trữ/xoay vòng `ACCESS_LOG`, lịch backup SQL Server + `uploads/`, có kiểm thử khôi phục (restore drill) định kỳ.
 - Theo dõi phiên bản tối thiểu (Node ≥ 22.13, Python ≥ 3.10, SQL Server) và lên lịch vá lỗi bảo mật.
 - Đảm bảo 4 KPI giám sát SOC (Tổng hoạt động, Cảnh báo an ninh, Thay đổi đặc quyền, Truy xuất văn bản mật) có cơ chế cảnh báo chủ động, không chỉ hiển thị tĩnh.
+- **Kỷ luật Git & Quy tắc No Auto-Commit / No Auto-Push:** Tuyệt đối **KHÔNG** tự ý chạy `git commit` và **KHÔNG** tự động chạy `git push`. Mọi thay đổi mã nguồn chỉ giữ ở working tree. Quy trình Commit và Push chỉ được kích hoạt (`git commit` và `git push origin <nhánh>`) khi nhận được câu lệnh cụ thể từ USER (ví dụ: *"đẩy lên nhánh haianh-dev github"*, *"triển khai đẩy lên nhánh main"*...).
+- **Tự động đồng bộ tài liệu Markdown trước khi commit/push:** Trước khi thực hiện commit và push theo lệnh chỉ định của USER, bắt buộc tự động kiểm tra và cập nhật toàn bộ các tài liệu Markdown (`README.md`, `SYSTEM_ARCHITECTURE.md`, `docs/CHANGELOG.md`...) nếu dự án có bất kỳ thay đổi nào về mã nguồn, cấu hình, scripts hoặc tính năng mới.
 
 ## Vai trò Đảm bảo Chất lượng & Hỗ trợ (QA/QC Tester)
 

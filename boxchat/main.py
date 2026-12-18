@@ -15,10 +15,13 @@ if sys.platform.startswith('win'):
         pass
 
 import time
+import secrets
+import traceback
 from typing import List, Dict, Any, Optional
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from dotenv import load_dotenv
@@ -35,7 +38,8 @@ if os.path.exists(_LOCAL_ENV):
 # Import core modules
 from core.pdf_processor import PDFProcessor
 from core.vector_store import HybridVectorStore
-from core.agent_tutor import AgentTutor
+from core.agent_tutor import AgentTutor, LLM_OVERRIDE
+from core import hardware
 from core.study_book_gen import StudyBookGenerator
 from core.media_timeline import MediaTimelineManager
 from core.metrics import (
@@ -66,16 +70,11 @@ media_timeline_mgr = MediaTimelineManager()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Khởi động: Tự động index nếu kho vector đang trống
+    # Không tự quét thư mục uploads: chỉ CSDL biết cấp mật của từng tệp, tài liệu chỉ vào kho qua backend
     total = vector_store.get_total_chunks()
     print(f"[boxchat] Khởi động microservice. Tổng số chunks hiện có: {total}")
     if total == 0:
-        print("[boxchat] Kho vector đang trống, tiến hành tự động quét thư mục uploads...")
-        try:
-            indexed = vector_store.auto_index_uploads(pdf_processor, uploads_dir=UPLOADS_DIR)
-            print(f"[boxchat] Đã nạp tự động {indexed} tài liệu vào kho vector.")
-        except Exception as e:
-            print(f"[boxchat] Auto-index cảnh báo: {e}")
+        print("[boxchat] Kho vector đang trống. Gọi POST /api/ai/sync-all trên backend để nạp tài liệu theo CSDL.")
 
     # Warm-up mô hình LLM Ollama
     try:
@@ -85,6 +84,14 @@ async def lifespan(app: FastAPI):
 
     yield
     print("[boxchat] Dừng microservice.")
+
+
+def _log_internal_error(where: str, exc: BaseException) -> str:
+    """Ghi chi tiết lỗi vào nhật ký máy chủ, trả mã sự cố để báo cho người dùng (không lộ nội dung lỗi ra ngoài)."""
+    error_id = "ERR-" + secrets.token_hex(4).upper()
+    print(f"[LỖI {error_id}] {where}: {type(exc).__name__}: {exc}")
+    traceback.print_exc()
+    return error_id
 
 
 app = FastAPI(
@@ -103,8 +110,20 @@ allowed_origins_boxchat = [
 ]
 server_ip = os.getenv("SERVER_IP")
 if server_ip:
-    allowed_origins_boxchat.append(f"http://{server_ip}:8000")
-    allowed_origins_boxchat.append(f"http://{server_ip}:5173")
+    allowed_origins_boxchat.extend([
+        f"http://{server_ip}:8000",
+        f"http://{server_ip}:5173",
+        f"https://{server_ip}:8000",
+        f"https://{server_ip}",
+    ])
+server_domain = os.getenv("SERVER_DOMAIN")
+if server_domain:
+    allowed_origins_boxchat.extend([
+        f"https://{server_domain}",
+        f"https://{server_domain}:8000",
+        f"http://{server_domain}",
+        f"http://{server_domain}:8000",
+    ])
 
 env_cors = os.getenv("CORS_ALLOWED_ORIGINS", "")
 if env_cors:
@@ -119,6 +138,16 @@ app.add_middleware(
 )
 
 
+class LLMOptions(BaseModel):
+    """Giới hạn cứng để một yêu cầu không làm cạn bộ nhớ máy chạy AI."""
+    model: Optional[str] = Field(None, max_length=100)
+    num_ctx: Optional[int] = Field(None, ge=2048, le=32768)
+    top_k: Optional[int] = Field(None, ge=3, le=15)
+    temperature: Optional[float] = Field(None, ge=0, le=1)
+    num_predict: Optional[int] = Field(None, ge=200, le=2000)
+    timeout_s: Optional[float] = Field(None, ge=30, le=600)
+
+
 class ChatRequest(BaseModel):
     query: str = Field(..., description="Nội dung câu hỏi của quân nhân")
     user_id: Optional[str] = Field("USR-GUEST", description="Mã quân nhân")
@@ -129,6 +158,7 @@ class ChatRequest(BaseModel):
     file_id: Optional[str] = Field(None, description="Mã tệp cụ thể nếu đang mở tài liệu")
     history: Optional[List[Dict[str, Any]]] = Field(default_factory=list, description="Lịch sử trao đổi đa lượt")
     biometric_verified: Optional[bool] = Field(False, description="Cờ xác nhận đã quét vân tay ZK9500 hợp lệ")
+    llm: Optional["LLMOptions"] = Field(None, description="Thông số model từ màn hình Cài đặt AI")
 
 
 class IngestRequest(BaseModel):
@@ -137,6 +167,20 @@ class IngestRequest(BaseModel):
     title: str
     stored_path: str
     security_level_id: int = Field(1, ge=1, le=5)
+
+
+class PageText(BaseModel):
+    page: int = Field(..., ge=1)
+    text: str = ""
+
+
+class IngestPagesRequest(BaseModel):
+    """Chữ đã quét đủ 100% và lưu ở SQL Server; kho AI chỉ là chỉ mục dựng lại được từ đó."""
+    file_id: str
+    document_code: str
+    title: str
+    security_level_id: int = Field(1, ge=1, le=5)
+    pages: List[PageText]
 
 
 class SyncAllItem(BaseModel):
@@ -149,6 +193,8 @@ class SyncAllItem(BaseModel):
 
 class SyncAllRequest(BaseModel):
     documents: List[SyncAllItem]
+    # False: danh sách chỉ là một phần kho (phần còn lại nạp qua /ai/ingest-pages), không được xóa mục ngoài danh sách
+    prune: bool = True
 
 
 # ─── Endpoints ───
@@ -157,15 +203,22 @@ class SyncAllRequest(BaseModel):
 @app.get("/api/ai/health")
 async def health_check():
     """
-    Kiểm tra trạng thái sẵn sàng của boxchat và số lượng chunks đã nạp.
+    Kiểm tra trạng thái sẵn sàng của boxchat, kết nối Ollama thực tế (cache 10s) và số lượng chunks đã nạp.
     """
     total_chunks = vector_store.get_total_chunks()
+    ollama_ok = await run_in_threadpool(agent_tutor.check_ollama_health)
+    loaded_models = await run_in_threadpool(agent_tutor.get_loaded_models) if ollama_ok else []
     return {
         "status": "online",
         "service": "boxchat",
         "port": 8001,
         "total_chunks_indexed": total_chunks,
-        "ollama_connected": True,
+        "ollama_connected": ollama_ok,
+        "ollama_model": agent_tutor.model_name,
+        "ollama_embed_model": vector_store.embed_model,
+        "ollama_keep_alive": agent_tutor.keep_alive,
+        "ollama_num_ctx": agent_tutor.num_ctx,
+        "ollama_loaded_models": loaded_models,
         "security_enforcement": "Strict Pre-filtering (1-5)"
     }
 
@@ -173,9 +226,9 @@ async def health_check():
 @app.get("/metrics")
 async def prometheus_metrics():
     """
-    Prometheus metrics endpoint.
+    Prometheus metrics endpoint (không chạy warm_up đồng bộ).
     """
-    update_system_gauges(vector_store, agent_tutor)
+    await run_in_threadpool(update_system_gauges, vector_store, agent_tutor)
     return metrics_response()
 
 
@@ -183,16 +236,19 @@ async def prometheus_metrics():
 async def ingest_document(req: IngestRequest):
     """
     Bóc tách và nạp tài liệu PDF vào kho Vector Store ngay khi văn thư upload.
+    Hỗ trợ gọi OCR bất đồng bộ trong threadpool cho tệp PDF thuần scan.
     """
     try:
-        chunks = pdf_processor.extract_chunks(
+        vector_store.delete_if_level_below(req.file_id, req.security_level_id)
+        chunks = await run_in_threadpool(
+            pdf_processor.extract_chunks,
             file_id=req.file_id,
             document_code=req.document_code,
             title=req.title,
             stored_path=req.stored_path,
             security_level_id=req.security_level_id
         )
-        added_count = vector_store.add_chunks(chunks)
+        added_count = await run_in_threadpool(vector_store.add_chunks, chunks)
         return {
             "success": True,
             "file_id": req.file_id,
@@ -201,9 +257,47 @@ async def ingest_document(req: IngestRequest):
             "chunks_stored": added_count
         }
     except FileNotFoundError as fnf:
-        raise HTTPException(status_code=404, detail=str(fnf))
+        error_id = _log_internal_error("ingest: không thấy tệp", fnf)
+        raise HTTPException(status_code=404, detail=f"Không tìm thấy tệp của tài liệu (mã sự cố {error_id})")
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Lỗi bóc tách tài liệu: {str(e)}")
+        error_id = _log_internal_error("ingest: bóc tách tài liệu", e)
+        raise HTTPException(status_code=500, detail=f"Lỗi bóc tách tài liệu (mã sự cố {error_id})")
+
+
+@app.post("/ai/ingest-pages")
+async def ingest_pages(req: IngestPagesRequest):
+    """
+    Nạp chữ từng trang đã quét đủ (lấy từ SQL Server) vào kho Vector. Một lần gọi gồm mọi trang của tài liệu:
+    chunk cũ của tài liệu bị thay hết. Lỗi thì trả mã lỗi để backend thử lại.
+    """
+    try:
+        vector_store.delete_if_level_below(req.file_id, req.security_level_id)
+        chunks = await run_in_threadpool(
+            pdf_processor.chunks_from_pages,
+            file_id=req.file_id,
+            document_code=req.document_code or req.file_id,
+            title=req.title,
+            security_level_id=req.security_level_id,
+            pages=[p.model_dump() for p in req.pages],
+        )
+        if chunks:
+            # Tài liệu dài nạp theo mẻ có nghỉ, tránh chiếm hết CPU của máy dùng chung (INGEST_PAUSE_S, 0 = không nghỉ)
+            pause = float(os.getenv("INGEST_PAUSE_S", "1.0") or 0)
+            stored = await run_in_threadpool(vector_store.add_chunks, chunks, pause)
+        else:
+            # Tài liệu không có chữ: gỡ chunk cũ để không còn nội dung sai trong kho
+            vector_store.delete_file(req.file_id)
+            stored = 0
+        return {
+            "success": True,
+            "file_id": req.file_id,
+            "pages_received": len(req.pages),
+            "chunks_created": len(chunks),
+            "chunks_stored": stored,
+        }
+    except Exception as e:
+        error_id = _log_internal_error("ingest-pages: nạp chữ đã quét", e)
+        raise HTTPException(status_code=500, detail=f"Lỗi nạp chữ đã quét (mã sự cố {error_id})")
 
 
 @app.post("/ai/sync-all")
@@ -216,14 +310,21 @@ async def sync_all_documents(req: SyncAllRequest):
     failed_items = []
     total_new_chunks = 0
 
-    active_file_ids = set(doc.file_id for doc in req.documents)
-    stale_file_ids = set(c.get("file_id") for c in vector_store.chunks_cache if c.get("file_id") and c.get("file_id") not in active_file_ids)
-    for stale_id in stale_file_ids:
-        vector_store.delete_file(stale_id)
+    # Danh sách rỗng (thường do lỗi truy vấn phía backend) thì không dọn, kẻo xóa sạch kho
+    if req.prune and req.documents:
+        active_file_ids = set(doc.file_id for doc in req.documents)
+        stale_file_ids = set(fid for fid in vector_store.list_file_ids() if fid not in active_file_ids)
+        for stale_id in stale_file_ids:
+            vector_store.delete_file(stale_id)
+
+    # Gỡ hết mục đang ghi cấp thấp trước, vì bóc tách cả kho kéo dài nhiều phút
+    for doc in req.documents:
+        vector_store.delete_if_level_below(doc.file_id, doc.security_level_id)
 
     for doc in req.documents:
         try:
-            chunks = pdf_processor.extract_chunks(
+            chunks = await run_in_threadpool(
+                pdf_processor.extract_chunks,
                 file_id=doc.file_id,
                 document_code=doc.document_code or doc.file_id,
                 title=doc.title,
@@ -231,11 +332,12 @@ async def sync_all_documents(req: SyncAllRequest):
                 security_level_id=doc.security_level_id
             )
             if chunks:
-                added = vector_store.add_chunks(chunks)
+                added = await run_in_threadpool(vector_store.add_chunks, chunks)
                 total_new_chunks += added
                 success_count += 1
         except Exception as e:
-            failed_items.append({"file_id": doc.file_id, "error": str(e)})
+            error_id = _log_internal_error(f"sync-all: {doc.file_id}", e)
+            failed_items.append({"file_id": doc.file_id, "error": f"Không nạp được (mã sự cố {error_id})"})
 
     return {
         "success": True,
@@ -253,6 +355,12 @@ async def delete_document_chunks(file_id: str):
     """
     removed = vector_store.delete_file(file_id)
     return {"success": True, "file_id": file_id, "chunks_removed": removed}
+
+
+@app.get("/ai/hardware")
+async def ai_hardware():
+    """Cấu hình máy chạy AI (chỉ đọc) cho màn hình Cài đặt AI."""
+    return await run_in_threadpool(hardware.detect, agent_tutor.ollama_url)
 
 
 @app.post("/ai/chat")
@@ -278,7 +386,7 @@ async def chat_with_tutor(req: ChatRequest):
             query=rewritten_query,
             max_security_level=req.user_clearance,
             file_id=req.file_id,
-            top_k=5
+            top_k=(req.llm and req.llm.top_k) or 5
         )
 
         # Detect clearance leak (should never happen)
@@ -290,6 +398,7 @@ async def chat_with_tutor(req: ChatRequest):
             retrieved_chunks = [c for c in retrieved_chunks if int(c.get("security_level_id", 1)) <= req.user_clearance]
 
         # 2. Sinh câu trả lời Grounded RAG qua AgentTutor (có áp Biometric Guard)
+        LLM_OVERRIDE.set(req.llm.model_dump(exclude_none=True) if req.llm else {})
         result = agent_tutor.answer_query(
             query=req.query,
             user_id=req.user_id or "USR-GUEST",
@@ -301,7 +410,7 @@ async def chat_with_tutor(req: ChatRequest):
             file_id=req.file_id,
             history=req.history,
             biometric_verified=bool(req.biometric_verified),
-            all_chunks=vector_store.chunks_cache
+            all_chunks=vector_store.chunks
         )
 
         # Track metrics
@@ -309,15 +418,25 @@ async def chat_with_tutor(req: ChatRequest):
         synthesis_mode = result.get("synthesis_mode", "extractive")
         LLM_SYNTHESIS_MODE.labels(mode=synthesis_mode).inc()
 
+        fallback_reason = getattr(agent_tutor, "_last_fallback_reason", None)
+        if synthesis_mode == "extractive" and fallback_reason:
+            LLM_FALLBACK_TOTAL.labels(reason=fallback_reason).inc()
+
         answer_len = len(result.get("answer", ""))
         ANSWER_LENGTH.observe(answer_len)
 
         if result.get("requires_biometric"):
             BIOMETRIC_BLOCKS.inc()
 
-        # Track citations
+        # Track citations (emitted + verified inline citations)
         citations = result.get("citations", [])
         CITATIONS_EMITTED.inc(len(citations))
+
+        cit_stats = getattr(agent_tutor, "_last_citation_stats", None) or {}
+        if cit_stats.get("valid", 0) > 0:
+            CITATIONS_VALID.inc(cit_stats["valid"])
+        if cit_stats.get("fabricated", 0) > 0:
+            CITATIONS_FABRICATED.inc(cit_stats["fabricated"])
 
         # Track adversarial refusal (heuristic)
         if any(kw in result.get("answer", "").lower() for kw in ["không có", "không thể", "từ chối", "không đủ cấp"]):
@@ -361,7 +480,7 @@ async def get_study_book(file_id: str, request: Request):
     if not doc_chunks:
         # Nếu chưa có trong cache, thử tìm file tương ứng trong uploads
         # để index nhanh nếu có metadata
-        all_chunks_for_file = [c for c in vector_store.chunks_cache if c.get("file_id") == file_id]
+        all_chunks_for_file = vector_store.get_document_chunks(file_id, max_security_level=5)
         if all_chunks_for_file:
             # Có trong hệ thống nhưng cấp quyền không đủ!
             raise HTTPException(
@@ -404,5 +523,6 @@ async def search_media_timeline(q: str):
 if __name__ == "__main__":
     import uvicorn
     port = int(os.getenv("PORT", 8001))
-    host = os.getenv("HOST", "0.0.0.0")
+    # Chỉ nghe trong máy: dịch vụ này tin cấp mật và cờ vân tay do bên gọi gửi, nên chỉ backend được gọi tới.
+    host = os.getenv("HOST", "127.0.0.1")
     uvicorn.run(app, host=host, port=port, reload=False)

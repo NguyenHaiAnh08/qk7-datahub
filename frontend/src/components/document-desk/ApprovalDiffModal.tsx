@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   X,
@@ -16,13 +17,12 @@ import {
   ChevronLeft,
   ChevronRight,
   Filter,
-  CheckCircle2,
-  FileCheck,
-  FileSpreadsheet,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { isUserAdmin } from '../../contexts/AuthContext';
 import { toast } from '../common/Toast';
+import { LibraryCover } from '../library/LibraryCover';
+import { libraryService } from '../../services/libraryService';
 
 export interface DiffProposalData {
   proposal_id: string;
@@ -42,6 +42,19 @@ export interface DiffProposalData {
   current_signer?: string;
   current_security_level_id: number;
   current_security_name?: string;
+  // Chỉ có ở đề xuất của Thư viện số (file_id 'LIB-…')
+  library_category_name?: string;
+  current_library_category_name?: string;
+  publisher?: string | null;
+  current_publisher?: string | null;
+  publish_year?: number | null;
+  current_publish_year?: number | null;
+  library_media?: {
+    page_count?: number | null;
+    current_page_count?: number | null;
+    cover_version?: string | null;
+    current_cover_version?: string | null;
+  };
   current_unit_name?: string;
   current_issued_date?: string;
   document_issuing_unit_id?: string;
@@ -94,6 +107,18 @@ const REJECT_QUICK_CHIPS = [
   'Đề nghị bổ sung thêm tài liệu căn cứ',
   'Đơn vị ban hành không khớp',
 ];
+
+/** Tự động chuẩn hóa lỗi bảng mã Unicode / font chữ tiếng Việt bị lỗi */
+const cleanProposalNote = (note?: string): string => {
+  if (!note) return '';
+  return note
+    .replace(/Y[eê]u\s*c\?u\s*ph[eê]\s*duy\?t\s*dang\s*t\?i\s*van\s*b\?n\s*m\?i/gi, 'Yêu cầu phê duyệt đăng tải văn bản mới')
+    .replace(/Yêu c\?u phê duy\?t/gi, 'Yêu cầu phê duyệt')
+    .replace(/dang t\?i/gi, 'đăng tải')
+    .replace(/van b\?n m\?i/gi, 'văn bản mới')
+    .replace(/van b\?n/gi, 'văn bản')
+    .trim();
+};
 
 export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
   open,
@@ -209,6 +234,8 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
     (user?.permissions || []).includes('APPROVAL_VALIDATE');
 
   const canApprove = isAdminRole || isCommanderRole;
+  // Chính thức = Admin hoặc đúng vai trò Chỉ huy (ROL-02); người chỉ có quyền duyệt trong bảng quyền chỉ THẨM ĐỊNH
+  const isFinalApprover = isAdminRole || (user?.roles || []).includes('ROL-02');
 
   // Kiểm tra tài liệu nội bộ phòng
   const isInternalUnit = Boolean(
@@ -219,7 +246,7 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
   );
 
   const isSelfRequest = activeProposal.requester_id === user?.user_id;
-  const blockSelfApprove = isSelfRequest && !canApprove;
+  const blockSelfApprove = isSelfRequest && !isFinalApprover;
 
   const handleConfirmReject = async () => {
     if (!rejectReason.trim()) {
@@ -275,10 +302,22 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
   const isNewUpload = Boolean(
     activeProposal.is_new_upload ||
     activeProposal.deleted_reason === 'PENDING_APPROVAL' ||
-    activeProposal.note?.includes('Đăng tải')
+    activeProposal.note?.toLowerCase().includes('đăng tải') ||
+    activeProposal.note?.toLowerCase().includes('dang tai') ||
+    activeProposal.note?.toLowerCase().includes('dang t?i')
   );
 
-  const diffFields = [
+  // Thư viện số: đổi nhãn, so thêm thể loại / nhà xuất bản / năm; bỏ "Ngày ban hành" và độ mật
+  const isLibrary = /^LIB-/i.test(activeProposal.file_id || '');
+  const libraryRow = (label: string, before: unknown, after: unknown) => ({
+    label,
+    oldValue: isNewUpload ? '(Chưa có)' : String(before ?? '—'),
+    newValue: String(after ?? '—'),
+    hasChanged: isNewUpload || (before ?? null) !== (after ?? null),
+    isMono: false,
+  });
+
+  const baseFields = [
     {
       label: 'Số hiệu / Ký hiệu văn bản',
       oldValue: isNewUpload ? '(Văn bản mới)' : (activeProposal.current_document_code || '—'),
@@ -346,12 +385,34 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
     },
   ];
 
+  const libraryLabels: Record<string, string> = {
+    'Số hiệu / Ký hiệu văn bản': 'Mã tài liệu thư viện',
+    'Trích yếu nội dung văn bản': 'Tên tài liệu thư viện',
+    'Đơn vị ban hành': 'Đơn vị quản lý',
+    'Người ký ban hành': 'Tác giả',
+  };
+  const diffFields = !isLibrary ? baseFields : [
+    ...baseFields
+      .filter((f) => f.label !== 'Ngày ban hành' && f.label !== 'Cấp độ bảo mật (Độ mật)')
+      .map((f) => ({
+        ...f,
+        label: libraryLabels[f.label] || f.label,
+        oldValue: f.oldValue === '(Văn bản mới)' ? '(Tài liệu mới)' : f.oldValue,
+      })),
+    libraryRow('Thể loại thư viện', activeProposal.current_library_category_name, activeProposal.library_category_name),
+    libraryRow('Nhà xuất bản', activeProposal.current_publisher, activeProposal.publisher),
+    libraryRow('Năm xuất bản', activeProposal.current_publish_year, activeProposal.publish_year),
+    ...(activeProposal.library_media?.page_count
+      ? [libraryRow('Số trang', activeProposal.library_media.current_page_count, activeProposal.library_media.page_count)]
+      : []),
+  ];
+
   const changedCount = diffFields.filter((f) => f.hasChanged).length;
   const visibleFields = onlyChanged ? diffFields.filter((f) => f.hasChanged) : diffFields;
 
-  return (
+  return createPortal(
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 overflow-hidden font-sans">
+      <div className="fixed inset-0 z-[100] overflow-hidden font-sans">
         {/* ========================================================= */}
         {/* BACKDROP LỚP PHỦ MỜ TẬP TRUNG SỰ CHÚ Ý                   */}
         {/* ========================================================= */}
@@ -361,19 +422,19 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.25 }}
           onClick={() => !isProcessing && onClose()}
-          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm cursor-pointer"
+          className="fixed inset-0 z-[100] bg-white/80 dark:bg-slate-950/75 backdrop-blur-md cursor-pointer transition-colors duration-200"
         />
 
         {/* ========================================================= */}
-        {/* ULTRA-WIDE SLIDE-OVER DRAWER (85% - 90% MÀN HÌNH)         */}
+        {/* TOÀN MÀN HÌNH FULL-SCREEN (100% RỘNG, KHÔNG HỞ TRÁI)       */}
         {/* ========================================================= */}
-        <div className="fixed inset-y-0 right-0 z-50 flex max-w-full pointer-events-none">
+        <div className="fixed inset-0 z-[100] flex w-full h-full pointer-events-none">
           <motion.div
             initial={{ x: '100%' }}
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ type: 'spring', damping: 30, stiffness: 300, mass: 0.8 }}
-            className="pointer-events-auto w-screen lg:w-[88vw] xl:w-[85vw] max-w-[1440px] h-screen bg-white dark:bg-slate-900 shadow-2xl border-l border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden"
+            className="pointer-events-auto w-full h-full bg-white dark:bg-slate-900 shadow-2xl flex flex-col overflow-hidden"
           >
             {/* ========================================================= */}
             {/* STICKY HEADER: TIÊU ĐỀ + MÃ + QUEUE SWITCHER             */}
@@ -386,7 +447,9 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
                 <div className="min-w-0">
                   <div className="flex items-center gap-2.5 flex-wrap">
                     <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
-                      {isNewUpload ? 'Phê Duyệt Đăng Tải Văn Bản Mới' : 'Kiểm Duyệt Yêu Cầu Chỉnh Sửa'}
+                      {isNewUpload
+                        ? (isLibrary ? 'Phê Duyệt Tài Liệu Thư Viện Mới' : 'Phê Duyệt Đăng Tải Văn Bản Mới')
+                        : (isLibrary ? 'Kiểm Duyệt Chỉnh Sửa Thư Viện' : 'Kiểm Duyệt Yêu Cầu Chỉnh Sửa')}
                     </h2>
                     <span className="font-mono text-xs px-2.5 py-0.5 rounded-md bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold border border-slate-300 dark:border-slate-700">
                       {activeProposal.proposal_id}
@@ -449,7 +512,7 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
                   type="button"
                   onClick={onClose}
                   disabled={isProcessing}
-                  className="p-2.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer disabled:opacity-50"
+                  className="p-2.5 qk7-ipad-touch-btn rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer disabled:opacity-50"
                   title="Đóng khung duyệt (Esc)"
                 >
                   <X className="w-5 h-5" />
@@ -464,8 +527,10 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
               {/* 1. KHUNG THÔNG TIN CÁN BỘ ĐỀ XUẤT */}
               <div className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-emerald-600 to-teal-800 text-white font-bold text-sm flex items-center justify-center shrink-0 shadow-md shadow-emerald-950/20 border-2 border-white dark:border-slate-800">
-                    {getInitials(activeProposal.requester_name)}
+                  <div className="w-12 h-12 rounded-full bg-emerald-700 bg-gradient-to-br from-emerald-600 to-teal-800 !text-white font-bold text-sm flex items-center justify-center shrink-0 shadow-md shadow-emerald-950/20 border-2 border-white dark:border-slate-800">
+                    <span className="!text-white select-none">
+                      {getInitials(activeProposal.requester_name)}
+                    </span>
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -514,6 +579,38 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
                   </span>
                 </div>
               </div>
+
+              {/* Ảnh bìa tài liệu thư viện: người duyệt xem trước khi duyệt */}
+              {isLibrary && activeProposal.library_media?.cover_version && (() => {
+                const media = activeProposal.library_media!;
+                const changed = !isNewUpload && media.cover_version !== media.current_cover_version;
+                return (
+                  <div className="flex items-end gap-5 flex-wrap rounded-2xl border border-slate-200 dark:border-slate-800 p-4">
+                    {changed && (
+                      <figure className="space-y-1.5">
+                        <LibraryCover
+                          url={libraryService.coverUrl(activeProposal.file_id, media.current_cover_version)}
+                          authenticated
+                          alt="Bìa hiện tại"
+                          className="w-[96px] h-[136px]"
+                        />
+                        <figcaption className="text-xs text-slate-500 text-center">Bìa hiện tại</figcaption>
+                      </figure>
+                    )}
+                    <figure className="space-y-1.5">
+                      <LibraryCover
+                        url={libraryService.proposalCoverUrl(activeProposal.proposal_id, media.cover_version)}
+                        authenticated
+                        alt="Bìa đề xuất"
+                        className="w-[96px] h-[136px]"
+                      />
+                      <figcaption className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 text-center">
+                        {changed ? 'Bìa mới' : 'Ảnh bìa'}
+                      </figcaption>
+                    </figure>
+                  </div>
+                );
+              })()}
 
               {/* 2. THANH TIÊU ĐỀ BẢNG ĐỐI CHIẾU */}
               <div className="space-y-3">
@@ -680,7 +777,7 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
                     <strong className="block text-amber-800 dark:text-amber-300 mb-1 font-bold">
                       Lý do đề xuất từ cán bộ:
                     </strong>
-                    <p className="italic leading-relaxed">"{activeProposal.note}"</p>
+                    <p className="italic leading-relaxed">"{cleanProposalNote(activeProposal.note)}"</p>
                   </div>
                 </div>
               )}
@@ -700,7 +797,7 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
             {/* ========================================================= */}
             {/* STICKY FOOTER & THAO TÁC PHÊ DUYỆT NHANH                 */}
             {/* ========================================================= */}
-            <div className="border-t border-slate-200 dark:border-slate-800 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-md px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-4 shrink-0 z-20">
+            <div className="border-t border-slate-200 dark:border-slate-800 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-md px-5 sm:px-6 py-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 md:gap-4 shrink-0 z-20">
               {isRejecting ? (
                 /* KHUNG NHẬP LÝ DO TỪ CHỐI KÈM CHIP 1 CHẠM */
                 <div className="w-full space-y-3 animate-in fade-in zoom-in-95 duration-150">
@@ -776,7 +873,7 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
               ) : (
                 /* THANH THAO TÁC TIÊU CHUẨN */
                 <>
-                  <div className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 flex items-center gap-2">
+                  <div className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 flex items-center gap-2 min-w-0 flex-1 leading-snug">
                     {canApprove ? (
                       <span>
                         Chỉ huy / Quản trị viên chịu trách nhiệm về tính chính xác khi phê duyệt.
@@ -788,7 +885,7 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
                     )}
                   </div>
 
-                  <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
+                  <div className="flex items-center gap-3 w-full md:w-auto justify-end shrink-0">
                     {canApprove && !blockSelfApprove ? (
                       <>
                         {/* NÚT 1: TỪ CHỐI */}
@@ -796,9 +893,9 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
                           type="button"
                           onClick={() => setIsRejecting(true)}
                           disabled={isProcessing}
-                          className="flex-1 sm:flex-none px-5 py-2.5 border border-red-500/80 text-red-600 dark:text-red-400 hover:bg-red-500/10 font-bold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50"
+                          className="flex-1 md:flex-none min-h-[44px] px-5 py-2.5 border border-red-500/80 text-red-600 dark:text-red-400 hover:bg-red-500/10 font-bold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 whitespace-nowrap transition cursor-pointer disabled:opacity-50"
                         >
-                          <X className="w-4 h-4" />
+                          <X className="w-4 h-4 shrink-0" />
                           <span>Từ chối</span>
                         </button>
 
@@ -807,7 +904,7 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
                           type="button"
                           onClick={handleQuickApprove}
                           disabled={isProcessing}
-                          className="flex-1 sm:flex-none px-6 py-2.5 bg-[#166534] hover:bg-emerald-700 text-white font-bold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/20 transition cursor-pointer active:scale-95 disabled:opacity-50"
+                          className="flex-1 md:flex-none min-h-[44px] px-6 py-2.5 bg-[#166534] hover:bg-emerald-700 text-white font-bold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 whitespace-nowrap shadow-lg shadow-emerald-950/20 transition cursor-pointer active:scale-95 disabled:opacity-50"
                         >
                           {isProcessing ? (
                             <Loader2 className="w-4 h-4 animate-spin" />
@@ -815,7 +912,7 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
                             <Check className="w-4 h-4 stroke-[2.5]" />
                           )}
                           <span>
-                            {isNewUpload ? 'Phê duyệt & Tiếp nhận văn bản' : 'Phê duyệt & Cập nhật'}
+                            {!isFinalApprover ? 'Thẩm định (chờ Chỉ huy xác nhận)' : isNewUpload ? `Phê duyệt & Tiếp nhận ${isLibrary ? 'tài liệu' : 'văn bản'}` : 'Phê duyệt & Cập nhật'}
                           </span>
                         </button>
                       </>
@@ -835,6 +932,7 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
           </motion.div>
         </div>
       </div>
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 };

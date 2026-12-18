@@ -9,77 +9,63 @@ export interface ThemeContextType {
   setTheme: (theme: Theme) => void;
 }
 
-const THEME_STORAGE_KEY = 'qk7_theme';
+const THEME_SESSION_KEY = 'qk7_theme_session';
+
+const syncThemeToDOM = (newTheme: Theme): void => {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  const body = document.body;
+  const isDarkTheme = newTheme === 'dark';
+
+  root.classList.toggle('dark', isDarkTheme);
+  root.classList.toggle('light', !isDarkTheme);
+  root.setAttribute('data-theme', newTheme);
+  root.style.colorScheme = newTheme;
+
+  if (body) {
+    body.classList.toggle('dark', isDarkTheme);
+    body.classList.toggle('light', !isDarkTheme);
+  }
+};
+
+const persistSessionTheme = (newTheme: Theme): void => {
+  try {
+    sessionStorage.setItem(THEME_SESSION_KEY, newTheme);
+  } catch (e) {
+    // ignore
+  }
+};
 
 export const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setThemeState] = useState<Theme>(() => {
-    if (typeof window === 'undefined') return 'dark';
+    if (typeof window === 'undefined') return 'light';
     try {
-      const stored = localStorage.getItem(THEME_STORAGE_KEY);
+      // Dọn khóa localStorage cũ: mỗi lần truy cập mới hoặc khởi chạy hệ thống luôn mặc định Light Mode
+      localStorage.removeItem('qk7_theme');
+      localStorage.removeItem('qk7_theme_default_light_v1');
+
+      const stored = sessionStorage.getItem(THEME_SESSION_KEY);
       if (stored === 'dark' || stored === 'light') return stored;
     } catch (e) {
       // ignore
     }
-    // Default to dark for QK7 DataHub
-    return document.documentElement.classList.contains('light') ? 'light' : 'dark';
+    // Mặc định khởi động vào Light Mode cho QK7 DataHub
+    return 'light';
   });
 
-  // Apply theme to DOM (html, body, data-theme, color-scheme)
-  const applyThemeToDOM = useCallback((newTheme: Theme) => {
-    const root = document.documentElement;
-    const body = document.body;
-
-    if (newTheme === 'dark') {
-      root.classList.add('dark');
-      root.classList.remove('light');
-      root.setAttribute('data-theme', 'dark');
-      root.style.colorScheme = 'dark';
-      if (body) {
-        body.classList.add('dark');
-        body.classList.remove('light');
-      }
-    } else {
-      root.classList.remove('dark');
-      root.classList.add('light');
-      root.setAttribute('data-theme', 'light');
-      root.style.colorScheme = 'light';
-      if (body) {
-        body.classList.remove('dark');
-        body.classList.add('light');
-      }
-    }
+  // Update state, session storage, and DOM
+  const setTheme = useCallback((newTheme: Theme) => {
+    setThemeState(newTheme);
+    persistSessionTheme(newTheme);
+    syncThemeToDOM(newTheme);
   }, []);
 
-  // Update state, storage, and DOM
-  const setTheme = useCallback(
-    (newTheme: Theme) => {
-      setThemeState(newTheme);
-      try {
-        localStorage.setItem(THEME_STORAGE_KEY, newTheme);
-      } catch (e) {
-        // ignore
-      }
-      applyThemeToDOM(newTheme);
-    },
-    [applyThemeToDOM]
-  );
-
-  // Sync on mount and listen to multi-tab storage updates
+  // Sync theme to DOM on mount / state updates
   useEffect(() => {
-    applyThemeToDOM(theme);
-
-    const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === THEME_STORAGE_KEY && (e.newValue === 'dark' || e.newValue === 'light')) {
-        setThemeState(e.newValue);
-        applyThemeToDOM(e.newValue);
-      }
-    };
-
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
-  }, [theme, applyThemeToDOM]);
+    syncThemeToDOM(theme);
+  }, [theme]);
 
   // <!-- Lucian UX/UI Prompt #219 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#219 -->
   // Toggle with Circular-reveal animated transition
@@ -164,38 +150,18 @@ export const useTheme = (): ThemeContextType => {
   if (!context) {
     // Resilient fallback when component is rendered without ThemeProvider
     const isDark =
-      typeof document !== 'undefined' ? document.documentElement.classList.contains('dark') : true;
+      typeof document !== 'undefined' ? document.documentElement.classList.contains('dark') : false;
     return {
       theme: isDark ? 'dark' : 'light',
       isDark,
       toggleTheme: () => {
         const next = isDark ? 'light' : 'dark';
-        if (typeof document !== 'undefined') {
-          if (next === 'dark') {
-            document.documentElement.classList.add('dark');
-            document.documentElement.classList.remove('light');
-          } else {
-            document.documentElement.classList.remove('dark');
-            document.documentElement.classList.add('light');
-          }
-        }
-        try {
-          localStorage.setItem(THEME_STORAGE_KEY, next);
-        } catch (e) {}
+        syncThemeToDOM(next);
+        persistSessionTheme(next);
       },
       setTheme: (newTheme) => {
-        if (typeof document !== 'undefined') {
-          if (newTheme === 'dark') {
-            document.documentElement.classList.add('dark');
-            document.documentElement.classList.remove('light');
-          } else {
-            document.documentElement.classList.remove('dark');
-            document.documentElement.classList.add('light');
-          }
-        }
-        try {
-          localStorage.setItem(THEME_STORAGE_KEY, newTheme);
-        } catch (e) {}
+        syncThemeToDOM(newTheme);
+        persistSessionTheme(newTheme);
       }
     };
   }

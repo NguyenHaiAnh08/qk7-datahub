@@ -1,20 +1,14 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search,
   RotateCw,
   Eraser,
-  Calendar,
   Shield,
-  Building,
-  LayoutGrid,
-  List,
-  AlertTriangle,
   X,
-  FileCheck,
 } from 'lucide-react';
 import { Header } from '../components/common/Header';
-import { DataHubSubNav } from '../components/common/DataHubSubNav';
 import { toast } from '../components/common/Toast';
 import { SecurityBanner } from '../components/portal/SecurityBanner';
 import { SchoolOverviewSection } from '../components/portal/SchoolOverviewSection';
@@ -22,29 +16,39 @@ import { PortalDocumentList } from '../components/portal/PortalDocumentList';
 import { DocumentTable } from '../components/document-desk/DocumentTable';
 import { DocumentPreviewModal } from '../components/document-desk/DocumentPreviewModal';
 import { DateRangePicker } from '../components/common/DateRangePicker';
+import { FilterReflowChips } from '../components/common/FilterReflowGallery';
+import { GridListToggle, useGridListMorph } from '../components/common/GridListMorph';
 import { SpotlightTour } from '../components/common/SpotlightTour';
 import { documentsApi } from '../services/documentsApi';
 import { dashboardApi } from '../services/dashboardApi';
 import { useAuth } from '../hooks/useAuth';
-import { DocumentItem, MetaData, Unit } from '../types';
-import { getMainIssuingUnits, getSchoolDepartmentsTree } from '../utils/unitTree';
+import { DocumentItem, MetaData } from '../types';
+import { getMainIssuingUnits, getSchoolDepartmentsTree, isSchoolUnitId, findSchoolUnit } from '../utils/unitTree';
 import { useDebounce } from '../hooks/useDebounce';
 
 const ITEMS_PER_PAGE = 30;
 
 export const PortalPage: React.FC = () => {
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
 
   // Metadata
   const [meta, setMeta] = useState<MetaData>({ types: [], units: [], levels: [] });
 
-  // Filters
+  // Filters (hỗ trợ mở trực tiếp từ Tổng Quan Hệ Thống qua URL query ?dept=&unit=&type=&lv=)
+  const initialDeptParam = searchParams.get('dept') || '';
+  const initialUnitParam = searchParams.get('unit') || (initialDeptParam ? 'TQS-QK7' : '');
+  const initialLevelRaw = searchParams.get('lv');
+  const initialLevelNum = initialLevelRaw ? Number(initialLevelRaw) : NaN;
+
   const [searchQuery, setSearchQuery] = useState('');
   const debouncedSearch = useDebounce(searchQuery, 500);
-  const [selectedType, setSelectedType] = useState('');
-  const [selectedUnit, setSelectedUnit] = useState('');
-  const [selectedDepartment, setSelectedDepartment] = useState('');
-  const [selectedLevel, setSelectedLevel] = useState<number | ''>('');
+  const [selectedType, setSelectedType] = useState(searchParams.get('type') || '');
+  const [selectedUnit, setSelectedUnit] = useState(initialUnitParam);
+  const [selectedDepartment, setSelectedDepartment] = useState(initialDeptParam);
+  const [selectedLevel, setSelectedLevel] = useState<number | ''>(
+    !isNaN(initialLevelNum) && initialLevelNum >= 1 && initialLevelNum <= 5 ? initialLevelNum : ''
+  );
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
 
@@ -53,8 +57,15 @@ export const PortalPage: React.FC = () => {
   const [allSchoolDocuments, setAllSchoolDocuments] = useState<DocumentItem[]>([]);
   const [showStats, setShowStats] = useState(true);
   const [loading, setLoading] = useState(true);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+  const requestIdRef = useRef(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
+  const { stageRef: morphStageRef, captureBeforeMorph } = useGridListMorph<HTMLDivElement>(viewMode === 'table');
+  const handleViewModeChange = (next: 'grid' | 'table') => {
+    if (next !== viewMode) captureBeforeMorph();
+    setViewMode(next);
+  };
 
   // Modals
   const [previewDoc, setPreviewDoc] = useState<DocumentItem | null>(null);
@@ -112,8 +123,15 @@ export const PortalPage: React.FC = () => {
       .getMeta()
       .then((res) => {
         setMeta(res);
+        if (initialDeptParam) {
+          const school = findSchoolUnit(res.units || []);
+          if (school?.unit_id) {
+            setSelectedUnit((prev) => (prev === 'TQS-QK7' || !prev ? school.unit_id : prev));
+          }
+        }
       })
       .catch((err) => console.error('[loadMeta]', err));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
   // Danh mục các phòng ban / đơn vị trực thuộc Trường Quân sự Quân khu 7
@@ -128,17 +146,19 @@ export const PortalPage: React.FC = () => {
 
   // Load Documents
   const loadDocuments = async () => {
+    const reqId = ++requestIdRef.current;
     setLoading(true);
     try {
       let queryUnit: string | undefined = undefined;
       let includeChildren: boolean | undefined = undefined;
 
-      if (selectedUnit === 'TQS') {
+      const isSchool = isSchoolUnitId(selectedUnit, meta.units);
+      if (isSchool) {
         if (selectedDepartment) {
           queryUnit = selectedDepartment;
           includeChildren = true;
         } else {
-          queryUnit = 'TQS';
+          queryUnit = selectedUnit;
           includeChildren = true;
         }
       } else if (selectedUnit) {
@@ -155,15 +175,18 @@ export const PortalPage: React.FC = () => {
         from: dateFrom || undefined,
         to: dateTo || undefined,
       });
+      if (reqId !== requestIdRef.current) return;
       setDocuments(res.items || []);
       setCurrentPage(1);
+      setHasLoadedOnce(true);
     } catch (err: any) {
+      if (reqId !== requestIdRef.current) return;
       if (err?.status === 401) {
         return;
       }
       showToast('Lỗi tải tài liệu: ' + err.message, 'error');
     } finally {
-      setLoading(false);
+      if (reqId === requestIdRef.current) setLoading(false);
     }
   };
 
@@ -174,12 +197,16 @@ export const PortalPage: React.FC = () => {
 
   // Xử lý lọc dữ liệu tương tác từ Radar Tiến Độ Phòng Ban
   const handleSelectDepartmentFromRadar = (unitId: string, isDeptOfTqs: boolean) => {
+    const schoolUnit = findSchoolUnit(meta.units);
+    const schoolId = schoolUnit?.unit_id || 'TQS-QK7';
+    const isSchool = isSchoolUnitId(selectedUnit, meta.units);
+
     if (isDeptOfTqs) {
-      if (selectedDepartment === unitId && selectedUnit === 'TQS') {
+      if (selectedDepartment === unitId && isSchool) {
         setSelectedDepartment('');
         setSelectedUnit('');
       } else {
-        setSelectedUnit('TQS');
+        setSelectedUnit(schoolId);
         setSelectedDepartment(unitId);
       }
     } else {
@@ -269,21 +296,18 @@ export const PortalPage: React.FC = () => {
     });
   };
 
-  const handleDirectDownload = async (doc: DocumentItem) => {
-    try {
-      const release = await handleDownload(doc);
-      if (typeof release === 'function') {
-        release();
+  // Đóng Modal Quy chế an ninh bằng phím Escape
+  useEffect(() => {
+    if (!showSecurityPolicy) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setShowSecurityPolicy(false);
       }
-    } catch (err: any) {
-      if (err?.name !== 'AbortError') {
-        toast.error('Lỗi tải văn bản: ' + (err.message || 'Không có quyền truy cập'), {
-          title: 'THẤT BẠI',
-          badge: 'DOWNLOAD-ERR',
-        });
-      }
-    }
-  };
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showSecurityPolicy]);
 
   // Pagination calculation
   const totalPages = Math.max(1, Math.ceil(documents.length / ITEMS_PER_PAGE));
@@ -293,7 +317,7 @@ export const PortalPage: React.FC = () => {
   }, [documents, currentPage]);
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans selection:bg-emerald-500 selection:text-white transition-colors duration-200">
+    <div className="min-h-screen bg-slate-200 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans selection:bg-emerald-500 selection:text-white transition-colors duration-200">
       {/* Header */}
       <Header
         activeNav="portal"
@@ -302,9 +326,7 @@ export const PortalPage: React.FC = () => {
       />
 
       {/* Main Container */}
-      <main className="flex-1 min-w-0 p-3.5 sm:p-5 lg:p-6 xl:p-8 max-w-7xl w-full mx-auto space-y-6">
-        {/* Tactical Sub-Navigation Phân hệ Dữ liệu số */}
-        <DataHubSubNav activeTab="portal" />
+      <main className="flex-1 min-w-0 p-3.5 sm:p-5 lg:p-6 xl:p-8 pb-20 max-w-7xl w-full mx-auto space-y-6">
         {/* Security Banner */}
         <SecurityBanner
           user={user}
@@ -362,7 +384,7 @@ export const PortalPage: React.FC = () => {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 autoComplete="off"
                 placeholder="Tìm kiếm số hiệu, trích yếu..."
-                className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10 rounded-lg text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition"
+                className="qk7-ipad-touch-row w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10 rounded-lg text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition"
               />
             </div>
 
@@ -373,7 +395,7 @@ export const PortalPage: React.FC = () => {
                 name="portal_doc_type"
                 value={selectedType}
                 onChange={(e) => setSelectedType(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 transition [&>option]:bg-white [&>option]:text-slate-800 dark:[&>option]:bg-slate-900 dark:[&>option]:text-slate-100"
+                className="qk7-ipad-touch-row w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 transition [&>option]:bg-white [&>option]:text-slate-800 dark:[&>option]:bg-slate-900 dark:[&>option]:text-slate-100"
               >
                 <option value="">Tất cả thể loại văn bản</option>
                 {meta.types.map((t) => (
@@ -394,7 +416,7 @@ export const PortalPage: React.FC = () => {
                   setSelectedUnit(e.target.value);
                   setSelectedDepartment('');
                 }}
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 transition cursor-pointer [&>option]:bg-white [&>option]:text-slate-800 dark:[&>option]:bg-slate-900 dark:[&>option]:text-slate-100"
+                className="qk7-ipad-touch-row w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 transition cursor-pointer [&>option]:bg-white [&>option]:text-slate-800 dark:[&>option]:bg-slate-900 dark:[&>option]:text-slate-100"
               >
                 <option value="">Tất cả đơn vị ban hành</option>
                 {mainUnits.map((u) => (
@@ -412,7 +434,7 @@ export const PortalPage: React.FC = () => {
                 name="portal_level"
                 value={selectedLevel}
                 onChange={(e) => setSelectedLevel(e.target.value ? Number(e.target.value) : '')}
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 transition [&>option]:bg-white [&>option]:text-slate-800 dark:[&>option]:bg-slate-900 dark:[&>option]:text-slate-100"
+                className="qk7-ipad-touch-row w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 transition [&>option]:bg-white [&>option]:text-slate-800 dark:[&>option]:bg-slate-900 dark:[&>option]:text-slate-100"
               >
                 <option value="">Tất cả cấp độ</option>
                 {meta.levels.map((l) => (
@@ -424,11 +446,11 @@ export const PortalPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Sub Filters & View Switcher */}
+          {/* Sub Filters & View Switcher (Gom 1 hàng gọn trên iPad Dọc & Ngang) */}
           <div className="pt-3 border-t border-slate-200 dark:border-slate-800">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-center">
-              {/* Col 1 & 2: Khung ngày (bên trái) */}
-              <div id="tour-date-range" className="sm:col-span-2 flex items-center space-x-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              {/* Khung ngày + lọc phòng ban trực thuộc */}
+              <div id="tour-date-range" className="flex flex-wrap items-center gap-2.5 text-xs min-w-0">
                 <DateRangePicker
                   startDate={dateFrom}
                   endDate={dateTo}
@@ -441,18 +463,15 @@ export const PortalPage: React.FC = () => {
                     setDateTo('');
                   }}
                 />
-              </div>
 
-              {/* Col 3: Ô chọn phòng ban (Nằm ở Cột 3 - ĐỐI DIỆN VÀ NẰM NGAY DƯỚI Ô "Đơn vị ban hành") */}
-              <div>
-                {selectedUnit === 'TQS' ? (
-                  <div className="animate-in fade-in duration-200">
+                {isSchoolUnitId(selectedUnit, meta.units) && (
+                  <div className="animate-in fade-in duration-200 min-w-[200px]">
                     <select
                       id="portal-department-select"
                       name="portal_department"
                       value={selectedDepartment}
                       onChange={(e) => setSelectedDepartment(e.target.value)}
-                      className="w-full px-3 py-2 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-400 dark:border-emerald-700/70 rounded-xl text-xs font-medium text-emerald-950 dark:text-emerald-200 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 transition shadow-sm cursor-pointer [&>option]:bg-white [&>option]:text-slate-800 dark:[&>option]:bg-slate-900 dark:[&>option]:text-slate-100"
+                      className="qk7-ipad-touch-row w-full px-3 py-2 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-400 dark:border-emerald-700/70 rounded-xl text-xs font-medium text-emerald-950 dark:text-emerald-200 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 transition shadow-sm cursor-pointer [&>option]:bg-white [&>option]:text-slate-800 dark:[&>option]:bg-slate-900 dark:[&>option]:text-slate-100"
                     >
                       <option value="">Tất cả phòng ban</option>
                       {tqsDepartments.map((d: any) => (
@@ -462,44 +481,26 @@ export const PortalPage: React.FC = () => {
                       ))}
                     </select>
                   </div>
-                ) : (
-                  <div className="hidden lg:block" />
                 )}
               </div>
 
-              {/* Col 4: Nút điều khiển & chuyển chế độ xem */}
-              <div className="flex items-center space-x-2 justify-end">
-                <div className="p-0.5 bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg flex items-center space-x-1 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('grid')}
-                    className={`p-1.5 rounded transition ${
-                      viewMode === 'grid'
-                        ? 'bg-[#166534] dark:bg-emerald-600 text-white shadow-sm'
-                        : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
-                    }`}
-                    title="Dạng lưới thẻ"
-                  >
-                    <LayoutGrid className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('table')}
-                    className={`p-1.5 rounded transition ${
-                      viewMode === 'table'
-                        ? 'bg-[#166534] dark:bg-emerald-600 text-white shadow-sm'
-                        : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
-                    }`}
-                    title="Dạng bảng chi tiết"
-                  >
-                    <List className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+              {/* Nút điều khiển & chuyển chế độ xem (Lucian #308) */}
+              <div className="flex items-center gap-2 justify-end shrink-0 ml-auto">
+                <GridListToggle
+                  ariaLabel="Chế độ hiển thị văn bản"
+                  value={viewMode}
+                  gridValue="grid"
+                  listValue="table"
+                  gridLabel="Dạng lưới thẻ"
+                  listLabel="Dạng bảng chi tiết"
+                  onChange={handleViewModeChange}
+                  className="shrink-0"
+                />
 
                 <button
                   type="button"
                   onClick={handleResetFilters}
-                  className="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-medium flex items-center gap-1 transition cursor-pointer shrink-0 whitespace-nowrap"
+                  className="qk7-ipad-touch-btn px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-medium flex items-center gap-1 transition cursor-pointer shrink-0 whitespace-nowrap"
                 >
                   <Eraser className="w-3.5 h-3.5" />
                   <span>Xóa bộ lọc</span>
@@ -507,7 +508,7 @@ export const PortalPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => loadDocuments()}
-                  className="px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-600/20 hover:bg-emerald-100 dark:hover:bg-emerald-600/30 border border-emerald-300 dark:border-emerald-500/40 text-emerald-700 dark:text-emerald-400 text-xs font-medium flex items-center gap-1 transition cursor-pointer shrink-0 whitespace-nowrap"
+                  className="qk7-ipad-touch-btn px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-600/20 hover:bg-emerald-100 dark:hover:bg-emerald-600/30 border border-emerald-300 dark:border-emerald-500/40 text-emerald-700 dark:text-emerald-400 text-xs font-medium flex items-center gap-1 transition cursor-pointer shrink-0 whitespace-nowrap"
                 >
                   <RotateCw className="w-3.5 h-3.5" />
                   <span>Làm mới</span>
@@ -515,6 +516,39 @@ export const PortalPage: React.FC = () => {
               </div>
             </div>
           </div>
+
+          {/* Dải chip lọc nhanh theo cấp độ bảo mật chuẩn Lucian #292 + số đếm cuộn luôn cố định */}
+          {meta.levels.length > 0 && (
+            <div className="pt-2.5 border-t border-slate-100 dark:border-white/[0.05]">
+              <FilterReflowChips<string>
+                ariaLabel="Lọc nhanh văn bản theo mức bảo mật"
+                labelPrefix="Mức bảo mật:"
+                value={selectedLevel === '' ? '' : String(selectedLevel)}
+                onChange={(val) => {
+                  setSelectedLevel(val === '' ? '' : Number(val));
+                  setCurrentPage(1);
+                }}
+                showingCount={documents.length}
+                countPrefix="Hiển thị"
+                countSuffix="văn bản"
+                items={[
+                  {
+                    value: '',
+                    label: 'Tất cả',
+                    count: allSchoolDocuments.length > 0 ? allSchoolDocuments.length : undefined,
+                  },
+                  ...meta.levels.map((l) => ({
+                    value: String(l.level_id),
+                    label: l.name,
+                    count: allSchoolDocuments.length > 0
+                      ? allSchoolDocuments.filter((d) => (d.security_level_id || 1) === l.level_id).length
+                      : undefined,
+                    tone: (l.level_id >= 5 ? 'rose' : l.level_id >= 3 ? 'amber' : l.level_id === 2 ? 'sky' : 'emerald') as 'emerald' | 'sky' | 'amber' | 'rose',
+                  })),
+                ]}
+              />
+            </div>
+          )}
 
           {/* Active Filter Chips (Shopify Polaris Pattern) */}
           {(searchQuery || selectedType || selectedUnit || selectedDepartment || selectedLevel !== '' || dateFrom || dateTo) && (
@@ -560,7 +594,19 @@ export const PortalPage: React.FC = () => {
                 </span>
               )}
               {selectedLevel !== '' && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs border ${
+                    Number(selectedLevel) >= 5
+                      ? 'bg-red-700/15 text-[#b91c1c] dark:text-red-300 border-red-700/30'
+                      : Number(selectedLevel) === 4
+                        ? 'bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/30'
+                        : Number(selectedLevel) === 3
+                          ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30'
+                          : Number(selectedLevel) === 2
+                            ? 'bg-sky-50 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300 border-sky-300 dark:border-sky-500/35'
+                            : 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 border-emerald-300 dark:border-emerald-500/35'
+                  }`}
+                >
                   <span>Mức bảo mật: {meta.levels.find((l) => l.level_id === Number(selectedLevel))?.name || `Cấp ${selectedLevel}`}</span>
                   <button type="button" onClick={() => setSelectedLevel('')} className="hover:text-rose-500 cursor-pointer font-bold">×</button>
                 </span>
@@ -578,44 +624,48 @@ export const PortalPage: React.FC = () => {
               >
                 Xóa tất cả
               </button>
-              <span className="ml-auto text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-                Khớp <strong className="text-emerald-700 dark:text-emerald-400">{documents.length}</strong> văn bản
-              </span>
             </div>
           )}
         </div>
 
-        {/* Document Content View */}
-        {viewMode === 'grid' ? (
-          <PortalDocumentList
-            documents={paginatedDocs}
-            userClearanceLevel={user?.clearance_level_id || 1}
-            loading={loading}
-            currentPage={currentPage}
-            totalPages={totalPages}
-            totalItems={documents.length}
-            searchQuery={searchQuery}
-            onClearFilters={handleClearFilters}
-            onPageChange={setCurrentPage}
-            onPreview={(doc) => setPreviewDoc(doc)}
-            onDownload={handleDownload}
-            onCancelDownload={handleCancelDownload}
-          />
-        ) : (
-          <DocumentTable
-            documents={paginatedDocs}
-            userClearanceLevel={user?.clearance_level_id || 1}
-            loading={loading}
-            currentPage={currentPage}
-            totalPages={totalPages}
-            totalItems={documents.length}
-            onClearFilters={handleClearFilters}
-            onPageChange={setCurrentPage}
-            onPreview={(doc) => setPreviewDoc(doc)}
-            onDownload={handleDownload}
-            onCancelDownload={handleCancelDownload}
-          />
-        )}
+        {/* Document Content View (Lucian #308 Grid ↔ List Morph) */}
+        <div id="tour-document-list" ref={morphStageRef} className="u308-stage">
+          {viewMode === 'grid' ? (
+            <PortalDocumentList
+              documents={paginatedDocs}
+              userClearanceLevel={user?.clearance_level_id || 1}
+              loading={loading && !hasLoadedOnce}
+              fetching={loading && hasLoadedOnce}
+              filterKey={`${selectedUnit}|${selectedDepartment}|${selectedType}|${selectedLevel}|${dateFrom}|${dateTo}|${debouncedSearch}`}
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={documents.length}
+              searchQuery={searchQuery}
+              onClearFilters={handleClearFilters}
+              onPageChange={setCurrentPage}
+              onPreview={(doc) => setPreviewDoc(doc)}
+              onDownload={handleDownload}
+              onCancelDownload={handleCancelDownload}
+            />
+          ) : (
+            <DocumentTable
+              documents={paginatedDocs}
+              userClearanceLevel={user?.clearance_level_id || 1}
+              loading={loading && !hasLoadedOnce}
+              fetching={loading && hasLoadedOnce}
+              filterKey={`${selectedUnit}|${selectedDepartment}|${selectedType}|${selectedLevel}|${dateFrom}|${dateTo}|${debouncedSearch}`}
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={documents.length}
+              searchQuery={searchQuery}
+              onClearFilters={handleClearFilters}
+              onPageChange={setCurrentPage}
+              onPreview={(doc) => setPreviewDoc(doc)}
+              onDownload={handleDownload}
+              onCancelDownload={handleCancelDownload}
+            />
+          )}
+        </div>
       </main>
 
       {/* Preview Modal */}
@@ -626,11 +676,18 @@ export const PortalPage: React.FC = () => {
         onClose={() => setPreviewDoc(null)}
       />
 
-      {/* Security Policy Modal */}
+      {/* Security Policy Modal (Hỗ trợ đóng bằng phím Escape và chạm nền mờ) */}
       <AnimatePresence>
         {showSecurityPolicy && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+          <div
+            onClick={() => setShowSecurityPolicy(false)}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200"
+          >
             <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Quy chế an ninh dữ liệu Trường Quân sự Quân khu 7"
+              onClick={(e) => e.stopPropagation()}
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
@@ -642,8 +699,11 @@ export const PortalPage: React.FC = () => {
                   Quy chế an ninh dữ liệu Trường Quân sự Quân khu 7
                 </h3>
                 <button
+                  type="button"
                   onClick={() => setShowSecurityPolicy(false)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  aria-label="Đóng quy chế an ninh (Esc)"
+                  title="Đóng (Esc)"
+                  className="qk7-ipad-action-icon p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -660,8 +720,9 @@ export const PortalPage: React.FC = () => {
                 </p>
               </div>
               <button
+                type="button"
                 onClick={() => setShowSecurityPolicy(false)}
-                className="w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl transition cursor-pointer shadow-md shadow-emerald-600/30"
+                className="w-full min-h-[44px] py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl transition cursor-pointer shadow-md shadow-emerald-600/30"
               >
                 Tôi đã hiểu và cam kết tuân thủ
               </button>

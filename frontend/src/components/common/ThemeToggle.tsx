@@ -1,6 +1,6 @@
 /* <!-- Lucian UX/UI Prompt #219 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#219 --> */
 import React, { useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { useTheme } from '../../hooks/useTheme';
 
 interface ThemeToggleProps {
@@ -20,7 +20,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
   const sizeClasses = {
     sm: 'w-8 h-8 rounded-lg text-xs',
     md: 'w-9 h-9 rounded-xl text-sm',
-    lg: 'w-10 h-10 rounded-xl text-base'
+    lg: 'w-11 h-11 rounded-xl text-base'
   }[size];
 
   const pixelSize = {

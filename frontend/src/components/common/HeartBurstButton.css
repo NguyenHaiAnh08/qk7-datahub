@@ -1,0 +1,476 @@
+/* Lucian UX/UI Prompt #022 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#022 */
+
+.u022,
+.u022 *,
+.u022 *::before,
+.u022 *::after {
+  box-sizing: border-box;
+}
+
+.u022 {
+  --u022-surface: #ffffff;
+  --u022-surface-hover: #fff1f2;
+  --u022-ink: #0f172a;
+  --u022-ink-2: #64748b;
+  --u022-line: #cbd5e1;
+  --u022-heart-1: #fb7185;
+  --u022-heart-2: #dc2626;
+  --u022-ring: #f43f5e;
+  --u022-active-bg: #fff1f2;
+  --u022-active-border: rgba(220, 38, 38, 0.35);
+  --u022-active-text: #be123c;
+  --u022-shadow: rgba(15, 23, 42, 0.14);
+  --u022-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --u022-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+  /* Biến tỷ lệ giúp giữ nguyên hình học & quỹ đạo bung hạt #022 ở mọi kích thước nút */
+  --u022-heart-size: 16px;
+  --u022-ring-size: 42px;
+  --u022-dot-size: 4.5px;
+  --u022-dot2-size: 3px;
+  --u022-fly-start: -13px;
+  --u022-fly-end: -25px;
+  --u022-fly2-x0: 3px;
+  --u022-fly2-y0: -11px;
+  --u022-fly2-x1: 6px;
+  --u022-fly2-y1: -22px;
+  --u022-roll-h: 18px;
+
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  font-family: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  overflow: visible;
+}
+
+/* Chế độ Tối toàn cục của QK7 DataHub (.dark / data-theme="dark") */
+.dark .u022:not([data-surface-theme="light"]):not([data-surface-theme="sepia"]),
+:root[data-theme="dark"] .u022:not([data-surface-theme="light"]):not([data-surface-theme="sepia"]),
+.u022[data-surface-theme="dark"] {
+  --u022-surface: #1e293b;
+  --u022-surface-hover: rgba(244, 63, 94, 0.14);
+  --u022-ink: #f1f5f9;
+  --u022-ink-2: #94a3b8;
+  --u022-line: rgba(255, 255, 255, 0.14);
+  --u022-heart-1: #fb7185;
+  --u022-heart-2: #ef4444;
+  --u022-ring: #fb7185;
+  --u022-active-bg: rgba(244, 63, 94, 0.16);
+  --u022-active-border: rgba(251, 113, 133, 0.38);
+  --u022-active-text: #fda4af;
+  --u022-shadow: rgba(0, 0, 0, 0.55);
+}
+
+/* Cô lập nền Giấy ấm Sepia trong Phòng đọc sách */
+.u022[data-surface-theme="sepia"] {
+  --u022-surface: #faf6ee;
+  --u022-surface-hover: rgba(185, 28, 28, 0.1);
+  --u022-ink: #2c2419;
+  --u022-ink-2: #6e5f4b;
+  --u022-line: rgba(44, 36, 25, 0.18);
+  --u022-heart-1: #ef4444;
+  --u022-heart-2: #b91c1c;
+  --u022-ring: #dc2626;
+  --u022-active-bg: rgba(185, 28, 28, 0.1);
+  --u022-active-border: rgba(185, 28, 28, 0.32);
+  --u022-active-text: #b91c1c;
+  --u022-shadow: rgba(44, 36, 25, 0.18);
+}
+
+/* Nút bấm chính (chứa tim + vòng bung + hạt nổ + nhãn/số đếm cuộn) */
+.u022-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--u022-ink-2);
+  padding: 0;
+  cursor: pointer;
+  user-select: none;
+  overflow: visible;
+  transition: transform 0.45s var(--u022-spring), box-shadow 0.5s var(--u022-ease), background-color 0.2s var(--u022-ease), border-color 0.2s var(--u022-ease), color 0.2s var(--u022-ease);
+}
+
+.u022-btn:hover:not(:disabled) {
+  transform: scale(1.05);
+  color: var(--u022-heart-2);
+}
+
+.u022-btn:active:not(:disabled) {
+  transform: scale(0.9);
+}
+
+.u022-btn:focus-visible {
+  outline: 2px solid var(--u022-heart-2);
+  outline-offset: 3px;
+}
+
+.u022-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Khung neo tâm cho tim + vòng sóng + 7 tia hạt (luôn căn giữa chính xác tại trái tim) */
+.u022-stage {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--u022-heart-size);
+  height: var(--u022-heart-size);
+  flex: none;
+  overflow: visible;
+}
+
+.u022-heart {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: center center;
+}
+
+.u022-heart svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.u022-o {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.1;
+  stroke-linejoin: round;
+  transition: stroke 0.16s var(--u022-ease);
+}
+
+.u022.is-on .u022-o {
+  stroke: transparent;
+}
+
+.u022-f {
+  transform-origin: 50% 55%;
+  transform: scale(0);
+  transition: transform 0.2s var(--u022-ease);
+}
+
+.u022.is-on .u022-f {
+  transform: scale(1);
+}
+
+/* Động học gốc #022: tim thu mình → đổ đỏ → bật nảy (.7s) */
+.u022.is-pop .u022-heart {
+  animation: u022-beat 0.7s var(--u022-ease);
+}
+
+@keyframes u022-beat {
+  0% { transform: scale(1); }
+  18% { transform: scale(0.72); }
+  48% { transform: scale(1.24); }
+  70% { transform: scale(0.94); }
+  100% { transform: scale(1); }
+}
+
+.u022.is-pop .u022-f {
+  animation: u022-fill 0.7s var(--u022-ease);
+}
+
+@keyframes u022-fill {
+  0%, 18% { transform: scale(0); }
+  48% { transform: scale(1); }
+}
+
+/* Vòng sóng bung quanh tim (.6s delay .1s) */
+.u022-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--u022-ring-size);
+  height: var(--u022-ring-size);
+  margin-left: calc(var(--u022-ring-size) / -2);
+  margin-top: calc(var(--u022-ring-size) / -2);
+  border-radius: 50%;
+  border: 4px solid var(--u022-ring);
+  transform: scale(0);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.u022.is-pop .u022-ring {
+  animation: u022-ring 0.6s var(--u022-ease) 0.1s;
+}
+
+@keyframes u022-ring {
+  0% { transform: scale(0.3); opacity: 1; border-width: 7px; }
+  100% { transform: scale(1); opacity: 0; border-width: 0; }
+}
+
+/* 7 tia × 2 hạt nhỏ bung tròn quanh tim (.7s delay .18s) */
+.u022-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  transform: rotate(var(--a));
+}
+
+.u022-dot i {
+  position: absolute;
+  width: var(--u022-dot-size);
+  height: var(--u022-dot-size);
+  margin: calc(var(--u022-dot-size) / -2);
+  border-radius: 50%;
+  background: var(--c);
+  opacity: 0;
+}
+
+.u022-dot i + i {
+  width: var(--u022-dot2-size);
+  height: var(--u022-dot2-size);
+  margin: calc(var(--u022-dot2-size) / -2);
+  background: var(--c2);
+}
+
+.u022.is-pop .u022-dot i {
+  animation: u022-fly 0.7s var(--u022-ease) 0.18s;
+}
+
+.u022.is-pop .u022-dot i + i {
+  animation-name: u022-fly2;
+}
+
+@keyframes u022-fly {
+  0% { opacity: 1; transform: translate(0, var(--u022-fly-start)) scale(1); }
+  100% { opacity: 0; transform: translate(0, var(--u022-fly-end)) scale(0.2); }
+}
+
+@keyframes u022-fly2 {
+  0% { opacity: 1; transform: translate(var(--u022-fly2-x0), var(--u022-fly2-y0)) scale(1); }
+  100% { opacity: 0; transform: translate(var(--u022-fly2-x1), var(--u022-fly2-y1)) scale(0.2); }
+}
+
+/* Bộ đếm số cuộn lên/xuống mượt (.5s spring) */
+.u022-roll {
+  position: relative;
+  display: inline-grid;
+  height: var(--u022-roll-h);
+  min-width: 1ch;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  line-height: var(--u022-roll-h);
+  vertical-align: middle;
+}
+
+.u022-roll-slot {
+  grid-area: 1 / 1;
+  display: block;
+  height: var(--u022-roll-h);
+  line-height: var(--u022-roll-h);
+  text-align: center;
+  white-space: nowrap;
+  transition: transform 0.5s var(--u022-spring), opacity 0.3s var(--u022-ease);
+}
+
+.u022-label {
+  white-space: nowrap;
+}
+
+/* ── Biến thể 1: Inline trên thẻ sách kệ thư viện ── */
+.u022--inline {
+  --u022-heart-size: 16px;
+  --u022-ring-size: 40px;
+  --u022-dot-size: 4.5px;
+  --u022-dot2-size: 3px;
+  --u022-fly-start: -12px;
+  --u022-fly-end: -24px;
+  --u022-fly2-x0: 3px;
+  --u022-fly2-y0: -10px;
+  --u022-fly2-x1: 5.5px;
+  --u022-fly2-y1: -20px;
+  --u022-roll-h: 16px;
+}
+
+.u022--inline .u022-btn {
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.u022--inline.is-on .u022-btn {
+  color: var(--u022-active-text);
+}
+
+.u022--inline.is-highlight .u022-btn {
+  background: var(--u022-active-bg);
+  color: var(--u022-active-text);
+  font-weight: 700;
+}
+
+/* ── Biến thể 2: Nút viên thuốc đầy đủ trên Cửa sổ Chi tiết Sách ── */
+.u022--pill {
+  --u022-heart-size: 19px;
+  --u022-ring-size: 48px;
+  --u022-dot-size: 5px;
+  --u022-dot2-size: 3.5px;
+  --u022-fly-start: -14px;
+  --u022-fly-end: -28px;
+  --u022-fly2-x0: 3.5px;
+  --u022-fly2-y0: -12px;
+  --u022-fly2-x1: 6.5px;
+  --u022-fly2-y1: -24px;
+  --u022-roll-h: 18px;
+}
+
+.u022--pill .u022-btn {
+  height: 40px;
+  padding: 0 14px;
+  gap: 7px;
+  border-radius: 12px;
+  background: var(--u022-surface);
+  border-color: var(--u022-line);
+  color: var(--u022-ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  box-shadow: 0 1px 2px var(--u022-shadow);
+}
+
+.u022--pill.is-touch .u022-btn {
+  min-height: 44px;
+}
+
+.u022--pill .u022-btn:hover:not(:disabled) {
+  border-color: var(--u022-active-border);
+  background: var(--u022-surface-hover);
+  color: var(--u022-active-text);
+}
+
+.u022--pill.is-on .u022-btn {
+  background: var(--u022-active-bg);
+  border-color: var(--u022-active-border);
+  color: var(--u022-active-text);
+  box-shadow: 0 8px 20px -12px rgba(220, 38, 38, 0.55);
+}
+
+.u022--pill .u022-roll {
+  padding: 0 5px;
+  border-radius: 9999px;
+  background: rgba(15, 23, 42, 0.06);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.dark .u022--pill:not([data-surface-theme="light"]) .u022-roll,
+.u022--pill[data-surface-theme="dark"] .u022-roll {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.u022--pill.is-on .u022-roll {
+  background: rgba(220, 38, 38, 0.14);
+  color: var(--u022-active-text);
+}
+
+/* ── Biến thể 3: Nút thanh công cụ trong Phòng Đọc Sách 3D (cô lập hoàn toàn day / sepia / night) ── */
+.u022--reader {
+  --u022-heart-size: 18px;
+  --u022-ring-size: 46px;
+  --u022-dot-size: 5px;
+  --u022-dot2-size: 3.5px;
+  --u022-fly-start: -14px;
+  --u022-fly-end: -27px;
+  --u022-fly2-x0: 3.5px;
+  --u022-fly2-y0: -12px;
+  --u022-fly2-x1: 6px;
+  --u022-fly2-y1: -23px;
+  --u022-roll-h: 16px;
+}
+
+.u022--reader .u022-btn {
+  min-width: 36px;
+  height: 36px;
+  padding: 0 8px;
+  border-radius: 9px;
+  color: var(--lbr-ink, var(--u022-ink));
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.u022--reader .u022-btn:hover:not(:disabled) {
+  background: var(--lbr-hover, var(--u022-surface-hover));
+  color: var(--u022-heart-2);
+}
+
+.u022--reader.is-on .u022-btn {
+  color: var(--u022-active-text);
+}
+
+@media (pointer: coarse) {
+  .u022--reader .u022-btn {
+    min-width: 44px;
+    height: 44px;
+  }
+}
+
+/* ── Biến thể 4: Nút biểu tượng gọn trong Bảng Dữ Liệu Thư Viện ── */
+.u022--icon {
+  --u022-heart-size: 17px;
+  --u022-ring-size: 44px;
+  --u022-dot-size: 4.5px;
+  --u022-dot2-size: 3px;
+  --u022-fly-start: -13px;
+  --u022-fly-end: -25px;
+  --u022-fly2-x0: 3px;
+  --u022-fly2-y0: -11px;
+  --u022-fly2-x1: 6px;
+  --u022-fly2-y1: -22px;
+}
+
+.u022--icon .u022-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+  color: #334155;
+}
+
+.dark .u022--icon .u022-btn {
+  background: #1e293b;
+  border-color: transparent;
+  color: #cbd5e1;
+}
+
+.u022--icon.is-touch .u022-btn {
+  width: 44px;
+  height: 44px;
+}
+
+.u022--icon .u022-btn:hover:not(:disabled) {
+  background: var(--u022-surface-hover);
+  border-color: var(--u022-active-border);
+  color: var(--u022-active-text);
+}
+
+.u022--icon.is-on .u022-btn {
+  background: var(--u022-active-bg);
+  border-color: var(--u022-active-border);
+  color: var(--u022-active-text);
+}
+
+/* Tuân thủ nghiêm ngặt prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  .u022,
+  .u022 *,
+  .u022 *::before,
+  .u022 *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

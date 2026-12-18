@@ -7,7 +7,7 @@ const CACHE_TTL_MS = 5 * 60 * 1000;   // ← đổi thành 5 * 60 * 1000
 const cache = new Map(); // userId → { codes, loadedAt }
 
 module.exports = function createPermissionsModule({
-  sql, getPool, writeAccessLog, getClientIp,
+  sql, getPool, writeAccessLog, getClientIp, getViewGate,
 }) {
   async function getUserPermissions(userId) {
     if (!userId) return [];
@@ -57,7 +57,7 @@ module.exports = function createPermissionsModule({
   }
 
   function requirePermission(requiredCode) {
-    return async (req, res, next) => {
+    const handler = async (req, res, next) => {
       if (!req.user?.is_authenticated) {
         return res.status(401).json({
           error: 'Cần đăng nhập để thực hiện thao tác này',
@@ -83,16 +83,21 @@ module.exports = function createPermissionsModule({
             required_permission: requiredCode,
           });
         }
+        // Tầng 2: quyền XEM bị khóa bảo vệ → phải được duyệt cho đối tượng này
+        const gate = typeof getViewGate === 'function' ? getViewGate() : null;
+        if (gate && !(await gate(req, res, [requiredCode]))) return;
         next();
       } catch (err) {
         console.error('[requirePermission]', err);
         res.status(500).json({ error: 'Lỗi kiểm tra phân quyền' });
       }
     };
+    handler.perfName = `Kiểm tra quyền ${requiredCode}`; // tên bước trong bảng đo hiệu năng
+    return handler;
   }
 
   function requireAnyPermission(requiredCodes) {
-    return async (req, res, next) => {
+    const handler = async (req, res, next) => {
       if (!req.user?.is_authenticated) {
         return res.status(401).json({ error: 'Cần đăng nhập', code: 'UNAUTHENTICATED' });
       }
@@ -107,11 +112,15 @@ module.exports = function createPermissionsModule({
             required_permissions: requiredCodes,
           });
         }
+        const gate = typeof getViewGate === 'function' ? getViewGate() : null;
+        if (gate && !(await gate(req, res, requiredCodes.filter((c) => codes.includes(c))))) return;
         next();
       } catch (err) {
         res.status(500).json({ error: err.message });
       }
     };
+    handler.perfName = `Kiểm tra một trong các quyền ${requiredCodes.join(', ')}`;
+    return handler;
   }
 
   return { getUserPermissions, invalidateCache, requirePermission, requireAnyPermission };

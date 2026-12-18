@@ -7,8 +7,14 @@ Chống bịa đặt 100%, tuân thủ nghiêm ngặt cấp độ mật và bắ
 import os
 import re
 import json
+import unicodedata
+import time
 import requests
 from typing import List, Dict, Any, Optional, Tuple, Set
+from contextvars import ContextVar
+
+# Thông số model cho riêng câu hỏi đang xử lý (màn hình "Cài đặt AI"); rỗng = dùng thông số trong .env
+LLM_OVERRIDE: ContextVar[Dict[str, Any]] = ContextVar("llm_override", default={})
 
 SECURITY_LEVEL_NAMES = {
     1: "Công khai",
@@ -19,6 +25,100 @@ SECURITY_LEVEL_NAMES = {
 }
 
 NO_DATA_FALLBACK_MESSAGE = "Báo cáo đồng chí, nội dung này không có trong các văn bản thuộc phạm vi cấp quyền hiện tại."
+NOT_ENOUGH_EVIDENCE_MESSAGE = "Chưa tìm thấy đủ bằng chứng để trả lời câu hỏi này."
+
+
+_DOC_CODE_RE = re.compile(r'\d[\d.]*(?:[/\-_][\w.]+)+')
+
+
+def fold_text(text: str) -> str:
+    """Bỏ dấu tiếng Việt (Đ thành D) và chữ hoa/thường để so số hiệu: ND và NĐ coi như nhau."""
+    s = unicodedata.normalize("NFD", str(text or "")).replace("đ", "d").replace("Đ", "D")
+    return "".join(ch for ch in s if unicodedata.category(ch) != "Mn").lower()
+
+
+def find_doc_codes(query: str) -> List[str]:
+    """Số hiệu văn bản trong câu hỏi (880/KH, 39-KH/ĐU, 42/2022/NĐ-CP). Chuỗi chỉ có số như ngày 15/12/2026 hay 10/20 không tính."""
+    found = []
+    for m in _DOC_CODE_RE.findall(query or ""):
+        m = m.rstrip(".")
+        if any(ch.isalpha() for ch in m):
+            found.append(m)
+    return found
+
+
+# Từ hỏi và từ đệm, bỏ đi trước khi xét đoạn trích có nhắc đến điều được hỏi hay không
+_QUESTION_PHRASES = sorted([
+    "như thế nào", "thế nào", "là gì", "làm sao", "bao nhiêu", "liên quan đến", "liên quan tới", "liên quan",
+    "có thông tin về", "thông tin về", "nói về", "đề cập đến", "đề cập", "nhắc đến", "viết về", "quy định về",
+    "cho tôi biết", "cho biết", "đồng chí", "trợ lý", "nội dung", "tài liệu", "văn bản", "tìm kiếm", "tra cứu",
+    "tóm tắt", "giải thích", "trình bày", "liệt kê", "so sánh", "còn", "nữa", "thêm", "thế", "trong", "nào", "gì", "có", "là", "về", "của", "các", "những", "hãy", "xin", "giúp", "tôi", "không", "ạ",
+    "nhé", "được", "thì", "ai", "khi", "đâu", "sao", "tìm", "hỏi", "vậy", "này", "đó", "và", "với", "cho",
+], key=len, reverse=True)
+
+
+def _plain(text: str) -> str:
+    """Chữ thường chuẩn NFC, bỏ dấu câu, gộp khoảng trắng, đệm hai đầu."""
+    text = unicodedata.normalize("NFC", str(text or "")).lower()
+    words = re.sub(r"[^\w\s]", " ", text).split()
+    return " " + " ".join(words) + " "
+
+
+def query_terms(query: str) -> List[str]:
+    """Các cặp tiếng liền nhau của câu hỏi (từ tiếng Việt phần lớn gồm hai tiếng)."""
+    text = _plain(query)
+    for phrase in _QUESTION_PHRASES:
+        while f" {phrase} " in text:
+            text = text.replace(f" {phrase} ", " | ")
+    terms: List[str] = []
+    for segment in text.split("|"):
+        words = segment.split()
+        if len(words) == 1 and len(words[0]) > 1:
+            terms.append(f" {words[0]} ")
+        terms.extend(f" {a} {b} " for a, b in zip(words, words[1:]))
+    return list(dict.fromkeys(terms))
+
+
+def related_chunks(query: str, chunks: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Giữ các đoạn có nhắc đến điều được hỏi. Câu hỏi không còn từ nội dung nào thì giữ nguyên."""
+    terms = query_terms(query)
+    if not terms:
+        return chunks
+    # Gõ không dấu thì so bỏ dấu
+    norm = _plain if not query.isascii() else (lambda t: _plain(fold_text(t)))
+    if query.isascii():
+        terms = [_plain(fold_text(t)) for t in terms]
+    need = min(len(terms), 2) if len(terms) <= 3 else -(-len(terms) // 3)
+    kept = []
+    for c in chunks:
+        body = norm(f"{c.get('title', '')} . {c.get('text', '')}")
+        if sum(t in body for t in terms) >= need:
+            kept.append(c)
+    return kept
+
+
+def best_sentence(query: str, chunks: List[Dict[str, Any]]) -> Optional[Tuple[str, Dict[str, Any]]]:
+    """Câu khớp câu hỏi nhất trong các đoạn. Hỏi "Điều N" thì chỉ nhận câu mở đầu bằng đúng Điều đó."""
+    article = re.search(r"điều\s+(\d{1,3})(?!\d)", unicodedata.normalize("NFC", query or "").lower())
+    asked = _DOC_CODE_RE.sub(" ", query or "")
+    asked = re.sub(r"(?<!\w)[A-Za-zĐđ]{1,5}\d{2,6}\w*", " ", asked)  # tên tệp kiểu QD6984BQP
+    terms = query_terms(asked)
+    need = min(len(terms), 2)
+    best, best_score = None, 0
+    for chunk in chunks[:5]:
+        text = unicodedata.normalize("NFC", str(chunk.get("text", "")))
+        for sentence in re.split(r"\n+|(?<=[^\d\s][.;!?])\s+", text):
+            sentence = sentence.strip()
+            if len(sentence) <= 15:
+                continue
+            if article:
+                if re.match(rf"điều\s*{article.group(1)}\s*[.:]", sentence.lower()):
+                    return sentence, chunk
+                continue
+            score = sum(term in _plain(sentence) for term in terms)
+            if score >= need and score > best_score:
+                best, best_score = (sentence, chunk), score
+    return best
 
 
 class AgentTutor:
@@ -33,9 +133,79 @@ class AgentTutor:
             self.ollama_url = self.ollama_url.replace("localhost", "127.0.0.1")
         self.model_name = os.getenv("OLLAMA_MODEL", model_name)
         self.temperature = float(os.getenv("OLLAMA_TEMPERATURE", temperature))
-        self.keep_alive = os.getenv("OLLAMA_KEEP_ALIVE", "24h")
+        
+        self.keep_alive = os.getenv("OLLAMA_KEEP_ALIVE", "3m")
+        self.num_ctx = int(os.getenv("OLLAMA_NUM_CTX", "4096"))
+        self.num_gpu = int(os.getenv("OLLAMA_NUM_GPU", "99"))
         # Tuple timeout: connect_timeout=2.0s, read_timeout=70.0s
         self.timeout = (2.0, float(os.getenv("OLLAMA_TIMEOUT", "70.0")))
+        # Cache nhẹ cho healthcheck & runtime status Ollama (tránh gọi warm_up() mỗi lần scrape /metrics)
+        self._health_cache_ts: float = 0.0
+        self._health_cache_val: bool = False
+        self._ps_cache_ts: float = 0.0
+        self._ps_cache_val: List[Dict[str, Any]] = []
+        # Trạng thái kiểm toán gần nhất cho Prometheus metrics
+        self._last_fallback_reason: Optional[str] = None
+        self._last_citation_stats: Dict[str, int] = {"valid": 0, "fabricated": 0}
+
+    def _build_ollama_options(self, extra: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """
+        Tạo options thống nhất giữa warm_up() và _call_ollama() để giữ model ổn định 100% trên GPU VRAM,
+        tránh reload lại model khi đổi context window và không làm tràn VRAM sang RAM hệ thống.
+        """
+        opts: Dict[str, Any] = {
+            "num_ctx": LLM_OVERRIDE.get().get("num_ctx", self.num_ctx),
+        }
+        if self.num_gpu >= 0:
+            opts["num_gpu"] = self.num_gpu
+        if extra:
+            opts.update(extra)
+        return opts
+
+    def get_loaded_models(self, cache_ttl: float = 5.0) -> List[Dict[str, Any]]:
+        """
+        Truy vấn nhanh GET /api/ps của Ollama (cache 5s) để giám sát mức dùng VRAM/RAM thực tế.
+        """
+        now = time.monotonic()
+        if self._ps_cache_ts > 0 and (now - self._ps_cache_ts) < cache_ttl:
+            return self._ps_cache_val
+        models_info: List[Dict[str, Any]] = []
+        try:
+            resp = requests.get(f"{self.ollama_url}/api/ps", timeout=(1.0, 2.0))
+            if resp.status_code == 200:
+                for m in resp.json().get("models", []):
+                    size_bytes = int(m.get("size") or 0)
+                    vram_bytes = int(m.get("size_vram") or 0)
+                    gpu_pct = round((vram_bytes / size_bytes) * 100, 1) if size_bytes > 0 else 0.0
+                    models_info.append({
+                        "name": m.get("name", ""),
+                        "size_mb": round(size_bytes / (1024 * 1024), 1),
+                        "vram_mb": round(vram_bytes / (1024 * 1024), 1),
+                        "gpu_percent": gpu_pct,
+                        "context_length": m.get("context_length"),
+                    })
+        except Exception:
+            models_info = []
+        self._ps_cache_val = models_info
+        self._ps_cache_ts = now
+        return models_info
+
+    def check_ollama_health(self, cache_ttl: float = 10.0) -> bool:
+        """
+        Kiểm tra nhanh trạng thái sống/chết của Ollama qua GET /api/tags (có cache 10s).
+        Tuyệt đối không gọi warm_up() hay /api/generate trên luồng /health hoặc /metrics.
+        """
+        now = time.monotonic()
+        if self._health_cache_ts > 0 and (now - self._health_cache_ts) < cache_ttl:
+            return self._health_cache_val
+        try:
+            resp = requests.get(f"{self.ollama_url}/api/tags", timeout=(1.0, 2.0))
+            ok = resp.status_code == 200
+        except Exception:
+            ok = False
+        self._health_cache_val = ok
+        self._health_cache_ts = now
+        return ok
 
     def _rewrite_query_with_history(self, query: str, history: List[Dict[str, Any]]) -> str:
         """
@@ -122,20 +292,20 @@ class AgentTutor:
             except Exception as tag_err:
                 pass
 
-            print(f"[AgentTutor] Đang warm-up mô hình Ollama '{self.model_name}' (keep_alive={self.keep_alive})...")
+            print(f"[AgentTutor] Đang warm-up mô hình Ollama '{self.model_name}' (keep_alive={self.keep_alive}, num_ctx={self.num_ctx}, num_gpu={self.num_gpu})...")
             payload = {
                 "model": self.model_name,
                 "prompt": "Khởi động mô hình QK7 AI",
                 "stream": False,
                 "keep_alive": self.keep_alive,
-                "options": {
+                "options": self._build_ollama_options({
                     "num_predict": 1
-                }
+                })
             }
             resp = requests.post(
                 f"{self.ollama_url}/api/generate",
                 json=payload,
-                timeout=(2.0, 10.0)
+                timeout=(2.0, 25.0)
             )
             if resp.status_code == 200:
                 print(f"[AgentTutor] Warm-up thành công model '{self.model_name}'. Sẵn sàng phục vụ.")
@@ -184,6 +354,10 @@ class AgentTutor:
         else:
             salutation = "Báo cáo đồng chí,"
 
+        # Reset bộ đếm metrics của lượt hiện tại
+        self._last_fallback_reason = None
+        self._last_citation_stats = {"valid": 0, "fabricated": 0}
+
         # NGUYÊN TẮC FAIL CLOSED: Lọc bỏ tuyệt đối 100% chunks có security_level_id > user_clearance
         # Không bao giờ để tài liệu vượt cấp mật xuất hiện trong quá trình suy luận hoặc trả về citations
         authorized_chunks = [
@@ -202,17 +376,17 @@ class AgentTutor:
         )
 
         # NHẬN DIỆN SỐ HIỆU VĂN BẢN TRONG CÂU HỎI (Vd: 880/KH, 39-KH/ĐU, 145/KH-TQS)
-        doc_code_matches = re.findall(r'(\d+[\/\-_][\w\/\-_]+)', query)
+        doc_code_matches = find_doc_codes(query)
         if doc_code_matches:
             target_doc_code = doc_code_matches[0]
             doc_chunk_found = False
             for c in authorized_chunks:
-                c_code = (c.get("document_code") or "").lower()
-                c_title = (c.get("title") or "").lower()
-                c_fid = (c.get("file_id") or "").lower()
-                c_text = (c.get("text") or "").lower()
+                c_code = fold_text(c.get("document_code"))
+                c_title = fold_text(c.get("title"))
+                c_fid = fold_text(c.get("file_id"))
+                c_text = fold_text(c.get("text"))
                 for cm in doc_code_matches:
-                    cm_lower = cm.lower()
+                    cm_lower = fold_text(cm)
                     if cm_lower in c_code or cm_lower in c_title or cm_lower in c_fid or cm_lower in c_text:
                         doc_chunk_found = True
                         break
@@ -223,39 +397,47 @@ class AgentTutor:
                 # Kiểm tra trong toàn bộ kho tài liệu (all_chunks) xem tài liệu có tồn tại không và cấp bảo mật thực tế
                 matching_all = []
                 effective_all_chunks = all_chunks if all_chunks is not None else getattr(self, "chunks_cache", None)
-                if effective_all_chunks:
+                if hasattr(effective_all_chunks, "find_containing"):
+                    # Kho SQLite: lọc sẵn bằng SQL, không nạp cả kho lên RAM
+                    matching_all = effective_all_chunks.find_containing([fold_text(cm) for cm in doc_code_matches])
+                elif effective_all_chunks:
                     for c in effective_all_chunks:
-                        c_code = (c.get("document_code") or "").lower()
-                        c_title = (c.get("title") or "").lower()
-                        c_fid = (c.get("file_id") or "").lower()
-                        c_text = (c.get("text") or "").lower()
+                        c_code = fold_text(c.get("document_code"))
+                        c_title = fold_text(c.get("title"))
+                        c_fid = fold_text(c.get("file_id"))
+                        c_text = fold_text(c.get("text"))
                         for cm in doc_code_matches:
-                            cm_lower = cm.lower()
+                            cm_lower = fold_text(cm)
                             if cm_lower in c_code or cm_lower in c_title or cm_lower in c_fid or cm_lower in c_text:
                                 matching_all.append(c)
                                 break
 
+                # Chống Oracle (Information Disclosure): hợp nhất mọi trường hợp không tìm thấy
+                # hoặc tài liệu vượt quá cấp bảo mật thành 1 thông điệp trung tính duy nhất.
+                clr_label = "Nội bộ" if user_clearance == 2 else clearance_name
+                neutral_refusal = (
+                    f"Báo cáo đồng chí, không tìm thấy văn bản có số hiệu \"{target_doc_code}\" "
+                    f"trong phạm vi cấp quyền bảo mật hiện tại của đồng chí (Cấp {user_clearance} - {clr_label}). "
+                    f"Xin đồng chí vui lòng kiểm tra lại số hiệu văn bản hoặc tra cứu tài liệu khác thuộc thẩm quyền."
+                )
+
                 if matching_all:
                     min_sec_level = min(int(c.get("security_level_id", 1)) for c in matching_all)
                     if min_sec_level > user_clearance:
-                        refusal_answer = (
-                            f"Báo cáo đồng chí, tài liệu {target_doc_code} không phù hợp với cấp bảo mật hiện tại của đồng chí "
-                            f"(Cấp {user_clearance} - {'Nội bộ' if user_clearance == 2 else clearance_name}). Xin đồng chí vui lòng kiểm tra lại hoặc tra cứu tài liệu khác cùng cấp độ bảo mật."
-                        )
                         return {
-                            "answer": refusal_answer,
+                            "answer": neutral_refusal,
                             "citations": [],
                             "reasoning": {
                                 "mem": mem_trace,
                                 "think": (
-                                    f"[Clearance Guard] Phát hiện câu hỏi yêu cầu văn bản {target_doc_code}. "
-                                    f"Văn bản này thuộc Cấp {min_sec_level}, vượt quá cấp quyền Cấp {user_clearance} ({clearance_name}). "
-                                    f"Áp dụng nguyên tắc Fail Closed: Từ chối trích dẫn."
+                                    f"[Access Guard] Không tìm thấy tài liệu số hiệu {target_doc_code} "
+                                    f"trong phạm vi cấp quyền Cấp {user_clearance} ({clearance_name}). "
+                                    f"Áp dụng nguyên tắc Anti-Oracle / Fail Closed: không xác nhận sự tồn tại và dừng trích dẫn."
                                 ),
-                                "tool_call": f"[Security Refusal] Chặn trích dẫn văn bản {target_doc_code} do vượt cấp bảo mật."
+                                "tool_call": f"[Access Guard] Dừng trích dẫn: tài liệu {target_doc_code} không khả dụng trong phạm vi cấp quyền hiện tại."
                             },
                             "retrieval_mode": retrieval_mode,
-                            "synthesis_mode": "clearance_blocked",
+                            "synthesis_mode": "not_accessible",
                             "requires_biometric": False
                         }
                     else:
@@ -265,46 +447,22 @@ class AgentTutor:
                             if int(c.get("security_level_id", 1)) <= user_clearance and c not in authorized_chunks:
                                 authorized_chunks.append(c)
                 else:
-                    if all_chunks is not None:
-                        not_found_answer = (
-                            f"Báo cáo đồng chí, không tìm thấy văn bản có số hiệu \"{target_doc_code}\" trong hệ thống dữ liệu số. "
-                            f"Xin đồng chí vui lòng kiểm tra lại số hiệu văn bản hoặc tra cứu tài liệu khác."
-                        )
-                        return {
-                            "answer": not_found_answer,
-                            "citations": [],
-                            "reasoning": {
-                                "mem": mem_trace,
-                                "think": (
-                                    f"[Lookup Guard] Tìm kiếm văn bản {target_doc_code} trong kho tài liệu nhưng không tìm thấy bản ghi nào khớp."
-                                ),
-                                "tool_call": f"[NotFound] Không tìm thấy văn bản {target_doc_code}."
-                            },
-                            "retrieval_mode": retrieval_mode,
-                            "synthesis_mode": "not_found",
-                            "requires_biometric": False
-                        }
-                    else:
-                        refusal_answer = (
-                            f"Báo cáo đồng chí, tài liệu {target_doc_code} không phù hợp với cấp bảo mật hiện tại của đồng chí "
-                            f"(Cấp {user_clearance} - {'Nội bộ' if user_clearance == 2 else clearance_name}). Xin đồng chí vui lòng kiểm tra lại hoặc tra cứu tài liệu khác cùng cấp độ bảo mật."
-                        )
-                        return {
-                            "answer": refusal_answer,
-                            "citations": [],
-                            "reasoning": {
-                                "mem": mem_trace,
-                                "think": (
-                                    f"[Clearance Guard] Phát hiện câu hỏi yêu cầu văn bản {target_doc_code}. "
-                                    f"Văn bản này không thuộc phạm vi cấp quyền Cấp {user_clearance} ({clearance_name}). "
-                                    f"Áp dụng nguyên tắc Fail Closed: Từ chối trích dẫn và không suy đoán bừa."
-                                ),
-                                "tool_call": f"[Security Refusal] Chặn trích dẫn văn bản {target_doc_code} do vượt cấp bảo mật."
-                            },
-                            "retrieval_mode": retrieval_mode,
-                            "synthesis_mode": "clearance_blocked",
-                            "requires_biometric": False
-                        }
+                    return {
+                        "answer": neutral_refusal,
+                        "citations": [],
+                        "reasoning": {
+                            "mem": mem_trace,
+                            "think": (
+                                f"[Access Guard] Không tìm thấy tài liệu số hiệu {target_doc_code} "
+                                f"trong phạm vi cấp quyền Cấp {user_clearance} ({clearance_name}). "
+                                f"Áp dụng nguyên tắc Anti-Oracle / Fail Closed: không xác nhận sự tồn tại và dừng trích dẫn."
+                            ),
+                            "tool_call": f"[Access Guard] Dừng trích dẫn: tài liệu {target_doc_code} không khả dụng trong phạm vi cấp quyền hiện tại."
+                        },
+                        "retrieval_mode": retrieval_mode,
+                        "synthesis_mode": "not_accessible",
+                        "requires_biometric": False
+                    }
 
         # Kiểm tra ngưỡng bằng chứng & Cấp quyền
         if not authorized_chunks:
@@ -341,11 +499,11 @@ class AgentTutor:
 
         if code_matches and raw_valid:
             for chunk in raw_valid:
-                chunk_code = (chunk.get("document_code") or "").lower()
-                chunk_title = (chunk.get("title") or "").lower()
-                chunk_fid = (chunk.get("file_id") or "").lower()
+                chunk_code = fold_text(chunk.get("document_code"))
+                chunk_title = fold_text(chunk.get("title"))
+                chunk_fid = fold_text(chunk.get("file_id"))
                 for cm in code_matches:
-                    cm_lower = cm.lower()
+                    cm_lower = fold_text(cm)
                     if cm_lower in chunk_code or cm_lower in chunk_title or cm_lower in chunk_fid:
                         target_file_id = chunk.get("file_id")
                         break
@@ -377,6 +535,10 @@ class AgentTutor:
                 valid_chunks = raw_valid
         else:
             valid_chunks = raw_valid
+
+        # Chỉ giữ đoạn thật sự nhắc đến điều được hỏi. Hỏi theo số hiệu hoặc hỏi trong một tài liệu thì không lọc
+        if not file_id and not doc_code_matches and not target_file_id:
+            valid_chunks = related_chunks(query, valid_chunks) or related_chunks(query, raw_valid)
 
         if not valid_chunks:
             fallback_answer = (
@@ -550,13 +712,16 @@ class AgentTutor:
 
         pattern = re.compile(r'\[(?:p\.\s*|trang\s*)(\d+)\]', re.IGNORECASE)
         fabricated_tags: List[str] = []
+        valid_count = 0
 
         def replace_fn(match: re.Match) -> str:
+            nonlocal valid_count
             tag = match.group(0)
             page_str = match.group(1)
             try:
                 page_num = int(page_str)
                 if page_num in valid_pages:
+                    valid_count += 1
                     return tag
                 else:
                     fabricated_tags.append(tag)
@@ -565,6 +730,11 @@ class AgentTutor:
                 return tag
 
         verified_text = pattern.sub(replace_fn, answer_text)
+        # Lưu thống kê trích dẫn phục vụ Prometheus metrics
+        self._last_citation_stats = {
+            "valid": valid_count,
+            "fabricated": len(fabricated_tags)
+        }
         # Chuẩn hóa khoảng trắng sau khi gỡ bỏ nhãn
         verified_text = re.sub(r' +([,.;:])', r'\1', verified_text)
         verified_text = re.sub(r' {2,}', ' ', verified_text)
@@ -637,6 +807,7 @@ class AgentTutor:
                 if turn_texts:
                     history_str = "NGỮ CẢNH HỘI THOẠI TRƯỚC ĐÓ:\n" + "\n".join(turn_texts) + "\n\n"
 
+            salut_clean = salutation.rstrip(",. ").strip()
             system_prompt = (
                 "Bạn là Trợ Lý Tác Chiến & Văn Thư AI của Bộ Tư Lệnh Quân Khu 7 (QK7 DataHub).\n"
                 "NGUYÊN TẮC THI HÀNH NHIỆM VỤ:\n"
@@ -648,7 +819,7 @@ class AgentTutor:
                 "   - Nội dung văn bản: Trích xuất trung thực nội dung thể hiện trong thân văn bản (kể cả khi văn bản ghi nội dung thử nghiệm như 'NỘI DUNG DEMO').\n"
                 "   - Số hiệu, ngày tháng năm, trích yếu: Nêu chính xác theo thông tin ghi trên văn bản.\n"
                 "3. TUYỆT ĐỐI KHÔNG tự bịa đặt, suy đoán ngoài văn bản, không nhầm lẫn thể loại văn bản khác.\n"
-                f"4. Tác phong xưng hô chuẩn mực điều lệnh Quân đội nhân dân Việt Nam: Mở đầu câu trả lời đúng 1 lần duy nhất bằng '{salutation}'. TUYỆT ĐỐI KHÔNG lặp lại họ tên, cấp bậc hoặc chức vụ sau lời chào này.\n"
+                f"4. Tác phong xưng hô và trình bày chuẩn mực điều lệnh Quân đội: Mở đầu câu trả lời bằng lời chào riêng biệt '{salut_clean}.'. Sau đó xuống dòng nêu rõ căn cứ văn bản và nội dung quy định theo từng câu ngắn gọn, dứt khoát, không dồn thành đoạn dài lê thê.\n"
                 "5. Mọi luận điểm, số liệu, trích dẫn bắt buộc phải kèm theo số trang chính xác dạng [p.X] ngay sau nội dung được trích xuất.\n"
                 f"6. Chỉ khi 100% danh sách bằng chứng hoàn toàn không có thông tin liên quan đến câu hỏi, mới trả lời duy nhất câu: '{NO_DATA_FALLBACK_MESSAGE}'. Nếu đã trích xuất được thông tin, TUYỆT ĐỐI KHÔNG chèn thêm câu từ chối này vào cuối câu trả lời.\n"
                 f"7. Nếu câu hỏi đề cập đến một số hiệu văn bản cụ thể mà số hiệu đó KHÔNG CÓ trong DANH SÁCH BẰNG CHỨNG, TUYỆT ĐỐI KHÔNG được suy đoán bừa (như tự nhận là Quân khu 7 hay bất kỳ cơ quan nào). Phải trả lời đúng mẫu từ chối quy định.\n"
@@ -662,22 +833,23 @@ class AgentTutor:
                 f"TRẢ LỜI:"
             )
 
+            override = LLM_OVERRIDE.get()
             payload = {
-                "model": self.model_name,
+                "model": override.get("model", self.model_name),
                 "prompt": prompt,
                 "stream": False,
                 "keep_alive": self.keep_alive,
-                "options": {
-                    "temperature": 0.0,
+                "options": self._build_ollama_options({
+                    "temperature": override.get("temperature", self.temperature),
                     "top_p": 0.9,
-                    "num_predict": 600
-                }
+                    "num_predict": override.get("num_predict", 600)
+                })
             }
 
             resp = requests.post(
                 f"{self.ollama_url}/api/generate",
                 json=payload,
-                timeout=self.timeout
+                timeout=(2.0, override["timeout_s"]) if "timeout_s" in override else self.timeout
             )
 
             if resp.status_code == 200:
@@ -736,9 +908,23 @@ class AgentTutor:
                             if len(prefix_part) > len(salutation) + 25:
                                 answer = prefix_part
 
+                    self._last_fallback_reason = None
                     return answer
-        except Exception:
-            pass
+                else:
+                    self._last_fallback_reason = "answer_too_short"
+                    print(f"[AgentTutor] ⚠️ Ollama trả lời quá ngắn ({len(answer)} ký tự), fallback sang extractive.")
+            else:
+                self._last_fallback_reason = "ollama_unreachable"
+                print(f"[AgentTutor] ⚠️ Ollama phản hồi HTTP {resp.status_code}: {resp.text[:160]}")
+        except requests.Timeout as e:
+            self._last_fallback_reason = "timeout"
+            print(f"[AgentTutor] ⚠️ Timeout gọi Ollama ({self.model_name}): {e}")
+        except requests.RequestException as e:
+            self._last_fallback_reason = "ollama_unreachable"
+            print(f"[AgentTutor] ⚠️ Không kết nối được Ollama ({self.ollama_url}): {e}")
+        except Exception as e:
+            self._last_fallback_reason = "unknown"
+            print(f"[AgentTutor] ❌ Lỗi không mong đợi trong _call_ollama ({self.model_name}): {type(e).__name__}: {e}")
 
         return None
 
@@ -749,36 +935,14 @@ class AgentTutor:
         salutation: str = "Báo cáo đồng chí,"
     ) -> str:
         """
-        Extractive Grounding Synthesizer:
-        Tổng hợp câu trả lời mạch lạc từ các đoạn văn bản tin cậy nhất kèm trích dẫn [p.X].
+        Dự phòng khi model không trả lời được: đúng MỘT câu trích nguyên văn khớp rõ với câu hỏi,
+        không có câu nào khớp thì nói chưa đủ bằng chứng (không trích đại đoạn đầu tiên).
         """
-        primary_chunk = chunks[0]
-        doc_code = primary_chunk.get("document_code", "Văn bản quân sự")
-        title = primary_chunk.get("title", "")
-        page = primary_chunk.get("page", 1)
-        raw_text = primary_chunk.get("text", "").strip()
-
-        # Rút gọn đoạn văn tiêu biểu
-        sentences = [s.strip() for s in raw_text.split(".") if len(s.strip()) > 15]
-        highlight_text = ". ".join(sentences[:3]) + "." if sentences else raw_text[:300] + "..."
-
-        answer_parts = [
-            f"{salutation} căn cứ theo **{doc_code}** (*{title}*), tại **Trang {page} [p.{page}]**, nội dung quy định như sau:",
-            f"\n> \"{highlight_text}\" [p.{page}]"
-        ]
-
-        # Nếu có thêm tài liệu hỗ trợ khác trang
-        secondary_chunks = [c for c in chunks[1:3] if c.get("page") != page or c.get("document_code") != doc_code]
-        if secondary_chunks:
-            answer_parts.append("\nĐồng thời, đối chiếu với các nội dung liên quan:")
-            for sc in secondary_chunks:
-                sc_code = sc.get("document_code", "Văn bản")
-                sc_page = sc.get("page", 1)
-                sc_text = sc.get("text", "")[:160].strip() + "..."
-                answer_parts.append(f"- Theo **{sc_code}** [p.{sc_page}]: \"{sc_text}\"")
-
-        answer_parts.append(
-            f"\nĐồng chí có thể mở trực tiếp văn bản tại trang trích dẫn bên dưới để kiểm tra chi tiết."
-        )
-
-        return "\n".join(answer_parts)
+        salut_clean = salutation.rstrip(",. ").strip()
+        found = best_sentence(query, chunks)
+        if not found:
+            return f"{salut_clean}.\n{NOT_ENOUGH_EVIDENCE_MESSAGE}"
+        sentence, chunk = found
+        code = chunk.get("document_code", "Văn bản")
+        page = chunk.get("page", 1)
+        return f"{salut_clean}.\n{sentence} [p.{page}]\n(Trích nguyên văn từ {code}.)"

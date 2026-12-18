@@ -2,7 +2,7 @@
 
 > **Bảo mật:** Cấp Trường Quân sự Quân khu 7  
 > **Phiên bản kiến trúc:** v3.8-ENTERPRISE (Dual-Platform Desktop & iPadOS, React 18 + TS SPA, Express 5 Gateway, AI RAG & ZKTeco Biometric Engine)  
-> **Ngày cập nhật:** 21/10/2026  
+> **Ngày cập nhật:** 29/11/2026  
 
 ---
 
@@ -38,6 +38,14 @@
 29. [Chuẩn Hóa Phân Cấp & Thứ Tự Danh Mục Đơn Vị Ban Hành Quân Sự (Military Issuing Unit Hierarchy & Priority Order Engine)](#29-chuẩn-hóa-phân-cấp--thứ-tự-danh-mục-đơn-vị-ban-hành-quân-sự-military-issuing-unit-hierarchy--priority-order-engine)
 30. [Kiến Trúc Quy Trình Số Hóa Chia Đôi Màn Hình & Trình Xem Trước Cục Bộ (Split-Pane Digitization & Local Preview Engine)](#30-kiến-trúc-quy-trình-số-hóa-chia-đôi-màn-hình--trình-xem-trước-cục-bộ-split-pane-digitization--local-preview-engine)
 31. [Kiến Trúc Phân Cấp Phê Duyệt Chỉ Huy & Bảng Giám Sát Tiến Độ Phòng Ban Nhà Trường](#31-kiến-trúc-phân-cấp-phê-duyệt-chỉ-huy--bảng-giám-sát-tiến-độ-phòng-ban-nhà-trường)
+32. [Kiến Trúc Phân Hệ Bài Giảng Số & Gói Học Liệu Tương Tác SCORM / HTML5](#32-kiến-trúc-phân-hệ-bài-giảng-số--gói-học-liệu-tương-tác-scorm--html5-digital-lecture--scormhtml5-engine)
+33. [Kiến Trúc Hệ Thống Thiết Kế UI/UX Chuẩn Kỹ Sư & Khối Thiết Kế QK7](#33-kiến-trúc-hệ-thống-thiết-kế-uiux-chuẩn-kỹ-sư--khối-thiết-kế-qk7)
+34. [Kiến Trúc Phân Hệ Giảng Đường, Thừa Kế Đơn Vị Con & Phân Tách PDF Bài Giảng (v1.8.1 - v1.8.2)](#34-kiến-trúc-phân-hệ-giảng-đường-thừa-kế-đơn-vị-con--phân-tách-pdf-bài-giảng-v181---v182)
+35. [Kiến Trúc Vòng Đọc Tài Liệu Tương Phản Cao & Quản Trị Mặt Bằng Giảng Đường Toàn Diện (v1.8.3)](#35-kiến-trúc-vòng-đọc-tài-liệu-tương-phản-cao--quản-trị-mặt-bằng-giảng-đường-toàn-diện-v183)
+36. [Kiến Trúc Bảng Đo Hiệu Năng Từng Bước (v1.8.13)](#36-kiến-trúc-bảng-đo-hiệu-năng-từng-bước-v1813)
+37. [Kiến Trúc Phân Hệ Thư Viện Số, Phòng Đọc 3D & Tương Tác Độc Giả (v1.8.21 – v1.8.27)](#37-kiến-trúc-phân-hệ-thư-viện-số-phòng-đọc-3d--tương-tác-độc-giả-v1821--v1827)
+38. [Kiến Trúc Mã PIN Xem Lại Bằng Vân Tay (v1.8.26)](#38-kiến-trúc-mã-pin-xem-lại-bằng-vân-tay-v1826)
+39. [Chat Hỏi Đáp Văn Bản: Theo Mục, Giữ Mạch & Cài Đặt AI](#39-chat-hỏi-đáp-văn-bản-theo-mục-giữ-mạch--cài-đặt-ai)
 
 ---
 
@@ -45,7 +53,7 @@
 
 **TRƯỜNG QUÂN SỰ QUÂN KHU 7 DATAHUB** là nền tảng quản trị và lưu trữ tài liệu số tập trung, phục vụ công tác chỉ huy, tham mưu tác chiến và văn thư hành chính trong toàn Quân Khu 7. Hệ thống tích hợp toàn diện trí tuệ nhân tạo và công nghệ sinh trắc học phần cứng theo các trụ cột cốt lõi:
 
-* **Ứng Dụng Đơn Trang Chuẩn (SPA React 18 + TypeScript + Ant Design):** Toàn bộ giao diện được nạp qua duy nhất 1 vỏ bọc `index.html`, sử dụng cơ chế Auto-Discovery Routing qua `import.meta.glob`, không tải lại trang, bảo lưu trạng thái xác thực và trải nghiệm mượt mà với tông màu Tím chủ đạo (`#722ED1`).
+* **Ứng Dụng Đơn Trang Chuẩn (SPA React 18 + TypeScript + Ant Design):** Toàn bộ giao diện được nạp qua duy nhất 1 vỏ bọc `index.html`, sử dụng cơ chế Auto-Discovery Routing qua `import.meta.glob`, không tải lại trang, bảo lưu trạng thái xác thực và trải nghiệm mượt mà với tông màu Xanh Lục Quân chủ đạo (`#166534` Light / `#10b981` Dark).
 * **Kiến Trúc Giao Diện Kép Đa Nền Tảng (Dual-Platform PC & iPad Air M4 Touch UI):** Tương thích tối ưu cả Máy tính để bàn (Widescreen 16:9) và máy tính bảng iPad Air M4 (11-inch & 13-inch) với cơ chế `DeviceModeContext`, cho phép chuyển đổi chế độ xem tức thì. Trên iPadOS hỗ trợ vuốt chạm chuẩn Apple HIG (Touch Target ≥ 44×44px); trên Desktop PC sử dụng cụm nút bấm chuyển trang màu sắc chuyên biệt (`Đăng tải`, `Trung tâm thư viện số`, `Đơn vị của tôi`, `Quản trị`) ổn định, loại bỏ hiệu ứng viên thuốc trượt để ngăn ngừa triệt để lỗi nhảy giao diện.
 * **Chuẩn Hóa Danh Xưng "Trung Tâm Thư Viện Số" & Phân Hệ "Đơn Vị Của Tôi":** Chuẩn hóa toàn bộ nhãn giao diện từ "Portal" thành "Trung tâm thư viện số", đồng thời cung cấp phân hệ `/my-unit` hỗ trợ các cơ quan, đơn vị trực thuộc Quân Khu 7 tra cứu, lưu trữ và khai thác tài liệu nội bộ chuyên biệt.
 * **Kiểm Soát Độ Mật 5 Cấp Nghiêm Ngặt:** Ngăn chặn tuyệt đối việc rò rỉ thông tin quân sự (từ Cấp 1 - Công khai đến Cấp 5 - Tuyệt mật), thực thi kiểm soát tại cả 3 tầng: UI Guard, Gateway Middleware và SQL Server Database Constraint.
@@ -179,11 +187,23 @@ qk7-datahub/
 │   │   ├── db.js                           # Kết nối và quản lý Connection Pool Microsoft SQL Server
 │   │   ├── admin-routes.js                 # Toàn bộ API nghiệp vụ quản trị CRUD (Users, Roles, Units, Permissions...)
 │   │   ├── ai-routes.js                    # Cổng giao tiếp với boxchat (:8001) & Smart SQL Fallback
+│   │   ├── ai-article.js                   # Trả thẳng từ SQL câu hỏi "Điều N" / "mục II" (qua kiểm tra cấp mật + vân tay)
+│   │   ├── ai-sections.js                  # Nhận diện mục lớn La Mã (I..XX) trong chữ OCR, sửa số đọc hỏng ("HI." -> III)
+│   │   ├── ai-followup.js                  # Hỏi tiếp: liệt kê tài liệu theo người ký, "xem thêm", giữ mạch 20 lượt
+│   │   ├── ai-facts.js                     # Lấy thẳng từ chữ đã đọc: số hiệu, loại văn bản, cơ quan ban hành, địa danh, số trang...
+│   │   ├── ai-semantic.js                  # Hiểu ý câu hỏi bằng model nhúng bge-m3 theo câu mẫu trong ai-intents.json
+│   │   ├── ai-unanswered.js                # Ghi câu chat chưa trả lời được (cau-hoi-chua-tra-loi.jsonl) để bổ sung câu mẫu
+│   │   ├── ai-settings.js                  # Cài đặt AI (tự động theo máy / tự chỉnh), lưu backend/config/ai-settings.json
+│   │   ├── ai-timing.js                    # Ghi thời gian trả lời chat vào backend/logs/thoi-gian-chat.log
+│   │   ├── ocr-queue.js                    # Hàng đợi đọc toàn văn ngầm (xếp, chạy, hủy việc đang chờ)
 │   │   └── fingerprint-ws.js               # WebSocket Server (/ws/fingerprint) điều phối máy quét ZK9500
 │   │
-│   ├── uploads/                            # KHO LƯU TRỮ VẬT LÝ FILE PDF THẬT
+│   ├── config/ai-settings.json             # Cài đặt AI riêng từng máy (Git ignored, tự tạo khi lưu)
+│   ├── logs/                               # Log hiệu năng & thoi-gian-chat.log (Git ignored)
+│   │
+│   ├── uploads/                            # KHO LƯU TRỮ VẬT LÝ FILE PDF THẬT (Git ignored)
 │   │   ├── 2026/10/                        # Lưu trữ theo cây thư mục Năm/Tháng & mã hash SHA-256
-│   │   ├── Mat/, ToiMat/, TuyetMat/        # Thư mục phân loại theo cấp bảo mật
+│   │   └── Mat/, ToiMat/, TuyetMat/        # Thư mục phân loại theo cấp bảo mật
 │   │
 │   └── public/                             # THƯ MỤC BUILD PHÂN PHỐI TĨNH CHO SPA
 │       ├── index.html                      # Vỏ nạp ứng dụng duy nhất
@@ -192,16 +212,17 @@ qk7-datahub/
 ├── boxchat/                                # 🟣 MICROSERVICE TRỢ LÝ AI TÁC CHIẾN (:8001 - FastAPI)
 │   ├── main.py                             # Entry point FastAPI, CORS, API endpoints (/api/ai/query, /api/ai/study-book...)
 │   ├── requirements.txt                    # Dependencies: fastapi, uvicorn, qdrant-client, langchain, pypdf...
-│   ├── .env                                # Cấu hình Qdrant Storage, LLM API Key, Uploads Path
+│   ├── .env.example                        # Mẫu biến môi trường cấu hình AI microservice
 │   │
 │   ├── core/                               # CÁC MÔ-ĐUN LÕI TRÍ TUỆ NHÂN TẠO
 │   │   ├── pdf_processor.py                # Trích xuất văn bản PDF quân sự, phân trang, làm sạch nội dung
 │   │   ├── vector_store.py                 # Hybrid Vector Store (Qdrant), embedding văn kiện, auto-index
 │   │   ├── agent_tutor.py                  # Agent RAG trả lời câu hỏi kèm trích dẫn và luồng suy nghĩ
+│   │   ├── hardware.py                     # Dò CPU / RAM / GPU và model Ollama đã cài (GET /ai/hardware)
 │   │   ├── study_book_gen.py               # Biên soạn cẩm nang học tập, tóm tắt tác chiến, trắc nghiệm quân sự
 │   │   └── media_timeline.py               # Quản lý dòng thời gian và tài liệu đa phương tiện
 │   │
-│   └── local_storage/                      # KHO VECTOR DATABASE CỤC BỘ (Qdrant Data)
+│   └── local_storage/                      # KHO VECTOR DATABASE CỤC BỘ (Qdrant Data - Git ignored)
 │       └── qdrant_data/                    # Dữ liệu vector embedding lưu trữ offline bảo mật
 │
 ├── fingerprint/                            # 🔴 DỊCH VỤ PHẦN CỨNG MÁY QUÉT VÂN TAY (:9001 - Python)
@@ -211,63 +232,79 @@ qk7-datahub/
 │   ├── device_id.txt                       # Mã định danh thiết bị máy quét gắn với trạm làm việc
 │   └── requirements.txt                    # Dependencies: websockets, aiohttp...
 │
-└── frontend/                               # 🔵 GIAO DIỆN CLIENT REACT 18 + TYPESCRIPT + ANT DESIGN
-    ├── index.html                          # DUY NHẤT 1 file HTML vỏ bọc cho toàn ứng dụng
-    ├── vite.config.ts                      # Cấu hình Vite build xuất sang ../backend/public, proxy :8000
-    ├── tsconfig.json                       # Cấu hình TypeScript compiler
-    ├── tailwind.config.js                  # Cấu hình TailwindCSS
-    │
-    └── src/
-        ├── App.tsx                         # Khởi tạo Ant Design ConfigProvider (Màu Tím #722ED1), Auth, Theme
-        ├── main.tsx                        # Gắn kết React createRoot
-        ├── index.css                       # Design System CSS, biến màu quân sự, hiệu ứng glassmorphism
-        │
-        ├── routes/                         # HỆ THỐNG AUTO-DISCOVERY ROUTING & GÁC CỔNG
-        │   ├── routePaths.ts               # Danh mục URL tập trung (/login, /portal, /document-desk...)
-        │   ├── routeAccess.ts              # Ma trận phân quyền kiểm soát Clearance Level & Login Guard
-        │   ├── getAppRoutes.ts             # Tự động quét modules/*.routes.tsx qua import.meta.glob
-        │   ├── RouterProvider.tsx          # Component điều hướng useRoutes hook
-        │   └── modules/                    # Định nghĩa tuyến đường theo từng module nghiệp vụ
-        │
-        ├── pages/                          # CÁC MÀN HÌNH CHỨC NĂNG CHÍNH
-        │   ├── LoginPage.tsx               # Màn hình đăng nhập quân nhân
-        │   ├── PortalPage.tsx              # Trung tâm thư viện số (Cổng tra cứu tài liệu)
-        │   ├── MyUnitPage.tsx              # Đơn vị của tôi (Quản lý tài liệu theo đơn vị trực thuộc)
-        │   ├── DocumentDeskPage.tsx        # Bàn làm việc số hóa văn thư
-        │   ├── AdminDashboardPage.tsx      # Bảng điều khiển quản trị trung tâm
-        │   ├── UsersPage.tsx               # Quản lý tài khoản quân nhân & cấp bậc
-        │   └── HttpErrorPage.tsx           # Trang mã trạng thái HTTP chuẩn Ant Design Result
-        │
-        ├── components/                     # THÀNH PHẦN GIAO DIỆN TÁI SỬ DỤNG
-        │   ├── common/                     # Header, Sidebar, Layout, DeviceModeSwitch, TouchIDFingerprint...
-        │   ├── ai-chat/                    # AIChatWidget (Cửa sổ trợ lý AI nổi, Markdown, LaTeX, Citations)
-        │   ├── document-desk/              # FingerprintScanModal (Hộp thoại quét vân tay xác thực xem PDF)
-        │   ├── users/                      # UserTable, UserFormModal, FingerprintEnrollModal (Đăng ký vân tay 3 bước)
-        │   ├── auth/                       # LoginForm
-        │   ├── portal/                     # SecurityBanner, DocumentCard, PortalDocumentList
-        │   └── dashboard/                  # PHÂN HỆ QUẢN TRỊ & TRUNG TÂM KIỂM TOÁN SOC
-        │       ├── SecurityAuditLog.tsx    # Trung tâm SOC, Live Monitor, 4 KPI, Filter Pills, Raw JSON Drawer
-        │       ├── UnitTreeTable.tsx       # Bảng cây đơn vị 6 cấp bậc, bảo vệ mồ côi, tìm kiếm không dấu
-        │       ├── StatCard.tsx            # Thẻ thống kê chỉ số nghiệp vụ
-        │       └── DistributionChart.tsx   # Biểu đồ phân bổ loại văn bản & an ninh
-        │
-        ├── hooks/                          # REACT CUSTOM HOOKS
-        │   └── useDeviceMode.ts            # Hook điều khiển chế độ PC Widescreen & iPad Air M4 Touch UI
-        │
-        ├── utils/                          # TIỆN ÍCH HỆ THỐNG
-        │   └── exportAuditReportExcel.ts   # Xuất file Excel (.xlsx) chuẩn biểu mẫu báo cáo Quân đội
-        │
-        ├── services/                       # TẦNG DỊCH VỤ MẠNG & INTEGRATION
-        │   ├── http.ts                     # HTTP Client Wrapper với HttpError & Event phát lỗi toàn cục
-        │   ├── authService.ts              # Xác thực đăng nhập & quản lý phiên làm việc
-        │   ├── documentService.ts          # Nghiệp vụ tìm kiếm, tải lên, xem, sửa, xóa văn bản
-        │   ├── userService.ts              # Nghiệp vụ quản lý người dùng & phân quyền quân nhân
-        │   ├── fingerprintService.ts       # Giao tiếp với Local Agent (:9001) & Backend Biometric APIs
-        │   ├── aiService.ts                # Dịch vụ gửi truy vấn và nhận câu trả lời từ Trợ lý AI
-        │   └── ...                         # Các dịch vụ vai trò, quyền, đơn vị, danh mục, log
-        │
-        ├── contexts/                       # Quản lý trạng thái toàn cục (AuthContext, ThemeContext, DeviceModeContext)
-        └── types/                          # Định nghĩa kiểu dữ liệu TypeScript (document, user, role, ai...)
+├── ocr-service/                            # 🟡 MICROSERVICE OCR AIR-GAPPED OFFLINE (:8002 - FastAPI)
+│   ├── main.py                             # FastAPI: quét điền form (PaddleOCR PP-OCRv5 tìm dòng + VietOCR đọc)
+│   ├── dong_co_moi.py                      # Chuyển việc đọc toàn văn sang ocr-nang-cao (:8003), tự lùi về PaddleOCR khi :8003 tắt
+│   ├── model_weight/vietocr/               # Trọng số VietOCR vgg_seq2seq.pth (Git ignored, chép tay khi Air-Gap)
+│   ├── start-ocr.bat                       # Khởi động bằng ocr-service\venv
+│   └── requirements.txt                    # paddlepaddle 3.3.0, paddleocr 3.7, vietocr, pymupdf, fastapi...
+│
+├── ocr-nang-cao/                           # 🟠 OCR NÂNG CAO (:8003, chỉ nghe 127.0.0.1, tùy chọn)
+│   └── ...                                 # Tesseract + PP-OCRv6 đối chiếu số + ProtonX sửa dấu (xem ocr-nang-cao/README.md)
+│
+├── frontend/                               # 🔵 GIAO DIỆN CLIENT REACT 18 + TYPESCRIPT + ANT DESIGN
+│   ├── index.html                          # DUY NHẤT 1 file HTML vỏ bọc cho toàn ứng dụng
+│   ├── vite.config.ts                      # Cấu hình Vite build xuất sang ../backend/public, proxy :8000
+│   ├── tsconfig.json                       # Cấu hình TypeScript compiler
+│   ├── tailwind.config.js                  # Cấu hình TailwindCSS
+│   │
+│   └── src/
+│       ├── App.tsx                         # Khởi tạo Ant Design ConfigProvider, Auth, Theme, Router
+│       ├── main.tsx                        # Gắn kết React createRoot
+│       ├── index.css                       # Design System CSS, biến màu quân sự, hiệu ứng glassmorphism
+│       │
+│       ├── routes/                         # HỆ THỐNG AUTO-DISCOVERY ROUTING & GÁC CỔNG
+│       │   ├── routePaths.ts               # Danh mục URL tập trung (/login, /portal, /document-desk...)
+│       │   ├── routeAccess.ts              # Ma trận phân quyền kiểm soát Clearance Level & Login Guard
+│       │   ├── getAppRoutes.ts             # Tự động quét modules/*.routes.tsx qua import.meta.glob
+│       │   ├── RouterProvider.tsx          # Component điều hướng useRoutes hook
+│       │   └── modules/                    # Định nghĩa tuyến đường theo từng module nghiệp vụ
+│       │
+│       ├── pages/                          # CÁC MÀN HÌNH CHỨC NĂNG CHÍNH
+│       │   ├── LoginPage.tsx               # Màn hình đăng nhập quân nhân
+│       │   ├── PortalPage.tsx              # Trung tâm thư viện số (Cổng tra cứu tài liệu)
+│       │   ├── MyUnitPage.tsx              # Đơn vị của tôi (Quản lý tài liệu theo đơn vị trực thuộc)
+│       │   ├── DocumentDeskPage.tsx        # Bàn làm việc số hóa văn thư
+│       │   ├── AdminDashboardPage.tsx      # Bảng điều khiển quản trị trung tâm
+│       │   ├── UsersPage.tsx               # Quản lý tài khoản quân nhân & cấp bậc
+│       │   ├── LecturesPage.tsx            # Phân hệ giảng dạy & giáo trình điện tử quân sự
+│       │   └── HttpErrorPage.tsx           # Trang mã trạng thái HTTP chuẩn Ant Design Result
+│       │
+│       ├── components/                     # THÀNH PHẦN GIAO DIỆN TÁI SỬ DỤNG
+│       │   ├── common/                     # Header, Sidebar, Layout, DeviceModeSwitch, TouchIDFingerprint...
+│       │   ├── ai-chat/                    # AIChatWidget (Cửa sổ trợ lý AI nổi, Markdown, LaTeX, Citations)
+│       │   ├── document-desk/              # FingerprintScanModal (Hộp thoại quét vân tay xác thực xem PDF)
+│       │   ├── users/                      # UserTable, UserFormModal, FingerprintEnrollModal
+│       │   ├── auth/                       # LoginForm
+│       │   ├── portal/                     # SecurityBanner, DocumentCard, PortalDocumentList
+│       │   ├── lectures/                   # Quản lý bài giảng, duyệt 2 tầng, xem SCORM/PDF
+│       │   └── dashboard/                  # PHÂN HỆ QUẢN TRỊ & TRUNG TÂM KIỂM TOÁN SOC
+│       │       ├── SecurityAuditLog.tsx    # Trung tâm SOC, Live Monitor, 4 KPI, Filter Pills, Raw JSON Drawer
+│       │       ├── UnitTreeTable.tsx       # Bảng cây đơn vị 6 cấp bậc, bảo vệ mồ côi, tìm kiếm không dấu
+│       │       ├── StatCard.tsx            # Thẻ thống kê chỉ số nghiệp vụ
+│       │       └── DistributionChart.tsx   # Biểu đồ phân bổ loại văn bản & an ninh
+│       │
+│       ├── hooks/                          # REACT CUSTOM HOOKS (useDeviceMode, useAuth...)
+│       ├── utils/                          # TIỆN ÍCH HỆ THỐNG (exportAuditReportExcel...)
+│       ├── services/                       # TẦNG DỊCH VỤ MẠNG & INTEGRATION (http, auth, document, ai, fingerprint...)
+│       ├── contexts/                       # Quản lý trạng thái toàn cục (Auth, Theme, DeviceMode, NetworkStatus)
+│       └── types/                          # Định nghĩa kiểu dữ liệu TypeScript (document, user, role, ai...)
+│
+├── docs/                                   # 📚 TÀI LIỆU KỸ THUẬT & KIẾN TRÚC HỆ THỐNG
+│   ├── architecture/                       # SYSTEM_ARCHITECTURE.md chi tiết
+│   ├── changelog/                          # Lịch sử các phiên bản phát hành
+│   ├── security/                           # Hướng dẫn kiểm toán an ninh mạng & SOC
+│   └── CHANGELOG.md                        # Nhật ký điều chỉnh kỹ thuật tổng hợp
+│
+└── [TÀI NGUYÊN CỤC BỘ MÁY PHÁT TRIỂN — BẢO VỆ QUA .GITIGNORE]
+    ├── ANTIGRAVITY_MASTER_BRAIN.md         # Bộ não tổng điều phối AI Agent (Lưu giữ cục bộ)
+    ├── .agents/                            # Kho Agent Skills & Company Log nội bộ (Lưu giữ cục bộ)
+    ├── .agent/                             # Cấu hình UI/UX agent phụ trợ (Lưu giữ cục bộ)
+    ├── .claude/                            # Cấu hình bộ kỹ năng Claude Code (Lưu giữ cục bộ)
+    ├── .design-references/                 # Bản thiết kế tham chiếu UI Sketchbook (Lưu giữ cục bộ)
+    ├── config/                             # Cấu hình hạ tầng mạng quân sự & PKI nội bộ (Lưu giữ cục bộ)
+    ├── tools/                              # Kịch bản công cụ hỗ trợ dev cục bộ (Lưu giữ cục bộ)
+    └── reports/                            # Nhật ký quét an ninh mạng & báo cáo kiểm thử (Lưu giữ cục bộ)
 ```
 
 ---
@@ -278,8 +315,8 @@ qk7-datahub/
 
 | Cấp Độ ID | Mã Ký Hiệu | Tên Mức Độ Bảo Mật | Phạm Vi Tiếp Cận & Quyền Hạn | Ràng Buộc Sinh Trắc Học |
 | :---: | :---: | :--- | :--- | :---: |
-| **Cấp 1** | `CONGKHAI` | **Công Khai** | Mọi quân nhân, khách tra cứu; chỉ xem văn bản công khai. | Không yêu cầu |
-| **Cấp 2** | `NOIBO` | **Lưu Hành Nội Bộ** | Cán bộ, nhân viên; văn bản điều hành nội bộ thông thường. | Không yêu cầu |
+| **Cấp 1** | `CONGKHAI` | **Công Khai** | Mọi quân nhân và Đại biểu (không đăng nhập). | Không yêu cầu |
+| **Cấp 2** | `NOIBO` | **Lưu Hành Nội Bộ** | Cán bộ, nhân viên và Đại biểu (xem, tải văn bản); văn bản điều hành nội bộ thông thường. | Không yêu cầu |
 | **Cấp 3** | `MAT` | **Mật** | Sĩ quan, trợ lý tác chiến; tài liệu nghiệp vụ, huấn luyện. | **Bắt buộc quét vân tay ZK9500** |
 | **Cấp 4** | `TOIMAT` | **Tối Mật** | Chỉ huy đơn vị, trưởng phòng; kế hoạch tác chiến quân sự. | **Bắt buộc quét vân tay ZK9500** |
 | **Cấp 5** | `TUYETMAT` | **Tuyệt Mật** | Bộ Tư Lệnh, Tham mưu trưởng, Quản trị viên tối cao. | **Bắt buộc quét vân tay ZK9500** |
@@ -578,6 +615,21 @@ Nhằm đạt tiêu chuẩn sẵn sàng cao (High Availability), Express Gateway
   - Áp dụng nghiêm ngặt bộ lọc `security_level_id <= user_clearance`.
   - Đóng gói dữ liệu trả về với cấu trúc tương thích hoàn toàn giao diện `AIChatWidget`, giúp người dùng vẫn tra cứu được thông tin văn bản ổn định 100%.
 
+### 7.3. Đường Trả Lời Trực Tiếp Từ SQL & Hội Thoại Nhiều Lượt
+Trước khi gọi model, Gateway thử trả lời thẳng từ SQL Server, luôn qua kiểm tra cấp mật và vân tay như nhánh xem văn bản:
+- **"Điều N" và mục lớn La Mã** (`ai-article.js` + `ai-sections.js`): "mục II là gì", "phần V nói gì" trích nguyên văn mục kèm số trang; "có bao nhiêu mục lớn" liệt kê tên mục. Chỉ nhận số La Mã hợp lệ I..XX viết hoa, các mục phải đi lần lượt; số OCR đọc hỏng ("HI.", "Hl.") được sửa ở nhãn hiển thị, **chữ OCR trong SQL không bị sửa**. Câu nhiều ý vẫn đi đường AI.
+- **Hỏi tiếp** (`ai-followup.js`): backend nhớ 20 lượt (model vẫn nhận 6); "tài liệu nào do ông A ký" hiện 4 tài liệu mới nhất, "xem thêm" hiện đủ. Lọc theo cấp mật; tiêu đề cấp 3 trở lên ẩn khi chưa xác thực vân tay.
+- **Kho AI** (`boxchat/core/pdf_processor.py`, `vector_store.py`): chữ từng trang được làm sạch (NFC, bỏ ký tự lạ, bỏ số trang đứng riêng, nối dòng ngắt giữa câu) và vector tính trên "tên văn bản + mục + nội dung". Sau khi đổi cần khởi động lại chat AI và đồng bộ lại kho (`sync-all`).
+- **Hiểu ý câu hỏi** (`ai-semantic.js` + `ai-facts.js`): nhận ý hỏi (ngày ký, người ký, nội dung, các điều...) bằng model nhúng `bge-m3` so với câu mẫu trong `backend/src/ai-intents.json`, rồi lấy thông tin có sẵn trong bố cục văn bản. Thêm cách hỏi mới thì thêm câu mẫu vào `ai-intents.json`, không sửa mã (xem [BO_CAU_HOI_CHAT.md](../guides/BO_CAU_HOI_CHAT.md)).
+- **Đo thời gian** (`ai-timing.js`): mỗi câu ghi thời điểm, mili-giây, mã HTTP, chế độ, cấp quyền vào `backend/logs/thoi-gian-chat.log`, **không ghi nội dung câu hỏi**.
+- **Câu chưa trả lời được** (`ai-unanswered.js`): ghi vào `cau-hoi-chua-tra-loi.jsonl` để quản trị viên gom và bổ sung câu mẫu. Không ghi người hỏi và tên văn bản. Thư mục ghi, theo thứ tự ưu tiên: biến `QK7_QUESTION_LOG_DIR`, thư mục `qk7-nhat-ky-chat` **nằm cạnh thư mục dự án** (để đổi nhánh Git không làm mất), cuối cùng là `backend/logs`.
+
+### 7.4. Cài Đặt AI Theo Cấu Hình Máy (Chỉ Quản Trị Viên)
+- Nút **"Cài đặt AI"** trong menu tài khoản (`frontend/src/components/common/AiSettingsModal.tsx`), chỉ hiện với vai trò `ROL-01`. Backend chặn lại lần nữa: `GET/PUT /api/ai/settings` cần quyền `AI_QUERY` **và** vai trò `ROL-01`, mỗi lần lưu ghi nhật ký kiểm toán.
+- **Tự động theo máy:** boxchat dò CPU/RAM/GPU và model Ollama đã cài (`GET /ai/hardware`, `boxchat/core/hardware.py`). Có GPU thì chọn model Qwen lớn nhất phù hợp mức VRAM (7–20GB, 20–40GB, từ 40GB). Không GPU: RAM dưới 16GB dùng 4 đoạn / 400 token / chờ 180 giây; từ 16GB dùng 5 đoạn / 600 token / chờ 150 giây; model vẫn theo `.env`. Các mức này là điểm khởi đầu, chưa đo trên máy GPU.
+- **Tự chỉnh:** model đã cài, số đoạn (`top_k` 3–15), ngữ cảnh (`num_ctx` 2048–32768), độ dài trả lời (200–2000), độ tự do (0–1), thời gian chờ (30–600 giây). Giới hạn cứng kẹp ở cả backend và boxchat; model chưa cài bị từ chối.
+- Lưu ở `backend/config/ai-settings.json` (Git ignored) kèm "dấu máy": chép sang máy có CPU/RAM/GPU khác thì tự quay về tự động. Thông số gửi kèm mỗi câu hỏi (`llm` trong `/ai/chat`) nên có hiệu lực ngay, không phải khởi động lại. Số câu xử lý song song vẫn đặt bằng `OLLAMA_NUM_PARALLEL` (khởi động lại Ollama).
+
 ---
 
 ## 8. Kiến Trúc Xác Thực Sinh Trắc Học Vân Tay (ZKTeco ZK9500 Biometric Engine)
@@ -624,6 +676,12 @@ Toàn bộ API được đặc tả chi tiết tại Swagger UI: **[http://local
 | `GET` | `/api/ai/health` | Mọi cấp | — | Kiểm tra trạng thái microservice AI (:8001), model LLM và tổng số chunk vector hiện có. |
 | `POST` | `/api/ai/ingest` | Cấp ≥ 3 (Văn thư) | `{ file_id }` | Trích xuất văn bản PDF và nạp các vector embedding vào kho Qdrant cục bộ. |
 | `GET` | `/api/ai/media/timeline` | Mọi cấp (≥ 1) | `?file_id=...` | Bóc tách và hiển thị dòng thời gian sự kiện, chiến dịch quân sự từ văn kiện. |
+| `GET` | `/api/ai/settings` | `AI_QUERY` + vai trò `ROL-01` | — | Đọc Cài đặt AI hiện tại, cấu hình máy chạy AI và mức đề xuất (mục 39). |
+| `PUT` | `/api/ai/settings` | `AI_QUERY` + vai trò `ROL-01` | `{ mode, model, top_k, num_ctx, num_predict, temperature, timeout_s }` | Lưu Cài đặt AI (kẹp giới hạn, từ chối model chưa cài), ghi nhật ký kiểm toán. |
+| `POST` | `/api/ai/ocr-progress/:fileId/cancel` | `AI_SYNC` | — | Hủy một việc đọc toàn văn đang chờ (`queued` → `cancelled`), ghi nhật ký kiểm toán. |
+| `POST` | `/api/ai/ocr-progress/cancel-all` | `AI_SYNC` | — | Hủy toàn bộ việc đọc toàn văn đang chờ, ghi nhật ký kiểm toán. |
+
+Boxchat (:8001, chỉ Gateway gọi) có thêm `GET /ai/hardware` (dò CPU/RAM/GPU, model đã cài) và nhận trường `llm` trong `/ai/chat`.
 
 ### 9.2. Nhóm Xác Thực Sinh Trắc Học Vân Tay (Fingerprint Biometric)
 | Phương Thức | Đường Dẫn API | Phân Quyền | Tham Số / Body | Mô Tả Chức Năng |
@@ -716,7 +774,7 @@ IPBLOCK_WINDOW_MINUTES=15
 IPBLOCK_DURATION_MINUTES=30
 
 # ─── Swagger ───
-ENABLE_SWAGGER=false
+APP_MODE=deploy
 
 # ─── Parser ───
 PARSER_STRICT_MODE=false
@@ -741,7 +799,7 @@ Tạo hoặc chỉnh sửa tệp `boxchat/.env`:
 BACKEND_UPLOADS_DIR=../backend/uploads
 QDRANT_STORAGE_PATH=./local_storage/qdrant_data
 OLLAMA_BASE_URL=http://localhost:11434
-OLLAMA_MODEL=qwen2.5:7b
+OLLAMA_MODEL=qwen2.5:3b
 ```
 
 #### 5. Cài đặt dependencies (Chỉ chạy lần đầu)
@@ -880,7 +938,7 @@ Phân hệ **SecurityAuditLog** (`frontend/src/components/dashboard/SecurityAudi
   - Đường viền và phân cách: `border-slate-800/80` kèm hiệu ứng phát sáng nhẹ (subtle glow), giảm thiểu tối đa hiện tượng lóa và mỏi mắt khi trực ca đêm kéo dài.
 - **Light Mode (Day Ops / Văn phòng ban ngày):**
   - Nền `bg-slate-50`, card `bg-white/90`, viền `border-slate-200/90`, văn bản tương phản rõ ràng, bảo đảm khả năng đọc văn bản dưới ánh sáng mạnh.
-- **Màu sắc hành động chủ đạo:** Tông màu tím Ant Design (`#722ED1`, `bg-purple-600`) đồng nhất toàn hệ thống.
+- **Màu sắc hành động chủ đạo:** Tông màu Xanh Lục Quân (`#166534` Light / `#10b981` Dark, `bg-emerald-700`) đồng nhất toàn hệ thống.
 
 ### 11.2. Bốn Thẻ Chỉ Số KPI Tác Chiến Thời Gian Thực (Tactical KPI Cards)
 Hệ thống tự động phân loại và tính toán 4 chỉ số KPI ngay trên dữ liệu nhật ký kiểm toán:
@@ -937,7 +995,7 @@ Hệ thống sử dụng bộ phân loại từ khóa và biểu thức chính q
 
 | Phân Cấp | Tiêu Chí Nhận Diện Tên Đơn Vị | Màu Sắc / Badge |
 | :--- | :--- | :---: |
-| **Cấp Quân Khu** | `Bộ Tư Lệnh`, `Quân Khu`, `BTL` | Tím Đậm (`#722ED1`) |
+| **Cấp Quân Khu** | `Bộ Tư Lệnh`, `Quân Khu`, `BTL` | Xanh Lục Quân (`#166534`) |
 | **Cấp Sư Đoàn** | `Sư đoàn`, `Lữ đoàn`, `F[0-9]+`, `Lữ` | Xanh Lam Đậm |
 | **Cấp Trung Đoàn** | `Trung đoàn`, `E[0-9]+` | Xanh Dương |
 | **Cấp Tiểu Đoàn** | `Tiểu đoàn`, `Đại đội`, `D[0-9]+`, `C[0-9]+` | Xanh Lá Cây |
@@ -1008,13 +1066,13 @@ Hệ thống được thiết kế và kiểm thử thực tế trên thiết b�
 - **Quy chuẩn Apple Human Interface Guidelines:** Vùng chạm tối thiểu (Touch Target) đạt chuẩn **≥ 44 × 44 px**, khoảng cách an toàn (padding/margin) mở rộng chống bấm nhầm ngón tay khi tác chiến khẩn trương.
 
 ### 14.3. Mô-Đun Quản Lý Trạng Thái Thiết Bị (`DeviceModeContext` & `useDeviceMode`)
-- **Trạng thái lưu trữ bền vững:** Lưu cấu hình qua `localStorage.getItem('qk7_device_mode')` (`'pc' | 'ipad'`), tự động khôi phục chế độ người dùng lựa chọn sau mỗi phiên làm việc.
+- **Tự nhận diện là mặc định:** mở web là chế độ **Auto**. Gạt tay chỉ lưu trong `sessionStorage` (khoá `qk7_manual_device_mode`), mở lại web lại về Auto; chọn đúng chế độ máy đã nhận ra thì vẫn là Auto. Giá trị cũ còn trong `localStorage` được xoá khi tải trang.
 - **Hook `useDeviceMode`:** Cung cấp thuộc tính `deviceMode`, `isPC`, `isIPad` và hàm `setDeviceMode` cho toàn bộ cây component React.
 - **Bộ chuyển đổi thông minh `DeviceModeSwitch`:**
   - Đặt tại góc phải thanh Header (bên cạnh đồng hồ hệ thống).
   - Hỗ trợ xem nhanh Popover thông số kỹ thuật thiết bị: Viewport thực tế, DPR, Touch Area, Gestures, Định dạng tối ưu.
   - **Hỗ trợ toàn diện 2 Theme:**
-    - **Light Mode:** Nền `bg-purple-50/70`, viền `border-purple-200/80`, nút kích hoạt đổ màu tím đậm thương hiệu QK7 (`#722ED1`, `bg-purple-600 text-white`). Popover nền trắng tinh khiết `#ffffff`, viền tím nhạt thanh lịch.
+    - **Light Mode:** Nền `bg-emerald-50/70`, viền `border-emerald-200/80`, nút kích hoạt đổ màu Xanh Lục Quân thương hiệu QK7 (`#166534`, `bg-[#166534] text-white`). Popover nền trắng tinh khiết `#ffffff`, viền xanh lục nhạt thanh lịch.
     - **Dark Mode:** Nền `bg-slate-900/80`, viền `border-slate-800`, nút kích hoạt tím dạ quang sang trọng.
 
 ### 14.4. Cơ Chế Điều Hướng Chuyển Trang Phân Biệt Giữa PC & iPad
@@ -1235,7 +1293,10 @@ Nhằm hỗ trợ thủ trưởng và cán bộ tác chiến tra cứu nhanh đi
   * Mã tệp (`file_id`), Số hiệu công văn (`document_code`), Trích yếu (`title`), Cấp mật (`security_name`), Đơn vị ban hành (`unit_name`), Loại phím tắt và Thời gian vi phạm.
 * **Mở rộng cột `ACCESS_LOG.note`:** CSDL SQL Server nâng cấp cột `note` lên `NVARCHAR(1000)` (thay vì 255), đảm bảo lưu đầy đủ trích yếu dài và toàn bộ metadata văn bản.
 * **Hiển thị trực quan tại SOC:** Component `SecurityAuditLog.tsx` nhận diện hành vi `SCREENSHOT_ATTEMPT`, render thẻ cảnh báo chuyên biệt màu đỏ tươi, hiển thị chính xác văn bản bị tác động thay vì báo `N/A`.
-* **Tùy chọn Dev Switch:** Menu người dùng cung cấp công tắc *"Dev: Cho phép chụp ảnh"* (`qk7_dev_allow_screenshot`) để kỹ sư phần mềm chụp ảnh màn hình trong quá trình lập trình/kiểm thử mà không bị lá chắn chặn.
+* **Không qua cơ chế duyệt:** `/api/security/screenshot-alert` nằm trong danh sách ngoại lệ của `approval-workflow.js`, nên cảnh báo của mọi vai trò đều được ghi kể cả khi bật `STRICT_APPROVAL`. Máy chủ chỉ gán vi phạm cho phiên đăng nhập đã xác thực.
+* **Tự khóa tài khoản:** lần vi phạm thứ 4 trong 24 giờ → khóa tài khoản, thu hồi phiên, ghi `ACCOUNT_LOCKED`; Quản trị viên mở khóa. Riêng tài khoản Quản trị tối cao (`PROTECTED_ADMIN_USER_ID`) chỉ ghi nhật ký, không tự khóa.
+* **Xem cảnh báo gần đây:** `GET /api/security/alerts/recent` yêu cầu quyền `AUDIT_VIEW`.
+* **Công tắc kiểm thử:** *"Cho phép chụp màn hình (kiểm thử)"* trong menu người dùng, chỉ Quản trị viên được máy chủ xác nhận mới thấy và dùng được.
 
 ---
 
@@ -1435,10 +1496,13 @@ Toàn bộ danh mục 13 sự cố kỹ thuật điển hình đã từng gặp 
 *Tài liệu kiến trúc hệ thống TRƯỜNG QUÂN SỰ QUÂN KHU 7 DATAHUB được cập nhật và phê duyệt chính thức bởi Trường Quân sự Quân khu 7.*
 
 
-### 4.3. Phân Hệ OCR Microservice (:8002 - PaddleOCR & PyMuPDF)
+### 4.3. Phân Hệ OCR Microservice (:8002 PaddleOCR + VietOCR, :8003 ocr-nang-cao)
 - **Vai trò:** Xử lý offload các tác vụ nhận dạng ký tự quang học nặng (OCR), tách biệt hoàn toàn khỏi luồng Event Loop của Gateway.
 - **Công nghệ lõi:**
-  - **PaddleOCR (PP-OCRv4):** Nhận diện tiếng Việt (`lang='vi'`), tự động xoay hướng văn bản (`use_angle_cls=True`), phân tích bố cục văn bản hành chính 2 cột.
+  - **Quét điền form (`ocr-service`, :8002, người dùng đang chờ):** PaddleOCR 3.7 `PP-OCRv5_mobile_det` tìm dòng chữ, VietOCR (`vgg_seq2seq`) đọc tiếng Việt; phân tích bố cục văn bản hành chính 2 cột. Không nạp được VietOCR (hoặc `USE_VIETOCR=0`) thì PaddleOCR tự đọc bằng `latin_PP-OCRv5_mobile_rec`.
+  - **Đọc toàn văn ngầm (`ocr-nang-cao`, :8003, chỉ nghe 127.0.0.1):** Tesseract + PP-OCRv6 đối chiếu số + ProtonX sửa dấu. `ocr-service/dong_co_moi.py` gọi sang (biến `OCR_NC_URL`, `OCR_NC_HEALTH_TIMEOUT` mặc định 5 giây); :8003 tắt hoặc lỗi thì tự dùng lại PaddleOCR + VietOCR.
+  - **Hàng đợi đọc toàn văn (`backend/src/ocr-queue.js`):** việc ở trạng thái `queued` có thể hủy từng việc hoặc hủy tất cả (trang "Tiến độ đọc toàn văn"); việc đang chạy không bị hủy, việc đã hủy không tự xếp lại khi đồng bộ kho AI.
+  - **MonkeyOCRv2 đã được gỡ** (mã, thư viện `transformers`/`accelerate`/`qwen_vl_utils`, biến `OCR_ENGINE`/`MONKEY_*`, Conda env `MonkeyOCRv2Parsing`).
   - **PyMuPDF (fitz):** Render trang PDF trực tiếp ra bitmap bộ nhớ với hiệu năng C-speed và DPI tối ưu (150 DPI).
 - **Định tuyến thông minh (`pdf-router.js`):** Phân loại `TextBased`, `Scanned`, `Mixed` trong vòng 7ms, chỉ gửi các trang cần bóc tách metadata (Trang 1) sang microservice OCR, giảm tải 95% thời gian tính toán.
 - **Fallback an toàn:** Nếu tiến trình `:8002` không phản hồi hoặc timeout (15s), Gateway kích hoạt cơ chế dự phòng an toàn (local Tesseract) bị chặn trần tối đa trang để tránh nghẽn server.
@@ -1520,3 +1584,245 @@ Tại phân hệ "Kho dữ liệu chung" (`PortalPage`), tích hợp hệ thốn
    - Tự động gộp toàn bộ văn bản do Ban Giám hiệu ký (`TQS` và `U-BGH`) về Ban Giám hiệu; loại bỏ 100% các cơ quan bên ngoài/cấp trên.
    - Thiết kế Header 2 tầng phân cấp chuẩn Command Center, chống ngắt dòng chữ "Vị" và số "7".
    - Tích hợp Click-to-filter tương tác hai chiều và đồng bộ Gateway `/api/documents`.
+
+---
+
+## 32. Kiến Trúc Phân Hệ Bài Giảng Số & Gói Học Liệu Tương Tác SCORM / HTML5 (Digital Lecture & SCORM/HTML5 Engine)
+
+> **Tài liệu chuyên sâu:** Xem đầy đủ sơ đồ ERD, bảng phân quyền theo cây đơn vị, bộ thẩm định trắng gói ActivePresenter, cổng cách ly nguồn chéo `:8443`, luồng duyệt 2 tầng & Sơ đồ Radar Giảng đường tại [`docs/architecture/BAI_GIANG_SO.md`](./BAI_GIANG_SO.md).
+
+### 32.1. Đặt Vấn Đề Nghiệp Vụ & Mô Hình Tổng Thể
+Nhằm đáp ứng yêu cầu hiện đại hóa công tác giáo dục - đào tạo quân sự, phân hệ **Bài giảng số** (`LecturesPage.tsx`) chuyển từ trạng thái nghiên cứu sang **vận hành chính thức**, tạo môi trường quản trị bài giảng điện tử tương tác và các gói học liệu chuẩn quốc tế (SCORM 1.2, SCORM 2004, ActivePresenter HTML5).
+
+```mermaid
+graph TD
+    Teacher["Giảng viên / Cán bộ đào tạo"] -->|Tải lên bài giảng / Gói ZIP| UploadModal["CreateLectureModal.tsx & LecturePackageDropzone.tsx"]
+    UploadModal -->|Multipart Form-Data| GatewayRoute["scorm-package-routes.js / lecture-routes.js (:8000)"]
+    GatewayRoute -->|Lưu ZIP tạm disk-storage| TempDir["backend/uploads/temp/"]
+    GatewayRoute -->|Giải nén an toàn & Parse manifest| Helper["lecture-package-helper.js & scorm-manifest.js"]
+    Helper -->|Chống Zip Slip & Zip Bomb| SafeExtract["extractZipSafely() -> backend/uploads/lectures/:lectureId/"]
+    SafeExtract -->|Cập nhật CSDL| SQLDB[("MSSQL: DIGITAL_LECTURE & SCORM_PACKAGE")]
+    Teacher -->|Tạo phiên giảng dạy| StartModal["StartSessionModal.tsx"]
+    StartModal -->|Bắt đầu phiên| SessionRoom["LiveSessionRoom.tsx (Trình chiếu SCORM / Slide / Quiz)"]
+    Commander["Chỉ huy / Ban Giám hiệu"] -->|Giám sát giảng dạy trực tiếp| Monitor["LiveMonitorPanel.tsx (Sĩ số, tiến độ %, slide hiện tại)"]
+    Commander -->|Phê duyệt bài giảng| Approval["Luồng Duyệt Bài giảng: Phê duyệt / Từ chối (RejectReasonModal.tsx)"]
+```
+
+### 32.2. Thực Thể Cơ Sở Dữ Liệu Quản Trị Bài Giảng & SCORM
+Hệ thống bổ sung 4 bảng dữ liệu cốt lõi trong SQL Server `QK7_ThuVienSo`:
+1. **`DIGITAL_LECTURE`:** Mã bài giảng (`lecture_id`), mã định danh (`lecture_code`), tiêu đề (`title`), giảng viên biên soạn (`author_id`), đơn vị bộ môn (`unit_id`), cấp độ mật (`security_level_id`), định dạng (`content_type`: `'PDF'`, `'SCORM'`, `'HTML5'`, `'VIDEO'`), trạng thái phê duyệt (`approval_status`: `'PENDING'`, `'APPROVED'`, `'REJECTED'`), điểm khởi chạy (`scorm_entry_point`).
+2. **`SCORM_PACKAGE`:** Mã gói (`package_id`), mã bài giảng (`lecture_id`), đường dẫn lưu trữ (`stored_path`), tệp entry point (`entry_point`), phiên bản (`schema_version`: `'1.2'`, `'2004'`), mã băm mật mã học (`sha256`), dung lượng (`file_size`), cấu trúc XML lược đồ (`manifest_xml`).
+3. **`TEACHING_SCHEDULE`:** Phiên giảng dạy trực tiếp (`schedule_id`), giảng viên đứng lớp (`teacher_id`), lớp học (`class_name`), địa điểm (`venue`), thời gian bắt đầu (`start_time`), thời gian kết thúc (`end_time`), trạng thái (`status`: `'ACTIVE'`, `'COMPLETED'`), slide hiện tại (`slide_index`), tổng slide (`slide_total`), tiến độ SCORM (`scorm_progress`).
+4. **`LECTURE_QUIZ_QUESTION` & `LECTURE_QUIZ_ATTEMPT`:** Ngân hàng câu hỏi trắc nghiệm gắn với từng slide bài giảng và kết quả kiểm tra nhận thức của học viên.
+
+### 32.3. Quy Trình Giải Nén An Toàn Chống Lỗ Hổng (CWE-22 Zip Slip & CWE-409 Zip Bomb)
+Tại `backend/src/lecture-package-helper.js`, gói ZIP SCORM/HTML5 bắt buộc phải đi qua chốt chặn `extractZipSafely`:
+- **Chống Zip Slip (CWE-22):** Thẩm định từng `entryName` trong ZIP, resolve đường dẫn đích và cưỡng chế kiểm tra `destPath.startsWith(resolvedTarget + path.sep)`. Mọi tệp chứa relative traversal `../` hoặc trỏ ra ngoài thư mục đích đều bị hủy bỏ ngay lập tức và ném lỗi an ninh.
+- **Chống Zip Bomb (CWE-409):** Tích lũy tổng dung lượng giải nén (`entry.header.size`). Nếu vượt ngưỡng 300MB, quá trình giải nén bị ngắt lập tức để bảo vệ tài nguyên đĩa máy chủ.
+- **Lọc tệp thực thi nguy hiểm:** Cấm tuyệt đối giải nén các tệp có đuôi `.exe`, `.bat`, `.cmd`, `.sh`, `.ps1`, `.vbs`, `.py`, `.php`, `.jar`, `.com`.
+
+### 32.4. Phân Phối Tĩnh Gói SCORM & Cách Ly Iframe Bảo Mật
+- Endpoint phục vụ static assets (`/api/scorm/:lectureId/scorm/assets/*path` và `/api/scorm/:lectureId/html5/assets/*path`) tích hợp cơ chế:
+  - Cưỡng chế xác thực JWT và kiểm tra quyền `LECTURE_VIEW`.
+  - Tự động chèn thẻ `<base href="..." />` vào header của entry point HTML để iframe load chính xác mọi CSS, JS, hình ảnh tương đối.
+  - Thiết lập nghiêm ngặt Security Headers: `X-Content-Type-Options: nosniff`, `Cross-Origin-Resource-Policy: cross-origin`, và ánh xạ đúng MIME types cho các định dạng bài giảng đa phương tiện.
+
+### 32.5. Phòng Học Trực Tiếp & Giám Sát Thời Gian Thực
+- **`LiveSessionRoom.tsx`:** Trình chiếu toàn màn hình bài giảng điện tử, nhúng SCORM/HTML5 iframe có bảo vệ, hiển thị sĩ số quân số, thời gian giảng bài và công cụ trắc nghiệm nhanh.
+- **`LiveMonitorPanel.tsx`:** Bảng giám sát chỉ huy dành cho Ban Giám hiệu và Trưởng Bộ môn:
+  - Hiển thị các lớp đang lên lớp trong toàn trường theo thời gian thực.
+  - Chỉ số KPI trực quan: tên môn, giảng viên, địa điểm phòng học, thời lượng đã học, slide hiện tại trên tổng slide, tiến độ hoàn thành SCORM (%).
+  - Phát hiện và cảnh báo treo lớp học (`is_hanging`) khi thời lượng phiên vượt quá 240 phút.
+
+### 32.6. Vòng Đời Quản Lý & Tái Cấu Trúc Lưu Trữ Bài Giảng
+- **Vòng đời Xóa mềm (Soft Delete) & Xóa vĩnh viễn (Permanent Delete):**
+  - Xóa mềm: Bài giảng bị xóa chuyển vào trạng thái lưu trữ tạm thời (`deleted_at`), ẩn khỏi danh sách giảng dạy chính nhưng bảo toàn gói SCORM vật lý để phục vụ kiểm toán hoặc khôi phục (`POST /api/lectures/:id/restore`).
+  - Xóa vĩnh viễn: Chỉ Chỉ huy cấp cao/Quản trị viên mới có thẩm quyền xóa vĩnh viễn (`DELETE /api/lectures/:id/permanent`), giải phóng toàn bộ thư mục dữ liệu SCORM vật lý trên đĩa máy chủ và bản ghi liên quan trong CSDL.
+- **Tái cấu trúc thư mục lưu trữ tập trung (`backend/src/storage-helper.js`):**
+  - Quản lý tập trung các thư mục con: `uploads/lectures/`, `uploads/scorm/`, `uploads/temp/` với cơ chế kiểm tra tự động tạo thư mục an toàn và phân tách phiên bản.
+
+---
+
+## 33. Kiến Trúc Hệ Thống Thiết Kế UI/UX Chuẩn Kỹ Sư & Khối Thiết Kế QK7
+
+### 33.1. Bộ Tài liệu Thiết kế Chuẩn Hóa (`docs/design/`)
+Nhằm loại bỏ triệt để phong cách giao diện rập khuôn kiểu AI (lạm dụng kính mờ, glow neon, gradient cầu vồng, thẻ lặp khung vô nghĩa), toàn bộ đặc tả UX/UI được tổ chức thành hệ thống 5 tài liệu kỹ thuật đồng bộ với mã nguồn thực tế (`frontend/src/App.tsx`, `tailwind.config.js`, `index.css`):
+1. **[`docs/design/README.md`](../design/README.md):** Cổng tài liệu, phân vai Khối Thiết kế và quy trình kỹ thuật 5 giai đoạn.
+2. **[`docs/design/DESIGN.md`](../design/DESIGN.md):** Đặc tả thiết kế lõi (Operate/Read mode, bảng màu Triad Quân đội & 5 cấp độ mật, typography, Dual-Platform PC/iPad Air M4, phân tầng bề mặt, danh mục component thực tế).
+3. **[`docs/design/TOKENS.md`](../design/TOKENS.md):** Đối chiếu Design Tokens (Ant Design v6 `ConfigProvider` + Tailwind CSS v3 + CSS custom properties) và danh sách nợ kỹ thuật CSS.
+4. **[`docs/design/COMPONENTS_AND_PATTERNS.md`](../design/COMPONENTS_AND_PATTERNS.md):** Mẫu tương tác nghiệp vụ chuẩn (bảng mật độ cao, luồng 2FA ZKTeco Portal, form, trạng thái, UX copywriting tiếng Việt) và quy chế chuyển hóa từ `uiverse-galaxy`.
+5. **[`docs/design/REVIEW_CHECKLIST.md`](../design/REVIEW_CHECKLIST.md):** Bảng kiểm duyệt chất lượng trước bàn giao (10 tiêu chí chống AI-slop, PC/iPad/Zoom, Light/Dark WCAG AA, Build & Bảo mật 3 tầng).
+
+### 33.2. Nhân sự Khối Thiết kế trong Công ty Ảo (`.agents/skills/`)
+- **`impeccable`:** Phê bình thiết kế (`critique`), kiểm toán kỹ thuật (`audit`), tinh chỉnh (`polish`) theo chuẩn `Operate/Read` mode.
+- **`baoyu-design`:** Định hướng bố cục trực quan, vẽ sơ đồ SVG và khung màn hình.
+- **`uiverse-galaxy`:** Chuyên viên vi thành phần UI quản lý kho `3,802` thành phần thủ công từ `uiverse-io/galaxy` (MIT License) chạy 100% offline kèm công cụ `search-galaxy.mjs`, sàng lọc và chuyển hóa sang token QK7.
+- **`daub-ui` & `ui-ux-pro-max`:** Tham chiếu bố cục và hệ thống thành phần mở rộng.
+- **`humanizer` & `gentle-ai`:** Chuẩn hóa câu chữ giao diện tiếng Việt hành chính-quân sự tự nhiên, ít tải nhận thức.
+- **`senior-frontend`:** Hiện thực hóa React 18 + TypeScript + Ant Design v6 + Tailwind CSS v3 và kiểm chuẩn build.
+
+### 33.3. Bảng Triad Màu Quân Sự & Typography Chuẩn Mực
+- **Primary (Xanh Lục Quân):** `#166534` (Light) • `#10b981` (Dark) — Màu bản sắc chuẩn hóa toàn hệ thống Trung tâm Dữ liệu số Trường Quân sự Quân khu 7.
+- **Secondary (Vàng Kim Quân Hiệu & Đồng Cổ):** `#d97706` (Light) • `#fbbf24` (Dark) • `#d4af37` (Accent) — Điểm nhấn điều hướng iPad, chờ duyệt, Cấp 3 Mật.
+- **Accent/Alert (Đỏ Quân Kỳ):** `#b91c1c` (Light) • `#f87171` (Dark) — Cảnh báo an ninh SOC, xóa vĩnh viễn, Cấp 5 Tuyệt Mật.
+- **Typography:** Thống nhất toàn hệ thống `Be Vietnam Pro` thân thiện tiếng Việt (`tabular-nums lining-nums`, tắt số `0` chấm giữa cho KPI, mã đơn vị, mã quân nhân, IP, timestamp, SHA-256; đã loại bỏ hoàn toàn `JetBrains Mono`).
+
+---
+
+## 34. Kiến Trúc Phân Hệ Giảng Đường, Thừa Kế Đơn Vị Con & Phân Tách PDF Bài Giảng (v1.8.1 - v1.8.2)
+
+### 34.1. Phân Tách Tệp PDF Bài Giảng Khỏi Kho Dữ Liệu Số (`DOCUMENT`)
+- **Vấn đề giải quyết:** Trước phiên bản v1.8.1, việc tải lên tệp PDF bài giảng tạo thêm một bản ghi trong bảng `DOCUMENT` (`DOC-LEC-...`), gây xung đột vòng đời, lẫn lộn chỉ mục tìm kiếm RAG và sai lệch thống kê văn bản số toàn trường.
+- **Giải pháp kiến trúc:**
+  - Mở rộng bảng `DIGITAL_LECTURE` với các trường lưu trữ vật lý độc lập: `pdf_path`, `pdf_name`, `pdf_size`, `pdf_sha256`.
+  - Toàn bộ thao tác tải lên, cập nhật và xem PDF bài giảng chuyển giao sang endpoint chuyên trách: `GET /api/lectures/:id/pdf` và `POST /api/lectures/:id/pdf/upload`.
+  - Giữ vững 3 tầng bảo mật: Văn bản bài giảng Cấp 3-5 bắt buộc token vân tay `lecture_id` hoặc giảng viên đang trong phiên giảng dạy hoạt động (`ONGOING`).
+  - Hỗ trợ di chuyển an toàn với kịch bản `backend/migrations/decouple_lecture_pdf.cjs`.
+
+### 34.2. Phân Hệ Giảng Đường Độc Lập (`ClassroomsPage.tsx` - `/monitoring`)
+- **Mục tiêu:** Cung cấp không gian điều hành tập trung cho công tác quản trị giảng đường, phân bổ lớp học và điều phối ca giảng trực tiếp trên một mặt bằng tổng thể.
+- **Kiến trúc định tuyến & Điều hướng:**
+  - Hằng số định tuyến `ROUTE_PATHS.CLASSROOMS = '/monitoring'` trong `frontend/src/routes/routePaths.ts`.
+  - Tích hợp vào hệ sinh thái định tuyến `ecosystem.routes.tsx`.
+  - Bổ sung nút điều hướng trực quan "Giảng đường" (Icon `School`) trên thanh điều hướng trung tâm `Header.tsx`.
+- **Giám sát Radar & Viễn trắc Telemetry:**
+  - Tích hợp `LiveMonitorPanel.tsx` với khả năng co giãn linh hoạt: dạng cột bên phải trên màn hình máy tính ($\ge 1200\text{px}$) và Drawer thu gọn trên thiết bị cảm ứng / màn hình nhỏ ($< 1200\text{px}$).
+
+### 34.3. Cơ Chế Thừa Kế Văn Bản Đơn Vị Con & Phân Cấp Quân Sự
+- **Hạ tầng Dịch vụ (`backend/src/unit-scope.js`):**
+  - Xây dựng hàm `getUnitWithInheritedUnits(unitId)`: Cho phép cán bộ thuộc đơn vị con (ví dụ Tổ CNTT) tự động kế thừa và khai thác văn bản do đơn vị cha trực thuộc (ví dụ Phòng Tham mưu - Hành chính) ban hành, dừng lại trước cấp Nhà trường/Quân khu.
+  - Phân loại và tối ưu hóa bộ lọc Ban Giám hiệu qua tiền tố mã đơn vị `BGH-TQSQK` và `U-BGH`.
+- **Giao diện Người dùng (`MyUnitPage.tsx` & `SchoolOverviewSection.tsx`):**
+  - Hiển thị danh xưng đơn vị kép chuẩn quân sự (`{Tên đơn vị con} - {Tên đơn vị cha}`).
+  - Bảng tổng hợp số hóa toàn trường chỉ nhóm theo các đơn vị cấp 1 trực thuộc Nhà trường, tổng hợp số liệu của toàn bộ đơn vị con cháu và sắp xếp theo trọng số quân sự `getMilitaryUnitSortWeight`.
+
+---
+
+## 35. Kiến Trúc Vòng Đọc Tài Liệu Tương Phản Cao & Quản Trị Mặt Bằng Giảng Đường Toàn Diện (v1.8.3)
+
+### 35.1. Vòng Chỉ Báo Tiến Độ Đọc Tài Liệu High-Contrast Dual-Theme (`DocumentReadingRing.tsx`)
+- **Nguyên lý hiển thị tương phản cao:**
+  - Giải quyết triệt để lỗi chìm màu trên nền tối hoặc đè màu trên nền sáng trong giao diện xem PDF trực tuyến.
+  - Sử dụng SVG vòng tròn động với `strokeDasharray` và `strokeDashoffset` theo công thức:
+    $$\text{offset} = \text{circumference} \times \left(1 - \frac{\text{percent}}{100}\right)$$
+  - Chuyển tiếp mượt mà qua Framer Motion: Từ vòng nét mảnh (0%) sang vòng xanh Emerald rực rỡ (1-99%) và huy hiệu hoàn tất có dấu tick trắng tinh (100%).
+- **Đồng bộ trạng thái đọc đa phân hệ:**
+  - Tích hợp trực tiếp tại thanh công cụ xem văn bản của `PdfPagesViewer.tsx` và `DocumentPreviewModal.tsx`.
+  - Hiển thị tiến độ đọc thời gian thực trên bảng danh sách tài liệu `PortalDocumentList.tsx` và `DocumentTable.tsx`.
+
+### 35.2. Quản Trị Mặt Bằng Giảng Đường, Tòa Nhà & Giám Sát Telemetry
+- **Đại tu `BuildingManagerPanel.tsx`:** Quản trị danh mục giảng đường, khu nhà, phòng học theo sơ đồ kiến trúc mặt bằng, hỗ trợ cấu hình cảm biến viễn trắc telemetry và trạng thái bảo trì.
+- **Tối ưu Bảng Radar `LiveMonitorPanel.tsx`:** Tích hợp bộ lọc đa tầng theo tòa nhà, chế độ xem toàn màn hình, hiển thị sĩ số, tiến độ slide bài giảng và trạng thái ca dạy trực tiếp thời gian thực.
+
+### 35.3. Gia Cố An Toàn Phiên, Xóa Sạch Cookie & Phân Quyền Đại Biểu
+- **Thu hồi phiên đăng xuất toàn diện:** `POST /api/auth/logout` kích hoạt `revokeAllUserSessions` để hủy bỏ toàn bộ vé JWT đang lưu hành của người dùng trên hệ thống, kết hợp dọn sạch các cookie xác thực (`qk7_session`, `qk7_token`, `token`) kèm cờ `secure: true, httpOnly: true, sameSite: 'strict'`.
+- **Chống Replay Attack:** Bổ sung `jti: crypto.randomUUID()` vào JWT payload của mọi phiên đăng nhập và vé 2FA vân tay.
+- **Cô lập quyền hạn Đại biểu:** Tự động gán `can_teach = false` và `peer_unit = false` trong `lecture-routes.js`, đảm bảo khách tham quan chỉ được xem nội dung Cấp 1 Công khai.
+
+---
+
+## 36. Kiến Trúc Bảng Đo Hiệu Năng Từng Bước (v1.8.13)
+
+```text
+Trình duyệt                               Gateway Express (:8000)
+perfRecorder.ts                           perf-timing.js (đứng đầu chuỗi xử lý)
+  thao tác → bước máy con                   └─ perf-trace.js: mỗi request một dấu vết
+  fetch ──── X-Perf-Id ◄───────────────────      lớp xử lý · SQL · dịch vụ ngoài · tệp · băm · bcrypt
+PerfMonitorPopup (chỉ ROL-01)             perf-system.js: lấy mẫu CPU/RAM/pool, đo ổ đĩa, CSDL, dịch vụ
+  ── GET /api/admin/perf/* ───────────────► requireAuth + kiểm tra ROL-01
+```
+
+- Số liệu chỉ nằm trong bộ nhớ: máy chủ giữ 600 tác vụ và 500 bước nền gần nhất; trình duyệt giữ 300 tác vụ.
+- CPU và bộ nhớ của một bước là mức thay đổi của **cả tiến trình** trong lúc bước chạy; khi nhiều request chạy cùng lúc thì lẫn phần của nhau. Trên Windows, thời gian CPU có độ mịn khoảng 15 ms.
+- Chi phí đo trên máy phát triển (6000 request thử): thêm khoảng 0,1–0,25 ms mỗi request và khoảng 40–50 MB bộ nhớ.
+- Dịch vụ AI, OCR và agent vân tay chỉ được đo từ phía Gateway (thời gian gọi, trạng thái kết nối), chưa đo từng bước bên trong.
+
+## 37. Kiến Trúc Phân Hệ Thư Viện Số, Phòng Đọc 3D & Tương Tác Độc Giả (v1.8.21 – v1.8.27)
+
+> **Tài liệu chuyên sâu:** Xem đầy đủ sơ đồ ERD, bảng phân quyền, cơ chế Phòng đọc 3D, `HeartBurstButton` và KPI quản trị tại [`docs/architecture/THU_VIEN_SO.md`](./THU_VIEN_SO.md).
+
+```text
+DOCUMENT (file_id 'LIB-…', luôn Cấp 1)  ── 1:1 ──  LIBRARY_ITEM (thể loại, NXB, năm, page_count, cover_path, view_count)  ── n:1 ──  LIBRARY_CATEGORY
+   ├─ LIBRARY_READING  (user_id × file_id: trang đang đọc, trang xa nhất, đã xong)
+   ├─ LIBRARY_FAVORITE (user_id × file_id: sách yêu thích cá nhân)
+   ├─ LIBRARY_BOOKMARK (user_id × file_id × page_number: kẹp trang kèm ghi chú ≤ 300 ký tự)
+   └─ DOCUMENT_REVISION_PROPOSAL  ── 1:1 ──  LIBRARY_PROPOSAL
+Tệp: backend/uploads/thu-vien-so/YYYY/MM/   |   Xem/tải: /api/files/:fileId/view   |   CRUD & Tương tác: /api/library
+```
+
+| Phương thức và đường dẫn | Quyền | Ghi chú |
+| --- | --- | --- |
+| `GET /api/library` | Mở cho mọi người | `q`, `category`, `unit`, `include_children`, `year`, `favorite_only=1`, `sort` (`newest` \| `most_viewed` \| `most_favorited` \| `title_asc` dùng `COLLATE Vietnamese_100_CI_AS`), `page`, `page_size` (mặc định **`30`**, tối đa `100`). Trả kèm `view_count`, `favorite_count`, `is_favorited`, `bookmark_count` |
+| `GET /api/library/:id/cover` | Mở cho mọi người | Ảnh bìa JPEG (tối đa `540×765px` cho sách mới); bản chờ duyệt, thùng rác cần quyền |
+| `GET /api/library/proposals/:proposalId/cover` | Người gửi, người đăng, người duyệt | Bìa của đề xuất |
+| `GET /api/library/stats` | Mở cho mọi người | Số liệu bảng thống kê (`total_views`, `by_category`, `by_unit`, `by_year`, `standardized`); kèm `my_reading`, `my_favorites` khi đã đăng nhập |
+| `GET /api/library/reading` | Đăng nhập (chặn `GUEST`) | Lịch sử đọc của chính `req.user.user_id` |
+| `GET`, `PUT`, `DELETE /api/library/:id/reading` | Đăng nhập (chặn `GUEST`) | `PUT`: `{ page, total_pages, completed }`; miễn bộ chặn duyệt |
+| `GET /api/library/favorites` | Đăng nhập (chặn `GUEST`) | Danh sách sách đã yêu thích của chính mình |
+| `POST /api/library/:id/view` | Công khai / Đăng nhập | Tăng `view_count` có chống cộng dồn **30 phút / người / sách** trong bộ nhớ |
+| `POST /api/library/:id/favorite` | Đăng nhập (chặn `GUEST`) | Bật/tắt yêu thích theo `req.user.user_id`, trả `{ is_favorited, favorite_count }` |
+| `GET`, `PUT`, `DELETE /api/library/:id/bookmarks[/:pageNumber]` | Đăng nhập (chặn `GUEST`) | Đọc, thêm/sửa ghi chú (`≤ 300` ký tự) và xóa kẹp trang theo số trang |
+| `GET /api/library/:id` | Mở cho mọi người | Bản chờ duyệt chỉ người đăng, chỉ huy, quản trị thấy |
+| `POST /api/library` | `LIB_UPLOAD` | multipart: `file`, `title`, `category_id`, tùy chọn `cover` (ảnh), `cover_auto`, `document_code`, `author`, `publisher`, `publish_year`, `issuing_unit_id`, `summary`, `note`, `force_upload` |
+| `PUT /api/library/:id` | `LIB_EDIT` | Lưu thẳng hoặc tạo đề xuất; trường không gửi được giữ nguyên |
+| `DELETE /api/library/:id` | `LIB_DELETE` | Xóa mềm, đóng đề xuất đang chờ |
+| `GET /api/library/trash` | `LIB_TRASH_VIEW` | Không gồm bản chờ duyệt |
+| `POST /api/library/:id/restore` | `LIB_RESTORE` | Bản bị từ chối: chỉ chỉ huy, quản trị |
+| `DELETE /api/library/:id/purge` | `LIB_PURGE` | `{ "confirm": "<id>" }` |
+| `DELETE /api/library/trash` | `LIB_PURGE` | `{ "confirm": "DON-SACH-THUNG-RAC" }` |
+| `POST /api/library/parse` | `LIB_PARSE` | Dùng chung bộ đọc PDF của văn bản, không lưu |
+| `GET /api/library/categories` | Mở cho mọi người | Kèm số tài liệu |
+| `POST`, `PUT`, `DELETE /api/library/categories[/:id]` | `LIB_CATEGORY_MANAGE` | Thể loại đang dùng không xóa được |
+
+- **Lưu trữ & Vòng đời:** `DOCUMENT.signer` chứa **tác giả**; vòng đời (chờ duyệt, từ chối, xóa, khôi phục) theo [`document-lifecycle.js`](../../backend/src/document-lifecycle.js) dùng chung với Văn bản số; duyệt đề xuất qua `/api/documents/proposals/*` (`APPROVAL_VALIDATE`); tài liệu thư viện được nạp vào kho AI như văn bản.
+- **Số trang & Ảnh bìa:** `LIBRARY_ITEM.page_count / cover_path / cover_custom` (đề xuất lưu ở `LIBRARY_PROPOSAL`), ảnh bìa xuất mới nâng lên `540×765px` ([`library-media.js`](../../backend/src/library-media.js)), nằm cạnh PDF trong `uploads/thu-vien-so`; API chỉ trả `cover_version`, không trả đường dẫn. Frontend tự dựng **Bìa cứng Quân sự QK7** (`LibraryCover.tsx`) khi thiếu bìa hoặc ảnh gốc `< 90px`.
+- **Giao diện Sảnh Kệ Sách & Tủ Sách Cá Nhân (`LibraryPage`, `LibraryShelfGrid`, `LibraryReadingPage`):**
+  - Lưới Desktop cố định **5 cuốn/hàng × 30 cuốn/trang** (cuốn 31 sang Trang 2), luôn mở sẵn biểu đồ phân bổ dưới 4 KPI (`LibraryOverview`), **Tem `MỚI`** tự ẩn sau đúng **7 ngày** (`NEW_BOOK_DAYS = 7`), đồng bộ live qua sự kiện `LIBRARY_ENGAGEMENT_EVENT`.
+  - Thanh cuộn ngang được thay bằng cặp nút tròn `‹` / `›`: dải *Tiếp tục đọc* hiển thị chính xác **3 cuốn/khung** (`useHorizontalPager`); dải lọc thể loại **ghim cố định `Tất cả` & `♥ Yêu thích`** bên trái và phân trang gọn **5 nút thể loại/trang** (3 trên Tablet, 2 trên Mobile) để không bị che khuất.
+  - Màn hình `/library/reading` chuẩn hóa tên gọi **Tủ sách cá nhân** với 4 tab (`Đang đọc | Đã đọc xong | Yêu thích | Tất cả đã đọc`).
+  - Tích hợp nút yêu thích **HeartBurstButton** (Lucian UX/UI Prompt #022 — MIT License, CSS khép kín `.u022`, hệ màu QK7) đồng bộ tại 4 vị trí (`inline`, `pill`, `reader`, `icon`).
+- **Phòng Đọc Sách 3D & Tập Trung (`LibraryBookReader`, `LibraryFlipbookStage`, `LibraryBookReader.css`):**
+  - Tách bạch 3 chế độ: **Mở đôi 2 trang 3D** (`page-flip@2.0.7`, MIT, offline, CSS định vị tĩnh tuân thủ CSP Nonce, chống nhấp nháy thanh cuộn), **1 trang đơn lá giấy trượt mượt** (`.lbr-single-stage`, tự bật cho PDF 1 trang hoặc khổ ngang `aspect > 1.12`), và **Cuộn dọc** (`PdfPagesViewer` cô lập `scrollInitPage`).
+  - Gộp **Toàn màn hình + Chế độ tập trung** thành 1 nút duy nhất (`F`, vào thẳng tức thì, nút thoát tròn `X` ở lề ngoài góc trên phải), loại bỏ hoàn toàn tiếng lật giấy, dùng **con lăn chuột zoom trực tiếp `75%–200%`** kèm Lazy LRU Bitmap Cache (`≤ 18` trang), cô lập 3 chủ đề `Sáng / Sepia / Tối` (`0` rò rỉ `dark:`) và đủ 4 ngăn kéo offline (`Mục lục`, `Lưới trang`, `Tìm kiếm tiếng Việt`, `Kẹp trang` có ghim vàng trên Scrubber).
+- **Tổng Quan Hệ Thống Quản Trị (`AdminDashboardPage`):** Bổ sung **Khung 3: Tổng Quan Thư Viện Số** (nhận diện màu Vàng Kim `amber`, 4 thẻ KPI + 2 biểu đồ cân đối *Phân Bố Sách Theo Thể Loại Thư Viện* và *Top Cuốn Sách Được Đọc Nhiều Nhất* tối đa 7 cuốn).
+- **Bảo mật & Tương thích ngược:** Không phân cấp mật (Cấp 1 Công khai), chặn trùng tệp Cấp 2+ (`409 CLASSIFIED_DUPLICATE`). Nếu chưa chạy `add_library_engagement.cjs`, hàm `engagementReady()` tự suy thoái an toàn; chưa có `LIBRARY_READING` trả `503 READING_NOT_INITIALIZED`; chưa chạy `create_library_module.cjs` trả `503 LIBRARY_NOT_INITIALIZED` mà không ảnh hưởng các phân hệ khác.
+
+---
+
+## 38. Kiến Trúc Mã PIN Xem Lại Bằng Vân Tay (v1.8.26)
+- **Mã nguồn:** [`pin-vault.js`](../../backend/src/pin-vault.js) (lưu, cấp, đổi), [`pin-routes.js`](../../backend/src/pin-routes.js) (API).
+- **Lưu trữ:** `USER.pin_hash` (bcrypt) dùng để kiểm tra; `USER.pin_enc` (AES-256-GCM, khóa `scrypt(FP_ENC_KEY, 'qk7-pin-salt')`, AAD = `user_id`) dùng để xem lại. `PIN_DELIVERY.pin_code` chỉ ghi loại thông báo `NEW` / `ROTATE` / `REVIEW`.
+- **Nguyên tắc:** mã PIN chỉ trả cho chính chủ: lượt xem đầu của người mới được cấp, hoặc sau khi máy chủ xác minh vân tay. Người cấp không nhận mã.
+- **Quên / nghi lộ (v1.8.31):** quên mã → người dùng tự quét vân tay ở nút chuông (`POST /api/pin/request` trả `409 PIN_VIEWABLE`). Nghi lộ → Quản trị viên hoặc người có quyền `USER_PIN_GENERATE` bấm "Đổi PIN mới". Yêu cầu chỉ nhận khi chưa có PIN hoặc PIN cũ không xem lại được; duyệt yêu cầu PIN cũ sẽ cấp mã mới.
+- **Giới hạn tần suất:** `pin-verify`, `pin-reveal`, `pin-request` đếm riêng, mỗi loại 5 lượt/phút/người.
+- **Lưu ý bảo mật:** vì PIN xem lại được bằng vân tay, người có phiên đăng nhập và vân tay của chính chủ sẽ lấy được PIN; hai yếu tố "vân tay + PIN" của tài liệu Cấp 4-5 không còn độc lập hoàn toàn.
+
+---
+
+## 39. Chat Hỏi Đáp Văn Bản: Theo Mục, Giữ Mạch & Cài Đặt AI
+
+### 39.1. Câu trả lời lấy thẳng từ SQL (không cần model)
+- **Theo mục lớn La Mã** (`ai-sections.js`, nối ở `ai-article.js`): "mục II là gì", "phần V nói gì", "có bao nhiêu mục lớn". Trích nguyên văn kèm số trang; văn bản không chia mục La Mã thì đi đường AI.
+- **Giữ mạch** (`ai-followup.js`): sau một câu hỏi, "vậy tài liệu XYZ?" hỏi lại đúng câu đó cho văn bản XYZ. Backend nhận 20 lượt gần nhất, model chỉ nhận 6.
+- **Theo người ký:** "tài liệu nào do ông A ký?" hiện 4 tài liệu mới nhất; "xem thêm" hiện toàn bộ mã số; "tiêu đề của từng tài liệu" mới hiện tiêu đề. Lọc theo cấp mật; tiêu đề cấp 3 trở lên ẩn khi chưa xác thực vân tay.
+
+### 39.2. Chữ trong kho AI
+Chữ gốc trong SQL Server không đổi. Trước khi nạp Qdrant, `pdf_processor.py` làm sạch chữ, gắn tên mục cho đoạn; vector tính trên "tên văn bản + mục + nội dung". Tài liệu nạp trước đó phải nạp lại mới có hiệu lực.
+
+### 39.3. Cài đặt AI
+- Nút **"Cài đặt AI"** trong menu tài khoản (chỉ quản trị viên). `boxchat/core/hardware.py` dò CPU, RAM, GPU, model đã cài (`GET /ai/hardware`).
+- `ai-settings.js` đề xuất mức theo phần cứng; chọn "Tự động" hoặc "Tự chỉnh". Đổi máy thì tự quay về tự động. Lưu ở `backend/config/ai-settings.json` (không đưa lên git), đổi thông số có ghi nhật ký kiểm toán.
+- Áp dụng từ câu hỏi kế tiếp. Số câu xử lý cùng lúc vẫn đặt bằng `OLLAMA_NUM_PARALLEL`. Mức cho máy có GPU chưa được đo trên máy thật.
+- Thời gian trả lời ghi vào `backend/logs/thoi-gian-chat.log`, không ghi nội dung câu hỏi.
+
+### 39.4. Đọc cả tài liệu (`ai-whole-doc.js`, `ai-doc-tools.js`)
+Câu hỏi tự do về **một văn bản đã biết** (đang mở, nêu số hiệu hoặc tên, nhắc ở câu trước). Chỉ cấp 1–2; cấp 3 trở lên đi đường cũ có xác thực vân tay.
+
+1. **Mã trả thẳng khi chắc chắn:** lọc hàng trong bảng theo chữ không dấu (ai ở đơn vị nào, số giấy phép của ai); câu hai vế nối bằng "và" được tách để trả lời từng vế.
+2. **Văn bản ngắn** (mặc định khoảng 6.000 ký tự, tính theo `num_ctx`): đưa trọn chữ cho model.
+3. **Văn bản dài:** chọn đoạn theo từ khoá và vectơ rồi mới đưa cho model.
+4. **Kiểm lại:** trang trích dẫn và chức vụ người ký do mã xác định; số trong câu trả lời không có trong đoạn đã đưa thì không hiển thị.
+
+Backend gọi thẳng Ollama (mặc định `qwen2.5:3b`, hoặc model trong Cài đặt AI), không qua chat AI cổng 8001 và hàng đợi của nó.
+
+**Giới hạn đã biết** (đo trên máy không GPU): văn bản dài mất hơn 2 phút ở câu đầu, 20–30 giây ở câu sau; model 3b còn ghép nhầm ý giữa các đoạn nên câu trả lời có dòng nhắc đối chiếu bản gốc. Chưa thử khi nhiều người hỏi cùng lúc.

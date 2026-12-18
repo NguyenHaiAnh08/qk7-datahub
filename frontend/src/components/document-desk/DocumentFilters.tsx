@@ -1,8 +1,9 @@
 import React from 'react';
-import { Search, RotateCw, Eraser, Calendar } from 'lucide-react';
+import { Search, RotateCw, Eraser } from 'lucide-react';
 import { DocumentType, Unit, SecurityLevel } from '../../types';
-import { getMainIssuingUnits, getSchoolDepartmentsTree } from '../../utils/unitTree';
+import { getMainIssuingUnits, getSchoolDepartmentsTree, isSchoolUnitId } from '../../utils/unitTree';
 import { DateRangePicker } from '../common/DateRangePicker';
+import { FilterReflowChips } from '../common/FilterReflowGallery';
 
 export interface DocumentFiltersProps {
   searchQuery: string;
@@ -22,6 +23,7 @@ export interface DocumentFiltersProps {
   types: DocumentType[];
   units: Unit[];
   levels: SecurityLevel[];
+  totalMatchingCount?: number;
   onReset: () => void;
   onRefresh: () => void;
 }
@@ -44,6 +46,7 @@ export const DocumentFilters: React.FC<DocumentFiltersProps> = ({
   types,
   units,
   levels,
+  totalMatchingCount,
   onReset,
   onRefresh,
 }) => {
@@ -59,13 +62,7 @@ export const DocumentFilters: React.FC<DocumentFiltersProps> = ({
 
   // 3. Kiểm tra xem người dùng có chọn Trường Quân sự Quân khu 7 hay không
   const isSchoolSelected = React.useMemo(() => {
-    if (!selectedUnit) return false;
-    const u = units.find((x) => x.unit_id === selectedUnit);
-    return (
-      selectedUnit === 'TQS' ||
-      selectedUnit === 'U-TQS' ||
-      Boolean(u?.name && (u.name.toLowerCase().includes('trường quân sự') || u.name.toLowerCase().includes('tqs')))
-    );
+    return isSchoolUnitId(selectedUnit, units);
   }, [selectedUnit, units]);
 
   return (
@@ -81,7 +78,7 @@ export const DocumentFilters: React.FC<DocumentFiltersProps> = ({
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Tìm theo số hiệu, trích yếu..."
-            className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 transition"
+            className="qk7-ipad-touch-row w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 transition"
           />
         </div>
 
@@ -92,7 +89,7 @@ export const DocumentFilters: React.FC<DocumentFiltersProps> = ({
             name="doc_desk_type"
             value={selectedType}
             onChange={(e) => onTypeChange(e.target.value)}
-            className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 transition"
+            className="qk7-ipad-touch-row w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 transition"
           >
             <option value="">Tất cả loại văn bản</option>
             {types.map((t) => (
@@ -113,7 +110,7 @@ export const DocumentFilters: React.FC<DocumentFiltersProps> = ({
               onUnitChange(e.target.value);
               onDepartmentChange?.('');
             }}
-            className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 transition cursor-pointer [&>option]:bg-white [&>option]:text-slate-800 dark:[&>option]:bg-slate-900 dark:[&>option]:text-slate-100"
+            className="qk7-ipad-touch-row w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 transition cursor-pointer [&>option]:bg-white [&>option]:text-slate-800 dark:[&>option]:bg-slate-900 dark:[&>option]:text-slate-100"
           >
             <option value="">Tất cả đơn vị ban hành</option>
             {mainUnits.map((u) => (
@@ -131,7 +128,7 @@ export const DocumentFilters: React.FC<DocumentFiltersProps> = ({
             name="doc_desk_level"
             value={selectedLevel}
             onChange={(e) => onLevelChange(Number(e.target.value))}
-            className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 transition"
+            className="qk7-ipad-touch-row w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 transition"
           >
             <option value={0}>Mức bảo mật</option>
             {levels.map((l) => (
@@ -143,10 +140,10 @@ export const DocumentFilters: React.FC<DocumentFiltersProps> = ({
         </div>
       </div>
 
-      {/* Date Filters, School Department Filter & Action Buttons */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 items-center pt-2.5 border-t border-slate-200 dark:border-slate-800/80">
-        {/* Cột 1 & 2: Khung chọn khoảng ngày */}
-        <div className="sm:col-span-2 flex flex-wrap items-center gap-2.5 text-xs">
+      {/* Date Filters, School Department Filter & Action Buttons (Gom 1 hàng gọn trên iPad Dọc & Ngang) */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2.5 border-t border-slate-200 dark:border-slate-800/80">
+        {/* Khung chọn khoảng ngày + lọc phòng ban trực thuộc */}
+        <div className="flex flex-wrap items-center gap-2.5 text-xs min-w-0">
           <DateRangePicker
             startDate={dateFrom}
             endDate={dateTo}
@@ -159,18 +156,15 @@ export const DocumentFilters: React.FC<DocumentFiltersProps> = ({
               onDateToChange('');
             }}
           />
-        </div>
 
-        {/* Cột 3: Ô chọn filter các con của Trường Quân sự (nằm ngay dưới ô "Đơn vị ban hành") */}
-        <div>
-          {isSchoolSelected ? (
-            <div className="animate-in fade-in slide-in-from-top-1 duration-200">
+          {isSchoolSelected && (
+            <div className="animate-in fade-in slide-in-from-top-1 duration-200 min-w-[200px]">
               <select
                 id="doc-desk-department-select"
                 name="doc_desk_department"
                 value={selectedDepartment}
                 onChange={(e) => onDepartmentChange?.(e.target.value)}
-                className="w-full px-3 py-2 bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-400 dark:border-emerald-600 rounded-xl text-xs font-semibold text-emerald-950 dark:text-emerald-200 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 transition shadow-xs cursor-pointer [&>option]:bg-white [&>option]:text-slate-800 dark:[&>option]:bg-slate-900 dark:[&>option]:text-slate-100"
+                className="qk7-ipad-touch-row w-full px-3 py-2 bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-400 dark:border-emerald-600 rounded-xl text-xs font-semibold text-emerald-950 dark:text-emerald-200 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 transition shadow-xs cursor-pointer [&>option]:bg-white [&>option]:text-slate-800 dark:[&>option]:bg-slate-900 dark:[&>option]:text-slate-100"
                 title="Lọc theo các phòng ban / đơn vị trực thuộc Trường Quân sự Quân khu 7"
               >
                 <option value="">Tất cả phòng ban trực thuộc</option>
@@ -181,17 +175,15 @@ export const DocumentFilters: React.FC<DocumentFiltersProps> = ({
                 ))}
               </select>
             </div>
-          ) : (
-            <div className="hidden xl:block" />
           )}
         </div>
 
-        {/* Cột 4: Nút Xóa bộ lọc & Làm mới */}
-        <div className="flex items-center gap-2 justify-end shrink-0">
+        {/* Nút Xóa bộ lọc & Làm mới */}
+        <div className="flex items-center gap-2 justify-end shrink-0 ml-auto">
           <button
             type="button"
             onClick={onReset}
-            className="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+            className="qk7-ipad-touch-btn px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
           >
             <Eraser className="w-3.5 h-3.5" />
             <span>Xóa bộ lọc</span>
@@ -199,13 +191,36 @@ export const DocumentFilters: React.FC<DocumentFiltersProps> = ({
           <button
             type="button"
             onClick={onRefresh}
-            className="px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-600/20 hover:bg-emerald-100 dark:hover:bg-emerald-600/30 border border-emerald-300 dark:border-emerald-500/40 text-emerald-800 dark:text-emerald-300 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+            className="qk7-ipad-touch-btn px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-600/20 hover:bg-emerald-100 dark:hover:bg-emerald-600/30 border border-emerald-300 dark:border-emerald-500/40 text-emerald-800 dark:text-emerald-300 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
           >
             <RotateCw className="w-3.5 h-3.5" />
             <span>Làm mới</span>
           </button>
         </div>
       </div>
+
+      {/* Dải chip lọc nhanh mức bảo mật chuẩn Lucian #292 + số đếm cuộn tự động */}
+      {levels.length > 0 && (
+        <div className="pt-2.5 border-t border-slate-200/70 dark:border-slate-800/80">
+          <FilterReflowChips<string>
+            ariaLabel="Lọc nhanh trung tâm văn bản theo mức bảo mật"
+            labelPrefix="Mức bảo mật:"
+            value={selectedLevel ? String(selectedLevel) : '0'}
+            onChange={(val) => onLevelChange(Number(val))}
+            showingCount={totalMatchingCount}
+            countPrefix="Hiển thị"
+            countSuffix="văn bản"
+            items={[
+              { value: '0', label: 'Tất cả' },
+              ...levels.map((l) => ({
+                value: String(l.level_id),
+                label: l.name,
+                tone: (l.level_id >= 5 ? 'rose' : l.level_id >= 3 ? 'amber' : l.level_id === 2 ? 'sky' : 'emerald') as 'emerald' | 'sky' | 'amber' | 'rose',
+              })),
+            ]}
+          />
+        </div>
+      )}
     </div>
   );
 };

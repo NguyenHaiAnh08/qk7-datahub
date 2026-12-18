@@ -2,31 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { http } from '../services/http';
 import { DocumentItem } from '../types';
 import { toast } from '../components/common/Toast';
-
-// =========================================================================
-// 🛠️ DEVELOPER BYPASS TOGGLE (Dành cho Lập trình viên / Tester)
-// =========================================================================
-export const DEV_ALLOW_SCREENSHOT = false;
-
-export function isScreenshotAllowed(): boolean {
-  if (DEV_ALLOW_SCREENSHOT) return true;
-  if (typeof window !== 'undefined') {
-    if (localStorage.getItem('qk7_dev_allow_screenshot') === 'true') return true;
-    if ((window as any).__QK7_ALLOW_SCREENSHOT__ === true) return true;
-  }
-  return false;
-}
-
-export function setDevScreenshotAllowed(allowed: boolean): void {
-  if (typeof window !== 'undefined') {
-    if (allowed) {
-      localStorage.setItem('qk7_dev_allow_screenshot', 'true');
-    } else {
-      localStorage.removeItem('qk7_dev_allow_screenshot');
-    }
-    window.dispatchEvent(new CustomEvent('qk7_dev_screenshot_changed', { detail: { allowed } }));
-  }
-}
+import { isScreenshotAllowed } from '../utils/screenshotSwitch';
 
 let isWipingClipboard = false;
 
@@ -109,16 +85,35 @@ export interface UseAntiScreenshotOptions {
 }
 
 export interface ViolationInfo {
-  triggerType: 'PRINT_SCREEN' | 'WIN_SHIFT_S' | 'ZALO_CAPTURE' | 'OS_SNIPPING' | 'CLIPBOARD_PASTE' | 'DEVTOOLS_CAPTURE';
+  triggerType:
+    | 'PRINT_SCREEN'
+    | 'WIN_SHIFT_S'
+    | 'ZALO_CAPTURE'
+    | 'OS_SNIPPING'
+    | 'CLIPBOARD_PASTE'
+    | 'DEVTOOLS_CAPTURE'
+    | 'IPAD_FOCUS_GUARD';
   time: string;
+}
+
+function detectIsIpadClient(): boolean {
+  if (typeof document !== 'undefined' && document.documentElement.getAttribute('data-device-mode') === 'ipad') {
+    return true;
+  }
+  if (typeof navigator !== 'undefined') {
+    if (/iPad/i.test(navigator.userAgent)) return true;
+    if (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) return true;
+  }
+  return false;
 }
 
 export function useAntiScreenshot({ document: docItem, enabled = true, iframeRef }: UseAntiScreenshotOptions) {
   const docLevel = docItem ? (docItem.security_level_id || (docItem as any).security_level || 1) : 1;
   const isHighSecurity = docLevel >= 3;
 
-  // Lá chắn cảnh báo đỏ vi phạm (SecurityScreenShield)
+  // Lá chắn cảnh báo đỏ vi phạm (SecurityScreenShield) + Lá chắn che mờ iPad khi mất tiêu điểm/vào Markup
   const [isShieldActive, setIsShieldActive] = useState(false);
+  const [isPrivacyShieldActive, setIsPrivacyShieldActive] = useState(false);
   const [violationInfo, setViolationInfo] = useState<ViolationInfo | null>(null);
 
   // Số lần vi phạm chụp màn hình (đồng bộ với sessionStorage và CSDL)
@@ -155,7 +150,9 @@ export function useAntiScreenshot({ document: docItem, enabled = true, iframeRef
   const armedTriggerTypeRef = useRef<ViolationInfo['triggerType'] | null>(null);
   const disarmTimeoutRef = useRef<any>(null);
   const isShieldActiveRef = useRef<boolean>(false);
+  const isPrivacyShieldActiveRef = useRef<boolean>(false);
   isShieldActiveRef.current = isShieldActive;
+  isPrivacyShieldActiveRef.current = isPrivacyShieldActive;
 
   // Gửi báo cáo vi phạm về Gateway Backend (/api/security/screenshot-alert)
   const sendSecurityAlert = useCallback(
@@ -244,7 +241,8 @@ export function useAntiScreenshot({ document: docItem, enabled = true, iframeRef
       } catch (_) {}
 
       // Nếu vượt quá 3 lần vi phạm HOẶC server báo đã khóa -> Khóa tài khoản vĩnh viễn
-      if (finalCount > 3 || serverResult?.is_locked || nextCount > 3) {
+      // lock_exempt: máy chủ miễn tự khóa tài khoản Quản trị tối cao
+      if (!serverResult?.lock_exempt && (finalCount > 3 || serverResult?.is_locked || nextCount > 3)) {
         setIsAccountLocked(true);
         try {
           sessionStorage.setItem('qk7_account_locked_screenshot', 'true');
@@ -258,6 +256,33 @@ export function useAntiScreenshot({ document: docItem, enabled = true, iframeRef
     },
     [violationCount, sendSecurityAlert]
   );
+
+  // Lá chắn iPad khi thoát tiêu điểm / mở trình đánh dấu chụp màn hình iPadOS (che mờ tức thì, xóa clipboard, không cộng oan 3-strike)
+  const triggerIpadPrivacyGuard = useCallback(() => {
+    if (isScreenshotAllowed()) return;
+    if (isShieldActiveRef.current || isPrivacyShieldActiveRef.current) {
+      wipeClipboardBurst();
+      return;
+    }
+    const currentTimeStr =
+      new Date().toLocaleTimeString('vi-VN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      }) +
+      ' ' +
+      new Date().toLocaleDateString('vi-VN');
+
+    setIsPrivacyShieldActive(true);
+    isPrivacyShieldActiveRef.current = true;
+    setViolationInfo((prev) =>
+      prev || {
+        triggerType: 'IPAD_FOCUS_GUARD',
+        time: currentTimeStr,
+      }
+    );
+    wipeClipboardBurst();
+  }, []);
 
   // 🔄 ĐỒNG BỘ SỐ LẦN VI PHẠM THỰC TẾ VÀ TRẠNG THÁI KHÓA TỪ SERVER KHI MỞ TÀI LIỆU
   useEffect(() => {
@@ -295,7 +320,9 @@ export function useAntiScreenshot({ document: docItem, enabled = true, iframeRef
     if (!enabled || !docItem) {
       applyInstantBlackout(false);
       setIsShieldActive(false);
+      setIsPrivacyShieldActive(false);
       isShieldActiveRef.current = false;
+      isPrivacyShieldActiveRef.current = false;
       setViolationInfo(null);
       return;
     }
@@ -371,10 +398,18 @@ export function useAntiScreenshot({ document: docItem, enabled = true, iframeRef
       // =========================================================================
       const isZaloCapture = isCtrlAltCombo && (isKeyS || isKeyA);
       const isWinShiftS = isWinShiftCombo && isKeyS;
+      const isAppleCapture =
+        isWinShiftCombo &&
+        (e.key === '3' ||
+          e.key === '4' ||
+          e.key === '5' ||
+          e.code === 'Digit3' ||
+          e.code === 'Digit4' ||
+          e.code === 'Digit5');
       const isCtrlP = (e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P' || e.code === 'KeyP' || e.keyCode === 80);
       const isCtrlS = (e.ctrlKey || e.metaKey) && !isShiftActive && !isAltActive && isKeyS;
 
-      if (isPrintScreen || isWinShiftS || isZaloCapture) {
+      if (isPrintScreen || isWinShiftS || isZaloCapture || isAppleCapture) {
         e.preventDefault();
         e.stopPropagation();
 
@@ -382,6 +417,8 @@ export function useAntiScreenshot({ document: docItem, enabled = true, iframeRef
           ? 'PRINT_SCREEN'
           : isZaloCapture
           ? 'ZALO_CAPTURE'
+          : isAppleCapture
+          ? 'OS_SNIPPING'
           : 'WIN_SHIFT_S';
 
         recentCaptureKeyRef.current = {
@@ -487,11 +524,31 @@ export function useAntiScreenshot({ document: docItem, enabled = true, iframeRef
         return;
       }
 
-      // Thao tác chuyển tab / Alt+Tab thông thường:
+      // Nếu đang bật chế độ iPad (hoặc thiết bị iPadOS), mọi hành vi thoát tiêu điểm / mở lớp đánh dấu chụp ảnh đều bật lá chắn che mờ bảo mật
+      if (detectIsIpadClient()) {
+        triggerIpadPrivacyGuard();
+        return;
+      }
+
+      // Thao tác chuyển tab / Alt+Tab thông thường trên PC:
       // Không che đen, giữ nguyên tài liệu hiển thị tự nhiên
       if (isHighSecurity) {
         wipeClipboard();
       }
+    };
+
+    const handleVisibilityChange = () => {
+      if (isScreenshotAllowed()) return;
+      if (document.hidden && detectIsIpadClient()) {
+        triggerIpadPrivacyGuard();
+      }
+    };
+
+    const handleBeforePrint = () => {
+      if (isScreenshotAllowed()) return;
+      applyInstantBlackout(true);
+      wipeClipboardBurst();
+      triggerViolation('PRINT_SCREEN');
     };
 
     // 3. Khi quay lại cửa sổ (Focus):
@@ -612,6 +669,8 @@ export function useAntiScreenshot({ document: docItem, enabled = true, iframeRef
     window.addEventListener('paste', handlePaste, true);
     window.addEventListener('copy', handleCopy, true);
     window.addEventListener('contextmenu', handleContextMenu, true);
+    window.addEventListener('beforeprint', handleBeforePrint);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     // 8. Gắn listener liên tục vào iframe PDF ngay khi iframe được nạp Blob
     const attachToIframe = () => {
@@ -649,13 +708,15 @@ export function useAntiScreenshot({ document: docItem, enabled = true, iframeRef
       window.removeEventListener('paste', handlePaste, true);
       window.removeEventListener('copy', handleCopy, true);
       window.removeEventListener('contextmenu', handleContextMenu, true);
+      window.removeEventListener('beforeprint', handleBeforePrint);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
 
       clearInterval(iframeInterval);
       if (disarmTimeoutRef.current) {
         clearTimeout(disarmTimeoutRef.current);
       }
     };
-  }, [enabled, docItem, triggerViolation, iframeRef, isShieldActive, isHighSecurity]);
+  }, [enabled, docItem, triggerViolation, triggerIpadPrivacyGuard, iframeRef, isShieldActive, isHighSecurity]);
 
   const dismissShield = useCallback(() => {
     // Nếu tài khoản đã bị khóa (quá 3 lần), KHÔNG cho phép đóng cảnh báo!
@@ -665,7 +726,9 @@ export function useAntiScreenshot({ document: docItem, enabled = true, iframeRef
 
     applyInstantBlackout(false);
     setIsShieldActive(false);
+    setIsPrivacyShieldActive(false);
     isShieldActiveRef.current = false;
+    isPrivacyShieldActiveRef.current = false;
     setViolationInfo(null);
     recentCaptureKeyRef.current = null;
     captureArmedTimeRef.current = 0;
@@ -679,7 +742,8 @@ export function useAntiScreenshot({ document: docItem, enabled = true, iframeRef
   }, [isAccountLocked, violationCount]);
 
   return {
-    isShieldActive,
+    isShieldActive: isShieldActive || isPrivacyShieldActive,
+    isPrivacyWarningOnly: !isShieldActive && isPrivacyShieldActive,
     violationInfo,
     violationCount,
     isAccountLocked,

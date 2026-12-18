@@ -68,17 +68,37 @@ export const userService = {
     });
   },
 
+  setUserRoles: async (
+    userId: string,
+    roles: string[],
+    expiresAt?: string | null
+  ): Promise<{ success: boolean }> => {
+    return http<{ success: boolean }>(API_ENDPOINTS.ADMIN.USER_ROLES(userId), {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        roles,
+        ...(expiresAt !== undefined && { expires_at: expiresAt }),
+      }),
+    });
+  },
+
   unlockUser: async (userId: string): Promise<{ success: boolean; user_id: string; reset_violations?: boolean }> => {
     return http(API_ENDPOINTS.ADMIN.USER_UNLOCK(userId), {
       method: 'POST',
     });
   },
 
-  // [v5.1] Admin random PIN 6 số — chỉ ROL-01, không cho nhập tay
-  generatePin: async (userId: string): Promise<GeneratePinResult> => {
+  // Cấp mã PIN (rotate = đổi mã mới). Người cấp không nhận được mã PIN.
+  generatePin: async (userId: string, rotate = false): Promise<GeneratePinResult> => {
     return http<GeneratePinResult>(
       `/api/admin/users/${encodeURIComponent(userId)}/pin/generate`,
-      { method: 'POST' }
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rotate }),
+        skipErrorNotification: true,
+      }
     );
   },
 

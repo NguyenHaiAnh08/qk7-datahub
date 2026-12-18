@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { Wifi, WifiOff, RefreshCw, Radio } from 'lucide-react';
+import { WifiOff, RefreshCw } from 'lucide-react';
 import { toast } from '../components/common/Toast';
 
 interface NetworkStatusContextType {
@@ -83,7 +83,7 @@ export const NetworkStatusProvider: React.FC<{ children: React.ReactNode }> = ({
     window.addEventListener('online', handleBrowserOnline);
     window.addEventListener('offline', handleBrowserOffline);
 
-    // Kiểm tra định kỳ mỗi 15 giây khi online, hoặc mỗi 5 giây khi offline
+    // Kiểm tra định kỳ mỗi 8 giây khi offline
     const intervalTime = !isOnline ? 8000 : 0;
     const interval = intervalTime > 0 ? setInterval(() => {
       checkConnection();
@@ -109,7 +109,7 @@ export const NetworkStatusProvider: React.FC<{ children: React.ReactNode }> = ({
 
       {/* Lớp Phủ Tinh Tế & Hoạt Ảnh Sóng Radar Khi Mất Kết Nối Mạng */}
       {!isOnline && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-md animate-in fade-in duration-300">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md animate-in fade-in duration-300 transition-colors">
           <div className="w-full max-w-md p-6 sm:p-7 rounded-2xl bg-white/95 dark:bg-slate-900/95 border border-rose-500/50 shadow-2xl text-center space-y-5 select-none">
             {/* Vòng Tròn Radar Quét Mạng Tác Chiến */}
             <div className="relative w-28 h-28 mx-auto flex items-center justify-center">
@@ -176,7 +176,7 @@ export const NetworkStatusProvider: React.FC<{ children: React.ReactNode }> = ({
             </div>
 
             <div className="text-[10px] font-mono text-slate-400 dark:text-slate-500">
-              Auto-reconnecting every 5s • Radar scan active
+              Auto-reconnecting every 8s • Radar scan active
             </div>
           </div>
         </div>

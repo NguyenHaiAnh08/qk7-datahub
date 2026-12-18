@@ -1,8 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import {
-  Tooltip,
-  Spin
-} from 'antd';
+import { Tooltip } from 'antd';
 import {
   MessageOutlined,
   CloseOutlined,
@@ -18,11 +15,11 @@ import { Fingerprint } from 'lucide-react';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { aiService, AICitation } from '../../services/aiService';
-import { fileService } from '../../services/fileService';
 import { toast } from '../common/Toast';
 import { FingerprintScanModal } from '../users/FingerprintScanModal';
 import { DocumentPreviewModal } from '../document-desk/DocumentPreviewModal';
 import { DocumentItem } from '../../types';
+import { AIThinkingBubble } from './AIThinkingBubble';
 
 interface ChatMessage {
   id: string;
@@ -37,13 +34,6 @@ interface ChatMessage {
     tool_call?: string;
   };
 }
-
-const QUICK_PROMPTS = [
-  '📋 Tóm tắt các văn bản mới nhất',
-  '🔒 Quy định 5 cấp độ bảo mật quân sự',
-  '🎯 Kế hoạch tác chiến và huấn luyện',
-  '⚡ Quy trình lưu trữ và băm tệp SHA-256'
-];
 
 export const AIChatWidget: React.FC = () => {
   const { isDark } = useTheme();
@@ -71,6 +61,7 @@ export const AIChatWidget: React.FC = () => {
   const [fpTokenExpiresAt, setFpTokenExpiresAt] = useState<number | null>(null);
   // Lưu câu hỏi gần nhất của user để auto-retry sau khi quét vân tay
   const [lastQuery, setLastQuery] = useState<string>('');
+  const [isDecryptingRetry, setIsDecryptingRetry] = useState<boolean>(false);
   const lastUserQueryRef = useRef<string>('');
 
   // Lấy token vân tay còn hiệu lực nội bộ trong Chatbox (hạn 5 phút từ khi quét và đúng file)
@@ -227,12 +218,13 @@ export const AIChatWidget: React.FC = () => {
       setInputText('');
     }
 
+    setIsDecryptingRetry(Boolean(isRetry));
     setLoading(true);
 
     // Lấy 6 lượt lịch sử trao đổi gần nhất
     const history = messages
       .filter((m) => m.id !== 'welcome')
-      .slice(-6)
+      .slice(-20)
       .map((m) => ({
         role: m.sender === 'user' ? 'user' : 'assistant',
         content: m.text,
@@ -283,6 +275,7 @@ export const AIChatWidget: React.FC = () => {
       };
       setMessages((prev) => [...prev, errorMsg]);
     } finally {
+      setIsDecryptingRetry(false);
       setLoading(false);
     }
   };
@@ -312,6 +305,7 @@ export const AIChatWidget: React.FC = () => {
     // Tự động retry câu hỏi gần nhất
     const queryToRetry = lastQuery || lastUserQueryRef.current || inputText.trim();
     if (queryToRetry) {
+      setIsDecryptingRetry(true);
       setLoading(true);
       // ✅ SỬA: Truyền targetScanFileId vào để Backend kiểm tra chéo token-file
       await handleSend(queryToRetry, validToken, true, targetScanFileId);
@@ -385,9 +379,9 @@ export const AIChatWidget: React.FC = () => {
             type="button"
             onClick={() => setIsOpen(!isOpen)}
             className="
-              relative w-14 h-14 rounded-full flex items-center justify-center text-white
+              relative w-14 h-14 rounded-full flex items-center justify-center qk7-avatar-white !text-white
               shadow-xl transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer
-              bg-gradient-to-tr from-[#14532d] via-[#166534] to-[#15803d]
+              bg-emerald-700 bg-gradient-to-tr from-[#14532d] via-[#166534] to-[#15803d]
               border-2 border-amber-500/35
               focus:outline-none focus:ring-4 focus:ring-emerald-500/30
             "
@@ -432,8 +426,8 @@ export const AIChatWidget: React.FC = () => {
             `}
           >
             <div className="flex items-center space-x-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#14532d] via-[#166534] to-[#15803d] border border-amber-500/30 flex items-center justify-center text-white shadow-sm flex-shrink-0">
-                <RobotOutlined className="text-base" />
+              <div className="w-8 h-8 rounded-full bg-emerald-700 bg-gradient-to-tr from-[#14532d] via-[#166534] to-[#15803d] border border-amber-500/30 flex items-center justify-center qk7-avatar-white !text-white shadow-sm flex-shrink-0">
+                <RobotOutlined className="text-base !text-white" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center space-x-1.5">
@@ -489,7 +483,7 @@ export const AIChatWidget: React.FC = () => {
           </div>
 
           {/* DANH SÁCH TIN NHẮN */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-3.5 scrollbar-thin">
+          <div className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-3.5 scrollbar-thin">
             {messages.map((msg) => (
               <div
                 key={msg.id}
@@ -502,22 +496,34 @@ export const AIChatWidget: React.FC = () => {
                     ${
                       msg.sender === 'user'
                         ? isDark
-                          ? 'bg-[#14532d] text-white rounded-br-none border border-emerald-600/30'
-                          : 'bg-[#166534] text-white rounded-br-none shadow-sm'
+                          ? 'bg-[#14532d] qk7-avatar-white !text-white rounded-br-none border border-emerald-600/30'
+                          : 'bg-[#166534] qk7-avatar-white !text-white rounded-br-none shadow-sm'
                         : isDark
                           ? 'bg-[#111827] text-slate-100 border border-emerald-800/40 rounded-bl-none'
                           : 'bg-[#f0fdf4] text-[#14532d] border border-[#86efac] rounded-bl-none'
                     }
                   `}
                 >
-                  {/* Nội dung tin nhắn (hỗ trợ markdown đơn giản) */}
-                  <div className="whitespace-pre-wrap font-sans">
+                  {/* Nội dung tin nhắn (hỗ trợ markdown đơn giản, tương phản cao cho người dùng) */}
+                  <div className={`whitespace-pre-wrap font-sans ${msg.sender === 'user' ? '!text-white font-medium select-text' : ''}`}>
                     {msg.text.split('\n').map((line, lIdx) => (
                       <p key={lIdx} className={lIdx > 0 ? 'mt-1.5' : ''}>
                         {renderFormattedText(line)}
                       </p>
                     ))}
                   </div>
+
+                  {/* Danh sách theo người ký còn tài liệu chưa hiện */}
+                  {msg.sender !== 'user' && msg.text.includes('gõ "xem thêm"') && (
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => handleSend('xem thêm')}
+                      className="mt-2.5 min-h-[44px] px-4 rounded-xl text-xs font-bold border border-emerald-700/40 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-700/10 cursor-pointer disabled:opacity-50"
+                    >
+                      Xem thêm
+                    </button>
+                  )}
 
                   {/* NÚT QUÉT VÂN TAY ĐỂ XEM NẾU CÓ CỜ requires_biometric Ở CẤP ROOT (chỉ hiện khi chưa có token) */}
                   {msg.requires_biometric && (
@@ -675,41 +681,17 @@ export const AIChatWidget: React.FC = () => {
               </div>
             ))}
 
-            {/* Trạng thái đang tải */}
+            {/* Trạng thái AI đang suy nghĩ — bong bóng 3 dấu chấm nhấp nháy */}
             {loading && (
-              <div className="flex items-center space-x-2 text-xs text-emerald-600 dark:text-emerald-400 p-2 bg-emerald-50/50 dark:bg-emerald-950/20 rounded-xl border border-emerald-500/20 animate-pulse">
-                <Spin size="small" />
-                <span className="font-medium">
-                  {lastQuery ? 'Đang lấy câu trả lời...' : 'Trợ lý AI đang tra cứu kho dữ liệu số...'}
-                </span>
-              </div>
+              <AIThinkingBubble
+                compact
+                showRoleLabel={false}
+                isDecrypting={isDecryptingRetry}
+              />
             )}
 
             <div ref={messagesEndRef} />
           </div>
-
-          {/* GỢI Ý CÂU HỎI NHANH */}
-          {messages.length <= 2 && (
-            <div className="px-3 py-1.5 flex flex-wrap gap-1.5 border-t border-emerald-500/15">
-              {QUICK_PROMPTS.map((prompt, pIdx) => (
-                <button
-                  key={pIdx}
-                  onClick={() => handleSend(prompt)}
-                  disabled={loading}
-                  className={`
-                    text-[11px] px-2.5 py-1 rounded-full transition-colors truncate max-w-full
-                    ${
-                      isDark
-                        ? 'bg-emerald-950/40 text-emerald-300 hover:bg-emerald-900/60 border border-emerald-800/40'
-                        : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200'
-                    }
-                  `}
-                >
-                  {prompt}
-                </button>
-              ))}
-            </div>
-          )}
 
           {/* Ô NHẬP LIỆU CHAT DƯỚI CÙNG */}
           <div
@@ -728,16 +710,23 @@ export const AIChatWidget: React.FC = () => {
                 }
               `}
             >
-              <input
-                type="text"
+              <textarea
+                rows={1}
                 value={inputText}
-                onChange={(e) => setInputText(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleSend();
+                onChange={(e) => {
+                  setInputText(e.target.value);
+                  e.target.style.height = 'auto';
+                  e.target.style.height = `${Math.min(e.target.scrollHeight, 100)}px`;
                 }}
-                placeholder="Tra cứu văn thư hoặc hỏi đáp tác chiến..."
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSend();
+                  }
+                }}
+                placeholder="Tra cứu văn thư hoặc hỏi đáp tác chiến... (Shift+Enter để xuống dòng)"
                 className={`
-                  flex-1 bg-transparent text-xs focus:outline-none px-1
+                  flex-1 bg-transparent text-xs focus:outline-none px-1 resize-none max-h-[100px] py-1.5 scrollbar-thin
                   ${isDark ? 'text-white placeholder-slate-500' : 'text-slate-900 placeholder-slate-400'}
                 `}
                 disabled={loading}
@@ -747,7 +736,7 @@ export const AIChatWidget: React.FC = () => {
                 onClick={() => handleSend()}
                 disabled={loading || !inputText.trim()}
                 className={`
-                  w-8 h-8 rounded-full flex items-center justify-center text-white transition-all
+                  w-8 h-8 rounded-full flex items-center justify-center text-white transition-all shrink-0 mb-0.5
                   ${
                     inputText.trim() && !loading
                       ? 'bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#166534] hover:to-[#15803d] active:scale-95 shadow-sm border border-amber-500/30'
@@ -779,6 +768,7 @@ export const AIChatWidget: React.FC = () => {
         open={previewOpen}
         document={previewDoc}
         page={previewPage}
+        isAiCitation={true}
         initialToken={getActiveFpToken(previewDoc?.file_id)}
         onClose={() => {
           setPreviewOpen(false);

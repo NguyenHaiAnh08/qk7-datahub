@@ -4,6 +4,1583 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.97-noi-han-doc-trang-ocr] — 2026-12-17
+
+- **Nới hạn đọc một trang OCR từ 170 lên 300 giây** (`ocr-service/dong_co_moi.py`, `OCR_NC_PAGES_TIMEOUT`) và hạn chờ của hàng đợi backend từ 180 lên 330 giây (`backend/src/ocr-queue.js`, `OCR_BG_REQUEST_TIMEOUT_MS`). Nguyên nhân: trang bảng dày (vd. trang 4 của 6820/QĐ-BQP) trên máy không GPU mất khoảng 212 giây, hàng đợi ngắt và báo "Read timed out" liên tục. Biến môi trường vẫn ghi đè được.
+
+## [v1.8.96-cap-nhat-tai-lieu] — 2026-12-16
+
+- Đối chiếu tài liệu đến commit `6a403cdd`. Bổ sung phần chat đọc cả tài liệu (chưa commit) vào `README.md`, `SYSTEM_ARCHITECTURE.md` (39.4), `BO_CAU_HOI_CHAT.md`, `BE_CODE_MAP.md`.
+
+## [v1.8.95-doc-ca-tai-lieu] — 2026-12-16
+
+- **Chat AI đọc cả tài liệu ngắn** (`backend/src/ai-whole-doc.js`): câu hỏi tự do về một văn bản đã biết (đang mở, nêu số hiệu, nhắc ở câu trước) đưa toàn bộ chữ đã đọc cho model (mặc định `qwen2.5:3b`), gọi thẳng Ollama. Chỉ áp dụng cấp 1–2; đưa trọn khi văn bản đủ ngắn so với `num_ctx` (mặc định khoảng 6.000 ký tự).
+- Trang trích dẫn và chức vụ người ký do mã xác định, không lấy theo model. Câu trích nguyên văn (Điều, các Điều, ngày, người ký) giữ như cũ.
+- **Phần làm bằng mã** (`ai-doc-tools.js`, ý tưởng tham khảo dự án của đồng nghiệp, nhánh `s0n9`): so khớp không dấu; lọc hàng trong bảng (ai ở đơn vị nào, số giấy phép của ai); tách câu hỏi hai vế; nhận văn bản theo tên; số trong câu trả lời không có trong tài liệu thì không đưa ra.
+- Văn bản dài: chọn đoạn theo từ khoá và vectơ rồi mới đưa cho model. Trên máy không GPU câu đầu mất hơn 2 phút, các câu sau 20–30 giây.
+
+## [v1.8.94-sua-luu-cai-dat-ai] — 2026-12-16
+
+- **Sửa lỗi "Cài đặt AI" không lưu được** (`AiSettingsModal.tsx`): giao diện gửi thiếu `Content-Type: application/json`, máy chủ không đọc được, lưu mặc định (Tự động, model theo `.env`) mà vẫn báo "Đã lưu".
+- `PUT /api/ai/settings` nay trả 400 khi không nhận được nội dung, không ghi đè cài đặt.
+
+## [v1.8.93-chan-uploads] — 2026-12-16
+
+- `.gitignore`: chặn toàn bộ `backend/uploads/`, chỉ giữ `.gitkeep`. Trước đây chỉ chặn một số thư mục con, tệp nằm chỗ khác có thể bị đưa lên git. Các luật riêng theo thư mục con được bỏ vì đã nằm trong luật chung.
+
+## [v1.8.92-dong-bo-tai-lieu-sau-merge-161] — 2026-12-16
+
+Đồng bộ tài liệu với mã sau khi hợp nhất PR #161 (nhánh `thang`) vào `haianh-dev` (bổ sung đối chiếu đến `dc737dcf` và `docs/MOC_CAP_NHAT_DOC.md`).
+
+- **CHANGELOG trùng số phiên bản:** hai nhánh cùng dùng v1.8.82–v1.8.85. Giữ số của nhánh `haianh-dev` (đã đẩy lên và được nhắc trong `BAI_GIANG_SO.md` và sổ kiểm toán); đánh số lại các mục từ nhánh `thang` theo thứ tự thời gian, giữ nguyên slug: `huy-viec-doc-cho` 1.8.82→**1.8.86**, `hoi-thoai-chat` 1.8.84→**1.8.87**, `cai-dat-ai` 1.8.85→**1.8.88**, `de-xuat-cau-hinh-ai` 1.8.86→**1.8.89**, `tai-lieu-ocr` 1.8.87→**1.8.90**, `lam-sach-chu-kho-ai` 1.8.83→**1.8.91**. Nội dung các mục không đổi.
+- **`docs/architecture/SYSTEM_ARCHITECTURE.md`:** cây mã nguồn thêm `ai-article/ai-sections/ai-followup/ai-facts/ai-semantic/ai-unanswered/ai-settings/ai-timing/ocr-queue.js`, `backend/config/ai-settings.json`, `backend/logs/`, `boxchat/core/hardware.py`, `ocr-service/dong_co_moi.py`, `ocr-nang-cao/`. Mục OCR (§4.3) bỏ PP-OCRv3, ghi PP-OCRv5 + VietOCR, `ocr-nang-cao` :8003, hủy việc đọc đang chờ, MonkeyOCRv2 đã gỡ. Thêm §7.3 (trả thẳng từ SQL, hỏi tiếp, làm sạch kho AI, câu chưa trả lời được) và §7.4 (Cài đặt AI). Bảng API §9.1 thêm `GET/PUT /api/ai/settings`, `POST /api/ai/ocr-progress/:fileId/cancel`, `POST /api/ai/ocr-progress/cancel-all`, boxchat `GET /ai/hardware`.
+- **`docs/guides/SETUP_SERVER.md`:** `s.bat` bật thêm `ocr-nang-cao` :8003 khi đã cài; mục "Cài đặt AI & nhật ký thời gian chat" (`ai-settings.json`, `OLLAMA_NUM_PARALLEL`, `thoi-gian-chat.log`, `cau-hoi-chua-tra-loi.jsonl` nằm ngoài thư mục dự án, `sync-all` sau khi cập nhật); bảng biến môi trường `ocr-service` (bỏ `OCR_ENGINE`, `MONKEY_*`); Giai đoạn 1 di chuyển máy trỏ tới `scripts\dongbocode.bat`.
+- **`README.md`:** mục 19 "Cài đặt AI theo máy & hỏi đáp nhiều lượt"; cây thư mục thêm `ocr-nang-cao/`, `dong_co_moi.py`, `dongbocode.bat`, `cai-dat-may-moi-offline.bat`, `cham-cau-hoi*.js`.
+- **`docs/guides/BO_CAU_HOI_CHAT.md`:** cách chạy `scripts/cham-cau-hoi.js` và `scripts/cham-cau-hoi-http.js`.
+- **`docs/guides/TROUBLESHOOTING_HISTORY.md`:** ghi chú hiện trạng cho Sự cố 29 (MonkeyOCR/HuggingFace đã gỡ) và Sự cố 31 (`ocr-service` nay cố ý chỉ nghe `127.0.0.1`).
+- **`docs/design/DESIGN.md`:** mô tả cơ chế Auto của `DeviceModeContext` và thêm dòng "Công tắc Máy tính / iPad" vào bảng lỗi thường gặp.
+- **`docs/guides/BE_CODE_MAP.md`:** sinh lại bằng `node scripts/gen-be-map.js` (66→74 tệp, 232→236 route). Lưu ý: bản đồ chỉ hiện `requirePermission('AI_QUERY')` cho `/api/ai/settings`, chưa hiện middleware `adminOnly` (ROL-01).
+- **Sửa logic `scripts/dongbocode.bat`:** hạng mục kiểm định `ocr-service` đổi từ trọng số `MonkeyOCRv2-B-Parsing\model.safetensors` (đã gỡ) sang `model_weight\vietocr\vgg_seq2seq.pth`, khớp `kiem-tra-du-an-100.bat` và `setup.bat`.
+- Checkpoint `refs/checkpoints/truoc-cap-nhat-doc-sau-merge-161`.
+
+---
+## [v1.8.91-lam-sach-chu-kho-ai] — 2026-12-16
+
+- **Làm sạch chữ trước khi nạp kho AI** (`boxchat/core/pdf_processor.py`): chữ từng trang lấy từ SQL được chuẩn hóa Unicode NFC, bỏ ký tự điều khiển / ký tự rộng bằng 0 / `U+FFFD`, bỏ **số trang đứng riêng** ở dòng đầu hoặc cuối trang (chỉ khi trang còn hơn 3 dòng), nối dòng bị ngắt giữa câu (dòng trước chưa hết câu, dòng sau viết thường và không phải đầu mục `a)`, `1.`, `Điều…`). Hàm mới `_clean_page_text`, chỉ dùng ở `chunks_from_pages`; `_clean_text` thêm NFC và bỏ ký tự lạ. **Chữ gốc trong SQL Server không đổi.**
+- **Vector kèm tên văn bản và mục** (`boxchat/core/vector_store.py`, hàm `_embedding_input`): vector tính trên "tên văn bản + mục + nội dung" để đoạn dưới "Điều 5" khớp được câu hỏi nhắc Điều 5. Chữ lưu và hiển thị vẫn là nguyên văn đoạn.
+- Thử trên 362 trang thật: 706 → 690 đoạn; 271 trang bị bỏ chữ, tất cả đều là dòng số trang; không trang nào mất quá 12 ký tự. Cần khởi động lại chat AI và đồng bộ lại kho AI (`sync-all`) thì tài liệu cũ mới có vector theo cách mới.
+
+- **Nhận diện tên mục giữa đoạn** (`boxchat/core/pdf_processor.py`, `_inner_headings`, chỉ đường SQL `chunks_from_pages`): trước đây chỉ nhận tiêu đề ở dòng đầu đoạn nên `section_title` hay trống. Nay quét cả các dòng sau: "I. MỤC ĐÍCH", "Điều 5.", "Chương II" (số La Mã phải viết hoa; Chương/Mục/Điều/Phần phải viết hoa chữ đầu và có dấu `.`/`:`/`-` sau số, tránh dòng trích dẫn "Điều 26 Luật…"). Đoạn giữ mục cũ, các đoạn sau lấy mục mới; đoạn đầu chưa có mục thì lấy mục đầu tiên trong đoạn. Thử trên 362 trang: đoạn trống mục 96 → 76 trên 690. Chữ lưu không đổi. Cần khởi động lại chat AI và nạp lại tài liệu để có tên mục.
+
+- **Hỏi theo mục lớn La Mã, trả thẳng từ SQL** (`backend/src/ai-sections.js` mới, nối vào `parseDocQuestion`/`answerDocQuestion` ở `ai-article.js`): "mục II là gì", "phần V nói gì" trích nguyên văn mục đó kèm số trang; "có bao nhiêu mục lớn", "các mục chính" liệt kê tên mục. Chỉ nhận khi cả câu chỉ có từ đã biết, câu nhiều ý ("mục II liên quan gì mục V", "mục đích của hội nghị") vẫn đi đường AI. Văn bản không chia mục La Mã thì trả null để đi đường cũ. Vẫn qua kiểm tra cấp quyền và vân tay như nhánh "Điều N".
+- Luật tìm mục: chỉ nhận số La Mã hợp lệ I..XX viết hoa (không nhận C., D., M.); mục phải đi lần lượt I, II, III…; OCR đọc hỏng số ("III." thành "HI.", "Hl.") thì sửa theo bảng nhầm lẫn; thiếu đúng một số giữa chuỗi (II rồi IV) mà giữa có đúng một dòng đề mục in hoa thì coi là số còn thiếu. Chữ OCR trong SQL không bị sửa, chỉ nhãn số khi hiển thị.
+- Cùng luật số La Mã hợp lệ và sửa "HI." áp cho nhãn `section_title` của kho AI (`boxchat/core/pdf_processor.py`, `_inner_headings`).
+- Thử trên văn bản 143-KH/BTGDVTW thật (gọi thẳng hàm, chưa qua giao diện): "mục I/II/III là gì", "phần V nói gì", "có bao nhiêu mục lớn" (5 mục) đều đúng; "mục VII" báo chỉ có 5 mục; "mục đích của hội nghị là gì", "mục II liên quan kinh phí mục V", "mục C là gì" đều không bị nhánh mới bắt. Tiêu đề mục III vẫn hiển thị chữ OCR hỏng "PIA PIEM" vì không sửa chữ OCR.
+
+---
+
+## [v1.8.90-tai-lieu-ocr] — 2026-12-16
+
+- **Tài liệu OCR theo đúng hiện trạng** (`README.md`, `ocr-service/README.md`, `docs/guides/SETUP_SERVER.md`): PaddleOCR 3.7 (PP-OCRv5) + VietOCR, đọc toàn văn bằng `ocr-nang-cao`; MonkeyOCRv2 không còn dùng. `OCR_DEPLOYMENT_REPORT.md` thêm ghi chú là tài liệu cũ.
+- **Gỡ MonkeyOCRv2**: mã trong `ocr-service/main.py`, thư viện `transformers`, `accelerate`, `qwen_vl_utils`, `sentencepiece`, `modelscope` trong `requirements.txt`; xóa `download_model.py`, `fix_torch.bat`, `setup_environment.md`; viết lại `setup.bat`, `setup.sh`; sửa script khởi động, kiểm tra và cài máy mới. Bỏ biến `OCR_ENGINE`, `MONKEY_*`; API `/health`, `/engines`, `/weights-status` không còn trường MonkeyOCR. Không còn kích hoạt Conda env `MonkeyOCRv2Parsing`, dịch vụ dùng `ocr-service\venv`. Checkpoint `truoc-don-monkeyocr`.
+
+---
+
+## [v1.8.89-de-xuat-cau-hinh-ai] — 2026-12-16
+
+- "Cài đặt AI" có khung **Đề xuất cho máy này** và nút "Dùng đề xuất".
+- Máy không GPU chia hai mức và chế độ tự động áp dụng thật: RAM dưới 16GB (4 đoạn, trả lời 400 token, chờ 180 giây); RAM từ 16GB (5 đoạn, 600 token, chờ 150 giây). Model vẫn theo `.env`. Thay cho quy tắc cũ "máy yếu giữ nguyên .env".
+- Cài đặt tự chỉnh lưu kèm cấu hình máy; đổi CPU, RAM hoặc GPU thì tự quay về tự động và báo trên màn hình.
+- Thử: hàm chọn mức với ba cấu hình giả và trường hợp đổi máy; giao diện trên trình duyệt tự động với dữ liệu giả. Các con số là ước lượng, chưa đo trên máy khác. Checkpoint `truoc-de-xuat-cau-hinh`.
+
+---
+
+## [v1.8.88-cai-dat-ai] — 2026-12-16
+
+- **Nút "Cài đặt AI"** trong menu tài khoản (chỉ quản trị viên, ROL-01): xem CPU/RAM/GPU của máy chạy AI, chọn "Tự động theo máy" hoặc "Tự chỉnh" (model đã cài, số đoạn đưa cho AI, ngữ cảnh, độ dài trả lời, độ tự do, thời gian chờ). Áp dụng từ câu hỏi kế tiếp, không cần khởi động lại.
+- Tự động: GPU dưới 7GB giữ thông số trong `.env`; 7–20GB, 20–40GB, từ 40GB chọn model Qwen đã cài lớn nhất phù hợp mức và tăng ngữ cảnh, số đoạn. Các số này mới là điểm khởi đầu, chưa đo trên máy có GPU.
+- `backend/src/ai-settings.js`, `GET/PUT /api/ai/settings` (có ghi nhật ký kiểm toán), lưu `backend/config/ai-settings.json` (không đưa lên git). Chat AI thêm `GET /ai/hardware` và nhận `llm` trong `/ai/chat` với giới hạn cứng (`boxchat/core/hardware.py`, `main.py`, `agent_tutor.py`).
+- Số câu xử lý cùng lúc vẫn đặt bằng `OLLAMA_NUM_PARALLEL` (cần khởi động lại Ollama).
+- Thử: chọn mức theo VRAM giả, kẹp giới hạn, chặn người không phải quản trị, từ chối model chưa cài, chat AI nhận thông số thật (ngữ cảnh 2048). Chưa thử trên trình duyệt và chưa thử lưu qua giao diện. Checkpoint `truoc-cai-dat-ai`.
+
+---
+
+## [v1.8.87-hoi-thoai-chat] — 2026-12-16
+
+- **Giữ mạch văn bản**: backend nhớ 20 lượt (trước là 6, model vẫn chỉ nhận 6); câu chỉ nêu văn bản khác ("vậy tài liệu xyz?") hỏi lại câu trước cho văn bản đó.
+- **Liệt kê theo người ký** (`backend/src/ai-followup.js`): "tài liệu nào do ông A ký (ban hành)?", "do ông ấy ký" hiện 4 tài liệu mới nhất; "xem thêm" (hoặc nút Xem thêm) hiện toàn bộ mã số; "tiêu đề của từng tài liệu" mới hiện tiêu đề. Lọc theo cấp mật; tiêu đề cấp 3 trở lên ẩn khi chưa xác thực vân tay. Lấy từ trường "người ký" đã nhập.
+- **Ghi thời gian trả lời** vào `backend/logs/thoi-gian-chat.log` (thời điểm, mili-giây, mã HTTP, chế độ, cấp quyền; không ghi nội dung câu hỏi).
+- Sửa: "vậy xyz thì sao?" hỏi ngay sau câu liệt kê bị đẩy sang AI; nay bỏ qua các câu liệt kê khi tìm câu hỏi trước.
+- Thử: danh sách theo người ký bằng dữ liệu giả trong bộ nhớ (cấp 2 và 5); giữ mạch trên SQL thật với 6256/QĐ-BQP. Giao diện build được; nút "Xem thêm" chưa bấm thử trên trình duyệt. Checkpoint `truoc-hoi-thoai-chat`.
+
+---
+
+## [v1.8.86-huy-viec-doc-cho] — 2026-12-15
+
+- **Hủy việc đọc toàn văn đang chờ** (trang Tiến độ đọc toàn văn): nút "Hủy" ở từng dòng "Đang chờ" và nút "Hủy tất cả đang chờ" (có hộp xác nhận).
+- Backend: `POST /api/ai/ocr-progress/:fileId/cancel` và `POST /api/ai/ocr-progress/cancel-all` (quyền `AI_SYNC`, có ghi nhật ký kiểm toán); hàm `cancel` trong `ocr-queue.js` chỉ đổi việc `queued` sang `cancelled`, việc đang chạy không bị hủy.
+- Việc đã hủy **không tự xếp lại** khi "Đồng bộ kho AI" hay khi đăng lại; muốn đọc lại thì bấm "Kiểm tra lại". Thêm mục lọc "Đã hủy" và số đếm `cancelled` trong tóm tắt.
+- **OCR service hết nhấp nháy "Động cơ mới chưa sẵn sàng"** (`ocr-service/dong_co_moi.py`): kiểm tra `/health` của ocr-nang-cao chờ 5 giây (biến `OCR_NC_HEALTH_TIMEOUT`, trước là 2 giây). Quá hạn lúc đang bận đọc trang thì giữ nguyên trạng thái lần trước, chỉ coi là chưa sẵn sàng khi không kết nối được hoặc trả mã lỗi. Trước đây máy bận CPU làm trang rơi sang động cơ cũ lúc có lúc không.
+
+---
+
+## [v1.8.85-device-mode-auto-fix] — 2026-12-16
+
+### 1. Sửa lỗi công tắc Máy tính / iPad luôn kẹt "Tay", không tự nhận diện
+- **Nguyên nhân:** `frontend/src/contexts/DeviceModeContext.tsx` lưu lựa chọn gạt tay vào `localStorage` vĩnh viễn (và còn chép giá trị cũ từ `sessionStorage` sang). Chỉ cần bấm nút 💻/📱 một lần, kể cả nút đang sáng sẵn, là mọi lần vào sau đều hiện "Tay" và bỏ qua tự nhận diện.
+- **Sửa:** lựa chọn tay chỉ lưu trong `sessionStorage` (khoá `qk7_manual_device_mode`): mở lại web là về **Auto**. Bấm đúng chế độ máy đã tự nhận ra thì giữ Auto. Khi tải trang, tự xoá giá trị cũ còn kẹt trong `localStorage`. Bỏ đồng bộ giữa các tab qua sự kiện `storage`.
+- **Kiểm thử (agent-browser):** PC 1920×1080 có giá trị cũ kẹt → `pc` Auto, khoá cũ bị xoá; iPad 1024×1366 và 1180×820 → `ipad`; chọn tay giữ trong phiên, phiên mới về Auto.
+
+---
+
+## [v1.8.84-dongbocode-bat] — 2026-12-15
+
+### 1. Kịch bản đồng bộ sang ổ di động `scripts/dongbocode.bat` (mới)
+- Menu 3 lựa chọn: **[1]** chép toàn bộ `D:\QK7_DataHub\qk7-datahub` sang `F:\QK7_Migrate` kể cả skill; **[2]** chép toàn bộ nhưng dọn sạch và loại trừ skill (`.agents`, `.agent`, `.claude`, `.design-references`, `ANTIGRAVITY_MASTER_BRAIN.md`, `skills-lock.json`, `CLAUDE.md`); **[3]** thoát.
+- Cả [1] và [2] đều chép thêm `ocr-nang-cao\venv` (giải Junction), `Python313`, `ollama_models`, backup mới nhất `QK7_ThuVienSo.bak`, đặt sẵn `cai-dat-may-moi-offline.bat` ở gốc ổ, rồi kiểm định 15 hạng mục. Có thanh % tiến trình và báo cáo file thêm / sửa / xoá.
+- **Sửa lỗi bấm đúp không mở được cửa sổ:** đổi xuống dòng LF sang CRLF; bỏ `&` trong `title`; tách dòng điều khiển một dòng dài thành nhiều dòng; bước xin quyền Admin giờ dùng `cmd /s /c` và nếu UAC bị từ chối thì báo cảnh báo + `pause` rồi chạy tiếp ở chế độ thường thay vì tắt ngay; truyền `LOCALAPPDATA`/`USERPROFILE` của tài khoản gốc sang phiên Admin.
+
+---
+
+## [v1.8.83-ocr-sua-chu-fix-and-bai-giang-so-docs] — 2026-12-15
+
+### 1. Sửa lỗi `token_type_ids` trong `ocr-nang-cao/sua_chu.py`
+- Truyền `return_token_type_ids=False` khi gọi `self.tokenizer(...)` và loại bỏ dự phòng `inputs.pop("token_type_ids", None)` trước `self.model.generate(...)`, khắc phục lỗi `ValueError: The following model_kwargs are not used by the model: ['token_type_ids']` khi đọc trang trên `ocr-nang-cao`.
+
+### 2. Bổ sung Tài liệu Kiến trúc Phân hệ Bài giảng số & Dọn cấu hình cục bộ
+- **Tài liệu mới:** Bổ sung [`docs/architecture/BAI_GIANG_SO.md`](./architecture/BAI_GIANG_SO.md) và cập nhật liên kết trong [`README.md`](../README.md), [`docs/architecture/SYSTEM_ARCHITECTURE.md`](./architecture/SYSTEM_ARCHITECTURE.md).
+- **Gitignore:** Đưa `CLAUDE.md` vào `.gitignore` và gỡ khỏi theo dõi Git (chỉ lưu cục bộ).
+
+---
+
+## [v1.8.82-pwa-icons-and-dropzone-polish] — 2026-12-15
+
+### 1. Cập nhật Biểu tượng PWA & Cache-Busting Manifest
+- **Biểu tượng & Logo (`frontend/public/`, `backend/public/`):** Cập nhật `Logo_QSQK7.png`, `apple-touch-icon.png`, `favicon.ico`, `favicon.png`, `icon-192.png`, `icon-512.png`.
+- **Manifest & HTML (`frontend/index.html`, `backend/public/index.html`, `manifest.webmanifest`):** Bổ sung tham số `?v=3` và thuộc tính `purpose: "any"` cho các icon PWA để làm mới cache trên iPadOS/trình duyệt.
+
+### 2. Tinh chỉnh Dropzone & Kiểu dáng Toàn cục
+- **`Dropzone.tsx`, `LecturePackageDropzone.tsx`, `LibraryPdfDropzone.css`, `frontend/src/index.css`:** Tinh chỉnh khoảng cách, trạng thái kéo-thả và CSS nền tảng giao diện.
+
+---
+
+## [v1.8.81-chat-hieu-nghia-va-ngu-canh] — 2026-12-15
+
+- **Hỏi tiếp không cần nhắc tên văn bản:** chat dùng văn bản người dùng nhắc gần nhất trong hội thoại.
+- **Câu hỏi tự do về một văn bản được hiểu theo nghĩa** (model nhúng `bge-m3` qua Ollama, không cần model sinh chữ): chọn đúng đoạn rồi trích nguyên văn kèm số trang.
+- Muốn thêm cách nói mới cho ý "ngày ký / người ký / nội dung / các điều": thêm câu mẫu vào `backend/src/ai-intents.json`, không sửa mã.
+- Câu trả lời trích thẳng ghi rõ "Trong <số hiệu>:"; nhờ dòng này chat nhớ đang nói về văn bản nào dù hỏi nối nhiều câu.
+- **Nhật ký câu hỏi chưa trả lời được** (`backend/src/ai-unanswered.js`): mọi lần chat không trả lời được đều ghi một dòng JSON vào `cau-hoi-chua-tra-loi.jsonl`. Lý do: `khong-khop-y`, `ai-khong-co-cau-tra-loi`, `ai-qua-han`, `ai-tat-hoac-loi`, `ai-bi-bo-trich-dan`, `khong-tim-thay`. Không ghi người hỏi, không ghi tên văn bản; câu cắt 200 ký tự; tệp quá 2 MB tự chuyển sang `.cu.jsonl`.
+  - Nơi ghi: biến `QK7_QUESTION_LOG_DIR` nếu đặt; không thì thư mục `qk7-nhat-ky-chat` nằm cạnh thư mục dự án (đổi nhánh, chạy bản sao, máy chủ tạm đều ghi về một chỗ); không ghi được thì `backend/logs`. Mỗi dòng có tên nhánh và tên máy.
+  - Gom báo cáo: `node scripts/cau-hoi-chua-tra-loi.js [thư mục]`. Thay nhật ký `.md` cũ.
+- Chat trả lời được thêm: tiêu đề Điều (phạm vi, đối tượng, giải thích từ ngữ, nguyên tắc, hiệu lực, thi hành, chuyển tiếp, kinh phí, xử lý, khen thưởng), số chương, chuẩn hoá từ chỉ loại văn bản khi so ý, thêm nhiều nhóm câu mẫu trong `ai-intents.json`.
+- Bộ câu hỏi mẫu: `docs/guides/BO_CAU_HOI_CHAT.md`. Kiểm thử `backend/test/` (17 ca, không cần CSDL/Ollama), chạy `npm test`.
+- Câu "có hiệu lực từ khi nào", "ai phải thực hiện" không còn bị nhầm thành hỏi ngày ban hành, người ký (nhóm `noidung` trong tệp câu mẫu).
+- Phần quốc hiệu đầu trang không còn được đưa ra làm câu trả lời; câu "văn bản nào …" vẫn tìm trên cả kho.
+- **Nhật ký câu hỏi chưa hiểu:** câu hỏi về một văn bản mà chat không khớp ý nào và không tìm được đoạn phù hợp được ghi vào `backend/logs/cau-hoi-chua-hieu.md` (không ghi người hỏi, mỗi câu một lần mỗi lần chạy, tối đa 200 KB). Đọc tệp này rồi thêm câu mẫu vào `ai-intents.json`.
+- **Tóm tắt theo bố cục, không cần model:** "tóm tắt <văn bản>" trả trích yếu, ngày ban hành, người ký, căn cứ, câu đầu mỗi Điều, bảng kèm theo (số dòng, tên cột) và nơi nhận, toàn nguyên văn kèm số trang. Văn bản mật cấp 3 trở lên vẫn cần vân tay. Muốn AI diễn giải thì hỏi "AI tóm tắt chi tiết" (đi đường AI như cũ).
+- **Thêm các câu hỏi về bố cục văn bản** (`backend/src/ai-facts.js`, không cần model): số hiệu và ý nghĩa ký hiệu, loại văn bản, cơ quan ban hành, nơi ban hành, giờ ký số, quốc hiệu, số trang, danh sách căn cứ, số cột và tên cột của bảng, phụ lục ở trang nào, mục Lưu. Chữ đã đọc không có thì báo "chưa thấy", không đoán.
+- Câu hỏi về bảng chỉ trả hàng tiêu đề và dòng khớp câu hỏi (thay vì cả bảng); dòng "Theo đề nghị của…" thành đoạn riêng.
+- "…được quy định tại văn bản nào" nay hiểu là hỏi trong văn bản đang nói (chỉ "văn bản nào có…" mới tìm trên cả kho); chữ giống tên tệp như "S130" không làm mất văn bản đang nói tới.
+- Câu "có … không?" chỉ trả đoạn trích khi đoạn đủ sát (điểm ≥ 0,57), không thì để AI xét.
+- **Sửa từ rà soát mã:** hỏi "Điều N" ở văn bản có mục lục không còn trả nhầm dòng mục lục (lấy lần xuất hiện có nội dung); "điều 1 đến 50" báo rõ chỉ lấy 20 Điều đầu; bản tóm tắt không còn đếm dòng "Theo đề nghị" vào số căn cứ (văn bản 6984 có 3 căn cứ, đã từng báo 4).
+- **Có kiểm thử trong dự án:** `backend/test/ai-article.test.js` (12 bài: Điều/khoản/mục lục, câu hỏi nối tiếp, phân quyền cấp mật và vân tay, tóm tắt, thông tin bố cục), chạy bằng `npm test`.
+- Backend nạp sẵn model nhúng khi khởi động và giữ trong RAM 30 phút sau lần dùng cuối (khoảng 1,2 GB).
+
+---
+
+## [v1.8.80-hoi-dieu-khoan-tra-loi-thang] — 2026-12-15
+
+- **Chat AI trả lời thẳng câu hỏi "Điều N / khoản M" của một văn bản:** trích nguyên văn từ toàn văn đã đọc, kèm số trang, không cần model. Nhận văn bản theo số hiệu, tên tệp (`QD6984BQP`) hoặc "quyết định 6984". Kiểm quyền, cấp mật, vân tay ở backend (`backend/src/ai-article.js`).
+- Hỏi nhiều Điều ("điều 1 2 3", "điều 1 đến 3") hoặc cả văn bản ("gồm mấy điều", "gồm những gì") cũng trả thẳng.
+- Câu "… là gì", "ngày ban hành …", "ai ký …" lấy từ thông tin đã đăng ký của văn bản.
+- **Câu dự phòng khi model không trả lời được:** chỉ còn một câu trích khớp câu hỏi, không khớp thì báo chưa đủ bằng chứng; không còn đổ ra đoạn đầu tiên tìm được.
+
+---
+
+## [v1.8.79-o-bang-ngat-dong-nhu-ban-quet] — 2026-12-15
+
+- **Ô bảng ở màn So sánh ngắt dòng giống bản quét:** OCR nâng cao lưu thêm số ký tự của từng dòng trong ô (trường `n` ở vị trí dòng); chữ lưu trong cơ sở dữ liệu vẫn là một chuỗi. Tài liệu đã đọc trước đó cần "Đọc lại" mới có, chưa có thì ô tự xuống dòng.
+- Ô có từ tô đậm được đo theo chữ đậm, không còn tràn mép.
+
+---
+
+## [v1.8.78-o-bang-tu-xuong-dong] — 2026-12-15
+
+- **Màn So sánh: chữ trong ô bảng không còn bị thu nhỏ thành một dòng:** ô tự xuống dòng, lấy cỡ chữ lớn nhất còn vừa khung ô (không quá cỡ chữ thân trang). Chỉ đổi cách hiển thị, không cần OCR lại.
+
+---
+
+## [v1.8.77-bang-net-ke-nhat] — 2026-12-15
+
+- **OCR nâng cao (8003) không còn gộp ô khi đường kẻ bảng là nét xám nhạt:** dò thêm một lượt cho nét nhạt, chỉ dùng để chia nhỏ ô của bảng đã tìm thấy (không tạo bảng mới, không bớt ô, bỏ mảng xám đặc như hình ảnh).
+- Phiên bản động cơ lên `1.0.1`: tài liệu đã đọc bằng bản cũ cần bấm "Đọc lại" mới có bảng mới.
+
+---
+
+## [v1.8.76-so-hieu-chi-tim-phan-dau] — 2026-12-14
+
+- **Số hiệu chỉ tìm từ dòng tên loại văn bản trở lên**, kể cả bước tìm lại khi kết quả đáng ngờ. Trước đây bước này quét cả trang nên lấy nhầm số của văn bản được trích dẫn (QĐ 5041 bị điền `36/2018/QH14`).
+- Số viết tay bị OCR đọc thành có dấu `/` (`501//QĐ-BQP`, `2/6/2026/TT-BQP`) thì để trống phần số cho người đăng nhập.
+
+---
+
+## [v1.8.75-chi-hien-tai-lieu-lien-quan] — 2026-12-14
+
+- **Câu tra cứu trả thẳng từ CSDL, không cần model:** gõ tên người, từ khoá, hoặc "văn bản nào nói về X" thì chỉ liệt kê văn bản thật sự chứa cụm từ đó (số hiệu, tên, trích yếu, **người ký**, chữ trong trang), kèm số trang; không có thì nói không tìm thấy. Vẫn lọc theo cấp mật; chữ trong trang chỉ dò ở cấp 1-2.
+- **Trợ lý AI bỏ các đoạn không liên quan** trước khi trả lời; không còn đoạn nào thì trả lời "không có" và không kèm trích dẫn. Đoạn trích dự phòng bắt đầu từ câu có nhắc đến điều được hỏi.
+- Sửa tìm dự phòng lấy nhầm cụm "thông tin" trong câu "có thông tin về ...".
+
+---
+
+## [v1.8.74-cho-ai-lau-hon] — 2026-12-14
+
+- **Backend chờ trợ lý AI 150 giây thay vì 75** (`AI_CHAT_TIMEOUT_MS` vẫn ghi đè được), để máy yếu không báo `AI_TIMEOUT` trong lúc `boxchat` còn đang xử lý.
+
+---
+
+## [v1.8.73-nha-model-tim-sau-moi-cau] — 2026-12-14
+
+- **AI nhả model tìm theo nghĩa (`bge-m3`) ngay sau mỗi câu hỏi**, để không nằm trong RAM cùng model viết câu trả lời. Mỗi câu chậm thêm khoảng 2 giây để nạp lại (đo trên máy dev). Lúc nạp tài liệu vẫn giữ model giữa các mẻ. Máy đủ RAM: đặt `OLLAMA_QUERY_EMBED_KEEP_ALIVE=3m`.
+
+---
+
+## [v1.8.72-chat-ai-dem-va-du-phong] — 2026-12-14
+
+- **Câu hỏi đếm và liệt kê tài liệu** ("có bao nhiêu văn bản cấp 1", "liệt kê sách") trả lời thẳng từ SQL Server, không qua model, theo đúng cấp mật và khoá xem của trang danh sách. Chỉ nhận khi mọi từ trong câu đều thuộc nhóm đã biết; câu có chủ đề ("... nói về an ninh mạng") vẫn do AI trả lời. Danh sách không nêu tên văn bản cấp 3 trở lên.
+- **Sửa lỗi:** AI đã trả lời nhưng câu kiểm tra quyền trong CSDL quá hạn thì câu trả lời bị thay bằng "Không tìm thấy". Nay thử lại một lần; vẫn lỗi thì báo hệ thống đang bận. Câu trả lời chưa kiểm tra quyền vẫn không được hiển thị.
+- **Đường dự phòng khi AI không chạy** tra theo từ khoá (tên, tóm tắt, số hiệu, và toàn văn với cấp 1-2) thay vì đem cả câu đi so khớp; ghi rõ đây là kết quả tra cứu.
+- Câu trả lời "không có trong các văn bản" không còn kèm trích dẫn.
+
+---
+
+## [v1.8.71-kho-ai-sqlite] — 2026-12-14 (chạy thử)
+
+- **Kho đoạn văn bản của AI chuyển từ tệp `metadata_chunks.json` sang SQLite FTS5** (`boxchat/core/chunk_store.py`, tệp `chunks.sqlite3` cạnh kho Qdrant). Không còn nạp cả kho vào RAM, không quét cả kho mỗi câu hỏi. SQL Server và backend không đổi.
+- Công thức chấm điểm từ khoá giữ nguyên; FTS5 chỉ lọc 200 đoạn ứng viên. Cấp mật lọc ngay trong chỉ mục và lọc lại ở câu SQL.
+- Lần chạy đầu tự chuyển kho cũ sang, tệp JSON đổi tên thành `metadata_chunks.migrated.json`. Đọc JSON lỗi thì dịch vụ dừng, không coi là kho rỗng.
+- **Nút "Đồng bộ kho AI"** ở trang Tiến độ đọc văn bản (quyền `AI_SYNC`, có hỏi xác nhận): chuyển lại chữ đã đọc từ SQL Server sang kho AI. Đồng bộ không còn nạp sách Thư viện số theo cách cũ, tránh lớp chữ PDF ghi đè chữ đã OCR.
+- **Quay về bản cũ:** trả mã về mốc `refs/checkpoints/truoc-fts5-boxchat-14-12`, đổi tên tệp JSON lại như cũ (bản sao kho: `C:\QK7_DataHub\_checkpoints\kho-ai-truoc-fts5-14-12`), rồi đồng bộ kho AI để nạp lại tài liệu thêm sau đó.
+## [v1.8.71-ui-polish-debounce-and-clearance-color-std] — 2026-12-14
+
+### 1. Chuẩn hóa màu Cấp độ mật & Tối ưu tìm kiếm tức thì
+- **`docs/design/DESIGN.md`:** Tách rõ nhóm màu Cấp 2 Nội bộ (`Sky` `#0369a1` Light / `#7dd3fc` Dark) khỏi Xanh Lục Quân (`Emerald`) của mã hiệu và trạng thái `Đã xuất bản`; ghi chú màu `Emerald` riêng cho Cấp 1 trên phân hệ Văn bản số.
+- **`frontend/src/hooks/useDebounce.ts`:** Phản hồi tức thì (`0ms`) khi chuỗi tìm kiếm rỗng (xóa trắng ô tìm kiếm hoặc bấm "Xóa bộ lọc") để tránh khựng giao diện và tránh gọi API trùng lặp.
+
+### 2. Tinh chỉnh Giao diện & Trải nghiệm Đa phân hệ (`frontend/src/`)
+- **Quản lý văn bản & Cổng thông tin:** Nâng cấp `DocumentTable.tsx`, `DocumentFilters.tsx`, `DocumentPreviewModal.tsx`, `DocumentUploadModal.tsx`, `DocumentDeskPage.tsx`, `DocumentCard.tsx`, `PortalDocumentList.tsx`, `SchoolOverviewSection.tsx`, `SecurityBanner.tsx`, `UnitOverviewStrip.tsx`, `PortalPage.tsx`, `MyUnitPage.tsx`.
+- **Bài giảng, Giảng đường & Thư viện số:** Tinh chỉnh `LiveMonitorPanel.tsx`, `TeachingHistoryPanel.tsx`, `BuildingManagerPanel.tsx`, `LectureCard.tsx`, `LectureDetailModal.tsx`, `LecturesPage.tsx`, `LectureCatalogsPage.tsx`, `LibraryShelfGrid.tsx`, `LibraryTable.tsx`, `LibraryPage.tsx`, `LibraryReadingPage.tsx`/`.css`.
+- **Thành phần dùng chung:** Tinh chỉnh `FilterReflowGallery.tsx`/`.css`, `GridListMorph.tsx`/`.css`, `EditorialKpiPrimitives.tsx`, `Header.tsx`, `TacticalEmptyState.tsx`, `AIChatDrawer.tsx`, `UserTable.tsx`, `TrashPage.tsx`.
+
+---
+
+## [v1.8.70-ma-bai-giang-tu-sinh] — 2026-12-14
+
+- **Mã bài giảng do máy chủ sinh**, không tự đặt được nữa: `<mã đơn vị người đăng>-<chữ đầu mọi từ trong tiêu đề, giữ Đ>-<số thứ tự>`, ví dụ `KBC-TQSQK-B1CTTCĐĐBB-01`. Số là một dãy chung cho toàn bộ bài giảng, đã cấp thì không dùng lại (kể cả bài vào thùng rác hay xoá vĩnh viễn). Bài cũ giữ mã cũ.
+- Đổi tên bài chưa xuất bản thì phần chữ trong mã đổi theo, giữ đơn vị và số; bài đã xuất bản giữ nguyên mã. Đổi mã được ghi nhật ký `LECTURE_CODE_CHANGE`.
+- **Báo trùng** trong cùng khoa (hoặc phòng, tiểu đoàn, trung tâm): trùng tên bài hoặc trùng nội dung tệp PDF / gói HTML5, SCORM thì trả `409 LECTURE_DUPLICATE`, người đăng tích ô xác nhận mới đăng được. Bài trong thùng rác không tính. Bài vượt cấp mật chỉ báo là có, không lộ tên, mã. Gói nạp trước bản này chưa có mã băm nên không được đối chiếu.
+- Hai người lưu cùng lúc được xử lý lần lượt: khác tên thì cả hai được, số nối tiếp; cùng tên trong khoa thì người sau bị báo trùng.
+- **Sửa lỗi:** nhiều người tạo bài trong cùng một mili giây bị trùng khoá `lecture_id` và báo nhầm "Mã bài giảng đã tồn tại".
+- **CSDL:** backend tự tạo bảng `LECTURE_CODE_COUNTER` và cột `DIGITAL_LECTURE.package_sha256` khi dùng lần đầu (tài khoản SQL cần quyền tạo bảng).
+- **Sửa lỗi:** tạo bài giảng định dạng PDF mà không gắn tệp vẫn lưu được thành bản nháp rỗng. Form nay bắt buộc gắn tệp khi tạo mới ở cả ba định dạng.
+- **Triển khai:** build giao diện, khởi động lại backend.
+
+---
+
+## [v1.8.69-chan-trung-hang-cho] — 2026-12-14
+
+- **Sửa lỗi:** đăng cùng một văn bản khi bản đầu còn chờ duyệt thì không bị chặn (duyệt cả hai ra hai bản giống hệt). Bản chờ duyệt có `deleted_at` nên câu kiểm tra trùng cũ bỏ qua.
+- Đăng tải văn bản trùng tệp hoặc trùng số hiệu với bản đang chờ: máy chủ trả `409 PENDING_DUPLICATE`; giao diện hiện cảnh báo và ô tích xác nhận, chưa tích thì không lưu được. Gửi kèm `confirm_pending=1` để đăng. `/api/documents/parse` trả thêm `duplicate_check.pending_duplicate`. Trích yếu bản chờ chỉ trả về khi đủ cấp mật.
+- Cảnh báo "đã tồn tại" (đọc tệp và đăng tải) không còn trả trích yếu, người đăng, mã băm của tài liệu cao hơn cấp mật người xem.
+- Thư viện số: khi trùng với bản đang chờ duyệt thì báo đúng là "đang trong hàng chờ".
+- Bài test: cập nhật mật khẩu demo (đọc `QUICK_LOGIN_PASSWORD`, mặc định `12345678`); bài quyền khách đăng xuất sau khi chạy để không chặn bài sau.
+- **Triển khai:** build giao diện, khởi động lại backend. Không đổi CSDL.
+
+## [v1.8.68-cach-ly-goi-bai-giang] — 2026-12-11
+
+### Bảo mật
+- Gói HTML5/SCORM/ActivePresenter chạy ở cổng riêng `LECTURE_CONTENT_PORT` (mặc định 8443). Trước đây mã trong gói đọc được mã đăng nhập của người đang xem.
+- Khung bài giảng không còn nhận mã đăng nhập và mã vân tay trên đường dẫn, chỉ nhận vé mở đúng một gói (6 giờ, mất khi khởi động lại backend).
+- API từ chối yêu cầu gửi từ cổng bài giảng. Bỏ các đường `/api/lectures/:id/(scorm|html5)/(launch|assets)`; thay bằng `/content-ticket`.
+- Phòng học và màn xem trước nhận số slide, đổi chế độ, tiến độ SCORM qua `postMessage` (`backend/src/lecture-bridge.js`).
+
+### Khi cập nhật máy chủ
+- `npm run build`, khởi động lại backend, **mở cổng 8443** trên tường lửa (`scripts/doi-ip.bat` tạo sẵn quy tắc).
+## [v1.8.68-frontend-dead-code-cleanup] — 2026-12-11
+
+### Làm gọn Frontend (không đổi cấu trúc, logic hay API)
+- Gỡ khoảng 60 import không dùng trong 46 tệp `frontend/src` (icon `lucide-react`, `framer-motion`, hook React, `import React` thừa với JSX runtime `react-jsx`, kiểu và service không dùng).
+- Gỡ code chết: `handleDirectDownload` trùng lặp ở `DocumentDeskPage`, `PortalPage`, `MyUnitPage` (`handleDownload` giữ nguyên); `handlePreviewDocument`, `handleExplainProposal`, `handlePrevGroup`, `canMonitor`, `canForceEnd`; `CONTENT_CONFIG` trong `LectureCard`; biến `completed` trong `PdfPagesViewer` (trạng thái đã đọc xong vẫn tính qua `finalCompleted`); các trường thừa của `useVirtualScroll` trong `SecurityAuditLog`.
+- State có setter đang dùng chỉ bỏ tên biến đọc (`[, setX]`) nên thứ tự hook không đổi.
+- Kiểm tra: `tsc` thường và `--strict` 0 lỗi, `--noUnusedLocals` từ 131 về 0, `npm run build` sạch, ESLint lỗi logic React (Rules of Hooks, `jsx-key`...) 0 lỗi trên 218 tệp, `gitleaks` không rò rỉ.
+- Chưa xử lý (cần quyết định): 13 tệp không được import (Vite không đóng gói); `routes/routeAccess.ts` chưa nối vào runtime (route thực tế do `ProtectedRoute` bảo vệ); `clsx`, `tailwind-merge` không dùng; `dayjs` chỉ có qua phụ thuộc bắc cầu của `antd`.
+
+---
+
+## [v1.8.67-bang-chon-s-bat] — 2026-12-11
+
+- `s.bat` mở bảng chọn một cửa sổ (`scripts/menu.js`): khởi động, dừng tất cả, tình trạng, đổi chế độ, cài đặt, card đồ họa, cập nhật, công cụ. Bảng chỉ gọi lại các script sẵn có; mỗi dịch vụ vẫn mở cửa sổ riêng.
+- Chạy thẳng không hỏi: `s.bat start`, `s.bat stop`, `s.bat status`. Mở bảng không tự chạy gì; chỉ khởi động khi chọn 1.
+- Chữ in ra cửa sổ đen (bảng chọn, giám sát, hiệu năng, chỉ mục) đã bỏ dấu qua `scripts/khong-dau.js`; trang web vẫn có dấu.
+- Dừng tất cả: đóng bộ giám sát trước, rồi đóng cửa sổ dịch vụ cùng mọi tiến trình con. Không đụng Ollama, SQL Server, DNS.
+
+---
+
+## [v1.8.66-ocr-gpu-va-nhieu-bo-doc] — 2026-12-11
+
+### OCR tự nhận phần cứng
+- ProtonX và PP-OCRv6 tự chạy trên GPU NVIDIA nếu có; không có thì chạy CPU như trước. GPU lỗi hoặc hết bộ nhớ khi sửa chữ thì chuyển về CPU. Tesseract luôn chạy CPU.
+- `ocr-nang-cao/thiet_bi.py`: tính số tài liệu đọc cùng lúc theo nhân thật, RAM, bộ nhớ card. Mỗi bộ đọc là một tiến trình riêng.
+- Số bộ đọc đi từ `8003/health` (`so_bo_doc`) sang `8002/health` (`ocr_readers`) rồi tới hàng đợi backend. Nạp kho AI vẫn lần lượt.
+- Đặt tay: `OCR_THIET_BI=cpu`, `OCR_SO_BO_DOC`, `OCR_CHUA_NHAN` (dịch vụ 8003), `OCR_QUEUE_WORKERS` (backend).
+- Máy có card: chạy `ocr-nang-cao/cai-gpu.bat` (thêm `cu128` cho card Blackwell/RTX 50xx, `cpu` để quay lại).
+
+---
+
+## [v1.8.65-va-quyen-xem-va-toc-do] — 2026-12-10
+
+### Bảo mật
+- `GET /api/lectures/:id/quiz`: kiểm tra cấp mật và trạng thái bài; đáp án, lời giải chỉ trả cho người quản lý bài hoặc có quyền `SCHEDULE_START`.
+- `GET /api/documents/:fileId`: không còn trả `stored_path`, `original_name`, `uploaded_by`, `sha256` và thông tin người xóa.
+- `GET /api/files/:fileId/view`: chỉ tìm đúng `file_id` hoặc đúng số hiệu, bỏ tìm gần đúng theo tên tệp.
+
+### Tốc độ
+- `lecture-routes.js`: nhớ kết quả kiểm tra cột, không hỏi lại SQL ở mỗi yêu cầu.
+- Mới `scripts/them-chi-muc.js`: thêm chỉ mục cho `PIN_DELIVERY`, `TEACHING_SCHEDULE`; dọn chỉ mục trùng trên `USER_SESSION.token`. **Mỗi máy chạy một lần:** `node scripts/them-chi-muc.js`.
+
+---
+
+## [v1.8.66-ui-refinement-and-ps1-hardening] — 2026-12-10
+
+### 1. Tinh chỉnh Giao diện, PWA Meta & Khử cảnh báo AntD
+- **PWA & Điều hướng (`frontend/index.html`, `DeviceModeSwitch.tsx`, `Header.tsx`, `Sidebar.tsx`, `ProtectedRoute.tsx`):** Bổ sung thẻ meta `mobile-web-app-capable`, chuẩn hóa thuộc tính `styles` thay cho prop cũ, thêm `type="button"` và bảo vệ null-safe (`user?.clearance_level_id`) tại `ProtectedRoute.tsx`.
+- **Tinh chỉnh lưới & bộ lọc (`FilterReflowGallery.tsx`/`.css`, `LibraryShelfGrid.tsx`, `LibraryPage.tsx`, `PortalDocumentList.tsx`, `DocumentPreviewModal.tsx`, `LibraryBookReader.tsx`, `LibraryFormModal.tsx`, `OwnerReviewSection.tsx`, `SchoolOverviewSection.tsx`, `MyUnitPage.tsx`, `OcrProgressPage.tsx`, `PortalPage.tsx`):** Cải thiện hiệu ứng reflow, bố cục kệ sách và tương thích giao diện trên các phân hệ.
+
+### 2. Sửa lỗi escape & tương thích mã hóa kịch bản PowerShell (`scripts/`)
+- **`scripts/cai-quyen-sql.ps1`:** Sửa escape ký tự `$` trong bộ lọc `LIKE 'MSSQL\`$%'` và bao ngoặc kép chuẩn cho tham số `-Service` khi tự nâng quyền `RunAs`.
+- **`scripts/rescan_check.ps1` & `scripts/security-scan.ps1`:** Chuẩn hóa chuỗi hiển thị console sang ASCII thuần tránh lỗi font/ký tự trên Windows PowerShell 5.1.
+
+---
+
+## [v1.8.65-ocr-guard-and-sql-service-autodetect] — 2026-12-10
+
+### 1. Chống lỗi nhận dạng vùng ảnh nhỏ trong `ocr-nang-cao/quy_trinh.py`
+- Tắt `Global.use_preprocess_img` khi khởi tạo RapidOCR PP-OCRv6.
+- Bổ sung kiểm tra kích thước vùng ảnh (`ndim < 2` hoặc cạnh nhỏ nhất `< 4px`) và bọc `try/except` ghi cảnh báo trong `recognize(crop)` thay vì làm gián đoạn quá trình đọc trang.
+
+### 2. Tự động nhận diện dịch vụ SQL Server trong `scripts/cai-quyen-sql.ps1`
+- Tự dò tên dịch vụ `MSSQLSERVER` hoặc `MSSQL$*`; trường hợp máy có nhiều phiên bản SQL Server thì tự đối chiếu theo cổng `DB_PORT` khai báo trong `.env` / `backend/.env` (mặc định `1433`).
+
+---
+
+## [v1.8.64-ui-components-ca-portal-and-pagination-std] — 2026-12-10
+
+### 1. Chuẩn hóa Bộ Thành Phần Giao Diện Mới & Trải Nghiệm Tương Tác
+- **Thành phần dùng chung mới (`frontend/src/components/common/`):** Bổ sung `FilterReflowGallery.tsx`/`.css`, `GridListMorph.tsx`/`.css`, `TypeConfirmPurgeModal.tsx`/`.css`, `ConfirmDialog.css`, nâng cấp `ConfirmDialog.tsx` và `PageTransitionStage.tsx`/`.css`.
+- **Phân hệ Thư viện số & Phòng đọc (`frontend/src/components/library/`, `frontend/src/pages/`):** Bổ sung `LibraryPdfDropzone.tsx`/`.css`, `LibraryYearDrumPicker.tsx`/`.css`, `LibraryFormModal.css`, `LibraryReadingPage.css`; nâng cấp `LibraryFormModal.tsx`, `LibraryCategoryModal.tsx`, `LibraryShelfGrid.tsx`, `LibraryTable.tsx`, `LibraryPage.tsx`, `LibraryReadingPage.tsx`.
+- **Phân hệ Bài giảng, Giảng đường & Văn bản:** Bổ sung `ClassroomInspectorDrawer.tsx`/`.css`; tối ưu `LiveMonitorPanel.tsx`, `BuildingManagerPanel.tsx`, `LectureCard.tsx`, `LectureTrashPanel.tsx`, `LecturesPage.tsx`, `DocumentTable.tsx`, `DocumentCard.tsx`, `PortalDocumentList.tsx`, `PortalPage.tsx`, `MyUnitPage.tsx`, `TrashPage.tsx`, `Header.tsx` và `PerfMonitorGate.tsx`.
+
+### 2. Cổng Chứng Chỉ Nội Bộ (`backend/src/ca-portal.js`) & Tài Liệu Thiết Kế
+- **`ca-portal.js`:** Chuyển bộ tạo trình cài đặt Windows 1-click sang đọc từ mẫu chuẩn `scripts/cai-dat-may-con.bat` (tránh nhúng script PowerShell trực tiếp trong `.js` gây nhận diện nhầm từ phần mềm diệt virus) và đồng bộ tên miền nội bộ `trungtamdulieuso.tqsqk7.edu`.
+- **Tài liệu thiết kế (`docs/design/`):** Cập nhật quy chuẩn phân trang thống nhất Lucian `#449 + #043` (`PaginationBar` + `usePageTransition`) trong `DESIGN.md`, `COMPONENTS_AND_PATTERNS.md`, `REVIEW_CHECKLIST.md`.
+
+---
+
+## [v1.8.63-ipad-dual-platform-pwa-and-ui-polish] — 2026-12-09
+
+### 1. Hỗ Trợ PWA Web App & Tối Ưu Toàn Diện Giao Diện Kép (Desktop PC / iPad Air M4)
+- **PWA Manifest & Biểu tượng ứng dụng ([`frontend/index.html`](../frontend/index.html), [`manifest.webmanifest`](../frontend/public/manifest.webmanifest), `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`):**
+  - Bổ sung manifest và icon chuẩn Apple Touch/PWA tại `frontend/public/` và `backend/public/` cho phép cài đặt Web App trực tiếp lên màn hình chính iPadOS.
+- **Tối ưu trải nghiệm iPadOS, Touch UI & Zoom-Proof (60+ tệp giao diện):**
+  - Tinh chỉnh [`Header.tsx`](../frontend/src/components/common/Header.tsx), [`Sidebar.tsx`](../frontend/src/components/common/Sidebar.tsx), [`DeviceModeSwitch.tsx`](../frontend/src/components/common/DeviceModeSwitch.tsx), [`index.css`](../frontend/src/index.css), [`DefaultPasswordPrompt.tsx`](../frontend/src/components/auth/DefaultPasswordPrompt.tsx) / [`.css`](../frontend/src/components/auth/DefaultPasswordPrompt.css).
+  - Nâng cấp khả năng cảm ứng, cuộn, phòng đọc 3D & trình xem PDF trên Tablet (`LibraryBookReader.tsx`/`.css`, `LibraryFlipbookStage.tsx`, `PdfPagesViewer.tsx`, `DocumentPreviewModal.tsx`, `useAntiScreenshot.ts`, `SecurityScreenShield.tsx`).
+  - Đồng bộ hóa khoảng cách, kích thước chạm `>= 44px` và bảng dữ liệu trên toàn bộ các phân hệ (`AdminDashboardPage`, `UserTable`, `LecturesPage`, `LibraryPage`, `DocumentDeskPage`, `PortalPage`, `MyUnitPage`, `TrashPage`, `OcrProgressPage`...).
+
+---
+
+## [v1.8.62-kiem-theo-doan] — 2026-12-09
+- **So sánh mọi cấp mật cho Admin:** `ROL-01` mở cửa sổ So sánh (xem tệp, xem và sửa chữ) được cả tài liệu cấp 3+ không qua vân tay/PIN, mỗi lần mở đều ghi nhật ký; đường xem tài liệu thường không đổi. Người khác chỉ cấp 1-2 (đường `GET .../pages` trước đây còn trả chữ cấp 3+ cho người đủ cấp mật, nay đã chặn). Tệp lấy qua `GET /api/ai/ocr-progress/:fileId/file`.
+- **Nâng transformers của OCR nâng cao lên 5.27.0** (bản 4.57.6 bị cảnh báo lỗ hổng): `sua_chu.py` nạp bộ tách chữ bằng `PreTrainedTokenizerFast`; máy không có mạng phải chép sẵn gói mới rồi cài vào `ocr-nang-cao/venv`.
+- **Tự nhận dịch vụ SQL:** `giam-sat.js` và `cai-quyen-sql.ps1` không gắn cứng `MSSQLSERVER` (nhận cả `MSSQL$TÊN` như SQLEXPRESS), kết nối theo `DB_SERVER`/`DB_PORT` trong `.env`; nhiều bản thì chọn bản giữ cổng CSDL, CSDL ở máy khác thì bỏ qua.
+- **Giám sát thêm Chat AI và SQL Server:** Chat AI (8001) cùng luật như OCR, Ollama bận cũng tính là đang bận và không bị đóng. SQL Server: dừng thì bật lại sau khoảng 10 giây (như backend), không trả lời 15 phút và CPU đứng yên mới khởi động lại; cần chạy `scripts/cai-quyen-sql.bat` một lần (quyền Administrator). `s.bat` tự đóng bộ giám sát cũ và mở bộ mới.
+- **Bộ giám sát dịch vụ (thử nghiệm):** `scripts/giam-sat.bat` chạy riêng với backend, theo dõi 8000, 8002, 8003: tắt thì khởi động lại sau 1 phút, đứng (không phản hồi, CPU đứng yên) sau 5 phút, tối đa 5 lần liên tiếp giãn dần (không tính theo ngày), dịch vụ trả lời lại được 5 phút thì đếm từ 0. Dịch vụ bật lại hiện cửa sổ riêng như `s.bat`; backend tắt thì bật lại sau khoảng 10 giây, treo thì sau 1 phút. Trước khi mở lại thì đóng mọi cửa sổ cũ của dịch vụ và kiểm tra đã đóng hẳn; đứng ngay lúc khởi động được phát hiện sau khoảng 5 phút. Tình trạng ở `backend/logs/giam-sat/`, `GET /api/system/services`; bảng trên trang Tiến độ đọc toàn văn, dải đỏ cho Admin khi bó tay hoặc bộ giám sát ngừng. Chưa đăng ký Task Scheduler.
+- **Cảnh báo dịch vụ OCR:** trang tiến độ hiện khung vàng khi ocr-service (8002) không phản hồi hoặc ocr-nang-cao (8003) chưa sẵn sàng và không có tài liệu nào đang đọc.
+- **Phiên bản OCR:** `ocr-nang-cao/dich_vu.py` có `PHIEN_BAN` (tăng tay khi nâng cấp làm chữ đọc ra khác đi), đi qua ocr-service vào cột mới `OCR_JOB.ocr_version`. Trang tiến độ ghi "Mới nhất" (ẩn nút Đọc lại), "Có bản OCR mới" hoặc "Chưa rõ phiên bản" (tài liệu đọc trước đây). Cần khởi động lại ocr-nang-cao, ocr-service, backend và build.
+- **Tiến độ đọc toàn văn tách theo phân hệ:** danh sách thêm sách Thư viện số, có bộ chọn Cả hai / Văn bản số / Thư viện số, số liệu tổng tính theo bên đang chọn. Sách cũng có nút So sánh và sửa chữ (quyền `AI_SYNC`, sách không qua khóa xem như đường mở tệp).
+- **Nút Đọc lại:** trang Tiến độ đọc toàn văn có nút đọc lại từ trang 1 cho tài liệu đã xong hoặc lỗi, kèm hộp cảnh báo và thời gian ước tính. `POST /api/ai/ocr-progress/:fileId/reread` (quyền `AI_SYNC`), cột mới `OCR_JOB.force_read` (tự thêm), ưu tiên 8 (sau tài liệu mới đăng), không chép chữ từ tệp trùng; chữ cũ giữ tới khi đọc đè, trang sửa tay không bị ghi đè. Cần khởi động lại backend và build.
+- **Cửa sổ so sánh:** chữ bên phải và ô sửa dùng Times New Roman; kiểm và sửa theo từng đoạn (mỗi dòng scan một dòng trong ô sửa).
+- **Sửa lỗi:** giao diện lưu chữ thiếu `Content-Type` nên mọi lần lưu đều bị từ chối.
+- **API:** `PUT /api/ai/ocr-progress/:fileId/pages/:page` nhận `{ edits: [{ index, before, text }] }`, lưu hết hoặc không lưu gì.
+- **Sửa các chỗ giống nhau:** sau khi lưu một đoạn đã sửa, cửa sổ So sánh tìm trong cả tài liệu các dòng chứa đúng cụm đó (kèm tối đa 2 từ hai bên, không khớp từ lẻ), hiện danh sách để tick chọn rồi mới sửa hàng loạt (mỗi trang một lần gọi `PUT`). Dòng đã kiểm và dòng có `|` bị bỏ qua. Chỉ giao diện, cần build.
+- **Số hiệu bị lấy nhầm:** `extractMetadata` ([backend/pdf-parser.js](../backend/pdf-parser.js)) chỉ tìm số hiệu ở phần đầu (trước "Căn cứ", "Kính gửi"…) và bỏ số của văn bản được trích dẫn ("Luật … số 36/2018/QH14"). Chỉ thấy phần đuôi `/QĐ-BQP` thì giữ để bước đọc lại vùng đầu trang bù số viết tay; không thấy gì thì để trống cho người đăng nhập.
+- **Lưu theo đoạn:** `backend/src/ocr-paragraphs.js` gom các dòng quét thành đoạn theo luật của bộ OCR2DOCX (tiêu đề giữa, dòng ký, đầu mục, Điều/Chương/Mục/Phần đứng riêng; nối khi sát dưới, không thụt, dòng trên chạy hết bề ngang hoặc chưa hết câu). `savePage` ghi mỗi đoạn một dòng trong `DOCUMENT_PAGE.content` và số đoạn `g` vào từng dòng của `layout`; giao diện So sánh dùng `g` khi có. Đã xóa 208 trang cũ của 5 văn bản và đọc lại (sao lưu: bảng `DOCUMENT_PAGE_BAK_0912`, `OCR_JOB_BAK_0912` và `C:\QK7_DataHub\ocr-thu-nghiem\sao_luu_truoc_luu_theo_doan_09-12.json`; mất 7 trang sửa tay). Cần khởi động lại backend.
+- **Sổ lỗi sửa tay:** `backend/src/ocr-so-loi.js`, bảng `OCR_SUA_LOI` (tự tạo). Mỗi lần sửa tay ghi từ sai, từ đúng, từ trước và sau; trang đọc mới khớp cả hai bên thì tự sửa và đánh dấu để kiểm, cùng chỗ có hai cách sửa thì chỉ đánh dấu.
+- **Đọc toàn văn sách Thư viện số:** hàng đợi nhận cả `uploads/thu-vien-so/`, sách ưu tiên 7 (sau văn bản); đăng/sửa sách đi qua hàng đợi rồi mới sang kho AI.
+- **Không đọc thay bằng động cơ cũ:** hàng đợi gửi `require_new` cho `/api/ocr/pages`; ocr-nang-cao chưa sẵn sàng thì chờ. Máy không cài ocr-nang-cao đặt `OCR_QUEUE_ALLOW_OLD=1`. Cần khởi động lại backend và ocr-service.
+- **Cửa sổ ocr-nang-cao bớt cảnh báo vô hại:** lọc hai dòng `Parameter not found` của Tesseract (`ocr-nang-cao/loc_canh_bao.py`) và lời nhắc `add_prefix_space` của ProtonX; lỗi vẫn hiện. Cần khởi động lại ocr-nang-cao.
+- **Tên tệp tiếng Việt khi tải lên bị lỗi chữ:** các bộ nhận tệp (`server.js`, `library-routes.js`, `scorm-package-routes.js`) thêm `defParamCharset: 'utf8'`. Tên đã lưu từ trước không tự sửa. Cần khởi động lại backend.
+- **Chỗ máy không đọc được hiện bằng ảnh gốc:** `backend/src/ocr-vung-hinh.js` đánh dấu `img` cho dòng rác (ảnh minh họa, chữ cách điệu); màn So sánh cắt đúng vùng đó từ trang PDF, bấm vào gõ chữ được; chữ rác không nằm trong `content` (bản máy đọc giữ ở `ocr_content`). Đã áp dụng cho 115 trang đang có (sao lưu `C:\\QK7_DataHub\\ocr-thu-nghiem\\sao_luu_truoc_vung_hinh_10-12.json`). Cần build và khởi động lại backend.
+- **Xóa bản trùng:** trang Đối Soát Tài Liệu Trùng có nút Xóa vĩnh viễn (cho bản đang dùng và bản trong Thùng rác; không cho xóa bản đang dùng cuối cùng của nhóm).
+- **Sửa lỗi:** xóa vĩnh viễn văn bản chỉ xóa tệp khi không còn bản ghi hay đề xuất nào khác dùng tệp đó.
+- **Tệp giống hệt không đọc lại:** hàng đợi chép `DOCUMENT_PAGE` từ bản cùng SHA-256 đã đọc xong; bản trùng xếp sau thì đợi.
+- **Kho AI chỉ giữ một bản của cùng một tệp:** giữ bản cấp mật thấp nhất, ưu tiên Văn bản số; bản đại diện bị xóa thì bản còn lại được nạp thay. Thêm cột `OCR_JOB.ai_skipped`. Cần khởi động lại backend.
+- **Đối chiếu lớp chữ ẩn của PDF:** `ocr-nang-cao/lop_chu.py`. Tệp scan có lớp chữ sẵn (ABBYY, máy scan) thì so từng dòng với kết quả OCR; chỗ khác nhau được tô vàng kèm «lớp chữ trong PDF đọc là …, OCR đọc …». Không tự thay chữ. Bỏ qua chỗ OCR dùng biến thể phổ biến hơn hẳn (`ocr-nang-cao/tan_suat_tu.json`, sinh từ các văn bản đã có, không nằm trong Git; thiếu tệp này thì bước lọc tắt). Đã ghi đánh dấu vào 4 văn bản đang có (sao lưu layout cũ ở `C:\QK7_DataHub\ocr-thu-nghiem\sao_luu_layout_truoc_so_lop_chu_09-12.json`). Cần khởi động lại ocr-nang-cao.
+- **Cấp mật:** so sánh và sửa tay chữ OCR áp dụng cho mọi cấp mật trong phạm vi cấp của người dùng (trước đây chỉ cấp 1–2); vẫn qua cổng xem tài liệu (vân tay với tài liệu mật). Chức năng chỉ dành cho quản trị (quyền `AI_SYNC`).
+- **Khác:** nút "Đo hiệu năng" kéo thả được. Cần build giao diện và khởi động lại backend. Không đổi CSDL.
+
+## [v1.8.61-sua-chu-ocr] — 2026-12-08
+
+### 1. Màn so sánh: đánh dấu chỗ nghi ngờ và sửa tay
+- Dòng máy nghi ngờ tô vàng (rê chuột xem lý do), từ không phải tiếng Việt tô đỏ; bấm dòng để sửa, khung tương ứng trên PDF sáng lên; nút "Lỗi tiếp theo".
+- API mới `PUT /api/ai/ocr-progress/:fileId/pages/:page` (quyền `AI_SYNC`, cùng giới hạn như xem so sánh, ghi nhật ký `OCR_SUA_CHU`); 60 giây sau lần sửa cuối thì gửi lại tài liệu sang kho AI.
+- Trang đã sửa tay không bị đọc ngầm ghi đè (thay tệp thì đọc lại từ đầu như trước).
+- CSDL: `ALTER TABLE dbo.DOCUMENT_PAGE ADD ocr_content NVARCHAR(MAX) NULL, edited_by VARCHAR(50) NULL, edited_at DATETIME2(0) NULL;` Phải thêm cột này mới sửa được.
+
+### 2. Dọn rác OCR quanh tiêu đề
+- `ocr-nang-cao`: bỏ ký tự thừa trước "Điều N.", quanh "Chương", "Mục".
+
+---
+
+## [v1.8.60-so-sanh-dung-vi-tri] — 2026-12-08
+
+### 1. Màn so sánh đặt chữ đúng vị trí
+- CSDL: thêm cột `DOCUMENT_PAGE.layout NVARCHAR(MAX) NULL` (`ALTER TABLE dbo.DOCUMENT_PAGE ADD layout NVARCHAR(MAX) NULL;`). Thiếu cột thì hệ thống vẫn chạy, chỉ không lưu tọa độ.
+- `ocr-nang-cao` trả thêm `layout` (khổ trang, góc xoay, khung từng dòng/ô); `ocr-service` chuyển tiếp; hàng đợi đọc ngầm lưu lại. Chữ lưu và dữ liệu sang kho AI không đổi.
+- Trang đã đọc từ trước: hàng đợi đọc ngầm tự bổ sung tọa độ khi rảnh, mỗi lần một trang, chỉ ghi cột `layout`.
+
+---
+
+## [v1.8.59-so-sanh-ocr] — 2026-12-08
+
+### 1. Tiến độ đọc toàn văn: nút "So sánh"
+- Mở toàn màn hình: trái là trang PDF gốc, phải là tờ cùng kích thước chứa chữ đã lưu trong `DOCUMENT_PAGE` (giữ nguyên chữ và xuống dòng; không dựng lại vị trí vì CSDL không lưu tọa độ).
+- API mới `GET /api/ai/ocr-progress/:fileId/pages` (quyền `AI_SYNC`, chỉ văn bản cấp 1-2, theo khóa xem văn bản, có ghi nhật ký).
+
+---
+
+## [v1.8.58-che-do-dev-deploy] — 2026-12-08
+
+### 1. Một công tắc cho hai chế độ chạy
+- `backend/.env`: `APP_MODE=dev` hoặc `deploy` (mặc định). Đổi bằng `che-do.bat`, rồi khởi động lại backend.
+- Chỉ `dev` mới bật: chọn nhanh tài khoản, Swagger `/api-docs`, `/api/test-http-error/:code`. Khai báo tại `backend/src/app-mode.js`.
+- Bỏ hai biến `QUICK_LOGIN` và `ENABLE_SWAGGER`. Xác thực, phân quyền, khóa 2 tầng không phụ thuộc chế độ.
+
+---
+
+## [v1.8.57-khong-chan-may-chu] — 2026-12-07
+
+### 1. Hai việc nặng không còn chặn máy chủ
+- Duyệt bài giảng: kiểm tra và giải nén gói chạy trong luồng riêng (`lecture-package-worker.js`). Hai lượt duyệt cùng một bài chạy chồng nhau thì lượt sau bị từ chối.
+- Tải lên PDF giáo án: băm tệp theo từng khúc, không nạp cả tệp vào RAM.
+- Đo với gói 167 MB trên máy dev: lúc máy chủ đứng lâu nhất giảm từ 1,9 giây còn 0,1 giây (giải nén), từ 0,22 giây còn 0,02 giây (băm). Tổng thời gian gần như cũ.
+
+---
+
+## [v1.8.56-ghim-trivy-va-va-xml] — 2026-12-07
+
+### 1. Vá theo cảnh báo quét
+- `.github/workflows/security.yml`: `aquasecurity/trivy-action` ghim vào mã commit của bản v0.36.0 thay vì `@master`. Muốn nâng bản thì đổi mã commit.
+- `backend`: `fast-xml-parser` 5.12.0 → 5.12.1.
+
+---
+
+## [v1.8.55-goi-lenh-khong-qua-shell] — 2026-12-07
+
+### 1. Chạy lệnh hệ thống bằng danh sách tham số
+- `ocr-service/download_model.py`: cài thư viện bằng `subprocess.run([...])`, không còn hỏng khi đường dẫn Python có khoảng trắng.
+- `fingerprint/installer_setup.py`: bước gỡ cài đặt truyền thư mục qua biến môi trường, bỏ `shell=True`. Cần đóng gói lại bộ cài thì máy con mới nhận.
+
+---
+
+## [v1.8.54-cong-tac-chon-nhanh-tai-khoan] — 2026-12-07
+
+### 1. Chọn nhanh tài khoản thử nghiệm có công tắc
+- `backend/.env`: `QUICK_LOGIN=true` để hiện, `false` hoặc bỏ trống để tắt (mặc định). `QUICK_LOGIN_PASSWORD` là mật khẩu điền sẵn. Đổi xong khởi động lại backend, không cần build.
+- Danh sách tài khoản chuyển về máy chủ (`src/quick-login.js`, API `GET /api/auth/quick-accounts`); bản build giao diện không còn chứa tên tài khoản hay mật khẩu thử.
+- Giao diện dùng chung `components/auth/QuickAccounts.tsx`.
+
+---
+
+## [v1.8.53-nhac-doi-mat-khau-mac-dinh] — 2026-12-07
+
+### 1. Nhắc đổi mật khẩu mặc định
+- Tài khoản còn dùng mật khẩu mặc định thấy form đổi mật khẩu mỗi lần mở trang, có nút "Bỏ qua". API: `GET /api/auth/password-status`, `POST /api/auth/change-default-password` (`src/password-routes.js`).
+- Đổi xong, mọi phiên đăng nhập khác của tài khoản bị hủy.
+- Máy chủ đọc mật khẩu mặc định từ `DEFAULT_USER_PASSWORD` (mặc định trùng với giao diện); đổi một nơi phải đổi cả nơi kia.
+
+### 2. Đăng nhập chỉ bằng tên đăng nhập
+- `handleLogin` không còn nhận `user_id` thay cho `username`.
+
+---
+
+## [v1.8.52-ngu-canh-yeu-cau-cho-duyet] — 2026-12-07
+
+### 1. Hàng chờ duyệt hiện lại tên đối tượng và tên quyền
+- Truy vấn quyền chọn cột `name` không tồn tại trong `PERMISSION`, làm cả bước bổ sung ngữ cảnh (tài liệu, người dùng, vai trò, đơn vị, quyền) bị bỏ qua. Nay dùng `description`.
+- Các truy vấn theo danh sách mã chuyển sang một tham số JSON (`OPENJSON`); lệnh khôi phục văn bản trong `server.js` tham số hóa trạng thái chờ duyệt.
+
+---
+
+## [v1.8.51-nang-thu-vien-ws] — 2026-12-07
+
+### 1. Vá lỗ hổng làm cạn bộ nhớ của thư viện `ws` (GHSA-37g9-w4hg-h9qr)
+- Backend nâng `ws` 8.22.0 → 8.23.1 (kênh máy quét vân tay `/ws/fingerprint`). Máy khác sau khi pull cần chạy `npm install` trong `backend`.
+
+---
+
+## [v1.8.50-dia-chi-trang-giam-sat] — 2026-12-07
+
+### 1. Trang Giám sát tổng hợp
+- Địa chỉ trang đổi từ `/classrooms` sang `/monitoring`; địa chỉ cũ tự chuyển hướng. Đường API `/api/.../classrooms` (danh mục phòng học) giữ nguyên.
+- Sửa lời thông báo từ chối giám sát: chỉ Admin và Chỉ huy (quyền không đổi).
+
+---
+
+## [v1.8.49-thao-tac-ca-nhan-thu-vien] — 2026-12-07
+
+### 1. Yêu thích, dấu trang, lượt xem trong Thư viện số
+- `POST /api/library/:id/view`, `POST .../favorite`, `PUT .../bookmarks`, `DELETE .../bookmarks/:trang` được miễn bộ chặn duyệt trong `approval-workflow.js`; trước đó `STRICT_APPROVAL` trả 403 cho mọi người không phải Admin.
+- Handler giữ nguyên: yêu thích và dấu trang vẫn đòi đăng nhập, chặn khách, chỉ sửa dữ liệu của chính người gọi.
+
+---
+
+## [v1.8.48-xac-nhan-ra-soat-canh-bao] — 2026-12-07
+
+### 1. Nút xác nhận rà soát cảnh báo an ninh
+- `POST /api/command/security-ack` được khai báo quyền `AUDIT_VIEW` trong `route-permissions.js`; trước đó `STRICT_APPROVAL` chặn mọi người không phải Admin.
+- IP ghi nhật ký lấy bằng `getClientIp`, không còn đọc thẳng `x-forwarded-for` do máy khách gửi.
+
+---
+
+## [v1.8.47-boxchat-va-ocr-chi-nghe-trong-may] — 2026-12-07
+
+### 1. Đóng cổng 8001 và 8002 với mạng ngoài
+- Hai dịch vụ không có xác thực (boxchat còn tin cấp mật và cờ vân tay do bên gọi gửi), nay mặc định nghe `127.0.0.1`. Người dùng web không đổi vì chỉ đi qua backend.
+- Sửa ở `boxchat/main.py`, `ocr-service/main.py`, `ocr-service/start-ocr.bat`, hai `.env.example` và lệnh `ai:start`. Docker giữ nguyên.
+- Máy đã có `.env` đặt `HOST=0.0.0.0` thì phải sửa tay. Đặt boxchat trên thiết bị AI riêng cần thêm khóa bí mật và tường lửa trước khi mở lại.
+
+---
+
+## [v1.8.46-chi-doc-toan-van-sau-khi-duyet] — 2026-12-05
+
+### 1. Văn bản chưa được duyệt không bị đọc toàn văn ([`backend/src/ocr-queue.js`](../backend/src/ocr-queue.js), [`backend/server.js`](../backend/server.js))
+- Tải lên ở nhánh chờ duyệt không còn xếp hàng đọc ngầm; duyệt xong mới xếp.
+- Hàng đợi chỉ nhận tài liệu đang hiệu lực: chờ duyệt, bị từ chối hoặc đã xóa tạm thì việc đứng yên.
+- Xóa tạm giữa lúc đang đọc: dừng sau trang hiện tại; khôi phục thì đọc tiếp từ trang còn thiếu.
+- Quét nhanh điền form lúc tải lên giữ nguyên. Chữ đã đọc từ trước của tài liệu chưa duyệt không bị tự xóa.
+## [v1.8.46-protected-permissions-config-ui-polish] — 2026-12-05
+
+### 1. Tinh Chỉnh Giao Diện Cấu Hình Quyền Nhạy Cảm (`ProtectedPermissionsConfigPage`)
+- **[`ProtectedPermissionsConfigPage.tsx`](../frontend/src/pages/ProtectedPermissionsConfigPage.tsx):**
+  - Cải thiện bố cục danh sách, bộ lọc và trải nghiệm thao tác cấu hình các quyền được bảo vệ nghiêm ngặt.
+
+---
+
+## [v1.8.45-dong-co-ocr-moi] — 2026-12-05
+
+### 1. Động cơ OCR mới cho đọc toàn văn ([`ocr-nang-cao/`](../ocr-nang-cao/README.md))
+- Thư mục mới chỉ gồm phần nhận dạng (Tesseract + tách bảng + PP-OCRv6 đối chiếu số + ProtonX), chạy ở `127.0.0.1:8003`.
+- [`ocr-service`](../ocr-service/main.py) giữ nguyên API, nối qua [`dong_co_moi.py`](../ocr-service/dong_co_moi.py); động cơ mới tắt hoặc lỗi thì dùng động cơ cũ. Backend và box chat không đổi.
+- Quét điền form vẫn dùng động cơ cũ (động cơ mới chậm hơn và sai số hiệu ở phép thử); đổi bằng `OCR_NC_QUET_NHANH=1`.
+- [`scripts/s.bat`](../scripts/s.bat) khởi động thêm cổng 8003 nếu đã cài.
+
+---
+
+## [v1.8.44-doc-ngam-khong-bo-viec-khi-ocr-bi-tat] — 2026-12-04
+
+### 1. Đọc toàn văn ngầm không bỏ việc oan khi dịch vụ OCR bị tắt ([`backend/src/ocr-queue.js`](../backend/src/ocr-queue.js))
+- Giới hạn 3 lần lỗi nay tính **liên tiếp**: đọc thêm được một trang thì số lỗi về 0 (trước đây cộng dồn suốt đời việc đọc).
+- Mất kết nối tới dịch vụ OCR (bị tắt, khởi động lại) thì chờ, **không tính lỗi**. Quá 5 lần liên tiếp mà không đọc thêm được trang nào mới bắt đầu tính, để tài liệu làm sập dịch vụ OCR không lặp mãi.
+- Quá giờ đọc hoặc dịch vụ trả mã lỗi vẫn tính như cũ.
+
+---
+
+## [v1.8.43-standard-approval-modal-toast-and-command-overview-polish] — 2026-12-03
+
+### 1. Chuẩn Hóa Hộp Thoại Phê Duyệt, Thông Báo Toast & Tổng Quan Chỉ Huy
+- **Thành phần dùng chung mới ([`StandardApprovalModal.tsx`](../frontend/src/components/document-desk/StandardApprovalModal.tsx), [`LibraryAdminPanels.tsx`](../frontend/src/components/library/LibraryAdminPanels.tsx)):**
+  - Tách gọn phần phê duyệt chuẩn và bảng quản trị thư viện khỏi [`ApprovalQueuePage.tsx`](../frontend/src/pages/ApprovalQueuePage.tsx) & [`LibraryPage.tsx`](../frontend/src/pages/LibraryPage.tsx), giảm trùng lặp mã và đồng bộ hành vi modal toàn hệ thống.
+- **Mở rộng API & Tổng quan Chỉ huy ([`backend/src/command-routes.js`](../backend/src/command-routes.js), [`backend/src/admin-routes.js`](../backend/src/admin-routes.js), [`backend/server.js`](../backend/server.js), [`SystemOverviewPanel.tsx`](../frontend/src/components/command/SystemOverviewPanel.tsx), [`commandService.ts`](../frontend/src/services/commandService.ts)):**
+  - Mở rộng số liệu điều hành và phân tích tổng quan Chỉ huy.
+- **Nâng cấp [`Toast.tsx`](../frontend/src/components/common/Toast.tsx) / [`Toast.css`](../frontend/src/components/common/Toast.css), [`Sidebar.tsx`](../frontend/src/components/common/Sidebar.tsx) & đồng bộ modal toàn ứng dụng:**
+  - Tinh chỉnh hệ thống thông báo Toast, CSS dùng chung (`index.css`) và chuẩn hóa thuộc tính đóng/mở, tương tác trên toàn bộ modal (`ai-chat`, `auth`, `common`, `dashboard`, `document-desk`, `lectures`, `library`, `users`, `pages`).
+
+---
+
+## [v1.8.42-editorial-trend-empty-and-avg-polish] — 2026-12-02
+
+### 1. Tinh Chỉnh Hiển Thị Xu Hướng 6 Tháng Khi Chưa Có Dữ Liệu
+- **[`SchoolOverviewSection.tsx`](../frontend/src/components/portal/SchoolOverviewSection.tsx) & [`UnitOverviewStrip.tsx`](../frontend/src/components/portal/UnitOverviewStrip.tsx):**
+  - Hiển thị nhãn trạng thái trung tính `"Chưa phát sinh"` ở mục *Tháng cao điểm* khi tổng phát sinh 6 tháng bằng `0`, tránh hiển thị mốc tháng kèm `0 Văn bản`.
+  - Làm tròn chỉ số trung bình tháng `avgPerMonth` gọn gàng (`0`, số nguyên hoặc `~N` khi có phần dư).
+
+---
+
+## [v1.8.41-doc-ngam-toan-van-vao-sql] — 2026-12-02
+
+### 1. Đọc toàn văn chạy ngầm, lưu SQL Server rồi mới sang kho AI
+- **Hàng đợi ([`ocr-queue.js`](../backend/src/ocr-queue.js)):** sau khi đăng tải, mỗi Văn bản số có một việc trong `OCR_JOB`; từng trang đọc xong ghi ngay vào `DOCUMENT_PAGE` (văn bản số lấy lớp chữ, trang quét thì OCR). Đủ 100% trang mới chuyển sang kho AI; tài liệu chưa đọc đủ thì AI chưa có. Mọi cấp mật (kể cả 4-5) đều đọc.
+- **Xếp theo lượt:** mỗi tài liệu tối đa 5 phút đọc thật mỗi lượt (không tính lúc nhường người đang điền form), chưa xong thì xuống cuối hàng và làm tiếp từ trang dở. Lượt đầu cho mốc số trang quét; từ lượt sau, đọc được ít hơn 1/4 mốc thì gắn cờ đỏ và xuống hàng thấp (hàng thấp chỉ làm khi hàng thường rỗng hoặc đã chờ quá 6 giờ). Đã đọc quá 3 giờ mà vẫn chưa xong, cờ đỏ từ 3 lần: ghi nhật ký `OCR_CAN_QUAN_TRI`, đặt cờ `needs_admin` (tạm thời, chưa có hộp thông báo).
+- **Trang admin "Tiến độ đọc văn bản" (`/admin/ocr`, quyền `AI_SYNC`, API `GET /api/ai/ocr-progress`):** phần trăm toàn hệ thống và từng văn bản (N/tổng trang, trạng thái, cờ đỏ, đã sang kho AI); lọc theo trạng thái, tìm theo số hiệu; tự làm mới 15 giây. Menu ở danh sách người dùng góc phải.
+- **Nút "Kiểm tra lại" từng văn bản (`POST /api/ai/ocr-progress/:fileId/recheck`):** đối chiếu số trang đã lưu trong `DOCUMENT_PAGE`; việc bị ngắt (ghi đang chạy nhưng 10 phút không động đậy), báo lỗi hoặc thiếu trang thì xếp lại và đọc tiếp từ trang cuối đã lưu (đọc lại nguyên trang đó và ghi đè, rồi sang trang kế), đọc từ tệp gốc đã lưu trên ổ đĩa, không đọc lại trang đã có chữ. Văn bản đã đủ trang thì không làm gì. Trang admin hiện nhãn "Nghi bị ngắt giữa chừng". Nút **"Kiểm tra lại tất cả văn bản có vấn đề"** (`POST /api/ai/ocr-progress/recheck-all`) làm việc đó một lần cho mọi văn bản bị ngắt, báo lỗi hoặc thiếu trang (không đụng văn bản chưa có việc và văn bản đang đọc bình thường). Trang tiến độ đọc toàn văn cũng nằm thành mục "Tiến độ đọc văn bản" (quyền AI_SYNC) trong menu bên của trang quản trị; đường dẫn riêng /admin/ocr vẫn dùng được. Mới bật máy chủ thì chờ 2 phút (OCR_BG_START_DELAY_MS) rồi mới đọc ngầm, và chỉ nhận việc khi dịch vụ OCR trả lời /health; OCR chưa lên thì chờ 30 giây hỏi lại, không tính lượt lỗi. Kho AI nạp tài liệu đọc ngầm theo mẻ 16 đoạn, nghỉ 1 giây giữa các mẻ (INGEST_PAUSE_S) để không làm nghẽn máy dùng chung. Sửa nhận diện số hiệu trong câu hỏi AI (backend doc-code.js, kho AI agent_tutor.py): chỉ coi là số hiệu khi có chữ cái, nên ngày 15/12/2026 hay 10/20 không còn bị từ chối nhầm; so khớp bỏ dấu và chữ hoa/thường (ND = NĐ). Thông báo chống dò giữ nguyên. Gập chuỗi từ lặp vô nghĩa của OCR (`backend/src/text-clean.js`): chỉ khi từ hoặc cụm tối đa 3 từ chữ lặp liên tiếp từ 6 lần, so có dấu; từ láy, cột biểu mẫu, dòng chấm, số, gạch giữ nguyên. Chỉ áp ở bước chuyển sang kho AI, bản gốc trong SQL không đổi.
+- **Form đăng văn bản ([`DocumentUploadModal.tsx`](../frontend/src/components/document-desk/DocumentUploadModal.tsx)):** đổi sang tệp khác thì xóa sạch các ô của tệp trước (kể cả độ mật, ghi chú) rồi mới điền kết quả đọc mới; kết quả đọc của tệp cũ về muộn bị bỏ, không đè lên tệp mới.
+- **Tiến độ:** mỗi trang xong ghi một dòng log `[OCR ngầm] tên-tệp: 10/20 trang, 12.4s`; view `V_OCR_TIENDO` hiện đã đọc N/tổng, số lượt, cờ đỏ, tổng giây đọc, đã chuyển AI hay chưa.
+- **Nhường người dùng:** khi có yêu cầu quét điền form (`/api/documents/parse`), đọc ngầm đứng yên.
+- **Dịch vụ OCR ([`main.py`](../ocr-service/main.py)):** thêm `POST /api/ocr/pages` (đọc nhóm trang, có `budget_seconds`).
+- **Kho AI ([`boxchat/main.py`](../boxchat/main.py), [`pdf_processor.py`](../boxchat/core/pdf_processor.py)):** thêm `POST /ai/ingest-pages` nhận chữ từng trang từ SQL; `/ai/sync-all` có thêm `prune` và không dọn kho khi danh sách rỗng.
+- **Nối vào luồng cũ ([`server.js`](../backend/server.js), [`ai-routes.js`](../backend/src/ai-routes.js)):** đăng tải, sửa/thay tệp, duyệt, khôi phục và đồng bộ toàn bộ đều đi qua hàng đợi với Văn bản số. Chưa tạo bảng thì tự tắt và giữ nguyên luồng cũ; Thư viện số vẫn dùng luồng cũ.
+- **Cần làm tay:** chạy [`reports/BUOC3_HANG_DOI_OCR_2026-11-30.sql`](../reports/BUOC3_HANG_DOI_OCR_2026-11-30.sql) (tạo `OCR_JOB`, `DOCUMENT_PAGE`, `V_OCR_TIENDO`), khởi động lại backend, OCR và kho AI. Muốn đọc bù tài liệu cũ: gọi đồng bộ toàn bộ (`POST /api/ai/sync-all`).
+- **Biến môi trường (tùy chọn):** `OCR_BG_SLICE_MS` (300000), `OCR_BG_FLOOR_DIVISOR` (4), `OCR_BG_ADMIN_AFTER_MS` (10800000), `OCR_BG_ADMIN_FLAGS` (3), `OCR_BG_LOW_AGING_HOURS` (6), `OCR_BG_DPI` (150).
+- **Kiểm thử:** hàng đợi thử bằng CSDL/OCR/kho AI giả (xếp lượt, cờ đỏ, báo quản trị, chờ duyệt, nhường người dùng, đủ 100% mới sang AI): tất cả đạt; `/api/ocr/pages` thử thật trên OCR tạm; chưa thử trên CSDL và kho AI thật.
+
+### 2. Bớt log
+- Bỏ các dòng `[parse]`, `[catalog]`, `[findUnits]`, `[signer-ocr]`, `[full-ocr]`, `[approval] Loaded...`; giữ log thời gian (`[form-scan]`, `[SLOW]`, `[OCR ngầm]`), cảnh báo và lỗi.
+
+---
+## [v1.8.41-editorial-kpi-and-library-analytics-ui] — 2026-12-02
+
+### 1. Chuẩn Hóa Hệ Thống Thống Kê Editorial KPI & Phân Tích Thư Viện Số
+- **Bộ thành phần Editorial KPI dùng chung ([`EditorialKpiPrimitives.tsx`](../frontend/src/components/common/EditorialKpiPrimitives.tsx)):**
+  - Đồng bộ hóa phong cách hiển thị số liệu, thẻ chỉ số, biểu đồ phân bổ và bảng xếp hạng trên toàn bộ các màn hình tổng quan và giám sát.
+- **Mở rộng phân tích Thư viện số ([`backend/src/library-routes.js`](../backend/src/library-routes.js), [`LibraryAnalyticsModal.tsx`](../frontend/src/components/library/LibraryAnalyticsModal.tsx), [`LibraryOverview.tsx`](../frontend/src/components/library/LibraryOverview.tsx), [`frontend/src/types/library.ts`](../frontend/src/types/library.ts), [`docs/architecture/THU_VIEN_SO.md`](architecture/THU_VIEN_SO.md)):**
+  - Bổ sung dữ liệu và modal phân tích chi tiết thư viện số; đồng bộ cùng `LibraryPage.tsx`.
+- **Nâng cấp đồng bộ các màn hình Tổng quan & Giám sát:**
+  - Tổng quan Chỉ huy & Giám sát: [`LibraryMonitorSection.tsx`](../frontend/src/components/command/LibraryMonitorSection.tsx), [`SystemOverviewPanel.tsx`](../frontend/src/components/command/SystemOverviewPanel.tsx), [`overviewParts.tsx`](../frontend/src/components/command/overviewParts.tsx).
+  - Tổng quan Đào tạo & Bài giảng: [`LectureOverviewSection.tsx`](../frontend/src/components/lectures/LectureOverviewSection.tsx), [`LiveMonitorPanel.tsx`](../frontend/src/components/lectures/LiveMonitorPanel.tsx), [`LecturesPage.tsx`](../frontend/src/pages/LecturesPage.tsx).
+  - Cổng thông tin, Đơn vị & Quản trị: [`SchoolOverviewSection.tsx`](../frontend/src/components/portal/SchoolOverviewSection.tsx), [`UnitOverviewStrip.tsx`](../frontend/src/components/portal/UnitOverviewStrip.tsx), [`PortalPage.tsx`](../frontend/src/pages/PortalPage.tsx), [`MyUnitPage.tsx`](../frontend/src/pages/MyUnitPage.tsx), [`AdminDashboardPage.tsx`](../frontend/src/pages/AdminDashboardPage.tsx).
+
+---
+
+## [v1.8.40-fix-sca-and-trivy-security-pipeline] — 2026-12-01
+
+### 1. Khắc Phục Toàn Bộ Lỗi Bảo Mật SCA & Trivy Trên GitHub Actions
+- **Vá lỗ hổng Frontend ([`frontend/package-lock.json`](../frontend/package-lock.json)):**
+  - Chạy `npm audit fix` nâng cấp `react-router` / `react-router-dom` khắc phục triệt để 2 lỗ hổng mức độ **HIGH** (`GHSA-2rq8-3rm6-2w8f`, `GHSA-qhgm-jj2j-75wj`); `npm audit --audit-level=high` đạt **0 lỗi**.
+- **Nâng cấp thư viện AI/OCR ([`ocr-service/requirements.txt`](../ocr-service/requirements.txt)):**
+  - Cập nhật `transformers==4.57.1` $\rightarrow$ `transformers>=5.10.0` loại bỏ 3 lỗ hổng HIGH đã có bản vá (`CVE-2026-4372`, `CVE-2026-5241`, `CVE-2026-9856`).
+- **Tối ưu cấu hình Trivy SCA ([`.github/workflows/security.yml`](../.github/workflows/security.yml)):**
+  - Bổ sung `ignore-unfixed: true` tại bước `Run Trivy SCA Scanner` để bỏ qua CVE chưa có bản vá trên upstream (`CVE-2026-80047`), xác nhận `trivy fs` và `trivy config` đều đạt **0 lỗ hổng HIGH/CRITICAL** (exit code `0`).
+
+---
+
+## [v1.8.39-passkey-scan-button-ui] — 2026-12-01
+
+### 1. Nâng Cấp Trải Nghiệm Quét Vân Tay Xem Mã PIN (`PasskeyScanButton`)
+- **Vi thành phần `PasskeyScanButton` ([`PasskeyScanButton.tsx`](../frontend/src/components/users/PasskeyScanButton.tsx), [`PasskeyScanButton.css`](../frontend/src/components/users/PasskeyScanButton.css)):**
+  - Thiết kế nút quét vân tay với 3 trạng thái trực quan (`idle`, `scanning`, `verified`), hỗ trợ đầy đủ `aria` accessibility và `prefers-reduced-motion`.
+- **Tích hợp vào hộp thoại xem mã PIN ([`UserViewPinModal.tsx`](../frontend/src/components/users/UserViewPinModal.tsx)):**
+  - Hiển thị phản hồi xác thực thành công rõ ràng trước khi mở mã PIN; giữ nguyên luồng bảo mật ZKTeco ZK9500 và dọn dẹp timer/abort controller khi đóng hoặc hủy quét.
+
+---
+
+## [v1.8.38-phan-quyen-cong-quan-ly-dao-tao] — 2026-12-01
+
+### 1. Giới Hạn Cổng Đăng Nhập Hệ Thống Quản Lý Đào Tạo (Chỉ Admin, Chỉ Huy, Nhân Viên IT)
+- **Nguyên tắc phân cổng 3 tầng (UI → Gateway → SQL Server):**
+  - **Hệ Thống Quản Lý Đào Tạo (`portal = 'training'`):** Chỉ cho phép 3 vai trò **`ROL-01` (Admin)**, **`ROL-02` (Chỉ huy)** và **`ROL-06` (Nhân viên IT)** đăng nhập.
+  - **Trung Tâm Dữ Liệu Số (`portal = 'datahub'`):** Tiếp nhận toàn bộ vai trò Giảng viên (`ROL-07`) cùng các vai trò cán bộ khác (`Trợ lý`, `Văn thư`, `Cơ yếu`, `Chỉ huy`, `Nhân viên IT`, `Admin`).
+- **CSDL ([`backend/migrations/add_portal_support.cjs`](../backend/migrations/add_portal_support.cjs)):**
+  - Cập nhật `ROLE_PORTAL` chỉ giữ đúng 3 dòng cho `training`: `ROL-01`, `ROL-02`, `ROL-06`; gỡ bỏ `ROL-07` (Giáo viên) và mọi vai trò ngoài nhóm; tự động thu hồi các phiên `USER_SESSION.portal = 'training'` đang mở của tài khoản không còn quyền (`PORTAL_POLICY_UPDATED`).
+- **Backend Gateway ([`backend/src/portal.js`](../backend/src/portal.js), [`backend/server.js`](../backend/server.js)):**
+  - Cập nhật `DEFAULT_TRAINING_ROLES = ['ROL-01', 'ROL-02', 'ROL-06']` và fallback an toàn nếu `ROLE_PORTAL` rỗng.
+  - Bổ sung chốt chặn ở middleware xác thực JWT (ngoài Bước 1 `POST /api/login` và Bước 2 `POST /api/login/verify-admin-fp`): token mang `portal = 'training'` nhưng vai trò không còn hợp lệ bị từ chối `403 PORTAL_FORBIDDEN` ngay lập tức, đồng thời ghi `ACCESS_LOG` (`LOGIN_PORTAL_DENIED`) kèm thông báo hướng dẫn Giảng viên đăng nhập tại Trung Tâm Dữ Liệu Số.
+- **Giao diện Đăng nhập ([`TrainingLoginForm.tsx`](../frontend/src/components/auth/TrainingLoginForm.tsx), [`DualGatewayPortal.tsx`](../frontend/src/components/auth/DualGatewayPortal.tsx), [`LoginPage.tsx`](../frontend/src/pages/LoginPage.tsx)):**
+  - Gỡ bỏ thẻ `Giáo viên 012` và nhãn *"Giảng viên / Học viên"* khỏi cổng Quản Lý Đào Tạo; giữ đúng 3 thẻ kiểm thử nhanh (`Chỉ huy 002`, `Nhân viên IT 006`, `Quản trị viên 001`) và nhãn `Tài khoản Quản trị / Chỉ huy / Nhân viên IT`.
+  - Giữ gọn lưới 6 thẻ kiểm thử nhanh gốc trên cổng **Trung Tâm Dữ Liệu Số** (vai trò Giảng viên nhập trực tiếp tài khoản để đăng nhập tại cổng này).
+- **Triển khai:** Chạy `node backend/migrations/add_portal_support.cjs`, build frontend và khởi động lại backend.
+
+---
+
+## [v1.8.37-tim-trang-ky-va-gioi-han-2-phut] — 2026-12-01
+- **Tìm người ký:** dò từ trên xuống vì văn bản ban hành đứng trước phụ lục, biểu mẫu: nửa phải trang 1, rồi các trang có "Nơi nhận", dấu đỏ, bố cục hai cột và trang cuối theo thứ tự trong tệp, sau cùng là các trang còn lại; dừng ở trang đầu tiên có khối chữ ký kèm họ tên. Nhận được cả mộc đen. Không cắt đôi ảnh mà chỉ đọc dòng bắt đầu ở nửa phải, để chữ bên trái không dính vào dòng họ tên.
+- **Giới hạn 2 phút** cho cả bước đọc tự động (`OCR_PARSE_DEADLINE_MS`). Phần đầu trang 1 đọc riêng nên vẫn trả được số hiệu, ngày, trích yếu khi hết giờ lúc tìm người ký. Giao diện hiện thông báo nhập tay.
+- **Lỗi đã sửa:** khi bước quét quá giờ, backend chuyển sang Tesseract chạy ngay trong tiến trình web, mất nhiều phút và làm đứng máy chủ (một lần đo được 350 giây). Nay không chạy thêm OCR trong trường hợp này.
+- **Thử trên 21 tệp (máy phát triển):** 19 tệp mẫu đọc được người ký 19/19 (trước 15/19), không tệp nào mất hoặc đổi tên đã đọc được; 53/2022 mất 14 giây. Bước quét 10–20 giây mỗi tệp, riêng TT176 và VBHN62 mất 43–50 giây vì phải đọc 8–10 trang trước khi tới trang ký. RAM đỉnh của OCR khoảng 1,8 GB.
+- Cần build giao diện, khởi động lại backend và dịch vụ OCR. Không đổi CSDL.
+
+---
+
+## [v1.8.36-giam-sat-them-thu-vien-so] — 2026-12-01
+- **Trang Giám sát** thêm mục "Thư viện số": số tài liệu (và mới trong 30 ngày), người đọc 7 ngày, lượt đang đọc / đã đọc xong, hàng chờ duyệt, phân bổ theo thể loại, 5 tài liệu nhiều người đọc nhất, tổng số trang, dung lượng, thùng rác.
+- **API:** `/api/command/overview` trả thêm trường `library` (`backend/src/command-library.js`); các trường cũ giữ nguyên. Quyền vẫn là `COMMAND_VIEW`, không trả danh sách người đọc.
+- **Phạm vi:** kho sách tính toàn trường; người đọc theo đơn vị người đọc; hàng chờ và thùng rác theo đơn vị ban hành.
+- Lượt xem chỉ hiện khi CSDL đã chạy `backend/migrations/add_library_engagement.sql`.
+- Cần build giao diện và khởi động lại backend. Không đổi cấu trúc CSDL.
+## [v1.8.36-offline-migration-pki-and-deploy-scripts] — 2026-11-30
+
+### 1. Bộ Kịch Bản Di Chuyển, Cài Đặt Offline 1:1, Kiểm Định 8 Tầng & Gỡ Cài Đặt Sạch
+- **Cài đặt máy mới Air-Gap 1:1 ([`scripts/cai-dat-may-moi-offline.bat`](../scripts/cai-dat-may-moi-offline.bat), [`setup.bat`](../setup.bat)):**
+  - Tự động phát hiện bộ nguồn di động `QK7_Migrate`, kiểm tra/sao chép `Python 3.13`, model AI Ollama (`qwen2.5:3b`, `bge-m3`), khôi phục CSDL `QK7_ThuVienSo.bak`, cập nhật `venv\pyvenv.cfg` và giữ nguyên môi trường virtualenv đóng gói sẵn khi chạy Air-Gap offline.
+- **Kiểm định toàn diện 8 tầng ([`scripts/kiem-tra-du-an-100.bat`](../scripts/kiem-tra-du-an-100.bat)):**
+  - Quét 40+ hạng mục từ gói nguồn migrate, phần mềm nền, native addons Node.js, AI Boxchat/Qdrant, OCR weights, script vận hành, kết nối SQL Server đến IP LAN/SSL/RootCA/Firewall; đã chuẩn hóa cú pháp PowerShell/Batch chạy sạch 100%.
+- **Công cụ gỡ bỏ & dọn dẹp an toàn ([`scripts/go-cai-dat-toan-bo.bat`](../scripts/go-cai-dat-toan-bo.bat), [`scripts/go-toan-bo-skill.bat`](../scripts/go-toan-bo-skill.bat)):**
+  - Bổ sung cơ chế tự sao chép ra `%TEMP%` để gỡ cài đặt sạch 100% không bị khóa thư mục và công cụ gỡ toàn bộ AI skill khỏi bản triển khai; đã loại bỏ phần trùng lặp ở `go-cai-dat-toan-bo.bat`.
+- **Tối ưu SSL/PKI & Đồng bộ IP LAN ([`scripts/gen_cert.ps1`](../scripts/gen_cert.ps1), [`scripts/setup-military-pki.ps1`](../scripts/setup-military-pki.ps1), [`scripts/switch-ip.ps1`](../scripts/switch-ip.ps1), [`scripts/generate-client-config.bat`](../scripts/generate-client-config.bat)):**
+  - Tự phát hiện `mkcert.exe` từ WinGet, kiểm tra RootCA đã tin cậy trước khi nạp, bổ sung `Invoke-OpenSsl` kiểm soát mã thoát, hỗ trợ chế độ non-interactive `QK7_NON_INTERACTIVE=1`.
+- **Tài liệu triển khai ([`docs/guides/SETUP_SERVER.md`](guides/SETUP_SERVER.md)):**
+  - Bổ sung hướng dẫn chi tiết cài đặt Python 3.13 / OCR `:8002` / DNS `:53` / HTTPS `:443` và quy trình di chuyển 1:1 sang máy mới Offline + Restore `.bak` SQL Server 2022+.
+
+---
+
+## [v1.8.35-va-kho-ai-sai-cap-mat] — 2026-11-30
+- **Lỗi:** khi kho trống, dịch vụ AI tự quét `uploads` và đoán cấp mật theo tên tệp (mặc định 2). Văn bản cấp 3 vào kho với cấp 2, người cấp 2 tra ra được.
+- **Dịch vụ AI:** bỏ tự quét (`auto_index_uploads`); `boxchat/reindex_all.py` (tự gán cấp theo tên tệp) ngừng dùng; `/ai/ingest` và `/ai/sync-all` gỡ bản đang ghi cấp thấp hơn trước khi bóc tách lại.
+- **Backend:** `/api/ai/chat` đối chiếu trích dẫn với CSDL trước khi trả, không đạt thì chuyển sang tra cứu SQL và ghi `AI_ANSWER_BLOCKED` (`backend/src/ai-guard.js`). Việc này cũng áp quyền vân tay theo từng tệp cho câu trả lời của AI.
+- **`/api/ai/study-book/:fileId`:** mã không có trong CSDL hoặc đã xóa nay trả 404 (trước đây chuyển thẳng sang AI).
+- **Dữ liệu máy phát triển:** gỡ 8 mục `PDF-...` khỏi kho AI, bản sao lưu ở `boxchat/local_storage/qdrant_data/sao_luu_2026-11-30/`. Máy chủ triển khai chưa kiểm tra.
+- Cần khởi động lại backend và dịch vụ AI, rồi gọi `POST /api/ai/sync-all`. Không đổi CSDL.
+
+## [v1.8.34-quet-vung-dien-form-va-nguoi-ky] — 2026-11-30
+- **OCR bỏ bước đọc thừa:** khi VietOCR sẵn sàng, PaddleOCR chỉ tìm vị trí dòng. Đo ở 150 dpi trên 6 trang: chữ giống hệt, thời gian cả trang giảm từ khoảng 41 giây còn 17 giây (máy phát triển).
+- **Quét theo vùng để điền form:** thêm `POST /api/ocr/form` (`ocr-service/form_scan.py`) và `backend/src/form-scan.js`. Chỉ đọc phần đầu trang 1 và khối chữ ký; trang ảnh có lớp chữ ẩn cũng được OCR. Tắt bằng `OCR_FORM_SCAN=0`.
+- **Sửa lỗi điền sai người ký:** trước đây dòng chữ ngắn bất kỳ ở trang 1 bị điền làm người ký. Nay chỉ lấy họ tên trong khối chữ ký, không chắc thì để trống; chức danh cũng chỉ lấy trong khối này (`extractSigner` trong `backend/pdf-parser.js`). Thư viện số dùng chung bộ trích nên ô tác giả của sách có thể để trống.
+- **Đánh dấu trường cần kiểm tra:** `/api/documents/parse` trả thêm `review`; form đăng văn bản hiện nhắc màu vàng dưới ô tương ứng. Số hiệu và người ký đọc từ ảnh luôn được nhắc đối chiếu.
+- **Thử trên 19 tệp PDF mẫu:** số hiệu khớp tên tệp 14/19; loại, ngày, trích yếu, đơn vị có điền 19/19; người ký có điền 15/19; thời gian trung bình 9,4 giây (6,8–15,2). Độ đúng của tên người ký chưa được xác nhận hết.
+- **DPI giữ 150:** đo 150, 200, 260, 300 dpi không thấy tăng độ chính xác trên trang quét thật, chỉ chậm hơn và tốn RAM hơn.
+
+## [v1.8.33-ocr-chay-cpu] — 2026-11-30
+- **OCR chạy CPU với PaddlePaddle 3.3:** tắt oneDNN (`PADDLE_PDX_ENABLE_MKLDNN_BYDEFAULT=False` trong `ocr-service/main.py`); trước đó mọi trang lỗi `ConvertPirAttribute2RuntimeAttribute` và trả về văn bản rỗng.
+- **Windows có VietOCR:** `ocr-service/main.py` nạp `torch` trước Paddle, tránh lỗi `WinError 127 ... shm.dll` làm không nạp được `paddleocr`.
+- Máy chạy OCR cần môi trường `ocr-service/venv` và hai tệp `ocr-service/model_weight/vietocr/vgg_seq2seq.{yml,pth}` (không nằm trong Git).
+
+## [v1.8.32-giam-tai-giam-sat-va-chuyen-de-xuat] — 2026-11-30
+- **Màn hình giám sát giảng đường:** tự làm mới mỗi 10 giây (trước đây 2 giây). Trạng thái hiển thị trễ tối đa khoảng 10 giây; nút "Làm mới" và bấm chọn phòng vẫn tải ngay.
+- **Đề xuất sửa văn bản chờ người đăng:** bỏ lệnh tự chuyển cấp trong hai API đọc danh sách (`awaiting-owner`, `pending`); chạy theo lịch 10 phút một lần (trước đây mỗi giờ) và một lần sau khi khởi động. Hạn `PROPOSAL_OWNER_REVIEW_DAYS` không đổi.
+- Cần build giao diện và khởi động lại backend. Không đổi cấu trúc CSDL hay hợp đồng API.
+
+## [v1.8.31-ma-pin-duyet-quen-ma-va-gioi-han-rieng] — 2026-11-29
+- **Cơ chế:** Quản trị viên / người có quyền cấp mã lần đầu, người dùng xem ở nút chuông. Quên mã thì mở nút chuông, quét vân tay để xem lại (không gửi yêu cầu). Nghi lộ mã thì liên hệ Quản trị viên hoặc Nhân viên IT để được cấp mã mới.
+- **Sửa lỗi duyệt yêu cầu với PIN cũ:** duyệt yêu cầu của người có PIN không xem lại được nay cấp mã mới (`ROTATE`, cần đã đăng ký vân tay) thay vì báo `PIN_NOT_VIEWABLE` và để yêu cầu treo. PIN xem lại được vẫn giữ nguyên (`REVIEW`).
+- **`POST /api/pin/request`:** từ chối `409 PIN_VIEWABLE` khi mã còn xem lại được.
+- **Giới hạn tần suất:** nhập PIN, xem lại và gửi yêu cầu mỗi loại một bộ đếm riêng (5 lượt/phút/người).
+- **Giao diện:** bỏ nút "Quên mã PIN? Gửi yêu cầu cấp lại" và số hotline mẫu `0987.654.321` ở hộp nhập PIN; thông báo ghi "Quản trị viên hoặc Nhân viên IT" (bỏ "USR-001"); hàng chờ duyệt ghi đúng kết quả (cấp mới / giữ nguyên mã); bộ lọc "Chờ cấp PIN" gồm cả người xin cấp lại.
+- **Dọn mã:** xóa bản khai báo trùng `POST /api/pin/request` và API không dùng `GET /api/admin/pin-requests` trong `admin-routes.js`.
+- Cần build giao diện và khởi động lại backend. Không đổi cấu trúc CSDL.
+
+---
+
+## [v1.8.30-thu-vien-so-3d-tuong-tac-va-kpi-quan-tri] — 2026-11-29
+
+### 1. Tương Tác Độc Giả (Giai đoạn 4): Lượt Đọc, Yêu Thích, Kẹp Trang & Sắp Xếp Tiếng Việt
+- **CSDL ([`backend/migrations/add_library_engagement.sql`](../backend/migrations/add_library_engagement.sql) / [`.cjs`](../backend/migrations/add_library_engagement.cjs)):** Migration idempotent thêm cột `LIBRARY_ITEM.view_count` (`CHECK >= 0`, `IX_LIBRARY_ITEM_VIEWS`), bảng `LIBRARY_FAVORITE` (`PK (user_id, file_id)`, `ON DELETE CASCADE`) và bảng `LIBRARY_BOOKMARK` (`UNIQUE (user_id, file_id, page_number)`, `note NVARCHAR(300)`).
+- **API ([`backend/src/library-routes.js`](../backend/src/library-routes.js), [`backend/swagger.js`](../backend/swagger.js)):**
+  - Bổ sung 6 endpoint: `GET /api/library/favorites`, `POST /api/library/:id/view` (chống cộng dồn 30 phút/người/sách), `POST /api/library/:id/favorite`, `GET / PUT / DELETE /api/library/:id/bookmarks[/:pageNumber]`.
+  - Mở rộng `GET /api/library` (`page_size` mặc định **`30`**, `favorite_only=1`, 4 chế độ `sort`: `newest`, `most_viewed`, `most_favorited`, `title_asc` dùng `COLLATE Vietnamese_100_CI_AS` để sắp đúng chữ `Đ`) và `GET /api/library/stats` (`total_views`, `my_favorites`).
+  - Cơ chế tự dò schema `engagementReady()` giữ tương thích ngược an toàn; mọi thao tác ghi khóa chặt theo `req.user.user_id` (chống IDOR, chặn `GUEST`).
+- **Ảnh bìa ([`backend/src/library-media.js`](../backend/src/library-media.js)):** Nâng độ phân giải ảnh bìa JPEG xuất mới từ `360×510` lên **`540×765px`**.
+
+### 2. Phòng Đọc Sách 3D, Chế Độ 1 Trang Trượt Mượt & Toàn Màn Hình Tập Trung
+- **Động cơ đọc 3 chế độ ([`LibraryBookReader.tsx`](../frontend/src/components/library/LibraryBookReader.tsx), [`LibraryFlipbookStage.tsx`](../frontend/src/components/library/LibraryFlipbookStage.tsx), [`LibraryBookReader.css`](../frontend/src/components/library/LibraryBookReader.css)):**
+  - **Mở đôi 2 trang 3D** bằng `page-flip@2.0.7` (MIT, 0 dependency, 100% offline): bìa cứng trang 1 căn giữa, bìa lót cứng quân sự, xấp mép giấy động, sửa triệt để lỗi cắt nửa đầu trang PDF (`height: 100%` cho `.stf__block`) và lỗi nhấp nháy 2 thanh cuộn khi lật trang (đưa CSS định vị `.stf__*` vào stylesheet tĩnh tuân thủ CSP Nonce + `overflow: hidden` khi zoom `≤ 100%`).
+  - **Chế độ 1 trang đơn:** Sân khấu lá giấy trượt mượt GPU (`translate3d`) trong `overflow: hidden`, tự kích hoạt cho PDF 1 trang hoặc khổ ngang (`aspect > 1.12`).
+  - **Chế độ Cuộn dọc (`PdfPagesViewer`):** Cô lập `scrollInitPage` bất biến, khắc phục lỗi tự cuộn ngược lên trang 1.
+- **Toàn màn hình + Chế độ tập trung hợp nhất:** Gộp thành 1 nút duy nhất (`F`, bỏ icon con mắt riêng), vào thẳng chế độ tập trung tức thì (gỡ `:hover`/`:focus-within`, `pointer-events: none` lúc ẩn, cờ `focusRequireLeaveEdgeRef`), thay nhãn *"Thoát toàn màn hình"* bằng nút tròn **`X`** gọn gàng ở lề ngoài góc trên phải (`top: 14px; right: 16px`).
+- **Tương tác & Tối ưu:** Loại bỏ hoàn toàn tiếng lật giấy (xóa `pageFlipAudio.ts`), chuyển con lăn chuột sang phóng to/thu nhỏ trực tiếp (`75%–200%`) kèm HUD báo `%`, debounce `180ms` vẽ HiDPI tới `2200px` với **Lazy LRU Bitmap Cache** (`≤ 18` trang).
+- **Cô lập chủ đề & Công cụ offline:** Cô lập 100% nền `Sáng / Giấy ấm Sepia / Phòng đọc tối` (`0` lớp `dark:` rò rỉ, bổ sung prop `surfaceTheme` cho [`CompactDownloadButton.tsx`](../frontend/src/components/common/CompactDownloadButton.tsx)); 4 ngăn kéo offline (`Mục lục`, `Lưới trang Thumbnail`, `Tìm kiếm tiếng Việt`, `Kẹp trang & ghi chú` kèm ghim vàng và ảnh xem trước trên thanh Scrubber đáy).
+
+### 3. Sảnh Kệ Sách v2, Tủ Sách Cá Nhân & Vi Thành Phần `HeartBurstButton`
+- **Kệ sách chuẩn 5×6 ([`LibraryPage.tsx`](../frontend/src/pages/LibraryPage.tsx), [`LibraryShelfGrid.tsx`](../frontend/src/components/library/LibraryShelfGrid.tsx), [`LibraryOverview.tsx`](../frontend/src/components/library/LibraryOverview.tsx)):**
+  - Phân trang `30` cuốn/trang (cuốn 31 sang Trang 2), lưới Desktop cố định `5` cuốn/hàng, gỡ khung Spotlight thừa, gỡ toàn bộ số trong ngoặc đơn, luôn mở sẵn *Thống kê phân bổ* dưới 4 KPI, đồng bộ live qua `LIBRARY_ENGAGEMENT_EVENT`, tự dựng **Bìa cứng Quân sự QK7** ([`LibraryCover.tsx`](../frontend/src/components/library/LibraryCover.tsx)) khi thiếu/mờ ảnh bìa.
+  - **Tem `MỚI`** ([`libraryPreview.ts`](../frontend/src/utils/libraryPreview.ts)): Tự động gắn trên bìa cho sách đăng trong vòng **7 ngày** (`NEW_BOOK_DAYS = 7`) và tự biến mất sau đúng 1 tuần.
+  - **Điều hướng ngang `‹` / `›`:** Thay thanh kéo ngang ở đáy dải *Tiếp tục đọc* (`useHorizontalPager`, chính xác **3 cuốn/khung** trên PC) và dải lọc thể loại (**ghim cố định `Tất cả` và `♥ Yêu thích`** bên trái, phân trang gọn **5 nút thể loại/trang** trên Desktop / 3 trên Tablet / 2 trên Mobile để không bị nút `‹`/`›` che cắt).
+- **Tủ sách cá nhân:** Đổi tên đồng bộ `Sách đã đọc` → **`Tủ sách cá nhân`** toàn hệ thống; nâng cấp [`LibraryReadingPage.tsx`](../frontend/src/pages/LibraryReadingPage.tsx) thành 4 tab (`Đang đọc | Đã đọc xong | Yêu thích | Tất cả đã đọc`).
+- **Vi thành phần `HeartBurstButton` ([`HeartBurstButton.tsx`](../frontend/src/components/common/HeartBurstButton.tsx), [`.css`](../frontend/src/components/common/HeartBurstButton.css)):** Port chuẩn Lucian UX/UI Prompt #022 (MIT License, khép kín `.u022`, bảng màu QK7, hỗ trợ `prefers-reduced-motion`) cho cả 4 vị trí Yêu thích (`inline`, `pill`, `reader`, `icon`).
+
+### 4. Bổ Sung KPI Thư Viện Số Tại Tổng Quan Hệ Thống Quản Trị
+- **[`AdminDashboardPage.tsx`](../frontend/src/pages/AdminDashboardPage.tsx):** Bổ sung **Khung 3: Tổng Quan Thư Viện Số** (icon + nhãn màu **Vàng Kim `amber`** phân biệt với Văn bản số `emerald` và Bài giảng số `blue`), hiển thị 4 `StatCard` và 2 biểu đồ cân đối (*Phân Bố Sách Theo Thể Loại Thư Viện* + *Top Cuốn Sách Được Đọc Nhiều Nhất* tối đa 7 cuốn); đồng bộ nút thu gọn **`Bấm để xem chi tiết`** màu xanh lá trên cả 3 khung Tổng Quan Hệ Thống.
+- **Tài liệu:** Bổ sung đặc tả chuyên sâu [`docs/architecture/THU_VIEN_SO.md`](./architecture/THU_VIEN_SO.md), đồng bộ `SYSTEM_ARCHITECTURE.md`, `COMPONENTS_AND_PATTERNS.md`, `ROUTING_CONVENTION.md` và `README.md`.
+- **Triển khai:** Chạy `node backend/migrations/add_library_engagement.cjs` (hoặc tệp `.sql`), chạy `npm --prefix frontend run build`, khởi động lại backend.
+
+---
+
+## [v1.8.29-sua-loi-phe-duyet-va-canh-bao] — 2026-11-29
+
+### 1. Chỉ Huy Duyệt Yêu Cầu Không Còn Báo "Thực Thi Thất Bại"
+- **Trước:** thao tác đã chạy xong nhưng bước đánh dấu `mark-executed` chỉ cho Quản trị viên, nên Chỉ huy nhận thông báo thất bại và yêu cầu kẹt ở `EXECUTING`.
+- **Nay:** người đã duyệt yêu cầu cũng được đánh dấu, chỉ với yêu cầu do chính mình duyệt đang ở trạng thái `EXECUTING`.
+
+### 2. Cảnh Báo Chụp Màn Hình Của Người Khác Không Còn Bị Lộ
+- `GET /api/security/alerts/recent` yêu cầu quyền `AUDIT_VIEW` (trước đây tài khoản đăng nhập nào cũng đọc được).
+
+### 3. Ghi Nhận Vi Phạm Chụp Màn Hình Cho Mọi Vai Trò
+- **Trước:** `STRICT_APPROVAL` chặn cảnh báo của người không phải Admin (`403 ROUTE_NOT_REGISTERED`), không ghi nhật ký và không khóa được.
+- **Nay:** ghi nhật ký; lần thứ 4 trong 24 giờ khóa tài khoản và thu hồi phiên. Quản trị tối cao chỉ ghi nhật ký, không tự khóa.
+- Máy chủ không còn lấy `user_id` từ token chưa xác thực phiên.
+- **Lưu ý vận hành:** mở khóa tài khoản đưa số lần vi phạm về 0.
+- **Triển khai:** build lại giao diện và khởi động lại backend.
+
+---
+
+## [v1.8.28-cong-tac-chup-man-hinh-chi-admin] — 2026-11-28
+
+### 1. Công Tắc Cho Phép Chụp Màn Hình Chỉ Dành Cho Quản Trị Viên
+- **Trước:** Chỉ huy, Nhân viên IT… cũng thấy công tắc; ai cũng tự bật được bằng `localStorage` hoặc `window.__QK7_ALLOW_SCREENSHOT__`.
+- **Nay:** công tắc chỉ hiện và chỉ có hiệu lực khi `/api/auth/me` xác nhận tài khoản có vai trò `ROL-01` ([`screenshotSwitch.ts`](../frontend/src/utils/screenshotSwitch.ts)). Lựa chọn lưu theo từng tài khoản quản trị; đăng xuất là hết hiệu lực. Bỏ cờ toàn cục `window` và khóa lưu trữ cũ.
+- **Giới hạn:** chống chụp màn hình là lớp bảo vệ phía trình duyệt, không ngăn được người cố tình sửa mã đang chạy hoặc chụp bằng thiết bị ngoài.
+- **Triển khai:** chỉ giao diện; build lại và tải lại trang.
+
+---
+
+## [v1.8.27-dai-bieu-xem-noi-bo] — 2026-11-28
+
+### 1. Đại Biểu Xem Được Văn Bản Nội Bộ
+- Đại biểu (không đăng nhập) xem, tìm kiếm và tải văn bản **Công khai và Nội bộ** (trước đây chỉ Công khai), đúng bảng phân quyền mục 9–10.
+- **Không đổi:** văn bản Mật trở lên vẫn bị chặn; bài giảng cho Đại biểu vẫn chỉ Công khai (kể cả tệp lưu dạng `DOC-LEC-…`).
+- **Lưu ý:** hệ thống không phân biệt Đại biểu với người chưa đăng nhập, nên bất kỳ máy nào truy cập được máy chủ đều đọc được văn bản Nội bộ.
+- **Triển khai:** build giao diện, khởi động lại backend; Đại biểu đang mở trang chỉ cần tải lại.
+
+---
+
+## [v1.8.26-xem-lai-pin-bang-van-tay] — 2026-11-28
+
+### 1. Đổi Cơ Chế Mã PIN: Xem Lại Được Bằng Vân Tay
+- **Bỏ** cơ chế chỉ xem một lần rồi mất vĩnh viễn.
+- **Cấp lần đầu:** quân nhân xem ở nút chuông (không cần quét, một lần, trong 24 giờ).
+- **Đã có PIN:** quét vân tay của chính mình để xem lại bất cứ lúc nào, chỉ trên đầu đọc của máy đang dùng.
+- **Người cấp** (Admin hoặc người có quyền `USER_PIN_GENERATE`) không còn nhìn thấy mã PIN. Với người đã có PIN: mặc định giữ mã cũ; nút riêng "Đổi PIN mới" (yêu cầu quân nhân đã đăng ký vân tay).
+- **Cấp trực tiếp:** việc cấp PIN không đi qua khóa bảo vệ. Người không phải Admin không được cấp cho chính mình hoặc tài khoản Admin; tài khoản Quản trị tối cao chỉ chính chủ thao tác.
+- **Hàng chờ duyệt:** yêu cầu PIN chỉ Admin hoặc người có quyền cấp PIN xử lý; duyệt là cấp ngay.
+- **Lưu trữ:** thêm `USER.pin_enc` (AES-256-GCM, khóa dẫn xuất từ `FP_ENC_KEY`); `PIN_DELIVERY` không còn chứa mã PIN. PIN cấp theo cơ chế cũ được lưu bản mã sau lần nhập đúng đầu tiên.
+- **API:** thêm `GET /api/user/pin-status`, `POST /api/user/my-pin/reveal`; `pin/generate` nhận `rotate`, trả `mode` và `message` thay cho `pin`.
+- **Triển khai:** chạy `backend/migrations/add_pin_view_again.sql`, build giao diện, khởi động lại backend. Đổi `FP_ENC_KEY` sẽ làm mất khả năng xem lại PIN (cũng như mẫu vân tay).
+
+### 2. Sửa Lỗi
+- Người không phải Admin gửi yêu cầu cấp PIN bị chặn `ROUTE_NOT_REGISTERED` khi bật `STRICT_APPROVAL`.
+- Bấm nút chuông khi không có PIN chờ hiện hai thông báo lỗi "Không có mã PIN nào đang chờ".
+
+---
+
+## [v1.8.25-thu-vien-anh-bia-so-trang] — 2026-11-28
+
+### 1. Ảnh Bìa và Số Trang Cho Tài Liệu Thư Viện
+- **Số trang:** máy chủ tự đếm khi đăng tải và khi thay tệp.
+- **Ảnh bìa:** tự lấy trang 1; người đăng chọn được ảnh khác (JPG, PNG, WebP, tối đa 5 MB) hoặc quay về bìa tự động. Bìa tự chọn được giữ khi thay tệp. Mọi ảnh được mã hóa lại thành JPEG thu nhỏ (tối đa 360×510).
+- **Vẽ trang PDF** ở luồng phụ, lần lượt từng tệp ([`backend/src/library-media.js`](../backend/src/library-media.js)), khai báo wasm cục bộ để giải được ảnh scan JBIG2 / JPEG 2000.
+- **Tài liệu đã đăng trước đó** được đếm trang và tạo bìa tự động (chạy nền một lần sau khi khởi động).
+- **Phê duyệt:** người duyệt thấy bìa hiện tại, bìa mới và số trang trước khi duyệt.
+- **API:** trường `cover`, `cover_auto` khi đăng/sửa; `GET /api/library/:id/cover`, `GET /api/library/proposals/:proposalId/cover`.
+- **Triển khai:** chạy lại `backend/migrations/create_library_module.sql` (thêm 6 cột), build giao diện, khởi động lại backend. Chưa chạy SQL thì thư viện vẫn hoạt động, chỉ chưa có bìa.
+
+---
+
+## [v1.8.24-dong-bo-nhom-quyen] — 2026-11-28
+
+### 1. Đồng Bộ Nhóm Quyền Giữa Các Màn Hình Phân Quyền
+- **Lỗi:** hộp "Phân quyền cho vai trò" chỉ hiện nhóm khai báo sẵn nên 10 quyền Thư viện số bị ẩn.
+- **Khắc phục:** danh sách nhóm quyền chuyển về một nguồn duy nhất [`permissionGroups.ts`](../frontend/src/constants/permissionGroups.ts), dùng cho phân quyền vai trò, cấp quyền riêng và bảng Quyền hạn (cùng tên, cùng thứ tự). Nhóm chưa khai báo vẫn hiện ở cuối.
+- Trang Khóa bảo vệ bổ sung tên và mô tả cho nhóm Bài giảng, Thư viện số, Chỉ huy; các trang yêu cầu phê duyệt hiện tên tiếng Việt của quyền `LIB_*`.
+- **Triển khai:** chỉ giao diện; build lại và tải lại trang.
+
+---
+
+## [v1.8.23-thu-vien-mo-thong-ke-tien-do-doc] — 2026-11-28
+
+### 1. Thư Viện Số Mở Cho Mọi Người
+- Bỏ phân cấp mật: tài liệu thư viện luôn là Cấp 1; Đại biểu và mọi tài khoản đều xem, tải được. Quyền `LIB_VIEW`, `LIB_DOWNLOAD` không còn tác dụng. Đăng tải, sửa, xóa vẫn theo quyền và quy trình duyệt cũ.
+- Chặn đưa vào thư viện tệp trùng nội dung với tài liệu có độ mật từ Cấp 2 (`409 CLASSIFIED_DUPLICATE`).
+
+### 2. Bảng Thống Kê
+- `GET /api/library/stats` và [`LibraryOverview.tsx`](../frontend/src/components/library/LibraryOverview.tsx): 4 thẻ chỉ số, phân bổ theo đơn vị, cơ cấu theo thể loại và năm xuất bản; bấm để lọc.
+
+### 3. Lưu Tiến Độ Đọc
+- Bảng mới `LIBRARY_READING`; API `/api/library/reading`, `/api/library/:id/reading`.
+- Trang [`/library/reading`](../frontend/src/pages/LibraryReadingPage.tsx) "Sách đã đọc"; trình xem tự mở lại trang đang đọc ([`useLibraryReading.ts`](../frontend/src/hooks/useLibraryReading.ts)). Đại biểu không được lưu.
+- **Triển khai:** chạy lại `backend/migrations/create_library_module.sql` (hoặc `.cjs`), build giao diện, khởi động lại backend.
+
+---
+
+## [v1.8.22-va-vong-doi-van-ban] — 2026-11-28
+
+### 1. Vá Hai Lỗi Đưa Văn Bản Vào Lưu Hành Mà Không Qua Duyệt
+- **Hiện tượng:** văn bản chờ duyệt hiện trong thùng rác nên có thể bị "Khôi phục" (lưu hành không qua duyệt) hoặc "Dọn rỗng" (mất hẳn); phê duyệt một đề xuất cũ làm văn bản đã xóa hiện lại.
+- **Nguyên nhân:** "chờ duyệt" và "đã xóa" cùng đặt `deleted_at`, nhiều chỗ không xét `deleted_reason`.
+- **Khắc phục ([`backend/src/document-lifecycle.js`](../backend/src/document-lifecycle.js), [`backend/server.js`](../backend/server.js)):**
+  - Thùng rác và thống kê thùng rác không gồm văn bản chờ duyệt; khôi phục, xóa vĩnh viễn văn bản chờ duyệt trả `409`.
+  - Văn bản bị từ chối duyệt chỉ `ROL-01`, `ROL-02` được khôi phục.
+  - Xóa mềm đóng luôn đề xuất đang chờ (`REJECTED` kèm lý do) trong cùng giao dịch.
+  - Phê duyệt đề xuất của tài liệu đã xóa trả `409`; sửa văn bản đang chờ duyệt hoặc đã xóa trả `409`.
+- **Phạm vi:** Văn bản số và Thư viện số. Không đổi cơ sở dữ liệu, không cần build lại giao diện; khởi động lại backend.
+
+---
+
+## [v1.8.21-thu-vien-so] — 2026-11-28
+
+### 1. Phân Hệ Thư Viện Số: API CRUD và Giao Diện
+- **Cơ sở dữ liệu ([`backend/migrations/create_library_module.cjs`](../backend/migrations/create_library_module.cjs)):** thêm bảng `LIBRARY_CATEGORY`, `LIBRARY_ITEM`, `LIBRARY_PROPOSAL`, 7 thể loại mẫu và 10 quyền `LIB_*` (nhóm `LIBRARY`). Không sửa bảng cũ. Tài liệu thư viện là dòng `DOCUMENT` có `file_id` bắt đầu bằng `LIB-`.
+- **API `/api/library` ([`backend/src/library-routes.js`](../backend/src/library-routes.js)):** danh sách có tìm kiếm, lọc, phân trang; chi tiết; đăng tải; sửa; xóa mềm; thùng rác; khôi phục; xóa vĩnh viễn; dọn thùng rác; CRUD thể loại; đọc PDF điền gợi ý.
+- **Dùng lại:** xem/tải qua `/api/files/:fileId/view` (độ mật, vân tay, mã PIN, watermark); đề xuất chỉnh sửa qua hàng chờ hiện có.
+- **Quy tắc duyệt:** chỉ `ROL-01` hoặc `ROL-02` (khi quyền không bị khóa) được lưu thẳng; người khác, kể cả người đăng gốc, phải gửi đề xuất.
+- **Tách biệt với Văn bản số:** `/api/documents/LIB-*` trả 404; danh sách, thùng rác, thống kê văn bản không tính tài liệu thư viện.
+- **Giao diện ([`frontend/src/pages/LibraryPage.tsx`](../frontend/src/pages/LibraryPage.tsx)):** thay trang "đang phát triển" bằng kho thư viện, thùng rác, form đăng tải/sửa, quản lý thể loại, duyệt đề xuất.
+- **Triển khai:** chạy `node backend/migrations/create_library_module.cjs`, build frontend, khởi động lại backend, đăng nhập lại.
+
+---
+
+## [v1.8.20-ui-system-fonts-segmented-tabs-and-date-picker-polish] — 2026-11-27
+
+### 1. Chuẩn Hóa Font Hệ Thống & Thành Phần Điều Hướng UI/UX (`SegmentedTabs`, `SingleDatePicker`)
+- **Chuyển đổi sang System Font Stack & Tabular Numerals ([`frontend/src/fonts.css`](../frontend/src/fonts.css), [`frontend/tailwind.config.js`](../frontend/tailwind.config.js), [`backend/src/ca-portal.js`](../backend/src/ca-portal.js)):**
+  - Loại bỏ 24 tệp font `.woff2` tĩnh dư thừa trong `frontend/public/fonts/` và `backend/public/fonts/`, sử dụng system font stack hiệu năng cao kèm `tabular-nums` cho các bảng số liệu, mã đơn vị và thông số giám sát.
+- **Bổ sung & hoàn thiện các component dùng chung ([`SegmentedTabs.tsx`](../frontend/src/components/common/SegmentedTabs.tsx), [`SingleDatePicker.tsx`](../frontend/src/components/common/SingleDatePicker.tsx), [`DateRangePicker.tsx`](../frontend/src/components/common/DateRangePicker.tsx), [`PaginationBar.tsx`](../frontend/src/components/common/PaginationBar.tsx)):**
+  - Tích hợp `SegmentedTabs` và `SingleDatePicker` đồng nhất trên toàn bộ các trang quản trị, bài giảng, kho lưu trữ (`AdminDashboardPage`, `TrashPage`, `MyUnitPage`, `PortalPage`, `LecturesPage`, `LectureCatalogsPage`, `ProtectedPermissionsConfigPage`, `SecurityAuditLog`, `DualGatewayPortal`).
+- **Đồng bộ tài liệu thiết kế (`docs/design/*`, `docs/architecture/SYSTEM_ARCHITECTURE.md`):**
+  - Cập nhật đặc tả font chữ, token và danh mục component trong `DESIGN.md`, `TOKENS.md`, `COMPONENTS_AND_PATTERNS.md`, `REVIEW_CHECKLIST.md`.
+- **Dọn dẹp tệp PDF mẫu cũ (`backend/uploads/2026/11/*.pdf`):**
+  - Xóa các tệp PDF kiểm thử cũ đã lưu trong lịch sử tracking của thư mục `uploads/`.
+
+---
+
+## [v1.8.19-pdf-preview-jpeg2000-csp] — 2026-11-27
+
+### 1. Sửa Lỗi Trình Xem PDF Mất Ảnh Trang Scan JPEG 2000
+- **Hiện tượng:** PDF scan nén ảnh JPEG 2000 (`/JPXDecode`) hiển thị chữ vỡ, mất con dấu và chữ ký; thực chất là ảnh trang không vẽ được nên lộ lớp chữ OCR nằm bên dưới. Tệp gốc không bị thay đổi.
+- **Nguyên nhân:** `pdf.js` giải nén JPEG 2000 bằng WebAssembly, trong khi Content-Security-Policy của SPA không cho biên dịch WebAssembly.
+- **Khắc phục ([`backend/src/security-headers.js`](../backend/src/security-headers.js)):** thêm `'wasm-unsafe-eval'` vào `script-src` của CSP chính. Chỉ cho phép biên dịch WebAssembly, không mở `eval()` JavaScript. Cập nhật [`docs/security/SECURITY.md`](security/SECURITY.md).
+- **Triển khai:** khởi động lại backend; không cần build lại frontend. Trình duyệt đang mở cần tải lại trang.
+
+---
+
+## [v1.8.18-untrack-qdrant-local-storage] — 2026-11-27
+
+### 1. Gỡ Theo Dõi Git Cho Kho Dữ Liệu Runtime Qdrant (`boxchat/local_storage/qdrant_data/`)
+- **Bảo toàn dữ liệu cục bộ & tránh xung đột khóa tệp SQLite (`.gitignore`):**
+  - Thực hiện `git rm -r --cached boxchat/local_storage/qdrant_data/` để gỡ bỏ 4 tệp runtime Qdrant (`storage.sqlite`, `meta.json`, `metadata_chunks.json`) khỏi GitHub nhưng vẫn giữ nguyên 100% trên ổ đĩa máy trạm để dịch vụ `boxchat` vận hành bình thường.
+  - Cập nhật [`.gitignore`](../.gitignore) bỏ qua toàn bộ thư mục `boxchat/local_storage/qdrant_data/`, chấm dứt lỗi khóa tệp Windows (`unable to unlink storage.sqlite`) và xung đột nhị phân khi đồng bộ nhánh.
+
+---
+
+## [v1.8.17-design-system-docs-and-vietocr-airgapped-hardening] — 2026-11-27
+
+### 1. Chuẩn Hóa Hệ Thống Tài Liệu Thiết Kế UX/UI (`docs/design/`)
+- **Tái cấu trúc bộ tài liệu thiết kế theo chuẩn kỹ sư sản phẩm ([`docs/design/README.md`](../design/README.md), [`docs/design/DESIGN.md`](../design/DESIGN.md)):**
+  - Chuyển đổi từ đặc tả prompt AI sang 5 tài liệu kỹ thuật đồng bộ trực tiếp với mã nguồn (`React 18 + TypeScript + Ant Design v6 + Tailwind CSS v3`): `README.md`, `DESIGN.md`, `TOKENS.md`, `COMPONENTS_AND_PATTERNS.md`, `REVIEW_CHECKLIST.md`.
+  - Lưu trữ các tài liệu thiết kế thời kỳ đầu (`System Architect.md`, `SKILL.md`) vào [`docs/design/archive/`](../design/archive/) (`legacy-ai-prompt-v1.md`, `legacy-tasteskill-v2.md`).
+  - Cập nhật tham chiếu tại [`README.md`](../../README.md) và Mục 33 [`docs/architecture/SYSTEM_ARCHITECTURE.md`](architecture/SYSTEM_ARCHITECTURE.md).
+
+### 2. Khóa Cứng VietOCR Chạy 100% Air-Gapped Offline (`ocr-service/main.py`)
+- **Loại bỏ hoàn toàn nguy cơ gọi Internet khi nạp cấu hình VietOCR ([`ocr-service/main.py`](../ocr-service/main.py)):**
+  - Chuyển từ `Cfg.load_config_from_name("vgg_seq2seq")` sang `Cfg.load_config_from_file(LOCAL_VIETOCR_CONFIG)` nạp trực tiếp `vgg_seq2seq.yml` và `vgg_seq2seq.pth` cục bộ.
+  - Bổ sung kiểm tra đầy đủ trạng thái `vietocr` (`config_exists`, `weights_exists`, `loaded`) vào endpoint chẩn đoán `/weights-status` và biến `air_gapped_ready`.
+
+---
+
+## [v1.8.16-ocr-log-cleanliness-and-ccache-path] — 2026-11-26
+
+### 1. Khử Nhiễu Log C++ & Tối Ưu Hóa Đường Dẫn Ccache Cho Dịch Vụ OCR
+- **Lọc bỏ cảnh báo và log mức thấp ([`ocr-service/main.py`](../ocr-service/main.py), [`ocr-service/start-ocr.bat`](../ocr-service/start-ocr.bat)):**
+  - Cấu hình biến môi trường `GLOG_minloglevel=2` để PaddlePaddle và Google glog lọc bỏ các thông điệp chẩn đoán C++ mức thấp (INFO/VERBOSE), giữ cho log khởi động và vận hành sạch sẽ.
+  - Tích hợp bộ lọc `warnings.filterwarnings` triệt tiêu cảnh báo `No ccache found` của PyTorch khi không tìm thấy trình tăng tốc biên dịch Ccache.
+  - Tự động bổ sung `%LOCALAPPDATA%\Microsoft\WinGet\Links` và `%~dp0venv\Scripts` vào biến `PATH` trong kịch bản `start-ocr.bat` để ưu tiên thực thi các công cụ tiện ích.
+
+---
+
+## [v1.8.15-auto-path-python313-startup-scripts] — 2026-11-26
+
+### 1. Tự Động Định Tuyến & Bổ Sung Python 3.13 Vào PATH Trong Bộ Kịch Bản Khởi Động
+- **Khắc phục lỗi môi trường khi khởi chạy dịch vụ qua Batch Script:**
+  - Bổ sung cơ chế tự động phát hiện Python 3.13 tại `%LOCALAPPDATA%\Programs\Python\Python313` và nạp vào biến môi trường `PATH` của phiên làm việc.
+  - Áp dụng đồng bộ cho toàn bộ 6 tệp khởi chạy hệ thống:
+    + [`boxchat/s.bat`](../boxchat/s.bat): Dịch vụ AI Boxchat (:8001).
+    + [`fingerprint/s-agent.bat`](../fingerprint/s-agent.bat): Dịch vụ sinh trắc học vân tay Local Agent (:9001).
+    + [`ocr-service/start-ocr.bat`](../ocr-service/start-ocr.bat): Dịch vụ OCR Air-Gapped (:8002).
+    + [`scripts/s-dev.bat`](../scripts/s-dev.bat): Kịch bản khởi chạy đồng thời toàn bộ môi trường phát triển (Fullstack Dev).
+    + [`scripts/s.bat`](../scripts/s.bat): Kịch bản khởi chạy vận hành máy chủ tổng thể.
+    + [`scripts/start-ai.bat`](../scripts/start-ai.bat): Kịch bản khởi động AI Boxchat độc lập kèm bảo vệ VRAM.
+  - Triệt tiêu hoàn toàn lỗi `python is not recognized` khi người dùng kích hoạt dịch vụ từ Windows Explorer hoặc terminal chưa tải lại biến môi trường hệ thống.
+
+---
+
+## [v1.8.14-ocr-hybrid-paddleocr-vietocr-and-python313-upgrade] — 2026-11-26
+
+### 1. Nâng Cấp Toàn Diện Engine OCR Sang Hybrid PaddleOCR 3.7+ (PP-OCRv5) & VietOCR (Python 3.13)
+- **Tương thích Python 3.13.17 & PaddlePaddle 3.3.0 ([`ocr-service/main.py`](../ocr-service/main.py), [`ocr-service/requirements.txt`](../ocr-service/requirements.txt)):**
+  - Nâng cấp tương thích hoàn toàn Python 3.13 với `paddlepaddle-gpu==3.3.0` (CUDA 11.8 cho kiến trúc Turing GTX 1650/RTX 20xx) và `paddleocr>=3.7.0` (`PP-OCRv5`).
+  - Tích hợp **VietOCR** nhận dạng lại văn bản với bộ từ điển Quốc ngữ 229 ký tự chuẩn xác 100% dấu tiếng Việt.
+  - Bổ sung cơ chế bảo vệ VRAM GPU 4GB (`FLAGS_allocator_strategy=auto_growth`, `FLAGS_fraction_of_gpu_memory_to_use=0.25`, giải phóng cache `empty_cache()`) để chạy song song mượt mà cùng Ollama AI Boxchat.
+  - Bộ chuẩn hóa từ vựng quân sự tiếng Việt (`_correct_vietnamese_military_text`) tự động sửa các lỗi OCR thường gặp ở văn kiện quân sự.
+- **Hiện đại hóa bộ script cài đặt & khởi chạy OCR ([`ocr-service/setup.bat`](../ocr-service/setup.bat), [`ocr-service/setup.sh`](../ocr-service/setup.sh), [`ocr-service/start-ocr.bat`](../ocr-service/start-ocr.bat), [`ocr-service/check_environment.py`](../ocr-service/check_environment.py)):**
+  - Tự động phát hiện và cấu hình môi trường Conda / venv với Python 3.13.
+  - Cập nhật script `check_environment.py` chẩn đoán chi tiết trạng thái CUDA, PaddlePaddle, PaddleOCR và VietOCR.
+- **Đồng bộ hóa môi trường Container & DevSecOps CI/CD ([`backend/boxchat/Dockerfile`](../backend/boxchat/Dockerfile), [`boxchat/Dockerfile`](../boxchat/Dockerfile), [`ocr-service/Dockerfile`](../ocr-service/Dockerfile), [`.github/workflows/security.yml`](../.github/workflows/security.yml), [`scripts/security-scan.ps1`](../scripts/security-scan.ps1)):**
+  - Nâng cấp base image sang `python:3.13-slim`.
+  - Cập nhật workflow GitHub Actions `security.yml` và script quét an ninh nội bộ đồng bộ với Python 3.13.
+- **Đồng bộ hóa tài liệu kỹ thuật ([`docs/BASELINE_STATE.md`](BASELINE_STATE.md), [`docs/HANDOVER_CHECKLIST.md`](HANDOVER_CHECKLIST.md), [`docs/REMEDIATION_LOG.md`](REMEDIATION_LOG.md), [`docs/guides/SETUP_SERVER.md`](guides/SETUP_SERVER.md), [`ocr-service/setup_environment.md`](../ocr-service/setup_environment.md)):**
+  - Cập nhật tài liệu hướng dẫn cài đặt và nghiệm thu môi trường OCR thế hệ mới.
+
+---
+
+## [v1.8.13-performance-monitor] — 2026-11-26
+
+### 1. Bảng Đo Hiệu Năng Từng Bước (chỉ Quản trị viên ROL-01)
+- **Cửa sổ nổi "Đo hiệu năng"** ([`PerfMonitorPopup.tsx`](../frontend/src/components/common/PerfMonitorPopup.tsx)): ẩn/hiện bằng nút góc dưới trái hoặc `Ctrl+Shift+M`, di chuyển bằng thanh tiêu đề, kéo 4 cạnh và 4 góc để đổi kích thước (tối thiểu 720×260), phóng to toàn màn hình. Bốn tab: Tác vụ trên máy này, Máy chủ, Tổng hợp bước, Tài nguyên. Bảng có sắp xếp, tìm kiếm, phân trang, xuất CSV; số thập phân làm tròn 4 chữ số.
+- **Đo trên máy con** ([`perfRecorder.ts`](../frontend/src/utils/perfRecorder.ts)): tải trang, thao tác bấm, chuyển trang, gọi API, tải tài nguyên, luồng giao diện bị chặn, đóng dấu mờ PDF, mở và vẽ trang PDF. Số liệu chỉ giữ trong bộ nhớ trình duyệt.
+- **Đo trên máy chủ** ([`perf-trace.js`](../backend/src/perf-trace.js), [`perf-system.js`](../backend/src/perf-system.js)): từng lớp xử lý, xử lý nghiệp vụ, truy vấn SQL, gọi dịch vụ ngoài, đọc/ghi tệp, băm dữ liệu, kiểm tra mật khẩu, kiểm tra và giải nén gói bài giảng, gửi phản hồi, tác vụ nền; CPU, bộ nhớ, tiến trình, ổ đĩa, thư mục dữ liệu, CSDL, dịch vụ, GPU NVIDIA.
+- **API mới (chỉ đọc):** `/api/admin/perf/{traces,traces/:id,steps,background,system}`, đã khai trong Swagger. Phản hồi có thêm tiêu đề `X-Perf-Id`. API cũ `/api/admin/perf` giữ nguyên.
+- **Bảo mật:** chỉ ROL-01 (kiểm tra ở cả giao diện và Gateway). Không ghi giá trị tham số SQL, chuỗi hằng trong câu lệnh được che, không ghi tham số trên đường dẫn, không ghi nội dung gửi/nhận hay mật khẩu.
+- **Thay đổi kèm theo:** middleware đo được đưa lên đầu chuỗi xử lý trong [`server.js`](../backend/server.js); các hàm trung gian được đặt tên để hiện trên bảng.
+- **Cấu hình:** `PERF_TRACE=false` tắt đo từng bước, `PERF_TRACE_KEEP` (600), `PERF_SAMPLE_MS` (2000).
+
+---
+
+## [v1.8.12-test-suite-cleanup-and-pipeline-hardening] — 2026-11-25
+
+### 1. Dọn Dẹp Mã Nguồn & Loại Bỏ Tệp Kiểm Thử Lỗi Thời (Test Suite Modernization)
+- **Chuẩn hóa script kiểm tra cú pháp Backend ([`backend/package.json`](../backend/package.json), [`backend/server.js`](../backend/server.js)):**
+  - Chuyển lệnh `npm test` sang kiểm tra cú pháp Node.js tự động (`node -c server.js && node -c pdf-parser.js`), loại bỏ phụ thuộc vào tệp kiểm thử tích hợp cũ cần máy chủ sống.
+  - Cập nhật chú thích và tài liệu hướng dẫn trong [`README.md`](../README.md) chuẩn hóa luồng đóng dấu watermark và trích xuất PDF.
+- **Loại bỏ các tệp test & nhật ký đánh giá lỗi thời theo kết quả Test Audit:**
+  - Xóa bỏ các kịch bản kiểm thử lỗi thời / hardcode tài khoản: `backend/test-pipeline.js`, `backend/test-scan-parse.js`, `boxchat/measure_chunking.py`, `boxchat/test_e2e_15_scenarios.py`.
+  - Dọn dẹp các tệp nhật ký đánh giá tĩnh cũ: `docs/E2E_TEST_RESULTS.md`, `docs/e2e_results.json`, `docs/eval_results_3b.txt`, `docs/eval_results_3b_run2.txt`, `docs/ragas_evaluation_results.json`.
+  - Dọn dẹp kịch bản bash/PowerShell trùng lặp hoặc không còn phù hợp: `scripts/rescan_check.sh`, `scripts/run-strix.ps1`.
+- **Đồng bộ hóa tài liệu bàn giao ([`docs/HANDOVER_CHECKLIST.md`](HANDOVER_CHECKLIST.md)):**
+  - Cập nhật danh mục kiểm thử hồi quy loại bỏ `test_e2e_15_scenarios.py`, tập trung vào bộ Unit Test cốt lõi (`boxchat/test_*.py`) và RAGAS (`boxchat/eval_ragas_quality.py`).
+
+---
+
+## [v1.8.11-clean-repository-and-local-tooling-security] — 2026-11-25
+
+### 1. Gỡ Bỏ Theo Dõi Git Cho Bộ Não Tổng & Công Cụ Quản Trị Cục Bộ (Local-First Security)
+- **Gỡ bỏ theo dõi Git an toàn qua `git rm -r --cached`:**
+  - Loại bỏ hoàn toàn `ANTIGRAVITY_MASTER_BRAIN.md`, `config/`, `tools/`, `skills-lock.json` khỏi Git index mà vẫn bảo toàn 100% dữ liệu vật lý trên máy trạm của kỹ sư.
+  - Ngăn ngừa đưa các cấu hình hạ tầng mạng quân sự nội bộ (`config/military-infra/`), công cụ kiểm thử vân tay (`tools/admin-fingerprint-tool.js`, `tools/them-giang-duong.js`), và bộ não điều phối AI lên GitHub repository.
+- **Tăng cường hàng rào `.gitignore`:**
+  - Bổ sung quy tắc bỏ qua tuyệt đối cho: `ANTIGRAVITY_MASTER_BRAIN.md`, `skills-lock.json`, `config/`, `tools/`, `reports/`, `.agent/`, `.agents/`, `.claude/`, `.design-references/`.
+- **Đồng bộ hóa tài liệu kiến trúc & cấu trúc thư mục ([`README.md`](../README.md), [`docs/architecture/SYSTEM_ARCHITECTURE.md`](architecture/SYSTEM_ARCHITECTURE.md)):**
+  - Cập nhật sơ đồ cây thư mục toàn diện, phân định rõ ràng giữa mã nguồn sản phẩm đẩy lên remote GitHub và tài nguyên cục bộ chỉ phục vụ máy phát triển.
+
+---
+
+## [v1.8.10-gpu-vram-guard-and-ai-inference-optimization] — 2026-11-25
+
+### 1. Tối Ưu Hóa GPU VRAM, Flash Attention & Bộ Đệm KV Cho Ollama AI Boxchat
+- **Cấu hình GPU VRAM Guard ([`scripts/start-ai.bat`](../scripts/start-ai.bat), [`boxchat/s.bat`](../boxchat/s.bat), [`.env.example`](../.env.example)):**
+  - Tích hợp các tham số tối ưu hóa phần cứng cao cấp: `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_KV_CACHE_TYPE=q8_0`, `OLLAMA_NUM_PARALLEL=1`, `OLLAMA_KEEP_ALIVE=3m`, `OLLAMA_NUM_CTX=4096`, `OLLAMA_NUM_GPU=99`.
+  - Tự động phát hiện thực thi `ollama.exe` trong cả `PATH` và `%LOCALAPPDATA%\Programs\Ollama\`.
+- **Đồng nhất Options & Giám sát VRAM Thời Gian Thực ([`boxchat/core/agent_tutor.py`](../boxchat/core/agent_tutor.py), [`boxchat/main.py`](../boxchat/main.py)):**
+  - Thêm phương thức `_build_ollama_options()` đồng nhất giữa `warm_up()` và `_call_ollama()`, giữ model 100% trên VRAM GPU, loại bỏ hiện tượng tải lại model khi đổi context.
+  - Bổ sung endpoint `/api/ai/runtime-status` và hàm `get_loaded_models()` truy vấn trực tiếp `/api/ps` của Ollama (cache 5s) hiển thị kích thước VRAM sử dụng và % GPU offload.
+
+### 2. Tối Ưu Tài Nguyên Cho Dịch Vụ OCR & Chống Rò Rỉ Bộ Nhớ
+- **Nhường 100% VRAM GPU cho AI Boxchat ([`ocr-service/start-ocr.bat`](../ocr-service/start-ocr.bat)):**
+  - Cấu hình mặc định `MONKEY_DEVICE=cpu` chạy PaddleOCR PP-OCRv3 siêu nhẹ trên CPU (~60-400MB RAM, 0MB VRAM).
+- **Giải phóng bộ nhớ triệt để ([`ocr-service/main.py`](../ocr-service/main.py)):**
+  - Bổ sung thu gom rác chủ động (`del pil_img; gc.collect()`) sau khi xử lý OCR từng trang tài liệu, triệt tiêu rò rỉ bộ nhớ khi xử lý file PDF lớn.
+
+---
+
+## [v1.8.9-ai-rag-threadpool-and-lecture-route-order-hardening] — 2026-11-25
+
+### 1. Khắc Phục Route Shadowing & Phân Định Hạn Mức Tải Lên Phân Hệ Bài Giảng
+- **Đảo thứ tự đăng ký router ([`backend/server.js`](../backend/server.js)):**
+  - Gắn `lecture-extended-routes` trước `lecture-routes` tại tiền tố `/api/lectures` để đảm bảo endpoint tĩnh `/schedules/monitor` không bị route động `/schedules/:id` nuốt chửng.
+- **Phân định rõ giới hạn tải lên theo định dạng nội dung số ([`backend/server.js`](../backend/server.js)):**
+  - Tự động nhận diện URL upload: gói SCORM / HTML5 cho phép dung lượng tối đa **300MB**, bài giảng số PDF tối đa **150MB**, văn bản tài liệu hành chính mặc định **50MB**, trả về thông báo lỗi tiếng Việt trực quan kèm mã kích thước.
+
+### 2. Tối Ưu Bất Đồng Bộ Hóa & Đo Lường Giám Sát AI Boxchat Microservice
+- **Chạy tác vụ nặng trong threadpool ([`boxchat/main.py`](../boxchat/main.py), [`pdf_processor.py`](../boxchat/core/pdf_processor.py), [`agent_tutor.py`](../boxchat/core/agent_tutor.py)):**
+  - Chuyển toàn bộ tác vụ trích xuất PDF scan/OCR và nạp chunk vector store vào `run_in_threadpool`, giải phóng Event Loop của FastAPI.
+  - Endpoint `/api/ai/health` kiểm tra kết nối Ollama thực tế có bộ đệm cache 10 giây và trả về model đang nạp.
+- **Đo lường giám sát chất lượng RAG nâng cao ([`boxchat/core/metrics.py`](../boxchat/core/metrics.py)):**
+  - Bổ sung đếm trích dẫn được xác thực hợp lệ (`CITATIONS_VALID`) và cảnh báo trích dẫn bịa đặt (`CITATIONS_FABRICATED`).
+  - Ghi nhận chi tiết chế độ tổng hợp (`LLM_SYNTHESIS_MODE`) và lý do fallback sang trích xuất trích đoạn (`LLM_FALLBACK_TOTAL`).
+
+### 3. Cấu Hình Timeout Độc Lập Cho Từng Luồng Nghiệp Vụ AI ([`backend/src/ai-routes.js`](../backend/src/ai-routes.js))
+- Tách bạch thời gian chờ: chat hỏi đáp AI thông thường (`AI_CHAT_TIMEOUT_MS`), tạo cẩm nang số (`AI_STUDY_BOOK_TIMEOUT_MS` = 20s), và đồng bộ hóa toàn bộ kho Vector AI (`AI_SYNC_TIMEOUT_MS` = 300s).
+
+### 4. Dọn Dẹp Mã Nguồn & Tinh Chỉnh Giao Diện Frontend
+- Xóa bỏ tệp rỗng `TacticalPagination.tsx`.
+- Tối ưu hóa các thành phần `AIChatDrawer`, `AIChatWidget`, `LoadingSpinner`, `LectureViewerModal`, `LiveMonitorPanel`, `LecturesPage`, `SessionsPage`, `NetworkStatusContext`.
+
+---
+
+## [v1.8.8-ui-animation-system-and-ocr-air-gapped-hardening] — 2026-11-24
+
+### 1. Hệ Thống Hoạt Ảnh UI Mới (Lucian Prompt Library)
+- **Stacking Toasts** ([`Toast.tsx`](../frontend/src/components/common/Toast.tsx), `Toast.css`): xếp chồng ở góc dưới phải, hover xòe quạt và tạm dừng, vuốt ngang để đóng, trạng thái `loading` chuyển hoàn tất.
+- **Phân trang kéo giãn & chuyển trang** (`PaginationBar`, `TacticalPagination`, `PageTransitionStage`): áp dụng cho các bảng/lưới phân trang.
+- **Stepper duyệt bài giảng 2 tầng** (`ApprovalStepper`): tích hợp vào `LectureCard` và `LectureDetailModal`.
+- **Ô nhập mã PIN 6 số** (`VerificationCodeInput`): tích hợp vào `PinVerifyModal` bảo vệ văn bản Cấp 4–5.
+- **AI Thinking Bubble** (`AIThinkingBubble`): hiệu ứng suy nghĩ cho `AIChatDrawer` / `AIChatWidget`.
+- Cập nhật tài liệu thiết kế [`docs/design/DESIGN.md`](./design/DESIGN.md).
+
+### 2. Củng Cố OCR / Phân Tích PDF Chạy Cục Bộ (Air-Gapped)
+- [`backend/pdf-parser.js`](../backend/pdf-parser.js): dùng WASM `pdfjs-dist` cục bộ (giải mã JBIG2/OpenJPEG), nạp `tessdata` (`vie`/`eng`) cục bộ, giải phóng tài nguyên tài liệu sau render; mở rộng nhận diện loại văn bản (Quy chế, Chỉ thị, Công văn, Hướng dẫn, Tờ trình, Biên bản…) và ghép tiêu đề nhiều dòng.
+- [`ocr-service/main.py`](../ocr-service/main.py), `start-ocr.bat`, `start-ocr.sh`: tinh chỉnh dịch vụ OCR.
+- [`scripts/s.bat`](../scripts/s.bat), `s-dev.bat`: cổng OCR cấu hình qua `PORT_OCR` (mặc định `8002`), lọc PID hợp lệ khi giải phóng cổng.
+
+### 3. Tinh Chỉnh Giao Diện Bài Giảng & Quản Trị
+- Cập nhật `LectureCard`, `LectureDetailModal`, `LectureViewerModal`, `LiveMonitorPanel`, `LiveSessionRoom`, `TeachingHistoryPanel`, `BuildingManagerPanel`, `LecturesPage`, `LectureCatalogsPage`, `TrashPage`, `DataTable`, `UserTable`, `AssignRoleModal`, `SecurityAuditLog`, `DocumentTable`, `DocumentPreviewModal`, `PdfPagesViewer`, `PortalDocumentList`.
+- Không đổi API contract; vẫn giữ nguyên 3 tầng kiểm soát độ mật (UI Guard, Gateway Middleware, SQL Constraint).
+
+---
+
+## [v1.8.7-military-autonomous-infrastructure-and-ca-portal] — 2026-11-23
+
+### 1. Hạ Tầng Tự Chủ Quân Sự & Tên Miền Nội Bộ (Military Autonomous Infrastructure & Internal Domain)
+- **Chuẩn hóa tên miền tác chiến nội bộ:**
+  - Thiết lập tên miền chính quy `trungtamdulieuso.tqsqk7.edu` cho toàn bộ hệ thống QK7 DataHub trong môi trường mạng nội bộ quân sự biệt lập (Air-Gapped).
+- **Hệ thống DNS tự chủ nội bộ & DNS-over-HTTPS (DoH) RFC 8484:**
+  - Phát triển máy chủ DNS nội bộ độc lập ([`scripts/dns-server.js`](../scripts/dns-server.js), [`scripts/setup-military-dns.ps1`](../scripts/setup-military-dns.ps1), [`scripts/start-dns.bat`](../scripts/start-dns.bat)) phân giải tên miền nội bộ tại cổng UDP 53.
+  - Tích hợp endpoint DoH `/dns-query` tại Gateway phục vụ Split-DNS cho iPad Air M4 và các thiết bị di động trong mạng tác chiến không cần cấu hình DNS tĩnh.
+- **Kịch bản tự động hóa hạ tầng trạm:**
+  - Cung cấp kịch bản đổi IP linh hoạt ([`scripts/doi-ip.bat`](../scripts/doi-ip.bat), [`scripts/switch-ip.ps1`](../scripts/switch-ip.ps1)) và kịch bản cài đặt tự động cho máy con ([`scripts/cai-dat-may-con.bat`](../scripts/cai-dat-may-con.bat)).
+  - Bổ sung tài liệu kiến trúc toàn diện ([`docs/architecture/MILITARY_AUTONOMOUS_INFRASTRUCTURE.md`](../docs/architecture/MILITARY_AUTONOMOUS_INFRASTRUCTURE.md)) và cẩm nang vận hành ([`docs/guides/INTERNAL_DOMAIN_AND_MILITARY_INFRA_PLAYBOOK.md`](../docs/guides/INTERNAL_DOMAIN_AND_MILITARY_INFRA_PLAYBOOK.md)).
+
+### 2. Cổng Tự Phục Vụ Chứng Chỉ Gốc (CA Portal) & Hỗ Trợ Đa Cổng HTTPS (`server.js` & `ca-portal.js`)
+- **Cổng phân phối Root CA tự phục vụ ([`backend/src/ca-portal.js`](../backend/src/ca-portal.js)):**
+  - Cung cấp giao diện tải chứng chỉ gốc công khai tại `/ca` cho phép máy trạm PC và iPad Air tự động cài đặt Root CA (`.crt`, `.cer`, `.der`) và cấu hình iOS Configuration Profile (`.mobileconfig`).
+- **Hỗ trợ song song cổng chuẩn HTTPS 443 & Chuyển hướng HTTP 80 ([`backend/server.js`](../backend/server.js)):**
+  - Cho phép người dùng truy cập trực tiếp `https://trungtamdulieuso.tqsqk7.edu` không cần chỉ định cổng `:8000`.
+  - Tự động chuyển hướng HTTP (cổng 80) sang HTTPS (cổng 443), giữ nguyên ngoại lệ cho `/ca` để máy con chưa tin cậy chứng chỉ vẫn tải được Root CA.
+  - Mở rộng gắn kết đa máy chủ (`attachServer`) trong [`fingerprint-ws.js`](../backend/src/fingerprint-ws.js), đảm bảo WebSocket vân tay hoạt động ổn định trên cả 2 cổng.
+
+### 3. Nâng Cấp Form Đăng Nhập Cổng Đào Tạo & Hệ Thống Toast Đa Tầng (`TrainingLoginForm.tsx`, `Toast.tsx`, `portal.js`)
+- **Mở rộng phân quyền Cổng Quản lý Đào tạo ([`backend/src/portal.js`](../backend/src/portal.js)):**
+  - Bổ sung vai trò Giáo viên được phép truy cập Cổng Quản lý Đào tạo song song với Quản trị viên và Chỉ huy.
+- **Tối ưu trải nghiệm đăng nhập Cổng Đào tạo ([`TrainingLoginForm.tsx`](../frontend/src/components/auth/TrainingLoginForm.tsx)):**
+  - Cập nhật tài khoản kiểm thử nhanh trực quan, hỗ trợ gợi ý thông tin đăng nhập cho giáo viên, quản lý đào tạo và chỉ huy.
+  - Tinh chỉnh cơ chế autofocus, xử lý thông báo lỗi chuẩn xác và chuyển đổi form mượt mà.
+- **Hệ thống thông báo Toast đa tầng ([`Toast.tsx`](../frontend/src/components/common/Toast.tsx)):**
+  - Nâng cấp styling thông báo độ tương phản cao, hỗ trợ nhiều mức độ ưu tiên và hiển thị thanh đếm thời gian tự động đóng.
+- **Khởi tạo giao diện chống nhấp nháy (Flicker-Free Theme Init):**
+  - Cải tiến [`frontend/public/theme-init.js`](../frontend/public/theme-init.js) và [`ThemeContext.tsx`](../frontend/src/contexts/ThemeContext.tsx) áp dụng class dark/light ngay lập tức trước khi render DOM.
+
+---
+
+## [v1.8.6-lecture-code-limit-and-card-layout] — 2026-11-23
+
+### 1. Giới Hạn Mã Bài Giảng 30 Ký Tự (`CreateLectureModal.tsx` & `lecture-routes.js`)
+- **Kiểm soát trực tiếp trên giao diện tạo bài giảng ([`CreateLectureModal.tsx`](../frontend/src/components/lectures/CreateLectureModal.tsx)):**
+  - Tích hợp bộ đếm ký tự trực quan `{lectureCode.length}/30` ngay dưới ô nhập mã bài giảng.
+  - Khi vượt quá 30 ký tự: viền ô nhập lập tức chuyển đỏ cảnh báo, hiển thị dòng thông báo lỗi tức thì và vô hiệu hóa nút submit (`disabled={submitting || lectureCode.length > 30}`), tuyệt đối ngăn chặn việc tải bài giảng lên khi mã không hợp lệ.
+- **Ràng buộc bảo vệ tầng Gateway ([`lecture-routes.js`](../backend/src/lecture-routes.js)):**
+  - Thực thi kiểm tra độ dài mã bài giảng tại cả 2 endpoint `POST /api/lectures` và `PUT /api/lectures/:id` (`lecture_code.trim().length > 30` -> từ chối HTTP `400 Bad Request`).
+  - Hỗ trợ cập nhật trường `lecture_code` trong câu lệnh `UPDATE` khi chỉnh sửa thông tin bài giảng.
+
+### 2. Tinh Chỉnh Hiển Thị Chống Tràn Tiêu Đề Bài Giảng & Hiển Thị Đầy Đủ Mã Bài Giảng
+- **Tiêu đề bài giảng tự động ngắt 2 dòng và cắt `...`:**
+  - Áp dụng các utility class `line-clamp-2 break-words [overflow-wrap:anywhere] [word-break:break-word] overflow-hidden` cho trường tiêu đề bài giảng (`title`) trên toàn bộ hệ thống component: [`LectureCard.tsx`](../frontend/src/components/lectures/LectureCard.tsx), [`LectureDetailModal.tsx`](../frontend/src/components/lectures/LectureDetailModal.tsx), [`LectureViewerModal.tsx`](../frontend/src/components/lectures/LectureViewerModal.tsx), [`RejectReasonModal.tsx`](../frontend/src/components/lectures/RejectReasonModal.tsx), [`LiveMonitorPanel.tsx`](../frontend/src/components/lectures/LiveMonitorPanel.tsx), và [`TeachingHistoryPanel.tsx`](../frontend/src/components/lectures/TeachingHistoryPanel.tsx).
+  - Đảm bảo tiêu đề dù dài đến đâu cũng chỉ chiếm tối đa 2 dòng, có dấu `...` ở cuối và tuyệt đối không làm vỡ hoặc tràn ra ngoài khung thẻ.
+- **Hiển thị đầy đủ 100% Mã bài giảng:**
+  - Do mã bài giảng đã bị chặn cứng tối đa 30 ký tự, huy hiệu mã bài giảng trên thẻ và modal được gỡ bỏ giới hạn chiều rộng và `truncate`, hiển thị toàn bộ chuỗi mã mà không bị cắt `...`.
+
+### 3. Quy Hoạch Bố Cục Thẻ Bài Giảng & Dàn Hàng Ngang Cụm Nút Thao Tác (`LectureCard.tsx` & `LecturesPage.tsx`)
+- **Mở rộng chiều rộng khung trang ([`LecturesPage.tsx`](../frontend/src/pages/LecturesPage.tsx)):**
+  - Nâng chiều rộng container chính từ `max-w-7xl` (`1280px`) lên `max-w-[1440px]`, tạo đủ không gian bề ngang cho các thẻ bài giảng.
+- **Sắp xếp thứ tự và cố định 4 nút thao tác trên 1 hàng ([`LectureCard.tsx`](../frontend/src/components/lectures/LectureCard.tsx)):**
+  - Sắp xếp lại thứ tự nút theo chuẩn nghiệp vụ: **`Gửi duyệt` -> `Chỉnh sửa` -> `Xem chi tiết` -> `Xóa`**.
+  - Thiết lập `flex-nowrap` kèm `whitespace-nowrap shrink-0` cho các nút bấm, giúp nút `Xóa` được đưa lên cùng hàng với 3 nút còn lại, tạo nên cụm điều khiển gọn gàng, cân đối và thẩm mỹ.
+
+### 4. Bổ Sung Cơ Chế Tự Động Dự Phòng Gói Nén Tĩnh ([`server.js`](../backend/server.js))
+- Bổ sung khối `try...catch` an toàn khi tải module `compression` tại `server.js`, đảm bảo Gateway vẫn khởi động ổn định ngay cả khi môi trường thử nghiệm chưa hoàn tất cài đặt phụ thuộc.
+
+---
+
+## [v1.8.5-admin-2fa-fingerprint-resilience-and-agent-fallback] — 2026-11-22
+
+### 1. Nâng Cấp Khả Năng Chống Lỗi & Cơ Chế Dự Phòng Xác Thực 2FA Vân Tay Admin (`server.js`, `admin-2fa-ticket.js`, `fingerprint-ws.js`)
+- **Cơ chế thử lại 3 lần cho vé xác thực 2FA ([`admin-2fa-ticket.js`](../backend/src/admin-2fa-ticket.js)):**
+  - Bổ sung các hàm `validateTicket`, `markTicketUsed` và `recordFailedScan`.
+  - Không hủy vé xác thực (ticket) ngay lần quét sai đầu tiên; cho phép thử quét lại tối đa 3 lần (`failed_attempts < 3`).
+  - Hủy vé và ghi nhận `used_at = GETDATE()` khi sai quá 3 lần (`TICKET_MAX_ATTEMPTS`) hoặc hết hạn 2 phút (`TICKET_EXPIRED`), đảm bảo cân bằng giữa trải nghiệm người dùng và an toàn bảo mật.
+- **Tự động chuyển tiếp máy quét dự phòng (Agent Auto-Fallback - [`server.js`](../backend/server.js) & [`fingerprint-ws.js`](../backend/src/fingerprint-ws.js)):**
+  - Tự động phát hiện và chọn máy quét đang online có cảm biến sẵn sàng (`readyAgent`) nếu thiết bị được chỉ định không trực tuyến.
+  - Xử lý lỗi `DEVICE_OFFLINE`: Tự động fallback sang agent khác đang hoạt động trong mạng nội bộ.
+  - Cập nhật trạng thái `sensor_ready` trong danh sách agent và ưu tiên máy quét sẵn sàng lên đầu.
+
+### 2. Tinh Chỉnh Giao Diện Quét Vân Tay Admin ([`FingerprintScanModal.tsx`](../frontend/src/components/users/FingerprintScanModal.tsx))
+- **Xử lý trạng thái vé xác thực hết hạn / vượt quá số lần thử:**
+  - Nhận diện các mã lỗi `TICKET_INVALID`, `TICKET_ALREADY_USED`, `TICKET_EXPIRED`, `TICKET_MAX_ATTEMPTS`.
+  - Hiển thị thông báo hướng dẫn rõ ràng, khóa nút thử lại (`retryExhausted = true`) và yêu cầu người dùng đóng modal để đăng nhập lại từ đầu.
+
+---
+
+## [v1.8.4-dual-gateway-portal-refinement-and-ux-pagination] — 2026-11-21
+
+### 1. Cổng Xác Thực Kép Trượt Động: Khắc Phục Dính Hậu & Nâng Cấp Tốc Độ Chuyển Động (`DualGatewayPortal.tsx` & `LoginPage.tsx`)
+- **Triệt tiêu dính hậu (Ghosting / Bleed-Through) bằng Cô lập Không gian Vật lý ([`DualGatewayPortal.tsx`](../frontend/src/components/auth/DualGatewayPortal.tsx)):**
+  - Khắc phục lỗi Form Đào tạo trượt ngược về nửa trái (`translate-x-0`) đè lên Form Dữ Liệu Số khi chuyển portal.
+  - Cố định Form Dữ Liệu Số ở nửa trái (`left-0 w-1/2`), Form Đào Tạo ở nửa phải (`left-1/2 w-1/2`), không bao giờ xâm lấn không gian của nhau.
+  - Tích hợp chốt chặn `visible` khi active và `invisible` (`visibility: hidden`) khi inactive, chuẩn hóa z-index: Form active (`z-10`), Form inactive (`z-0`), Overlay HUD (`z-30`).
+- **Tối ưu tốc độ & nâng cấp đường cong gia tốc siêu mượt ([`DualGatewayPortal.tsx`](../frontend/src/components/auth/DualGatewayPortal.tsx) & [`LoginPage.tsx`](../frontend/src/pages/LoginPage.tsx)):**
+  - Rút ngắn thời gian trượt từ `700ms` xuống **`500ms`** (`duration-500`) trên toàn bộ form, tấm trượt overlay HUD, nền parallax và lớp phủ ánh sáng môi trường `Ambient Sync`.
+  - Nâng cấp đường cong gia tốc sang **`cubic-bezier(0.25, 1, 0.5, 1)`** khởi động tức thì không độ trễ và giảm tốc mượt mà khi vào vị trí đích.
+  - Tinh chỉnh 2 vòng tròn kính mờ Neumorphic Glass Rings sang `700ms` tạo hiệu ứng quán tính sống động, kết thúc đồng pha với giao diện.
+
+### 2. Tối Ưu Bảng Quản Trị Giảng Đường & Phân Trang Thông Minh (`BuildingManagerPanel.tsx`)
+- **Phân trang khu giảng đường ([`BuildingManagerPanel.tsx`](../frontend/src/components/lectures/BuildingManagerPanel.tsx)):**
+  - Quy định hiển thị tối đa 30 khu giảng đường / trang, khu thứ 31 tự động chuyển sang trang 2.
+  - Bổ sung thanh điều khiển phân trang trực quan: hiển thị dải khu đang xem, tổng số khu, số trang hiện tại / tổng trang, nút *Trang trước*, nhãn số trang nổi bật và nút *Trang sau*.
+  - Tự động reset về trang 1 khi thay đổi từ khóa tìm kiếm, bộ lọc trạng thái hoặc chế độ hiển thị (Grid / Table).
+
+### 3. Tối Ưu Điều Hướng Phân Hệ Bài Giảng & Phân Quyền Đặc Quyền (`LectureCatalogsPage.tsx` & `ProtectedPermissionsConfigPage.tsx`)
+- **Thanh cuộn phân hệ bài giảng số ([`LectureCatalogsPage.tsx`](../frontend/src/pages/LectureCatalogsPage.tsx)):**
+  - Bổ sung nút cuộn ngang mượt mà (Trái / Phải) và nút hành động *Phân hệ tiếp theo* kèm hiển thị nhãn phân hệ kế tiếp.
+  - Tự động cuộn định tâm (scrollIntoView) vào phân hệ được chọn.
+- **Trình cấu hình phân quyền đặc quyền ([`ProtectedPermissionsConfigPage.tsx`](../frontend/src/pages/ProtectedPermissionsConfigPage.tsx)):**
+  - Tích hợp điều hướng cuộn ngang phân hệ, nút chuyển phân hệ kế tiếp và hiển thị thẻ phân quyền độ tương phản cao.
+
+---
+
+## [v1.8.3-reading-ring-building-manager-and-security-hardening] — 2026-11-20
+
+### 1. Vòng Chỉ Báo Hoàn Thành Đọc Tài Liệu (Document Reading Completion Ring - `DocumentReadingRing.tsx`)
+- **Tối ưu tương phản cao Dual-Theme UX/UI ([`DocumentReadingRing.tsx`](../frontend/src/components/common/DocumentReadingRing.tsx)):**
+  - Thiết kế vòng tiến độ SVG độ tương phản cao, chống chìm màu hoặc đè màu trên cả nền Sáng (Light Mode) và Tối (Dark Mode).
+  - 3 trạng thái nhận diện thị giác chuẩn quân sự:
+    1. *Chưa đọc (0%):* Viền nét mảnh rõ ràng, số trang in đậm đen/trắng nét cao.
+    2. *Đang đọc (1% - 99%):* Vòng tiến độ xanh ngọc lục bảo (Emerald) tương phản mạnh, hiển thị tỷ lệ % trang đã đọc sắc nét.
+    3. *Đã đọc hết (100%):* Huy hiệu xanh Emerald rực rỡ, biểu tượng tick ($\checkmark$) trắng tinh nổi bật kèm vòng phát quang nhẹ.
+- **Tích hợp sâu vào các khung hiển thị tài liệu:**
+  - Tích hợp vòng chỉ báo vào [`PdfPagesViewer.tsx`](../frontend/src/components/document-desk/PdfPagesViewer.tsx) và [`DocumentPreviewModal.tsx`](../frontend/src/components/document-desk/DocumentPreviewModal.tsx).
+  - Đồng bộ hiển thị tiến độ đọc tài liệu trực tiếp trên bảng danh sách [`PortalDocumentList.tsx`](../frontend/src/components/portal/PortalDocumentList.tsx) và [`DocumentTable.tsx`](../frontend/src/components/document-desk/DocumentTable.tsx).
+
+### 2. Đại Tu Phân Hệ Quản Lý Giảng Đường & Bảng Điều Khiển Giám Sát Radar
+- **Nâng cấp Bảng Quản Lý Khu Nhà & Phòng Học ([`BuildingManagerPanel.tsx`](../frontend/src/components/lectures/BuildingManagerPanel.tsx)):**
+  - Tái cấu trúc giao diện quản trị khu nhà, phòng học, mã phòng, loại giảng đường và cấu hình viễn trắc telemetry.
+  - Hỗ trợ thao tác thêm, sửa, xóa phòng học và trạng thái bảo trì thời gian thực.
+- **Tối ưu Bảng Giám Sát Giảng Đường Trực Tiếp ([`LiveMonitorPanel.tsx`](../frontend/src/components/lectures/LiveMonitorPanel.tsx)):**
+  - Bổ sung chế độ toàn màn hình, bộ lọc thông minh theo tòa nhà và trạng thái phòng (Đang dạy / Trống / Bảo trì).
+  - Hiển thị trực quan sĩ số quân số, tên giảng viên, slide hiện tại và cảnh báo phiên học kéo dài.
+- **Cải tiến Phòng Học & Lịch Sử Giảng Dạy ([`LiveSessionRoom.tsx`](../frontend/src/components/lectures/LiveSessionRoom.tsx) & [`TeachingHistoryPanel.tsx`](../frontend/src/components/lectures/TeachingHistoryPanel.tsx)):**
+  - Đồng bộ trạng thái trình chiếu bài giảng điện tử và lưu vết lịch sử giảng dạy chính xác.
+
+### 3. Siết Chặt An Toàn Phiên, Bảo Mật Cookie & Phân Quyền Đại Biểu (Security Hardening)
+- **Quản lý Phiên & Xóa Sạch Cookie ([`backend/server.js`](../backend/server.js)):**
+  - Tại endpoint `POST /api/auth/logout`: Gọi `revokeAllUserSessions` thu hồi toàn bộ phiên hoạt động của người dùng trên toàn mạng.
+  - Cưỡng chế xóa cookie an toàn với các cờ nghiêm ngặt `{ path: '/', httpOnly: true, secure: true, sameSite: 'strict' }`.
+  - Bổ sung `jti: crypto.randomUUID()` vào JWT token khi đăng nhập và xác thực 2FA vân tay, ngăn chặn triệt để tấn công phát lại (Replay Attacks).
+- **Cô lập Quyền Hạn Đại Biểu ([`backend/src/lecture-routes.js`](../backend/src/lecture-routes.js)):**
+  - Khóa hoàn toàn cờ `can_teach = false` và `peer_unit = false` đối với người dùng Khách/Đại biểu (`isGuest`), ngăn chặn mọi thao tác vượt quyền.
+- **Bảo Vệ Iframe & CSP ([`backend/src/security-headers.js`](../backend/src/security-headers.js) & [`backend/src/scorm-package-routes.js`](../backend/src/scorm-package-routes.js)):**
+  - Bổ sung `X-Frame-Options: SAMEORIGIN` và CSP cho phép nhúng an toàn tệp PDF giáo án qua endpoint `/api/lectures/:id/pdf` trong modal trình chiếu.
+
+---
+
+## [v1.8.2-classrooms-subsystem-and-unit-inheritance] — 2026-11-18
+
+### 1. Phân Hệ Giảng Đường Độc Lập & Giám Sát Mặt Bằng Trực Quan (Classrooms Subsystem)
+- **Xây dựng Màn hình Phân Hệ Giảng Đường ([`ClassroomsPage.tsx`](../frontend/src/pages/ClassroomsPage.tsx)):**
+  - Khởi tạo trang chuyên biệt `/classrooms` phục vụ hiển thị sơ đồ mặt bằng giảng đường, điều hành ca dạy trực tiếp và giám sát telemetry phòng học.
+  - Tích hợp vào hệ sinh thái định tuyến [`ecosystem.routes.tsx`](../frontend/src/routes/modules/ecosystem.routes.tsx) và định nghĩa hằng số `ROUTE_PATHS.CLASSROOMS` trong [`routePaths.ts`](../frontend/src/routes/routePaths.ts).
+  - Bổ sung nút điều hướng "Giảng đường" (Icon `School`) trên thanh điều hướng trung tâm [`Header.tsx`](../frontend/src/components/common/Header.tsx).
+- **Tối ưu Bảng Giám Sát Radar ([`LiveMonitorPanel.tsx`](../frontend/src/components/lectures/LiveMonitorPanel.tsx)):**
+  - Tinh chỉnh layout responsive hiển thị trực tiếp cho desktop ($\ge 1200\text{px}$) và drawer compact ($< 1200\text{px}$).
+  - Bổ sung nút đóng inspector trực quan và nâng cao độ tương phản màu sắc.
+
+### 2. Cơ Chế Thừa Kế Văn Bản Đơn Vị Con & Phân Cấp Quân Sự (Unit Document Inheritance)
+- **Hạ tầng Dịch vụ & Phân quyền ([`backend/src/unit-scope.js`](../backend/src/unit-scope.js) & [`backend/server.js`](../backend/server.js)):**
+  - Xây dựng hàm `getUnitWithInheritedUnits`: Cho phép đơn vị con cấp dưới tự động thừa kế tài liệu từ các đơn vị cha trực thuộc (ví dụ Tổ CNTT thừa kế văn bản từ Phòng Tham mưu - Hành chính), dừng lại ở cấp Nhà trường/Quân khu.
+  - Endpoint `/api/documents/my-unit` trả về `parent_name` và áp dụng `getUnitWithInheritedUnits`.
+  - Hỗ trợ mã `BGH-TQSQK` và `U-BGH` trong bộ lọc tài liệu Ban Giám hiệu.
+- **Giao diện Người dùng ([`MyUnitPage.tsx`](../frontend/src/pages/MyUnitPage.tsx) & [`SchoolOverviewSection.tsx`](../frontend/src/components/portal/SchoolOverviewSection.tsx)):**
+  - Hiển thị tiêu đề đơn vị ghép chuẩn quân sự (`{Đơn vị con} - {Đơn vị cha}`).
+  - Radar tiến độ phòng ban chỉ hiển thị các đơn vị trực thuộc cấp 1 của Nhà trường (tránh cuộn 79 đơn vị nhỏ), tổng hợp văn bản của toàn bộ đơn vị con cháu và sắp xếp theo phân cấp quân sự `getMilitaryUnitSortWeight`.
+
+### 3. Chuẩn Hóa Nhận Diện Thương Hiệu "Văn Bản Số" (Branding Standardization)
+- Đồng bộ nhãn điều hướng "Dữ liệu số" $\rightarrow$ "Văn bản số" trên [`Header.tsx`](../frontend/src/components/common/Header.tsx), [`DataHubSubNav.tsx`](../frontend/src/components/common/DataHubSubNav.tsx) và mẫu báo cáo Excel [`exportAuditReportExcel.ts`](../frontend/src/utils/exportAuditReportExcel.ts).
+- Cập nhật màu nền hệ thống chuẩn xám quân sự `#e2e8f0` / `bg-slate-200` tại [`index.html`](../frontend/index.html) và [`index.css`](../frontend/src/index.css).
+
+---
+
+## [v1.8.1-lecture-pdf-decoupled] — 2026-11-18
+
+### Tách PDF bài giảng số khỏi Dữ liệu số (bảng `DOCUMENT`)
+- **Vấn đề:** upload PDF bài giảng tạo thêm một dòng `DOCUMENT` (`DOC-LEC-…`) → bài giảng hiện bên Dữ liệu số, lọt vào tìm kiếm AI / thống kê / thùng rác / kiểm tra trùng; mức bảo mật và vòng đời lệch với bài giảng.
+- **Thay đổi:**
+  - `DIGITAL_LECTURE` có thêm `pdf_path`, `pdf_name`, `pdf_size`, `pdf_sha256`; không còn ghi vào `DOCUMENT`.
+  - Endpoint mới `GET /api/lectures/:id/pdf` (quyền theo chính bài giảng: trạng thái, cấp bảo mật; Cấp 3+ cần token vân tay đúng `lecture_id` hoặc đang là người giảng của ca ONGOING).
+  - Upload PDF chỉ cho `DRAFT`/`REJECTED`; thay tệp thì xóa tệp cũ; xóa vĩnh viễn bài giảng xóa luôn tệp PDF.
+  - `PUT /api/lectures/:id` giữ nguyên trường không gửi (trước đây xóa mất liên kết PDF).
+  - Frontend `LiveSessionRoom` nạp PDF bằng `fetch` → Blob URL.
+- **Triển khai:** chạy `node backend/migrations/decouple_lecture_pdf.cjs` (có `--dry-run`) **trước** khi khởi động lại backend.
+
+## [v1.8.0-fingerprint-e2e-channel] — 2026-11-18
+
+### Kênh Backend ↔ Fingerprint Agent mã hóa & xác thực ở tầng ứng dụng
+- **Vấn đề:** diệt virus/proxy ký lại HTTPS (Kaspersky...) làm agent trên một số máy báo lỗi chứng chỉ, không kết nối được backend `:8000`.
+- **Giải pháp** ([`backend/src/agent-crypto.js`](../backend/src/agent-crypto.js), [`backend/src/fingerprint-ws.js`](../backend/src/fingerprint-ws.js), [`fingerprint/agent.py`](../fingerprint/agent.py)):
+  - Xác thực 2 chiều bằng thách đố HMAC-SHA256 (`proto=2`); `BRIDGE_TOKEN` không còn gửi qua mạng/URL.
+  - Mọi tin nhắn mã hóa AES-256-GCM, khóa phiên riêng mỗi kết nối, số thứ tự chống phát lại.
+  - Agent chấp nhận lỗi xác minh chuỗi chứng chỉ TLS (trừ khi `AGENT_STRICT_TLS=true`) vì dữ liệu đã được bảo vệ độc lập.
+  - Tương thích tạm thời với agent cũ; tắt bằng `AGENT_ALLOW_LEGACY=false` khi mọi máy con đã cập nhật.
+- **Triển khai:** cập nhật Backend trước, rồi build lại bộ cài (`python build_setup.py --server <IP>`) và cài lại trên máy con. Agent bản mới cần `cryptography` (đã thêm vào `requirements.txt`).
+
+---
+
+## [v1.7.4-document-unit-fk-guard-and-schedule-note-resilience] — 2026-11-17
+
+### 1. Phòng Vệ Khóa Ngoại Đơn Vị Ban Hành Khi Chỉnh Sửa Văn Bản ([`backend/server.js`](../backend/server.js))
+- Tại `PUT /api/documents/:fileId`: Bổ sung bước kiểm tra tính tồn tại của `issuing_unit_id` trong bảng `UNIT` trước khi thực thi truy vấn UPDATE.
+- Nếu mã đơn vị gửi lên không hợp lệ hoặc đã bị thay đổi, tự động fallback về `oldDoc.issuing_unit_id` hoặc `null`, ngăn chặn hoàn toàn lỗi sập giao dịch do vi phạm ràng buộc khóa ngoại `FK_DOC_UNIT`.
+
+### 2. Khắc Phục Lỗi Cột Ghi Chú Lịch Giảng Dạy & Tự Động Migration ([`backend/src/lecture-routes.js`](../backend/src/lecture-routes.js) & [`backend/src/migrate-radar.js`](../backend/src/migrate-radar.js))
+- Bổ sung hàm kiểm tra tương thích `hasColumn(pool, 'TEACHING_SCHEDULE', 'note')` và gán `${hasNote ? 's.note' : 'NULL AS note'}`, ngăn chặn lỗi SQL `Invalid column name 'note'` khi xem chi tiết radar phòng học trên các phiên bản CSDL chưa cập nhật cột.
+- Bổ sung bước tự động thêm cột `note NVARCHAR(500) NULL` vào `TEACHING_SCHEDULE` trong kịch bản di chuyển `migrate-radar.js`.
+
+### 3. Đồng Bộ Dữ Liệu Kho Vector RAG ([`boxchat/local_storage/qdrant_data/metadata_chunks.json`](../boxchat/local_storage/qdrant_data/metadata_chunks.json))
+- Dọn dẹp các chunk metadata của tài liệu thử nghiệm đã xóa, bảo đảm kho vector đồng bộ với CSDL.
+
+---
+
+## [v1.7.3-db-connection-pool-and-fingerprint-resilience] — 2026-11-17
+
+### 1. Tối Ưu Hóa Connection Pool SQL Server Chống Drop Socket ([`backend/src/db.js`](../backend/src/db.js))
+- Nâng số kết nối tối thiểu thường trực (`min`) từ 2 lên 5 connection.
+- Tăng thời gian kết nối rảnh (`idleTimeoutMillis`) từ 30,000ms (30 giây) lên 120,000ms (2 phút), giảm thiểu đáng kể chi phí bắt tay kết nối lại khi có yêu cầu đột biến từ người dùng.
+
+### 2. Nâng Cao Độ Ổn Định Của Fingerprint Agent & ZKTeco SDK ([`fingerprint/`](../fingerprint/))
+- **Cơ chế Retry Khởi tạo Driver ([`fingerprint/zk_service.py`](../fingerprint/zk_service.py)):**
+  - Bổ sung cơ chế retry 3 lần kèm khoảng nghỉ `time.sleep()` cho hàm `load_sdk()` của `ZK9500Service`, khắc phục triệt để lỗi driver ZKTeco chưa kịp giải phóng tài nguyên từ tiến trình trước.
+- **Xử lý Ngoại lệ Kết nối & Đóng Tài nguyên ([`fingerprint/agent.py`](../fingerprint/agent.py)):**
+  - Bắt rõ ràng `ConnectionRefusedError` và `OSError`, in thông báo thân thiện: *"Backend Gateway (:8000) chưa sẵn sàng. Đang chờ Backend khởi động..."* thay vì quăng lỗi unhandled.
+  - Bọc khối `try-except` an toàn cho hàm đóng thiết bị `agent.svc.close()` khi ngắt dịch vụ bằng `Ctrl+C` hoặc `SIGINT`.
+- **Tự động Kiểm tra Cổng Gateway ([`fingerprint/.bat`](../fingerprint/.bat)):**
+  - Tích hợp kiểm tra nhanh cổng `:8000` bằng PowerShell `Test-NetConnection`, hiển thị cảnh báo trực quan cho kỹ thuật viên trước khi chạy `agent.py`.
+
+---
+
+## [v1.7.2-admin-2fa-enforcement-and-monitor-stability] — 2026-11-17
+
+### 1. Khắc Phục Cơ Chế Xác Thực Sinh Trắc Học & Bắt Buộc 2FA Cho Quản Trị Viên (Admin 2FA Enforce)
+- **Siết chặt luồng đăng nhập Quản trị viên ([`backend/server.js`](../backend/server.js)):**
+  - Xóa bỏ hoàn toàn nhánh bypass cho phép `USR-001` đăng nhập chỉ bằng mật khẩu khi chưa có vân tay.
+  - Bắt buộc 100% tài khoản Quản trị viên (kể cả Quản trị tối cao `USR-001`) phải xác thực 2FA qua mã phản hồi HTTP 202 (`require_admin_fp: true`) và vé xác thực tạm thời `temp_ticket`.
+- **Khởi tạo và tích hợp Bảng CSDL Quản lý Vé 2FA (`ADMIN_2FA_TICKET`):**
+  - Tạo bảng `ADMIN_2FA_TICKET` kèm các chỉ mục `IX_ADMIN_2FA_TICKET_user`, `IX_ADMIN_2FA_TICKET_expires`, giải quyết triệt để lỗi máy chủ 500 (`Invalid object name 'ADMIN_2FA_TICKET'`) khi issue vé 2FA.
+  - Kích hoạt mẫu vân tay hợp lệ cho tài khoản `USR-001` trong bảng `USER_FINGERPRINT`.
+
+### 2. Khắc Phục Lỗi Giám Sát Bài Giảng Trực Tiếp & Đồng Bộ Giao Thức Proxy
+- **Sửa lỗi truy vấn CSDL trong API Live Monitor ([`backend/src/lecture-extended-routes.js`](../backend/src/lecture-extended-routes.js)):**
+  - Chuyển đổi truy vấn cột `s.session_type` sang biểu thức tương thích `CASE WHEN s.is_self_study = 1 THEN 'SELF_STUDY' ELSE 'TEACHER_LED' END AS session_type`, ngăn chặn lỗi SQL `Invalid column name 'session_type'`.
+- **Đồng bộ hóa Giao thức Vite Dev Server Proxy ([`frontend/vite.config.ts`](../frontend/vite.config.ts)):**
+  - Bổ sung hàm `detectBackendTargets()` tự động nhận diện chế độ `USE_HTTPS` để điều hướng proxy mượt mà giữa `https://localhost:8000` (WSS) và `http://localhost:8000` (WS), loại bỏ lỗi ngắt kết nối TLS khi chạy ở chế độ bảo mật cao.
+
+### 3. Chuẩn Hóa YAML Frontmatter Toàn Bộ Agent Skills
+- **Khắc phục lỗi nạp Customizations trong Antigravity IDE ([`.agents/skills/`](../.agents/skills/)):**
+  - Rà soát và chuẩn hóa 17 tệp `SKILL.md` theo đặc tả kỹ thuật nghiêm ngặt của Antigravity (`name` và `description` độc quyền trong frontmatter block).
+  - Loại bỏ các trường lỗi unmarshal Go (`metadata:`, `author:`, `license:`, `allowed-tools:`, `compatibility:`...), giải quyết triệt để cảnh báo đỏ `"12 customizations failed to load"` và `"3 customizations failed to load"`.
+
+---
+
+## [v1.7.1-fingerprint-agent-https-mixed-content-and-watermark-font-fix] — 2026-11-17
+
+### 1. Khắc Phục Lỗi Kết Nối Máy Quét Vân Tay Qua HTTPS & Mixed Content (Fingerprint HTTPS Suite)
+- **Hỗ trợ SSL/TLS & Đa luồng cho Local Agent ([`fingerprint/agent.py`](../fingerprint/agent.py)):**
+  - Tích hợp `ssl_ctx.wrap_socket` cho `device-id` HTTP server tại cổng `:9001` sử dụng chứng chỉ số nội bộ (`cert.pem`, `private-key.pem`), cho phép trình duyệt truy cập an toàn qua `https://127.0.0.1:9001` mà không bị lỗi Mixed Content.
+  - Chuyển đổi sang `http.server.ThreadingHTTPServer` để xử lý các yêu cầu đọc trạng thái vân tay song song không gây nghẽn kết nối.
+- **Tối ưu hóa Lấy Định Danh Thiết Bị ([`frontend/src/services/fingerprintService.ts`](../frontend/src/services/fingerprintService.ts)):**
+  - Khi ứng dụng chạy trên nền tảng HTTPS hoặc trên iPad, dịch vụ tự động ưu tiên truy vấn danh sách máy quét trực tuyến qua Gateway API (`/api/fingerprint/agents-online`), loại bỏ hoàn toàn việc bị trình duyệt chặn kết nối không an toàn (Mixed Content Block).
+  - Bổ sung fallback kiểm tra trực tiếp endpoint HTTPS nội bộ `https://127.0.0.1:9001/device-id` trước khi kết luận thiết bị chưa sẵn sàng.
+- **Nâng Cấp Cấu Hình Bảo Mật & CSP ([`backend/src/security-headers.js`](../backend/src/security-headers.js) & [`backend/server.js`](../backend/server.js)):**
+  - Bổ sung `https://127.0.0.1:9001` và `https://localhost:9001` vào chỉ thị `connect-src` trong Content Security Policy (CSP).
+  - Mở rộng Permissions-Policy hỗ trợ `loopback-network=(self), local-network=(self)`.
+  - Mở quyền truy cập công khai (public endpoint) cho `GET /api/fingerprint/agents-online` và `GET /api/fingerprint/device-id` để phục vụ xác thực sinh trắc học vân tay ngay từ màn hình đăng nhập.
+
+### 2. Sửa Lỗi Tải Phông Chữ & Đóng Dấu Bản Quyền PDF Quân Sự
+- **Đóng dấu Watermark PDF Tiếng Việt ([`backend/src/pdfWatermarkServer.js`](../backend/src/pdfWatermarkServer.js)):**
+  - Xây dựng cơ chế tìm kiếm phông chữ đa nền tảng (`LiberationSans-Regular.ttf`, `Roboto-Regular.ttf`, `C:\Windows\Fonts\arial.ttf`) giúp khắc phục lỗi crash khi máy chủ không tìm thấy file font chữ mặc định.
+  - Sửa lỗi cú pháp export module ở cuối tệp.
+
+---
+
+## [v1.7.0-qk7-lecture-hall-radar-and-classroom-monitoring] — 2026-11-17
+
+### 1. Radar Giám Sát Giảng Đường & Lớp Học Thời Gian Thực (QK7 Lecture Hall Radar Suite)
+- **Giao diện Radar Tác chiến Thời gian thực ([`LiveMonitorPanel.tsx`](../frontend/src/components/lectures/LiveMonitorPanel.tsx)):**
+  - Trực quan hóa bản đồ giảng đường theo khu tòa nhà (H1, H2, HT, PM) và theo từng tầng (Floor grid layout) với tọa độ hàng/cột ma trận phòng học.
+  - Phân loại trạng thái phòng học quân sự tức thì: Đang giảng dạy (`ONGOING`, viền nhấp nháy, telemetry tiến độ slide/SCORM thời gian thực, cảnh báo ca treo/vượt giờ), Sắp diễn ra (`SCHEDULED`), Phòng trống (`IDLE`), Đang bảo trì kỹ thuật (`MAINTENANCE`).
+  - Tích hợp ngăn kéo (Drawer) chi tiết phòng học: Lịch trình giảng dạy trong ngày, thông tin giảng viên, lớp học viên, môn học, phân cấp mật và chuyên cần.
+  - Cho phép Quản trị viên / Chỉ huy / Trưởng bộ môn trực tiếp kích hoạt chế độ bảo trì phòng kèm lý do bảo trì.
+- **Hạ tầng Dịch vụ & API Radar Giảng đường ([`backend/src/lecture-routes.js`](../backend/src/lecture-routes.js)):**
+  - `GET /api/lectures/radar/overview`: Cung cấp chỉ số tổng quan, tỷ lệ sử dụng phòng, danh sách khu & tầng.
+  - `GET /api/lectures/radar/buildings/:buildingCode`: Truy vấn lưới phòng học theo tầng và ca học tương ứng.
+  - `GET /api/lectures/radar/rooms/:roomId/detail`: Lấy chi tiết phòng học, ca học hiện tại và toàn bộ lịch trong ngày.
+  - `POST /api/lectures/radar/rooms/:roomId/maintenance`: Chuyển đổi trạng thái bảo trì phòng học, ghi nhận nhật ký kiểm toán `CLASSROOM_MAINTENANCE_TOGGLE`.
+  - **Bảo mật 5 Cấp Độ Mật (`sanitizeSessionForClearance`):** Tự động che dấu và mã hóa tiêu đề bài giảng nếu độ mật bài giảng vượt quá cấp độ của người giám sát (`[Tài liệu có độ mật cao - Đã mã hóa]`).
+- **Kịch bản Migration CSDL ([`backend/src/migrate-radar.js`](../backend/src/migrate-radar.js)):**
+  - Bổ sung các cột định vị không gian và cấu hình: `building_code`, `floor_number`, `grid_col`, `grid_row`, `is_maintenance`, `maintenance_reason`, `display_order` vào bảng `CLASSROOM`.
+- **Dịch vụ Frontend & Kiểu Dữ Liệu:**
+  - Mở rộng [`lectureService.ts`](../frontend/src/services/lectureService.ts) và [`lecture.ts`](../frontend/src/types/lecture.ts) với đầy đủ interface Radar.
+- **Tinh Chỉnh Các Trình Xem & Modal:**
+  - Tối ưu hóa [`AIChatDrawer.tsx`](../frontend/src/components/ai-chat/AIChatDrawer.tsx), [`AIChatWidget.tsx`](../frontend/src/components/ai-chat/AIChatWidget.tsx), [`DocumentPreviewModal.tsx`](../frontend/src/components/document-desk/DocumentPreviewModal.tsx), [`PdfPagesViewer.tsx`](../frontend/src/components/document-desk/PdfPagesViewer.tsx).
+
+---
+
+## [v1.6.7-military-unit-hierarchy-and-catalogs-treeselect] — 2026-11-16
+
+### 1. Chuẩn Hóa Trọng Số Phân Cấp & Cây Đơn Vị Quân Sự (Military Unit Hierarchy Suite)
+- **Chuẩn hóa Trọng số Sắp xếp Quân sự ([`unitTree.tsx`](../frontend/src/utils/unitTree.tsx) & [`UnitTreeTable.tsx`](../frontend/src/components/dashboard/UnitTreeTable.tsx)):**
+  - Xây dựng hàm `getMilitaryUnitSortWeight` áp dụng quy chuẩn phân cấp thứ bậc quân đội: Quân khu 7 -> Nhà trường / Viện -> Sư đoàn 5 -> Ban Chỉ huy -> Trung đoàn -> Cơ quan Đảng / UBKT Đảng (nằm trên Ban Giám hiệu) -> Ban Giám hiệu -> Các Phòng chức năng (Đào tạo, Chính trị, Hậu cần - Kỹ thuật, Tham mưu - Hành chính) -> Các Tiểu đoàn 1..5 -> Các Khoa giáo viên -> Trung tâm (Trung Tâm GDQP & AN) -> Lớp học viên / Lớp đào tạo -> Đại đội, Bộ môn, Ban, Tổ -> Khối cơ quan Trung ương / Bộ.
+  - Bổ sung danh mục phân loại đơn vị mới: `trung_tam` (Trung tâm) với biểu tượng `Compass`, Badge Violet tác chiến, tích hợp vào các dropdown và bộ lọc phân loại.
+  - Tối ưu cơ chế mở rộng mặc định gọn gàng: Chỉ mở Level 0 (Quân khu) và Level 1 (Nhà trường/Sư đoàn), thu gọn các cấp sâu hơn để tránh quá tải giao diện.
+- **Nhận Diện Đa Mã Định Danh Đơn Vị Nhà Trường:**
+  - Nâng cấp `isSchoolUnitId` và `findSchoolUnit` hỗ trợ đa mã nhận diện (`TQS-QK7`, `TQS`, `U-TQS` hoặc tên trường) đồng bộ trên [`PortalPage.tsx`](../frontend/src/pages/PortalPage.tsx), [`DocumentDeskPage.tsx`](../frontend/src/pages/DocumentDeskPage.tsx), [`DocumentFilters.tsx`](../frontend/src/components/document-desk/DocumentFilters.tsx), và [`SchoolOverviewSection.tsx`](../frontend/src/components/portal/SchoolOverviewSection.tsx).
+
+### 2. Nâng Cấp Quản Trị Danh Mục Bài Giảng & TreeSelect Đơn Vị (Lecture Catalogs Suite)
+- **Tích hợp TreeSelect Cây Đơn vị ([`LectureCatalogsPage.tsx`](../frontend/src/pages/LectureCatalogsPage.tsx)):**
+  - Thay thế input text thông thường bằng `TreeSelect` trực quan cho "Đơn vị phụ trách" (Môn học) và "Đơn vị quản lý" (Lớp học đào tạo).
+  - Hỗ trợ tìm kiếm nhanh, hiển thị cấu trúc cây đa tầng, nút xóa và tùy chỉnh icon switcher thu gọn/mở rộng.
+- **Ràng Buộc Cấp Độ Bảo Mật Môn Học (Security Constraints):**
+  - Frontend: Bắt buộc người dùng chọn Cấp độ bảo mật khi tạo mới hoặc cập nhật môn học (không cho phép để trống).
+  - Backend ([`backend/src/admin-routes.js`](../backend/src/admin-routes.js)): Ràng buộc giá trị cấp độ bảo mật môn học nằm trong khoảng từ Cấp 1 (Công khai) đến Cấp 3 (Mật), ngăn chặn chỉ định vượt cấp trái thẩm quyền.
+
+---
+
+## [v1.6.6-unit-tree-and-admin-unit-management-upgrade] — 2026-11-16
+
+### 1. Nâng Cấp Quản Lý Cây Đơn Vị Quân Sự (Unit Tree & Organization Suite)
+- **Giao diện Cây Đơn vị Trực quan ([`UnitTreeTable.tsx`](../frontend/src/components/dashboard/UnitTreeTable.tsx)):**
+  - Cải tiến bảng danh mục đơn vị dạng cây phân cấp (tree-table), hỗ trợ đóng/mở nhánh, hiển thị cấp bậc, đơn vị cha/con, tìm kiếm nhanh và thao tác thêm/sửa/xóa trực tiếp.
+  - Tích hợp và đồng bộ trạng thái cây đơn vị với bảng điều khiển [`AdminDashboardPage.tsx`](../frontend/src/pages/AdminDashboardPage.tsx).
+- **Chuẩn Hóa Dữ Liệu & API Quản Trị Đơn Vị:**
+  - Mở rộng các endpoint quản trị cây đơn vị trong [`backend/src/admin-routes.js`](../backend/src/admin-routes.js).
+  - Chuẩn hóa kiểu dữ liệu định danh đơn vị sang `sql.NVarChar(50)` đồng bộ trên toàn bộ các route và middleware: [`backend/src/approval-workflow.js`](../backend/src/approval-workflow.js), [`backend/src/lecture-routes.js`](../backend/src/lecture-routes.js), [`backend/src/lecture-extended-routes.js`](../backend/src/lecture-extended-routes.js), [`backend/src/unit-scope.js`](../backend/src/unit-scope.js), [`backend/src/scorm-package-routes.js`](../backend/src/scorm-package-routes.js).
+
+---
+
+## [v1.6.5-ai-chat-drawer-pdf-viewer-and-admin-stats-upgrade] — 2026-11-16
+
+### 1. Nâng Cấp Toàn Diện Ngăn Trợ Lý AI RAG (AI Chat Drawer Suite)
+- **Giao diện Ngăn kéo AI Chat ([`AIChatDrawer.tsx`](../frontend/src/components/ai-chat/AIChatDrawer.tsx) & [`AIChatWidget.tsx`](../frontend/src/components/ai-chat/AIChatWidget.tsx)):**
+  - Mở rộng trải nghiệm ngăn kéo tương tác trượt từ mép màn hình, phân chia khu vực điều khiển thông minh, hiển thị nguồn tài liệu trích dẫn kèm số trang chi tiết.
+  - Tối ưu hóa hiệu năng render hội thoại trực tiếp và hiệu ứng chuyển động Anti-AI-Slop.
+- **Dịch vụ Hậu tầng Trí tuệ Nhân tạo:**
+  - Đồng bộ cập nhật [`boxchat/core/agent_tutor.py`](../boxchat/core/agent_tutor.py) và [`backend/src/ai-routes.js`](../backend/src/ai-routes.js), bảo đảm lọc dữ liệu theo cấp độ bảo mật nghiêm ngặt.
+
+### 2. Tối Ưu Hóa Trình Đọc PDF & Xem Trước Văn Bản Bảo Mật
+- **Trình đọc trang PDF nâng cao ([`PdfPagesViewer.tsx`](../frontend/src/components/document-desk/PdfPagesViewer.tsx) & [`DocumentPreviewModal.tsx`](../frontend/src/components/document-desk/DocumentPreviewModal.tsx)):**
+  - Tích hợp cuộn mượt và lazy-render trang tài liệu bảo mật, tối ưu hóa kích thước hiển thị và tích hợp cơ chế chống chụp màn hình.
+  - Tinh chỉnh hiển thị thẻ tài liệu [`DocumentCard.tsx`](../frontend/src/components/portal/DocumentCard.tsx) trên Cổng thông tin số.
+
+### 3. Tinh Chỉnh Chỉ Số Bảng Điều Khiển Quản Trị & Giám Sát Giảng Dạy
+- Hoàn thiện thẻ chỉ số [`StatCard.tsx`](../frontend/src/components/dashboard/StatCard.tsx) và giao diện tổng quan [`AdminDashboardPage.tsx`](../frontend/src/pages/AdminDashboardPage.tsx).
+- Tinh chỉnh giao diện bảng điều khiển giám sát giảng dạy thời gian thực [`LiveMonitorPanel.tsx`](../frontend/src/components/lectures/LiveMonitorPanel.tsx) và [`Header.tsx`](../frontend/src/components/common/Header.tsx).
+
+---
+
+## [v1.6.4-admin-dashboard-catalogs-and-theme-enhancements] — 2026-11-15
+
+### 1. Nâng Cấp Bảng Điều Khiển Chỉ Huy & Quản Trị Hệ Thống (Admin Dashboard Suite)
+- **Đại tu màn hình Admin Dashboard ([`AdminDashboardPage.tsx`](../frontend/src/pages/AdminDashboardPage.tsx)):**
+  - Mở rộng giao diện điều khiển với các bảng số liệu, biểu đồ phân bố, trạng thái dịch vụ thời gian thực và quản trị tài nguyên toàn trường.
+  - Tối ưu hóa hiệu năng render bảng dữ liệu và nâng cấp trải nghiệm người dùng theo tiêu chuẩn bản sắc quân đội.
+- **Nâng Cấp Quản Trị Danh Mục & Cấu Hình Phân Quyền Bảo Vệ:**
+  - Hoàn thiện giao diện [`LectureCatalogsPage.tsx`](../frontend/src/pages/LectureCatalogsPage.tsx) phục vụ phân loại giáo trình bài giảng.
+  - Bổ sung màn hình quản lý phân quyền được bảo vệ [`ProtectedPermissionsConfigPage.tsx`](../frontend/src/pages/ProtectedPermissionsConfigPage.tsx) và hàng đợi phê duyệt [`ApprovalQueuePage.tsx`](../frontend/src/pages/ApprovalQueuePage.tsx).
+
+### 2. Tối Ưu Hóa Khởi Tạo Chủ Đề & Chống Chớp Giao Diện (Theme Initialization)
+- Cập nhật [`theme-init.js`](../frontend/public/theme-init.js) và [`backend/public/theme-init.js`](../backend/public/theme-init.js) thực thi trước khi tải DOM để loại bỏ hiện tượng Flash of Unstyled Content (FOUC).
+- Hoàn thiện thanh điều hướng bên [`Sidebar.tsx`](../frontend/src/components/common/Sidebar.tsx), hộp thoại xác nhận [`ConfirmDialog.tsx`](../frontend/src/components/common/ConfirmDialog.tsx) và modal so sánh phê duyệt [`ApprovalDiffModal.tsx`](../frontend/src/components/document-desk/ApprovalDiffModal.tsx).
+
+---
+
+## [v1.6.3-lecture-catalogs-and-fingerprint-enhancement] — 2026-11-15
+
+### 1. Phân Hệ Quản Lý Danh Mục Bài Giảng Số (Lecture Catalogs System)
+- **Giao diện Quản trị Danh mục Bài giảng:**
+  - Bổ sung màn hình chuyên trách [`LectureCatalogsPage.tsx`](../frontend/src/pages/LectureCatalogsPage.tsx) phục vụ phân loại, tổ chức danh mục bài giảng khoa học và trực quan.
+  - Tích hợp mục danh mục vào thanh điều hướng bên [`Sidebar.tsx`](../frontend/src/components/common/Sidebar.tsx) và trung tâm chỉ huy [`AdminDashboardPage.tsx`](../frontend/src/pages/AdminDashboardPage.tsx).
+- **Hạ tầng Dữ liệu & API Backend:**
+  - Bổ sung script migration [`upgrade_lecture_catalogs.cjs`](../backend/migrations/upgrade_lecture_catalogs.cjs) nâng cấp cấu trúc bảng danh mục bài giảng.
+  - Bổ sung các endpoint quản trị danh mục trong [`backend/src/admin-routes.js`](../backend/src/admin-routes.js) và khai báo phân quyền chặt chẽ trong [`backend/src/route-permissions.js`](../backend/src/route-permissions.js).
+
+### 2. Tinh Chỉnh Xác Thực Sinh Trắc Học & Quản Trị Bài Giảng
+- Nâng cấp modal quét vân tay [`FingerprintScanModal.tsx`](../frontend/src/components/users/FingerprintScanModal.tsx) và [`fingerprintService.ts`](../frontend/src/services/fingerprintService.ts) tăng độ ổn định khi giao tiếp máy quét ZKTeco.
+- Cải tiến modal bắt đầu phiên giảng dạy [`StartSessionModal.tsx`](../frontend/src/components/lectures/StartSessionModal.tsx) và dịch vụ bài giảng [`lectureService.ts`](../frontend/src/services/lectureService.ts).
+
+### 3. Tối Ưu Hóa & Sửa Lỗi Tiện Ích Gộp Mã Nguồn (`scripts/mergecode.py` v5.1.1)
+- Khắc phục lỗi thiếu đối số `files` tại hàm `_write_summary()` trong `scripts/mergecode.py`.
+- Bổ sung mẫu `mergecode*.txt` vào [`.gitignore`](../.gitignore) và loại bỏ tệp dump `mergecode_full.txt` (4.7 MB) khỏi kho mã nguồn Git, bảo đảm tuân thủ Hiến pháp Kỷ luật Thư mục của dự án.
+
+---
+
+## [v1.6.2-lecture-session-and-db-optimization] — 2026-11-14
+
+### 1. Tối Ưu Hóa Kết Nối Cơ Sở Dữ Liệu & Quản Lý Phiên (Database & Session Optimization)
+- **Tối ưu hóa kết nối SQL Server ([`backend/src/db.js`](../backend/src/db.js)):**
+  - Mở rộng cấu hình connection pool (`max: 25`, `min: 2`), tăng `cancelTimeout` lên 15.000ms nhằm chống ngắt kết nối socket đột ngột khi SQL Server xử lý các tác vụ nặng.
+- **Giảm tải I/O ghi nhận phiên đăng nhập ([`backend/src/sessions.js`](../backend/src/sessions.js)):**
+  - Bổ sung chỉ thị `WITH (NOLOCK)` cho các truy vấn kiểm tra phiên `USER_SESSION` nhằm loại bỏ hiện tượng khóa bảng (table locking).
+  - Điều tiết tần suất cập nhật thời gian hoạt động cuối (`last_seen_at`), chỉ ghi xuống CSDL khi khoảng cách vượt quá 2 phút (120s), giảm thiểu đáng kể số lượng lệnh `UPDATE` liên tục.
+
+### 2. Nâng Cấp Toàn Diện Phân Hệ Bài Giảng Số & Phòng Học Trực Tiếp (Digital Lectures & Live Sessions)
+- **Cải tiến Máy chủ Backend:**
+  - [`backend/src/lecture-routes.js`](../backend/src/lecture-routes.js): Mở rộng truy vấn liên kết thông tin lớp học (`class_name`) và địa điểm phòng học (`venue_name`), chuẩn hóa luồng cập nhật tiến độ bài giảng trực tiếp (`slide_index`, `slide_total`, `scorm_progress`).
+  - [`backend/src/scorm-package-routes.js`](../backend/src/scorm-package-routes.js): Tích hợp cơ chế giao tiếp `postMessage` (`AP_CHANGE_MODE`) giữa iframe học liệu ActivePresenter và cửa sổ cha (`LiveSessionRoom`), tối ưu Content Security Policy cho phép nạp tài nguyên an toàn.
+- **Nâng cấp Giao diện Frontend (`frontend/src/components/lectures/`):**
+  - [`LiveSessionRoom.tsx`](../frontend/src/components/lectures/LiveSessionRoom.tsx): Nâng cấp trình chiếu toàn màn hình, chuyển đổi mượt mà các chế độ học liệu, theo dõi thời lượng và điểm danh.
+  - [`LiveMonitorPanel.tsx`](../frontend/src/components/lectures/LiveMonitorPanel.tsx) & [`TeachingHistoryPanel.tsx`](../frontend/src/components/lectures/TeachingHistoryPanel.tsx): Cải tiến bảng giám sát chỉ huy và thống kê lịch sử giảng dạy.
+  - [`LectureCard.tsx`](../frontend/src/components/lectures/LectureCard.tsx), [`StartSessionModal.tsx`](../frontend/src/components/lectures/StartSessionModal.tsx), [`LecturesPage.tsx`](../frontend/src/pages/LecturesPage.tsx): Tinh chỉnh luồng bắt đầu phiên giảng dạy và quản trị trạng thái bài giảng.
+
+### 3. Cấu Hình Kỷ Luật Mã Nguồn & Giữ Sạch Source Control ([`.gitignore`](../.gitignore))
+- Cấu hình tự động loại trừ các kho kỹ năng AI và tệp log công ty ảo cục bộ (`.agents/skills/*`, `.agents/company-*.md`), giữ lại 7 kỹ năng UI/UX cốt lõi, bảo đảm kho mã nguồn luôn gọn gàng và không kích hoạt cảnh báo Gitleaks.
+
+---
+
+## [v1.6.1-mergecode-v5-and-doc-sync-rule] — 2026-11-13
+
+### 1. Nâng Cấp Công Cụ Gộp Mã Nguồn Chuẩn Hóa (`scripts/mergecode.py` v5.0.0)
+- **Chế độ mặc định tinh gọn (Pure BE & FE Source Code):**
+  - Chỉ quét và gộp mã nguồn cốt lõi của Backend (`backend/`) và Frontend (`frontend/`).
+  - **Tự động loại trừ triệt để:**
+    - Thư viện / dependencies: `node_modules/`, `package-lock.json`, `dist/`, `build/`, `public/assets/`, `backend/public/`, `certs/`, `uploads/`...
+    - Tệp môi trường: `.env`, `.env.*`, `*.env`...
+    - Kịch bản & công cụ: `scripts/`, `tools/`, `*.bat`, `*.ps1`, `*.sh`...
+    - Tệp văn bản & tài liệu: `*.txt`, `*.md`, `*.rst`, `*.pdf`...
+    - Tệp kiểm thử: `tests/`, `__tests__/`, `*.test.*`, `*.spec.*`, `test-*.js`...
+- **Bảo mật & Tốc độ tối ưu:**
+  - Tự động phát hiện và che mờ các khóa nhạy cảm (`JWT_SECRET`, mật khẩu, Private Key, token xác thực).
+  - Kết quả kiểm thử thực tế: Thu thập chính xác **191 tệp nguồn** (29 Backend, 162 Frontend), kích thước tổng hợp **2.81 MB** trong thời gian thực thi chỉ **0.30 giây**.
+
+### 2. Ban Hành Quy Định Bắt Buộc: Tự Động Cập Nhật Tài Liệu Markdown Trước Khi Commit & Push
+- **Cập nhật đồng bộ các tài liệu nền tảng:**
+  - [`ANTIGRAVITY_MASTER_BRAIN.md`](../ANTIGRAVITY_MASTER_BRAIN.md) (Mục 1 & Mục 4.6): Thiết lập quy tắc bắt buộc tự động rà soát và cập nhật toàn bộ file Markdown trước khi thực thi commit & push.
+  - [`docs/guides/AGENT_WORKFLOW.md`](./guides/AGENT_WORKFLOW.md) (Bước 2 & Bước 3): Quy chuẩn hóa điều kiện tiên quyết trước khi commit/push, đảm bảo không bỏ sót bất kỳ thay đổi nào của dự án.
+  - [`docs/guides/Senior Multi-Role.md`](./guides/Senior%20Multi-Role.md): Quy định cho toàn bộ các vai trò kỹ sư về việc duy trì tài liệu đồng bộ 100% với trạng thái mã nguồn thực tế.
+- **Quy trình phối hợp:** Mọi thay đổi mã nguồn tiếp tục được giữ nguyên tại working tree (tuân thủ nghiêm ngặt nguyên tắc **Strict No Auto-Commit & No Auto-Push**); khi nhận được lệnh commit và push từ USER, Agent sẽ tự động cập nhật toàn bộ tài liệu Markdown tương ứng trước khi tiến hành commit và push lên nhánh được chỉ định.
+
+### 3. Đồng Bộ Toàn Diện Tính Năng Từ Nhánh `final-test` Sang `haianh-dev`
+- **Quản lý Vòng đời Bài giảng Điện tử (Lecture Lifecycle):**
+  - Bổ sung cơ chế Xóa mềm (`soft delete`), Khôi phục (`restore`) và Xóa vĩnh viễn (`permanent delete`) bài giảng trên cả Backend ([`backend/src/lecture-routes.js`](../backend/src/lecture-routes.js)) và Frontend ([`frontend/src/services/lectureService.ts`](../frontend/src/services/lectureService.ts), [`frontend/src/components/lectures/LectureCard.tsx`](../frontend/src/components/lectures/LectureCard.tsx), [`frontend/src/pages/LecturesPage.tsx`](../frontend/src/pages/LecturesPage.tsx)).
+- **Tái Cấu Trúc Lưu Trữ Học Liệu ([`backend/src/storage-helper.js`](../backend/src/storage-helper.js)):**
+  - Tối ưu hóa đường dẫn lưu trữ tệp tin tải lên theo cấu trúc thư mục quy chuẩn, tự động tạo và bảo vệ cấu trúc thư mục lưu trữ SCORM / Bài giảng (`uploads/lectures/`, `uploads/scorm/`, `uploads/temp/`).
+- **Tối ưu hóa Phòng học Trực tiếp ([`LiveSessionRoom.tsx`](../frontend/src/components/lectures/LiveSessionRoom.tsx)):**
+  - Nâng cấp trải nghiệm tương tác trong phòng học SCORM/HTML5, giám sát chỉ số học tập thời gian thực ([`LiveMonitorPanel.tsx`](../frontend/src/components/lectures/LiveMonitorPanel.tsx)).
+- **Khởi chạy Hệ thống An toàn:**
+  - Nâng cấp `s.bat`, [`scripts/s.bat`](../scripts/s.bat), [`scripts/s-dev.bat`](../scripts/s-dev.bat) bổ sung kiểm tra và giải phóng tự động cổng AI Boxchat (:8001) khi khởi động.
+
+---
+
+## [v1.6.0-digital-lecture-scorm-and-design-orchestrator] — 2026-11-13
+
+### 1. Phân Hệ Bài Giảng Số & Gói Học Liệu Tương Tác SCORM / HTML5
+- **Giao diện Quản trị & Trình chiếu Bài giảng (`frontend/src/components/lectures/`):**
+  - [`LecturesPage.tsx`](../frontend/src/pages/LecturesPage.tsx): Giao diện danh sách bài giảng, bộ lọc đa năng theo môn học, trạng thái phê duyệt và định dạng.
+  - [`CreateLectureModal.tsx`](../frontend/src/components/lectures/CreateLectureModal.tsx) & [`LecturePackageDropzone.tsx`](../frontend/src/components/lectures/LecturePackageDropzone.tsx): Tải lên bài giảng điện tử và kéo thả gói nén SCORM/HTML5 (hỗ trợ tối đa 300MB).
+  - [`LectureCard.tsx`](../frontend/src/components/lectures/LectureCard.tsx) & [`LectureDetailModal.tsx`](../frontend/src/components/lectures/LectureDetailModal.tsx): Hiển thị chi tiết bài giảng, siêu dữ liệu SCORM, trạng thái duyệt và hành động thao tác.
+  - [`LiveSessionRoom.tsx`](../frontend/src/components/lectures/LiveSessionRoom.tsx): Phòng học trực tiếp toàn màn hình, nhúng iframe SCORM/HTML5 có bảo vệ, tích hợp câu hỏi trắc nghiệm và đếm thời lượng.
+  - [`LiveMonitorPanel.tsx`](../frontend/src/components/lectures/LiveMonitorPanel.tsx): Bảng giám sát chỉ huy thời gian thực (sĩ số, slide hiện tại/tổng slide, tiến độ SCORM %, cảnh báo phiên treo > 240 phút).
+  - [`TeachingHistoryPanel.tsx`](../frontend/src/components/lectures/TeachingHistoryPanel.tsx): Thống kê lịch sử giảng dạy và KPI đào tạo.
+  - [`RejectReasonModal.tsx`](../frontend/src/components/lectures/RejectReasonModal.tsx): Luồng từ chối bài giảng kèm lý do chi tiết chuyển ngược cho giảng viên hiệu chỉnh.
+  - [`lectureService.ts`](../frontend/src/services/lectureService.ts): Bộ API client wrapper đầy đủ cho nghiệp vụ bài giảng, lịch giảng và gói SCORM.
+- **Dịch vụ Máy chủ Backend (`backend/src/`):**
+  - [`scorm-package-routes.js`](../backend/src/scorm-package-routes.js): Tiếp nhận tải lên bằng DiskStorage tạm thời, phục vụ static assets SCORM với bảo vệ định danh tệp (`nosniff`, `cross-origin`, dynamic `<base href="..." />`).
+  - [`lecture-package-helper.js`](../backend/src/lecture-package-helper.js): Giải nén an toàn và tự động nhận diện entry point (`index.html`, `story.html`, `imsmanifest.xml`).
+  - [`scorm-manifest.js`](../backend/src/scorm-manifest.js): Trích xuất cấu trúc siêu dữ liệu và tài nguyên từ `imsmanifest.xml`.
+  - [`approval-workflow.js`](../backend/src/approval-workflow.js): Mở rộng quy trình phê duyệt tài liệu và bài giảng đa cấp.
+
+### 2. Gia Cố An Ninh SCORM & Chống Rò Rỉ Mã Nguồn
+- **Giải nén an toàn chống Zip Slip (CWE-22) & Zip Bomb (CWE-409):**
+  - Triển khai `extractZipSafely`: Thẩm định đường dẫn đích trước khi ghi, chặn ký tự `../` và đường dẫn ngoài phạm vi thư mục đích, tự động hủy bỏ giải nén khi vượt quá 300MB uncompressed, chặn 10 định dạng thực thi nguy hiểm (`.exe`, `.bat`, `.cmd`, `.sh`, `.ps1`...).
+- **Chống rò rỉ tệp Code Dump:**
+  - Bổ sung quy tắc `*FullSourceCode*.txt` vào `.gitignore` và nâng cấp kịch bản kiểm tra an ninh [`scripts/security-scan.ps1`](../scripts/security-scan.ps1).
+
+### 3. Tích Hợp Bộ Điều Phối Thiết Kế UI/UX Bản Sắc Quân Đội (`.agents/`)
+- Thiết lập hệ thống kỹ năng thiết kế chuyên sâu tại `.agents/skills/` gồm 7 kỹ năng phối hợp: `qk7-design-orchestrator`, `daub-ui`, `design-md`, `huashu-design`, `ui-ux-pro-max`, `unslop`, `design-taste-frontend`.
+- Thiết lập kịch bản điều phối tự động 6 bước tại workflow [`thiet-ke-ux-ui.md`](../.agents/workflows/thiet-ke-ux-ui.md).
+- Bổ sung kho tham chiếu kỹ thuật vẽ tay quân sự `sketchbook-ui`.
+
+### 4. Thiết Lập Kỷ Luật Git Bắt Buộc (Strict No Auto-Commit & No Auto-Push)
+- Cập nhật Hiến pháp Tối cao [`ANTIGRAVITY_MASTER_BRAIN.md`](../ANTIGRAVITY_MASTER_BRAIN.md), Quy trình làm việc [`AGENT_WORKFLOW.md`](./guides/AGENT_WORKFLOW.md), và Quy tắc Kỹ sư Senior [`Senior Multi-Role.md`](./guides/Senior%20Multi-Role.md).
+- Quy định nghiêm ngặt: AI Agent tuyệt đối **không tự động commit** và **không tự động push**. Mọi mã nguồn chỉ lưu tại working tree; chỉ thực hiện commit và push khi có câu lệnh triển khai chỉ định nhánh cụ thể từ USER.
+
+---
+
+## [v1.5.0-enterprise-restructuring-and-master-brain] — 2026-11-11
+
+### 1. Tái Cấu Trúc Toàn Diện Thư Mục Chuẩn Enterprise
+- Di chuyển toàn bộ tài liệu từ thư mục gốc vào `docs/` (`architecture/`, `security/`, `guides/`, `design/`) bằng `git mv` bảo toàn 100% Git history.
+- Quy hoạch tập trung toàn bộ script tiện ích khởi chạy, quét an ninh và biên dịch vào thư mục `scripts/` (`s.bat`, `s-dev.bat`, `start-ai.bat`, `mergecode.py`, `security-scan.ps1`...).
+- Quy hoạch cấu hình phụ trợ vào `config/` (`zap.yaml`, `tsconfig.json`, `package-lock.json`...) và dữ liệu tĩnh vào `data/` (`eng.traineddata`, `vie.traineddata`).
+- Chuẩn hóa toàn bộ relative links liên kết chéo giữa các tài liệu.
+
+### 2. Thiết Lập Bộ Não Tổng (Master Brain)
+- Soạn thảo và ban hành Hiến pháp Tối cao của dự án: [`ANTIGRAVITY_MASTER_BRAIN.md`](../ANTIGRAVITY_MASTER_BRAIN.md) làm Single Source of Truth cho toàn bộ đội ngũ kỹ sư và AI Agent.
+- Xuất bản Báo cáo thực thi tái cấu trúc toàn diện: [`docs/guides/ENTERPRISE_RESTRUCTURING_REPORT.md`](./guides/ENTERPRISE_RESTRUCTURING_REPORT.md).
+
+---
+
 ## [v1.4.1-ocr-air-gapped-vlan-hardened] — 2026-11-11
 
 ### 1. Đóng Gói Toàn Diện Trọng Số Mô Hình Cục Bộ & Cấu Hình Git LFS

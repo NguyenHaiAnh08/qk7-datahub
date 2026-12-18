@@ -23,25 +23,37 @@
 
   html,
   body,
-  input:not(.font-mono):not([class*="font-mono"]),
-  button:not(.font-mono):not([class*="font-mono"]),
+  input,
+  button,
   select,
   textarea,
-  optgroup {
-    font-family: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
-  }
-
+  optgroup,
   code,
   kbd,
   samp,
   pre,
   .font-mono,
   [class*="font-mono"] {
-    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+    font-family: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+    font-feature-settings: "zero" 0;
   }
 
+  .font-mono,
+  [class*="font-mono"],
   .tabular-nums {
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: tabular-nums lining-nums;
+    font-feature-settings: "zero" 0;
+  }
+
+  /* Remove number input spinners globally across all browsers */
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
   }
 
   body {
@@ -49,7 +61,7 @@
   }
 
   html:not(.dark) body {
-    background-color: #f8fafc;
+    background-color: #e2e8f0;
     color: #0f172a;
   }
 
@@ -65,24 +77,25 @@
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: rgba(226, 232, 240, 0.6);
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.8);
-  border-radius: 4px;
+  background: rgba(148, 163, 184, 0.6);
+  border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(212, 175, 55, 0.8);
+  background: rgba(212, 175, 55, 0.85);
 }
 
 .dark ::-webkit-scrollbar-track {
-  background: rgba(11, 27, 41, 0.6);
+  background: transparent;
 }
 .dark ::-webkit-scrollbar-thumb {
-  background: rgba(51, 78, 104, 0.8);
+  background: rgba(71, 85, 105, 0.65);
+  border-radius: 9999px;
 }
 .dark ::-webkit-scrollbar-thumb:hover {
-  background: rgba(212, 175, 55, 0.6);
+  background: rgba(212, 175, 55, 0.7);
 }
 
 /* Hide scrollbar for Chrome, Safari, Opera, Edge, Firefox */
@@ -266,7 +279,7 @@ html:not(.dark) h2.text-white,
 html:not(.dark) h3.text-white,
 html:not(.dark) h4.text-white,
 html:not(.dark) td.text-white,
-html:not(.dark) div.text-white:not([class*="bg-emerald"]):not([class*="bg-amber"]):not([class*="bg-blue"]):not([class*="bg-rose"]) {
+html:not(.dark) div.text-white:not([class*="bg-emerald"]):not([class*="bg-amber"]):not([class*="bg-blue"]):not([class*="bg-rose"]):not([class*="bg-teal"]):not([class*="bg-cyan"]):not([class*="bg-sky"]):not([class*="bg-red"]):not([class*="bg-green"]):not([class*="bg-orange"]):not([class*="bg-[#"]):not([class*="from-[#"]):not([class*="from-emerald"]):not([class*="from-teal"]):not([class*="from-red"]):not([class*="from-amber"]):not([class*="from-sky"]):not([class*="from-blue"]):not(.qk7-avatar-white) {
   color: #0f172a;
 }
 
@@ -308,7 +321,8 @@ html:not(.dark) tbody tr:hover {
 .bg-amber-600, .bg-amber-500,
 .bg-blue-600, .bg-blue-500,
 .bg-rose-600, .bg-rose-500,
-.gold-gradient-btn, .emerald-gradient-btn, .military-btn-primary {
+.gold-gradient-btn, .emerald-gradient-btn, .military-btn-primary,
+.qk7-avatar-white, .qk7-avatar-white * {
   color: #ffffff !important;
 }
 
@@ -939,21 +953,27 @@ html, body, #root {
 }
 
 /* Khi html[data-device-mode="ipad"]:
-   1. Chống Safari/Chrome/Cốc Cốc tự động phóng to làm lệch layout khi focus input bằng font 16px
-   2. Touch targets tối thiểu 38px - 40px cho các nút bấm
+   1. Chống Safari/Chrome/Cốc Cốc tự động phóng to khi focus ô nhập liệu bằng font 16px (chỉ áp cho ô gõ chữ, không phá chiều cao thẻ/select)
+   2. Giữ chuẩn chạm cho Ant Design button tiêu chuẩn, tuyệt đối không ép min-height lên toàn bộ <button> (tránh làm méo dot stepper, switch, pill nhỏ)
 */
-html[data-device-mode="ipad"] input,
-html[data-device-mode="ipad"] select,
+html[data-device-mode="ipad"] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html[data-device-mode="ipad"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
 html[data-device-mode="ipad"] textarea,
 html[data-device-mode="ipad"] .ant-input,
-html[data-device-mode="ipad"] .ant-select-selection-search-input,
-html[data-device-mode="ipad"] .ant-select-selection-item {
+html[data-device-mode="ipad"] .ant-select-selection-search-input {
   font-size: 16px !important;
 }
 
-html[data-device-mode="ipad"] button,
-html[data-device-mode="ipad"] .ant-btn {
-  min-height: 38px;
+html[data-device-mode="ipad"] select,
+html[data-device-mode="ipad"] .ant-select-selection-item {
+  font-size: 14px;
+}
+
+html[data-device-mode="ipad"] .ant-btn:not(.ant-btn-sm):not(.ant-btn-circle):not(.ant-btn-icon-only) {
+  min-height: 40px;
 }
 
 /* Hỗ trợ vuốt chạm cảm ứng ngang 1 ngón tay trên iPad */
@@ -1092,7 +1112,11 @@ html.dark select option:checked,
 /* Drawer navigation trên iPad */
 .qk7-sidebar-drawer .ant-drawer-body {
   padding: 0 !important;
-  background-color: #111827;
+  background-color: #ffffff !important;
+}
+html.dark .qk7-sidebar-drawer .ant-drawer-body,
+[data-theme='dark'] .qk7-sidebar-drawer .ant-drawer-body {
+  background-color: #0f172a !important;
 }
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -1681,8 +1705,9 @@ html.dark .u058-pill {
   vertical-align: baseline;
   -webkit-mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent);
   mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent);
-  font-variant-numeric: tabular-nums;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "zero" 0;
+  font-family: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 .u098-col {
@@ -1730,8 +1755,10 @@ html.dark .u058-pill {
 }
 
 .u089-num {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-weight: 900;
+  font-family: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "zero" 0;
+  font-weight: 800;
   letter-spacing: -0.05em;
   transform: perspective(600px) rotateX(calc(var(--tilt-y, 0) * -8deg)) rotateY(calc(var(--tilt-x, 0) * 10deg));
   transition: transform 0.12s ease-out;
@@ -1759,7 +1786,9 @@ html.dark .u058-pill {
 }
 
 .u089-url-bar {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "zero" 0;
 }
 
 .u089-wavy {
@@ -2088,7 +2117,7 @@ html.dark .u032-dash rect,
   }
 }
 
-/* Biểu tượng Orb mây bay nổi bật */
+/* Biểu tượng Orb tải tệp đồng bộ toàn hệ thống (Thư viện số · Bài giảng số · Văn bản số — Lucian #032) */
 .u032-orb-container {
   position: relative;
   display: flex;
@@ -2097,58 +2126,41 @@ html.dark .u032-dash rect,
 }
 
 .u032-orb {
-  position: relative;
-  width: 50px;
-  height: 50px;
-  border-radius: 16px;
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.15), rgba(22, 101, 52, 0.25));
-  border: 1px solid rgba(16, 185, 129, 0.35);
-  backdrop-filter: blur(8px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #10b981;
-  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.15);
-  animation: u032-float 3s ease-in-out infinite;
-  transition: transform 0.35s cubic-bezier(0.34, 1.45, 0.64, 1),
-              box-shadow 0.3s ease,
-              border-color 0.25s ease,
-              background 0.25s ease;
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  background: linear-gradient(140deg, #166534, #10b981);
+  box-shadow: 0 16px 28px -14px rgba(22, 101, 52, 0.72);
+  transition: transform 0.5s cubic-bezier(0.34, 1.45, 0.64, 1);
 }
 
-.u032-zone:hover .u032-orb,
+html.dark .u032-orb,
+.dark .u032-orb,
+:root[data-theme='dark'] .u032-orb {
+  background: linear-gradient(140deg, #059669, #10b981);
+  box-shadow: 0 16px 28px -14px rgba(16, 185, 129, 0.6);
+}
+
+.u032-orb svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.u032-zone:not(:disabled):hover .u032-orb {
+  transform: translateY(-4px);
+}
+
+.u032.is-over .u032-orb,
 .u032-zone.is-dragging .u032-orb {
-  transform: scale(1.1) translateY(-3px);
-  border-color: #10b981;
-  box-shadow: 0 8px 22px rgba(16, 185, 129, 0.35);
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.25), rgba(22, 101, 52, 0.35));
-}
-
-.u032-glow {
-  position: absolute;
-  width: 72px;
-  height: 72px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(16, 185, 129, 0.3) 0%, transparent 70%);
-  filter: blur(10px);
-  pointer-events: none;
-  opacity: 0.6;
-  transition: opacity 0.3s ease, transform 0.3s ease;
-}
-
-.u032-zone:hover .u032-glow,
-.u032-zone.is-dragging .u032-glow {
-  opacity: 1;
-  transform: scale(1.3);
-}
-
-@keyframes u032-float {
-  0%, 100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-5px);
-  }
+  transform: translateY(-8px) scale(1.1) rotate(-6deg);
 }
 
 /* File Progress List */
@@ -2232,16 +2244,32 @@ html.dark .u032-progress-track,
 }
 
 /* ══════════════════════════════════════════════════════════════════════
-   AI Chat Drawer Component · Slide-Over Drawer & Backdrop
+   Unified Modal / Drawer Backdrops (Light: trắng mờ | Dark: tối mờ)
    ══════════════════════════════════════════════════════════════════════ */
+html:not(.dark) .ant-modal-mask,
+html:not(.dark) .ant-drawer-mask,
+html:not(.dark) .ai-drawer-backdrop {
+  background-color: rgba(255, 255, 255, 0.8) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+html.dark .ant-modal-mask,
+html.dark .ant-drawer-mask,
+html.dark .ai-drawer-backdrop {
+  background-color: rgba(2, 6, 23, 0.75) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
 .ai-drawer-backdrop {
   position: fixed;
   inset: 0;
-  background-color: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background-color: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   z-index: 50;
-  transition: opacity 0.3s ease;
+  transition: opacity 0.3s ease, background-color 0.2s ease;
 }
 
 .ai-drawer-panel {
@@ -2266,6 +2294,342 @@ html.dark .u032-progress-track,
   }
 }
 
+/* Ẩn mũi tên dropdown mặc định của input có datalist */
+input[list]::-webkit-calendar-picker-indicator {
+  display: none !important;
+  opacity: 0 !important;
+  width: 0 !important;
+  height: 0 !important;
+  pointer-events: none !important;
+}
+
+/* =========================================================================
+   QK7 Sidebar Collapsed Tooltip Adaptive Styles (Light & Dark Mode)
+   ========================================================================= */
+html:not(.dark) .qk7-sidebar-tooltip .ant-tooltip-inner {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid #e2e8f0 !important;
+  box-shadow: 0 10px 25px -4px rgba(0, 0, 0, 0.12), 0 4px 6px -2px rgba(0, 0, 0, 0.05) !important;
+}
+
+html:not(.dark) .qk7-sidebar-tooltip .ant-tooltip-arrow:before {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+}
+
+html.dark .qk7-sidebar-tooltip .ant-tooltip-inner {
+  background-color: #0f172a !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: 0 12px 28px -4px rgba(0, 0, 0, 0.65) !important;
+}
+
+html.dark .qk7-sidebar-tooltip .ant-tooltip-arrow:before {
+  background: #0f172a !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+
+/* =========================================================================
+   Dual-Gateway Tactical Overlay & Portal Isolation (Preserve Contrast in Light & Dark Mode)
+   ========================================================================= */
+.tactical-overlay-hud h1,
+.tactical-overlay-hud h2,
+.tactical-overlay-hud h3,
+.tactical-overlay-hud h4,
+html:not(.dark) .tactical-overlay-hud h1,
+html:not(.dark) .tactical-overlay-hud h2,
+html:not(.dark) .tactical-overlay-hud h3,
+html:not(.dark) .tactical-overlay-hud h4 {
+  color: #ffffff !important;
+}
+
+.tactical-overlay-hud p,
+html:not(.dark) .tactical-overlay-hud p,
+.tactical-overlay-hud .overlay-subtext,
+html:not(.dark) .tactical-overlay-hud .overlay-subtext {
+  color: rgba(241, 245, 249, 0.92) !important;
+}
+
+.tactical-overlay-hud .overlay-chip,
+html:not(.dark) .tactical-overlay-hud .overlay-chip {
+  background-color: rgba(255, 255, 255, 0.12) !important;
+  border: 1px solid rgba(255, 255, 255, 0.25) !important;
+  color: #ffffff !important;
+}
+
+.tactical-overlay-hud .overlay-btn-training,
+html:not(.dark) .tactical-overlay-hud .overlay-btn-training {
+  background-color: rgba(15, 23, 42, 0.85) !important;
+  border: 2px solid #C5A880 !important;
+  color: #ffffff !important;
+  box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.5) !important;
+}
+
+.tactical-overlay-hud .overlay-btn-training:hover,
+html:not(.dark) .tactical-overlay-hud .overlay-btn-training:hover {
+  background-color: #ffffff !important;
+  color: #0f2b5c !important;
+  border-color: #ffffff !important;
+  box-shadow: 0 10px 30px rgba(255, 255, 255, 0.35), 0 4px 14px rgba(0, 0, 0, 0.4) !important;
+  transform: translateY(-1px) scale(1.02);
+}
+
+.tactical-overlay-hud .overlay-btn-training:hover *,
+html:not(.dark) .tactical-overlay-hud .overlay-btn-training:hover * {
+  color: #0f2b5c !important;
+}
+
+.tactical-overlay-hud .overlay-btn-datahub,
+html:not(.dark) .tactical-overlay-hud .overlay-btn-datahub {
+  background-color: rgba(5, 46, 22, 0.85) !important;
+  border: 2px solid #34d399 !important;
+  color: #ffffff !important;
+  box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.5) !important;
+}
+
+.tactical-overlay-hud .overlay-btn-datahub:hover,
+html:not(.dark) .tactical-overlay-hud .overlay-btn-datahub:hover {
+  background-color: #ffffff !important;
+  color: #064e3b !important;
+  border-color: #ffffff !important;
+  box-shadow: 0 10px 30px rgba(255, 255, 255, 0.35), 0 4px 14px rgba(0, 0, 0, 0.4) !important;
+  transform: translateY(-1px) scale(1.02);
+}
+
+.tactical-overlay-hud .overlay-btn-datahub:hover *,
+html:not(.dark) .tactical-overlay-hud .overlay-btn-datahub:hover * {
+  color: #064e3b !important;
+}
+
+/* Tactical Portal Input Accent in Training Mode */
+.u025-training {
+  --u025-accent: #2563eb;
+  --u025-ink-2: #1d4ed8;
+  --u025-mint: #2563eb;
+}
+.dark .u025-training {
+  --u025-accent: #3b82f6;
+  --u025-ink-2: #60a5fa;
+  --u025-mint: #3b82f6;
+}
+
+/* Ẩn toàn bộ nội dung khi gọi In/Xuất PDF từ trình duyệt (bảo mật QK7) */
+@media print {
+  html, body, #root, .lbr-root {
+    display: none !important;
+    visibility: hidden !important;
+  }
+}
+
+/* =========================================================================
+   Native CSS Container Queries (hoạt động độc lập không phụ thuộc plugin TW3)
+   & Sticky Table Action Column + iPad Touch Target Ergonomics (>= 44px)
+   ========================================================================= */
+.qk7-cq {
+  container-type: inline-size;
+}
+
+/* Lưới 4 thẻ KPI tự nhận diện chiều rộng thực của vùng chứa (tránh bóp chữ ở 1280px có Sidebar 240px) */
+.qk7-kpi-grid-4 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.875rem;
+}
+
+@container (min-width: 560px) {
+  .qk7-kpi-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 1100px) {
+  .qk7-kpi-grid-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+[data-device-mode="ipad"] .qk7-kpi-grid-4 {
+  grid-template-columns: minmax(0, 1fr);
+}
+@container (min-width: 560px) {
+  [data-device-mode="ipad"] .qk7-kpi-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.qk7-donut-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: center;
+}
+
+.qk7-donut-ring {
+  width: 176px;
+  height: 176px;
+}
+
+@container (min-width: 390px) {
+  .qk7-donut-grid {
+    grid-template-columns: 164px minmax(0, 1fr);
+    gap: 1rem;
+  }
+  .qk7-donut-ring {
+    width: 164px;
+    height: 164px;
+  }
+}
+
+@container (min-width: 490px) {
+  .qk7-donut-grid {
+    grid-template-columns: 204px minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+  .qk7-donut-ring {
+    width: 204px;
+    height: 204px;
+  }
+}
+
+.qk7-monitor-buildings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+@container (min-width: 480px) {
+  .qk7-monitor-buildings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 820px) {
+  .qk7-monitor-buildings {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.qk7-monitor-rooms {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+@container (min-width: 520px) {
+  .qk7-monitor-rooms {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 860px) {
+  .qk7-monitor-rooms {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Ghim cột Thao tác ở mép phải các bảng rộng trên iPad & màn hình hẹp; trên PC rộng dùng đường ngăn mảnh gọn */
+.qk7-sticky-action-th {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  background-color: #f8fafc;
+  box-shadow: inset 1px 0 0 rgba(226, 232, 240, 0.75);
+}
+html.dark .qk7-sticky-action-th {
+  background-color: #0f172a;
+  box-shadow: inset 1px 0 0 rgba(30, 41, 59, 0.85);
+}
+
+.qk7-sticky-action-td {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  background-color: #ffffff;
+  box-shadow: inset 1px 0 0 rgba(226, 232, 240, 0.65);
+}
+tr:hover > .qk7-sticky-action-td {
+  background-color: #f8fafc;
+}
+html.dark .qk7-sticky-action-td {
+  background-color: #111827;
+  box-shadow: inset 1px 0 0 rgba(30, 41, 59, 0.75);
+}
+html.dark tr:hover > .qk7-sticky-action-td {
+  background-color: #1e293b;
+}
+
+@media (max-width: 1279px) {
+  .qk7-sticky-action-th {
+    box-shadow: -8px 0 12px -8px rgba(15, 23, 42, 0.14);
+  }
+  html.dark .qk7-sticky-action-th {
+    box-shadow: -8px 0 14px -6px rgba(0, 0, 0, 0.55);
+  }
+  .qk7-sticky-action-td {
+    box-shadow: -8px 0 12px -8px rgba(15, 23, 42, 0.12);
+  }
+  html.dark .qk7-sticky-action-td {
+    box-shadow: -8px 0 14px -6px rgba(0, 0, 0, 0.55);
+  }
+}
+
+[data-device-mode="ipad"] .qk7-sticky-action-th {
+  box-shadow: -8px 0 12px -8px rgba(15, 23, 42, 0.14);
+}
+html.dark[data-device-mode="ipad"] .qk7-sticky-action-th {
+  box-shadow: -8px 0 14px -6px rgba(0, 0, 0, 0.55);
+}
+[data-device-mode="ipad"] .qk7-sticky-action-td {
+  box-shadow: -8px 0 12px -8px rgba(15, 23, 42, 0.12);
+}
+html.dark[data-device-mode="ipad"] .qk7-sticky-action-td {
+  box-shadow: -8px 0 14px -6px rgba(0, 0, 0, 0.55);
+}
+
+/* Chuẩn hóa vùng chạm cảm ứng >= 44px cho các control tương tác trên iPad Mode */
+[data-device-mode="ipad"] .qk7-ipad-touch-btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+[data-device-mode="ipad"] .qk7-ipad-touch-row {
+  min-height: 44px;
+}
+[data-device-mode="ipad"] .qk7-ipad-action-icon {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+[data-device-mode="ipad"] .u416 .u416-tab,
+[data-device-mode="ipad"] .u416.u416-md .u416-tab,
+[data-device-mode="ipad"] .u416.u416-xs .u416-tab {
+  min-height: 44px;
+}
+[data-device-mode="ipad"] .u416.u416-icon .u416-tab {
+  min-width: 44px;
+  min-height: 44px;
+}
+[data-device-mode="ipad"] .u004-btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+[data-device-mode="ipad"] .u030-trigger {
+  min-height: 44px;
+  padding-left: 12px;
+  padding-right: 12px;
+}
+[data-device-mode="ipad"] .u030-popover button {
+  min-height: 36px;
+}
+[data-device-mode="ipad"] .ant-modal-close {
+  width: 44px !important;
+  height: 44px !important;
+  top: 8px !important;
+  inset-inline-end: 8px !important;
+}
 
 
 
@@ -2276,3 +2640,12 @@ html.dark .u032-progress-track,
 
 
 
+
+
+
+
+/* Chữ OCR trong cửa sổ so sánh dùng Times New Roman như văn bản gốc (đè quy tắc font chung) */
+.qk7-times,
+.qk7-times * {
+  font-family: 'Times New Roman', Times, serif !important;
+}

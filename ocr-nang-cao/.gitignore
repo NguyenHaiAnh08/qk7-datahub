@@ -1,0 +1,5 @@
+venv/
+model/
+tessdata/
+ppocr/
+__pycache__/

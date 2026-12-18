@@ -121,22 +121,16 @@ export const detectSmartDeviceAndRatio = (): {
 };
 
 /**
- * Đọc setting từ localStorage.
- * Migrate 1 lần: nếu localStorage trống nhưng sessionStorage cũ có giá trị thì copy sang.
+ * Chế độ gạt tay chỉ sống trong phiên hiện tại (sessionStorage): mở lại web là về Auto.
+ * Bản cũ lưu localStorage vĩnh viễn khiến máy luôn kẹt "Tay" -> dọn khoá cũ đó.
  */
 const readSavedMode = (): DeviceMode | null => {
   if (typeof window === 'undefined') return null;
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
+    localStorage.removeItem(STORAGE_KEY);
+    const saved = sessionStorage.getItem(STORAGE_KEY);
     if (saved === 'pc' || saved === 'ipad') {
       return saved as DeviceMode;
-    }
-    // Migrate từ sessionStorage (version cũ)
-    const legacy = sessionStorage.getItem(STORAGE_KEY);
-    if (legacy === 'pc' || legacy === 'ipad') {
-      localStorage.setItem(STORAGE_KEY, legacy);
-      sessionStorage.removeItem(STORAGE_KEY);
-      return legacy as DeviceMode;
     }
   } catch {
     // storage unavailable
@@ -169,20 +163,6 @@ export const DeviceModeProvider: React.FC<{ children: ReactNode }> = ({ children
     };
   }, []);
 
-  // Đồng bộ khi tab khác thay đổi setting (storage event chỉ bắn giữa các tab)
-  useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      if (e.key !== STORAGE_KEY) return;
-      if (e.newValue === 'pc' || e.newValue === 'ipad') {
-        setManualMode(e.newValue as DeviceMode);
-      } else if (e.newValue === null) {
-        setManualMode(null);
-      }
-    };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
-  }, []);
-
   const isAutoDetected = manualMode === null;
   const effectiveDeviceMode: DeviceMode = manualMode || autoInfo.deviceMode;
 
@@ -194,20 +174,25 @@ export const DeviceModeProvider: React.FC<{ children: ReactNode }> = ({ children
     }
   }, [effectiveDeviceMode, autoInfo.orientation]);
 
-  const setManualDeviceMode = useCallback((mode: DeviceMode) => {
-    setManualMode(mode);
-    try {
-      localStorage.setItem(STORAGE_KEY, mode);
-    } catch {}
-  }, []);
-
   const resetToAutoDetect = useCallback(() => {
     setManualMode(null);
     try {
-      localStorage.removeItem(STORAGE_KEY);
+      sessionStorage.removeItem(STORAGE_KEY);
     } catch {}
     setAutoInfo(detectSmartDeviceAndRatio());
   }, []);
+
+  const setManualDeviceMode = useCallback((mode: DeviceMode) => {
+    // Chọn đúng chế độ máy tự nhận ra -> giữ Auto, không khoá thành "Tay"
+    if (mode === detectSmartDeviceAndRatio().deviceMode) {
+      resetToAutoDetect();
+      return;
+    }
+    setManualMode(mode);
+    try {
+      sessionStorage.setItem(STORAGE_KEY, mode);
+    } catch {}
+  }, [resetToAutoDetect]);
 
   const toggleDeviceMode = useCallback(() => {
     const nextMode: DeviceMode = effectiveDeviceMode === 'pc' ? 'ipad' : 'pc';

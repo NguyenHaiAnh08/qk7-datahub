@@ -1,23 +1,17 @@
 import React, { useEffect, useState } from 'react';
+import { LIBRARY_PERMISSION_NAMES } from '../constants/permissionGroups';
 import {
   ShieldCheck,
   Clock,
-  X,
-  Check,
   Eye,
   Lock,
   Loader2,
   FileText,
   KeyRound,
-  Copy,
   CheckCircle2,
-  AlertTriangle,
   Building,
-  User,
   Shield,
-  MessageSquare,
   Sparkles,
-  Send,
 } from 'lucide-react';
 import { approvalService, ApprovalRequest } from '../services/approvalService';
 import { http } from '../services/http';
@@ -25,11 +19,15 @@ import { toast } from '../components/common/Toast';
 import { useApprovalContext } from '../contexts/ApprovalContext';
 import { useAuth } from '../hooks/useAuth';
 import { ApprovalDiffModal, DiffProposalData, getInitials } from '../components/document-desk/ApprovalDiffModal';
+import { StandardApprovalModal } from '../components/document-desk/StandardApprovalModal';
 
 // Helper: Dịch API thành câu tiếng Việt
 const formatRequestAction = (method: string, path: string): string => {
   const m = method.toUpperCase();
   const cleanPath = path.split('?')[0];
+
+  // Yêu cầu XEM (quyền đọc bị khóa bảo vệ)
+  if (m === 'GET') return `Xin phép xem: ${cleanPath}`;
 
   // ✅ Nhận diện yêu cầu cấp PIN
   if (cleanPath.includes('/pin') || cleanPath.includes('generate-pin')) {
@@ -83,6 +81,7 @@ const formatRequestAction = (method: string, path: string): string => {
 
 // Helper: Dịch Mã Quyền
 const PERMISSION_NAMES: Record<string, string> = {
+  ...LIBRARY_PERMISSION_NAMES,
   DOC_EDIT: 'Sửa văn bản',
   USER_DELETE: 'Xóa tài khoản',
   USER_ROLE_ASSIGN: 'Gán vai trò',
@@ -113,8 +112,6 @@ export const ApprovalQueuePage: React.FC = () => {
   const [actionInputMode, setActionInputMode] = useState<'idle' | 'reject' | 'explain'>('idle');
 
   // Modal hiển thị PIN sau khi duyệt
-  const [generatedPinResult, setGeneratedPinResult] = useState<{ pin: string; userId: string } | null>(null);
-  const [copied, setCopied] = useState(false);
 
   const load = async (silent = false) => {
     if (!silent) setLoading(true);
@@ -136,6 +133,12 @@ export const ApprovalQueuePage: React.FC = () => {
   const isAdminRole = (user?.roles || []).includes('ROL-01') || user?.user_id === 'USR-001';
   const isCommanderRole = (user?.roles || []).includes('ROL-02');
   const canSelfApprove = isAdminRole || isCommanderRole;
+  // Có quyền duyệt trong bảng quyền nhưng không phải Admin/Chỉ huy → chỉ THẨM ĐỊNH (chờ Chỉ huy cấp trên xác nhận)
+  const isDelegate = !canSelfApprove && (user?.permissions || []).includes('APPROVAL_VALIDATE');
+  const delegateToast = (msg?: string) => toast.info(msg || 'Đã thẩm định — chờ Chỉ huy cấp trên xác nhận mới chính thức thành công', {
+    title: 'ĐÃ THẨM ĐỊNH',
+    badge: 'CHỜ CHỈ HUY',
+  });
 
   // Danh sách các đề xuất văn bản (PROP-) đang chờ duyệt để phục vụ duyệt liên hoàn
   const pendingPropList: DiffProposalData[] = React.useMemo(() => {
@@ -144,6 +147,13 @@ export const ApprovalQueuePage: React.FC = () => {
       .map((item) => {
         const base = item.proposal_data || {};
         return {
+          library_media: base.library_media,
+          library_category_name: base.library_category_name,
+          current_library_category_name: base.current_library_category_name,
+          publisher: base.publisher,
+          current_publisher: base.current_publisher,
+          publish_year: base.publish_year,
+          current_publish_year: base.current_publish_year,
           proposal_id: item.request_id,
           file_id: base.file_id || item.http_path?.replace('/api/documents/', '') || '',
           document_code: base.document_code || item.document_code,
@@ -202,10 +212,16 @@ export const ApprovalQueuePage: React.FC = () => {
   const handleApproveProposal = async (proposalId: string, note?: string) => {
     setProcessing(true);
     try {
-      await approvalService.approve(
+      const aRes: any = await approvalService.approve(
         proposalId,
         note || (isCommanderRole ? 'Chỉ huy cấp Phòng đã phê duyệt & chuẩn hóa' : 'Quản trị viên đã phê duyệt & áp dụng')
       );
+      if (aRes?.validated) {
+        delegateToast(aRes.message);
+        await load(true);
+        await refreshApprovalCount();
+        return;
+      }
       toast.success(`Đã phê duyệt và áp dụng thành công đề xuất chuẩn hóa văn bản ${proposalId}!`, {
         title: 'PHÊ DUYỆT THÀNH CÔNG',
         badge: 'APPROVED',
@@ -236,7 +252,13 @@ export const ApprovalQueuePage: React.FC = () => {
   const handleRejectProposal = async (proposalId: string, reason: string) => {
     setProcessing(true);
     try {
-      await approvalService.reject(proposalId, reason);
+      const rRes: any = await approvalService.reject(proposalId, reason);
+      if (rRes?.validated) {
+        delegateToast('Đã ghi nhận đề nghị từ chối — chờ Chỉ huy cấp trên xác nhận mới chính thức');
+        await load(true);
+        await refreshApprovalCount();
+        return;
+      }
       toast.info(`Đã từ chối đề xuất ${proposalId}`, {
         title: 'ĐÃ TỪ CHỐI',
         badge: 'REJECTED',
@@ -263,36 +285,48 @@ export const ApprovalQueuePage: React.FC = () => {
     }
   };
 
-  // Xử lý Yêu cầu giải trình cho Đề Xuất Văn Bản (PROP-)
-  const handleExplainProposal = async (proposalId: string, question: string) => {
-    setProcessing(true);
-    try {
-      await approvalService.reject(proposalId, `[YÊU CẦU GIẢI TRÌNH] ${question}`);
-      toast.warning(`Đã gửi yêu cầu giải trình tới cán bộ đề xuất ${proposalId}`, {
-        title: 'ĐÃ YÊU CẦU GIẢI TRÌNH',
-        badge: 'EXPLANATION_REQUIRED',
-      });
-      setSelected(null);
-      await load(true);
-      await refreshApprovalCount();
-    } catch (err: any) {
-      toast.error('Lỗi: ' + err.message);
-    } finally {
-      setProcessing(false);
-    }
-  };
-
   // Xử lý Phê duyệt cho Standard Requests (Cấp PIN, Quyền, Hệ thống)
-  const handleApproveStandard = async () => {
+  const handleApproveStandard = async (approveNote?: string) => {
     if (!selected) return;
     setProcessing(true);
     try {
-      await approvalService.approve(selected.request_id);
+      const sRes: any = await approvalService.approve(
+        selected.request_id,
+        approveNote?.trim() || undefined
+      );
+      if (sRes?.validated) {
+        delegateToast(sRes.message);
+        setSelected(null);
+        await load(true);
+        await refreshApprovalCount();
+        return;
+      }
 
-      const isPinRequest = selected.http_path.includes('/pin') || selected.required_permission === 'PIN_GENERATE';
+      // Yêu cầu cấp mã PIN: máy chủ đã cấp ngay khi duyệt, người duyệt không nhận mã PIN
+      if (sRes?.pin_issued) {
+        const pinTitle = sRes.mode === 'ROTATE' ? 'ĐÃ CẤP MÃ PIN MỚI'
+          : sRes.mode === 'REVIEW' ? 'GIỮ NGUYÊN MÃ PIN' : 'ĐÃ CẤP MÃ PIN';
+        toast.success(sRes.message, { title: pinTitle, badge: 'APPROVED' });
+        setSelected(null);
+        await load(true);
+        await refreshApprovalCount();
+        return;
+      }
 
-      if (isPinRequest) {
-        const res: any = await http(selected.http_path, {
+      // Yêu cầu XEM: duyệt xong là người dùng tự xem được (cấp quyền theo thời hạn), không chạy lại API
+      if (String(selected.http_method).toUpperCase() === 'GET') {
+        toast.success(`Đã cho phép xem (${selected.request_id})`, {
+          title: 'ĐÃ DUYỆT',
+          badge: 'APPROVED',
+        });
+        setSelected(null);
+        await load(true);
+        await refreshApprovalCount();
+        return;
+      }
+
+      try {
+        await http(selected.http_path, {
           method: selected.http_method,
           headers: {
             'Content-Type': 'application/json',
@@ -300,37 +334,15 @@ export const ApprovalQueuePage: React.FC = () => {
           },
           body: selected.http_body || undefined,
         });
-
         await approvalService.markExecuted(selected.request_id);
-
-        const newPin = res.pin || res.data?.pin;
-        if (newPin) {
-          setSelected(null);
-          setGeneratedPinResult({ pin: newPin, userId: selected.requester_id });
-        } else {
-          toast.success('Đã cấp PIN thành công');
-          setSelected(null);
-        }
-      } else {
-        try {
-          await http(selected.http_path, {
-            method: selected.http_method,
-            headers: {
-              'Content-Type': 'application/json',
-              'X-Approval-Override': selected.request_id,
-            },
-            body: selected.http_body || undefined,
-          });
-          await approvalService.markExecuted(selected.request_id);
-          toast.success(`Đã duyệt & thực thi thành công ${selected.request_id}`, {
-            title: 'PHÊ DUYỆT HOÀN TẤT',
-            badge: 'APPROVED',
-          });
-        } catch (execErr: any) {
-          toast.error(`Đã duyệt nhưng thực thi thất bại: ${execErr.message}`);
-        }
-        setSelected(null);
+        toast.success(`Đã duyệt & thực thi thành công ${selected.request_id}`, {
+          title: 'PHÊ DUYỆT HOÀN TẤT',
+          badge: 'APPROVED',
+        });
+      } catch (execErr: any) {
+        toast.error(`Đã duyệt nhưng thực thi thất bại: ${execErr.message}`);
       }
+      setSelected(null);
 
       await load(true);
       await refreshApprovalCount();
@@ -348,11 +360,15 @@ export const ApprovalQueuePage: React.FC = () => {
     }
     setProcessing(true);
     try {
-      await approvalService.reject(selected.request_id, rejectNote);
-      toast.info(`Đã từ chối yêu cầu ${selected.request_id}`, {
-        title: 'ĐÃ TỪ CHỐI',
-        badge: 'REJECTED',
-      });
+      const sjRes: any = await approvalService.reject(selected.request_id, rejectNote);
+      if (sjRes?.validated) {
+        delegateToast('Đã ghi nhận đề nghị từ chối — chờ Chỉ huy cấp trên xác nhận mới chính thức');
+      } else {
+        toast.info(`Đã từ chối yêu cầu ${selected.request_id}`, {
+          title: 'ĐÃ TỪ CHỐI',
+          badge: 'REJECTED',
+        });
+      }
       setSelected(null);
       setRejectNote('');
       setActionInputMode('idle');
@@ -365,13 +381,6 @@ export const ApprovalQueuePage: React.FC = () => {
     }
   };
 
-  const handleCopyPin = () => {
-    if (!generatedPinResult) return;
-    navigator.clipboard.writeText(generatedPinResult.pin);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
   const isSelfRequest = selected?.requester_id === user?.user_id;
   const blockSelfApprove = isSelfRequest && !canSelfApprove;
 
@@ -380,6 +389,13 @@ export const ApprovalQueuePage: React.FC = () => {
     if (!selected || !selected.request_id.startsWith('PROP-')) return null;
     const base = selected.proposal_data || {};
     return {
+      library_media: base.library_media,
+      library_category_name: base.library_category_name,
+      current_library_category_name: base.current_library_category_name,
+      publisher: base.publisher,
+      current_publisher: base.current_publisher,
+      publish_year: base.publish_year,
+      current_publish_year: base.current_publish_year,
       proposal_id: selected.request_id,
       file_id: base.file_id || selected.http_path?.replace('/api/documents/', '') || '',
       document_code: base.document_code || selected.document_code,
@@ -469,7 +485,8 @@ export const ApprovalQueuePage: React.FC = () => {
         <div className="grid grid-cols-1 gap-3">
           {items.map((req) => {
             const isPin = req.http_path.includes('/pin/generate') || req.required_permission === 'PERM-USR-08';
-            const isForgotPin = isPin && (req.target_summary?.includes('Quên') || req.target_summary?.includes('cấp lại'));
+            // 'Quên' / 'cấp lại': chữ của các yêu cầu cũ còn trong hàng chờ
+            const isReissuePin = isPin && ['PIN mới', 'Quên', 'cấp lại'].some((k) => req.target_summary?.includes(k));
             const isProposal = req.request_id.startsWith('PROP-');
 
             // Kiểm tra tài liệu nội bộ phòng
@@ -489,15 +506,17 @@ export const ApprovalQueuePage: React.FC = () => {
                 <div className="flex items-start gap-3.5 min-w-0 flex-1">
                   {/* Avatar Tròn Viết Tắt */}
                   <div
-                    className={`w-11 h-11 rounded-2xl flex items-center justify-center font-bold text-sm shrink-0 shadow-xs ${
+                    className={`w-11 h-11 rounded-2xl flex items-center justify-center font-bold text-sm shrink-0 shadow-xs qk7-avatar-white !text-white ${
                       isPin
-                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30'
+                        ? 'bg-amber-600 bg-gradient-to-br from-amber-500 to-amber-700 border border-amber-400/40'
                         : isProposal
-                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30'
-                        : 'bg-blue-500/15 text-blue-700 dark:text-blue-400 border border-blue-500/30'
+                        ? 'bg-emerald-700 bg-gradient-to-br from-[#166534] to-emerald-700 border border-emerald-500/30'
+                        : 'bg-teal-700 bg-gradient-to-br from-teal-700 to-emerald-800 border border-teal-500/30'
                     }`}
                   >
-                    {getInitials(req.requester_name || req.requester_id)}
+                    <span className="!text-white select-none">
+                      {getInitials(req.requester_name || req.requester_id)}
+                    </span>
                   </div>
 
                   <div className="min-w-0 flex-1 space-y-1">
@@ -509,9 +528,9 @@ export const ApprovalQueuePage: React.FC = () => {
 
                       {/* BADGE LOẠI YÊU CẦU */}
                       {isPin ? (
-                        isForgotPin ? (
+                        isReissuePin ? (
                           <span className="inline-flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-md bg-rose-500/15 text-rose-700 dark:text-rose-400 font-bold border border-rose-500/30 animate-pulse">
-                            <KeyRound className="w-3 h-3" /> QUÊN MÃ PIN
+                            <KeyRound className="w-3 h-3" /> XIN CẤP LẠI MÃ PIN
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-400 font-bold border border-amber-500/30">
@@ -566,7 +585,7 @@ export const ApprovalQueuePage: React.FC = () => {
                       <span
                         className={`${
                           isPin
-                            ? isForgotPin
+                            ? isReissuePin
                               ? 'text-rose-600 dark:text-rose-400 font-bold'
                               : 'text-amber-600 dark:text-amber-400 font-bold'
                             : 'text-emerald-700 dark:text-emerald-300 font-bold'
@@ -603,7 +622,7 @@ export const ApprovalQueuePage: React.FC = () => {
                     }}
                     className={`px-4 py-2.5 text-white text-xs font-bold rounded-xl flex items-center gap-2 cursor-pointer transition shadow-md active:scale-95 ${
                       isPin
-                        ? isForgotPin
+                        ? isReissuePin
                           ? 'bg-rose-600 hover:bg-rose-500 shadow-rose-950/20'
                           : 'bg-amber-600 hover:bg-amber-500 shadow-amber-950/20'
                         : 'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-950/20'
@@ -648,226 +667,32 @@ export const ApprovalQueuePage: React.FC = () => {
       {/* ========================================================= */}
       {/* MODAL 2: DUYỆT CÁC YÊU CẦU CẤP PIN HOẶC QUẢN TRỊ HỆ THỐNG */}
       {/* ========================================================= */}
-      {selected && (!selected.request_id.startsWith('PROP-') || !selectedProposalData) && (
-        <div
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150"
-          onClick={() => !processing && setSelected(null)}
-        >
-          <div
-            className="bg-white dark:bg-slate-900 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-auto border border-slate-200 dark:border-slate-800 shadow-2xl font-sans"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Header Modal */}
-            <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-950/60">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-600 dark:text-amber-400">
-                  <ShieldCheck className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-sm text-slate-900 dark:text-white">
-                    Kiểm Duyệt Yêu Cầu {selected.request_id}
-                  </h3>
-                  <p className="text-[11px] text-slate-500">
-                    Phê duyệt tác vụ quản trị và bảo mật cấp phép phân cấp
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setSelected(null)}
-                disabled={processing}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="p-5 space-y-4 text-xs">
-              {blockSelfApprove && (
-                <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-600 dark:text-rose-400 font-semibold flex items-center gap-2">
-                  <Lock className="w-4 h-4 shrink-0" />
-                  <span>Cảnh báo: Đây là yêu cầu do chính bạn tạo ra. Bạn không thể tự phê duyệt.</span>
-                </div>
-              )}
-
-              {/* YÊU CẦU CẤP MÃ PIN */}
-              {selected.http_path.includes('/pin') || selected.required_permission === 'PIN_GENERATE' ? (
-                <div className="space-y-4 text-center py-6 bg-slate-50 dark:bg-slate-950/40 rounded-xl border border-slate-200 dark:border-slate-800">
-                  <div className="w-16 h-16 mx-auto bg-amber-100 dark:bg-amber-500/20 rounded-full flex items-center justify-center">
-                    <KeyRound className="w-8 h-8 text-amber-600 dark:text-amber-400" />
-                  </div>
-                  <div>
-                    <h4 className="text-base font-bold text-slate-900 dark:text-white">
-                      Yêu Cầu Cấp Mã PIN Bảo Mật
-                    </h4>
-                    <p className="text-slate-500 mt-1 text-xs">
-                      Quân nhân{' '}
-                      <strong className="text-slate-800 dark:text-slate-200">
-                        {selected.requester_name} ({selected.requester_id})
-                      </strong>{' '}
-                      đang yêu cầu cấp mã PIN xác thực để truy cập văn kiện mật.
-                    </p>
-                  </div>
-
-                  {selected.request_reason && (
-                    <div className="mx-6 p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-left">
-                      <span className="font-bold text-slate-500 block mb-1">Lý do / Ghi chú:</span>
-                      <span className="italic text-slate-700 dark:text-slate-300">
-                        "{selected.request_reason}"
-                      </span>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                /* YÊU CẦU QUẢN TRỊ HỆ THỐNG KHÁC */
-                <div className="space-y-3 bg-slate-50 dark:bg-slate-950/40 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-slate-500 mb-1 font-semibold">Người yêu cầu</label>
-                      <div className="font-bold text-slate-900 dark:text-white">
-                        {selected.requester_name} ({selected.requester_id})
-                      </div>
-                    </div>
-                    <div>
-                      <label className="block text-slate-500 mb-1 font-semibold">Hành động tác chiến</label>
-                      <div className="font-bold text-emerald-600 dark:text-emerald-400">
-                        {formatRequestAction(selected.http_method, selected.http_path)}
-                      </div>
-                    </div>
-                  </div>
-                  {selected.request_reason && (
-                    <div className="p-2.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/40 rounded-lg">
-                      <label className="block text-amber-700 dark:text-amber-400 mb-1 font-bold">
-                        Lý do từ người yêu cầu:
-                      </label>
-                      <div className="text-slate-700 dark:text-slate-300 italic">
-                        "{selected.request_reason}"
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* KHUNG NHẬP LÝ DO TỪ CHỐI NẾU CẦN */}
-              {actionInputMode === 'reject' && (
-                <div className="p-3.5 bg-rose-50 dark:bg-rose-950/30 border border-rose-300 dark:border-rose-800 rounded-xl space-y-2">
-                  <label className="block text-xs font-bold text-rose-800 dark:text-rose-300">
-                    Lý do từ chối yêu cầu (Bắt buộc):
-                  </label>
-                  <textarea
-                    value={rejectNote}
-                    onChange={(e) => setRejectNote(e.target.value)}
-                    placeholder="Nhập lý do chưa chấp thuận để thông báo cho quân nhân..."
-                    className="w-full p-2 border border-rose-300 dark:border-rose-700 rounded-lg bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-500"
-                    rows={2}
-                    disabled={processing}
-                  />
-                  <div className="flex justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setActionInputMode('idle')}
-                      className="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-100 rounded-lg"
-                    >
-                      Hủy
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleRejectStandard}
-                      disabled={processing || !rejectNote.trim()}
-                      className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-lg text-xs disabled:opacity-50"
-                    >
-                      Xác nhận từ chối
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* STICKY ACTION BAR PHÍA DƯỚI */}
-            <div className="p-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2.5 bg-slate-50 dark:bg-slate-950/60">
-              {actionInputMode === 'idle' && (
-                <>
-                  <button
-                    onClick={() => setActionInputMode('reject')}
-                    disabled={processing || blockSelfApprove}
-                    className="px-4 py-2 border border-red-500 text-red-600 dark:text-red-400 hover:bg-red-500/10 text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                  >
-                    <X className="w-3.5 h-3.5" /> Từ chối
-                  </button>
-
-                  <button
-                    onClick={handleApproveStandard}
-                    disabled={processing || blockSelfApprove}
-                    className={`px-5 py-2 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-md ${
-                      selected.http_path.includes('/pin')
-                        ? 'bg-amber-600 hover:bg-amber-500 shadow-amber-950/20'
-                        : 'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-950/20'
-                    }`}
-                  >
-                    {processing ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                    )}
-                    <span>{selected.http_path.includes('/pin') ? 'Duyệt & Cấp PIN' : 'Phê duyệt & Thực thi'}</span>
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ========================================================= */}
-      {/* MODAL HIỂN THỊ MÃ PIN SAU KHI DUYỆT THÀNH CÔNG           */}
-      {/* ========================================================= */}
-      {generatedPinResult && (
-        <div className="fixed inset-0 z-[100] bg-black/80 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-emerald-500/30 text-center animate-in zoom-in-95">
-            <div className="w-16 h-16 bg-emerald-100 dark:bg-emerald-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
-              <CheckCircle2 className="w-8 h-8 text-emerald-600 dark:text-emerald-400" />
-            </div>
-
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">
-              Cấp Mã PIN Thành Công!
-            </h3>
-            <p className="text-xs text-slate-500 mb-6">
-              Quân nhân: <strong className="text-slate-800 dark:text-slate-200">{generatedPinResult.userId}</strong>
-            </p>
-
-            <div className="p-4 rounded-xl border border-emerald-200 dark:border-emerald-800/50 bg-emerald-50 dark:bg-emerald-950/30 mb-4">
-              <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 mb-2 uppercase tracking-widest">
-                Mã PIN mới
-              </div>
-              <div className="text-4xl font-mono font-bold tracking-[0.3em] text-emerald-900 dark:text-white">
-                {generatedPinResult.pin}
-              </div>
-            </div>
-
-            <div className="flex items-start gap-2 text-[11px] text-left p-3 rounded-lg bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-500/30 mb-6">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>
-                Vui lòng <strong>Copy</strong> mã PIN này và gửi cho quân nhân. Mã PIN chỉ hiển thị 1 lần duy nhất.
-              </span>
-            </div>
-
-            <div className="flex gap-2">
-              <button
-                onClick={handleCopyPin}
-                className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition cursor-pointer"
-              >
-                {copied ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
-                {copied ? 'Đã Copy' : 'Copy PIN'}
-              </button>
-              <button
-                onClick={() => setGeneratedPinResult(null)}
-                className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl transition shadow-md cursor-pointer"
-              >
-                Đóng
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* MODAL 2: CHI TIẾT YÊU CẦU HỆ THỐNG / CẤP MÃ PIN (NÂNG CẤP UX/UI QUÂN SỰ) */}
+      <StandardApprovalModal
+        request={
+          selected && (!selected.request_id.startsWith('PROP-') || !selectedProposalData)
+            ? selected
+            : null
+        }
+        onClose={() => {
+          if (processing) return;
+          setSelected(null);
+          setActionInputMode('idle');
+          setRejectNote('');
+        }}
+        onApprove={handleApproveStandard}
+        onReject={handleRejectStandard}
+        rejectNote={rejectNote}
+        onRejectNoteChange={setRejectNote}
+        actionInputMode={actionInputMode}
+        onActionInputModeChange={setActionInputMode}
+        isProcessing={processing}
+        isSelfRequest={isSelfRequest}
+        blockSelfApprove={blockSelfApprove}
+        isDelegate={isDelegate}
+        formatActionLabel={formatRequestAction}
+        formatPermissionLabel={formatPermissionName}
+      />
     </div>
   );
 };

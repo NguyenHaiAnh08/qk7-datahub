@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
+import { LIBRARY_PERMISSION_NAMES } from '../constants/permissionGroups';
 import { Header } from '../components/common/Header';
 import { approvalService, ApprovalRequest } from '../services/approvalService';
 import { toast } from '../components/common/Toast';
+import { OwnerReviewSection } from '../components/document-desk/OwnerReviewSection';
 import {
   Clock, CheckCircle2, XCircle, FileText, ShieldAlert,
   RotateCw, RefreshCw, Trash2, KeyRound, Shield,
@@ -64,6 +66,7 @@ const formatRequestAction = (method: string, path: string): string => {
 // Helper: Dịch Mã Quyền
 // ============================================================
 const PERMISSION_NAMES: Record<string, string> = {
+  ...LIBRARY_PERMISSION_NAMES,
   DOC_EDIT: 'Sửa văn bản',
   USER_DELETE:            'Xóa tài khoản',
   USER_ROLE_ASSIGN:       'Gán vai trò',
@@ -139,6 +142,17 @@ export const MyApprovalsPage: React.FC = () => {
     });
   };
 
+  const withdraw = async (id: string) => {
+    if (!window.confirm('Rút lại đề xuất này? Người đăng văn bản sẽ không còn thấy đề xuất nữa.')) return;
+    try {
+      await approvalService.withdrawProposal(id);
+      toast.success('Đã rút lại đề xuất');
+      load(true);
+    } catch (err: any) {
+      toast.error('Không rút lại được: ' + err.message);
+    }
+  };
+
   const load = async (silent = false) => {
     if (!silent) setLoading(true);
     try {
@@ -168,10 +182,10 @@ export const MyApprovalsPage: React.FC = () => {
   }, [filter]);
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col">
-      <Header activeNav="admin" title="Trường Quân Sự Quân Khu 7" subtitle="Trung tâm dữ liệu số" />
+    <div className="min-h-screen bg-slate-200 dark:bg-slate-950 flex flex-col">
+      <Header activeNav="desk" title="Trường Quân Sự Quân Khu 7" subtitle="Trung tâm dữ liệu số" />
 
-      <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-5xl w-full mx-auto space-y-5">
+      <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-20 max-w-5xl w-full mx-auto space-y-5">
         {/* Header */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div>
@@ -184,24 +198,29 @@ export const MyApprovalsPage: React.FC = () => {
             </p>
           </div>
           <button
+            type="button"
             onClick={() => load()}
-            className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            className="qk7-ipad-touch-btn px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
           >
             <RotateCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             Làm mới
           </button>
         </div>
 
+        {/* Đề xuất sửa văn bản do tôi đăng, chờ tôi xem trước khi chuyển lên cấp trên */}
+        <OwnerReviewSection onChanged={() => load(true)} />
+
         {/* Filter Tabs (Tất cả, Đang chờ, Đã Duyệt, Từ chối) */}
-        <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800">
+        <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 overflow-x-auto">
           {TABS.map(({ k, l }) => {
             const isActive = filter === k;
             const count = counts[k];
             return (
               <button
                 key={k}
+                type="button"
                 onClick={() => setFilter(k)}
-                className={`relative pb-2.5 pt-1 px-3 sm:px-4 text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+                className={`qk7-ipad-touch-btn relative pb-2.5 pt-1 px-3 sm:px-4 text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                   isActive
                     ? 'border-b-2 border-emerald-600 text-emerald-700 dark:text-emerald-400 font-bold'
                     : 'border-b-2 border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-slate-200'
@@ -301,8 +320,17 @@ export const MyApprovalsPage: React.FC = () => {
                       {isPending && (
                         <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/40">
                           <Clock className="w-3.5 h-3.5 animate-pulse" />
-                          Chờ duyệt
+                          {req.stage === 'WAITING_OWNER' ? 'Chờ người đăng xem' : 'Chờ duyệt'}
                         </span>
+                      )}
+                      {isPending && req.stage === 'WAITING_OWNER' && (
+                        <button
+                          type="button"
+                          onClick={() => withdraw(req.request_id)}
+                          className="mt-2 w-full px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 cursor-pointer"
+                        >
+                          Rút lại đề xuất
+                        </button>
                       )}
                       {isRejected && (
                         <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/40">

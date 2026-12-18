@@ -1,11 +1,11 @@
 # ==============================================================================
-# scripts/rescan_check.ps1 — PowerShell Script kiểm tra nhanh Security Headers
+# scripts/rescan_check.ps1 - PowerShell Script kiem tra nhanh Security Headers
 # ==============================================================================
 param(
     [string]$TargetHost = "https://127.0.0.1:8000"
 )
 
-# Bỏ qua xác thực SSL cho PowerShell WebRequest
+# Bo qua xac thuc SSL cho PowerShell WebRequest
 [System.Net.ServicePointManager]::ServerCertificateValidationCallback = {$true}
 [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
 
@@ -21,8 +21,8 @@ $endpoints = @(
 )
 
 Write-Host "================================================================================================================" -ForegroundColor Cyan
-Write-Host "                     QK7 DATAHUB — BẢNG ĐỐI CHIẾU KIỂM TOÁN SECURITY HEADERS (OWASP)                            " -ForegroundColor Green
-Write-Host " Mục tiêu: $TargetHost" -ForegroundColor Yellow
+Write-Host "                     QK7 DATAHUB - BANG DOI CHIEU KIEM TOAN SECURITY HEADERS (OWASP)                            " -ForegroundColor Green
+Write-Host " Muc tieu: $TargetHost" -ForegroundColor Yellow
 Write-Host "================================================================================================================" -ForegroundColor Cyan
 
 $fmt = "{0,-12} | {1,-6} | {2,-10} | {3,-10} | {4,-12} | {5,-8} | {6,-8} | {7,-8} | {8,-8}"
@@ -61,7 +61,7 @@ foreach ($ep in $endpoints) {
 
     # 1. HSTS
     $hsts = if ($headers["strict-transport-security"] -and $headers["strict-transport-security"].Contains("max-age=31536000")) { "OK" } else { $totalMissing++; "MISSING" }
-    
+
     # 2. CSP
     $cspVal = $headers["content-security-policy"]
     $csp = if ($cspVal -and $cspVal.Contains("nonce-") -and (-not $cspVal.Contains("unsafe-inline")) -and (-not $cspVal.Contains("unsafe-eval"))) { "NONCE" } else { $totalMissing++; "MISSING" }
@@ -91,10 +91,9 @@ foreach ($ep in $endpoints) {
 
 Write-Host "----------------------------------------------------------------------------------------------------------------" -ForegroundColor Gray
 if ($totalMissing -eq 0) {
-    Write-Host "✅ KẾT QUẢ: 100% SECURITY HEADERS ĐÃ ĐẠT CHUẨN TRÊN TOÀN BỘ 8/8 ENDPOINT (0 MISSING)!" -ForegroundColor Green
+    Write-Host "[OK] KET QUA: 100% SECURITY HEADERS DA DAT CHUAN TREN TOAN BO 8/8 ENDPOINT (0 MISSING)!" -ForegroundColor Green
     exit 0
 } else {
-    Write-Host "❌ KẾT QUẢ: CÒN $totalMissing VỊ TRÍ THIẾU TIÊU ĐỀ AN NINH!" -ForegroundColor Red
+    Write-Host "[FAIL] KET QUA: CON $totalMissing VI TRI THIEU TIEU DE AN NINH!" -ForegroundColor Red
     exit 1
 }
-

@@ -8,6 +8,38 @@ const path = require('path');
 // ═══════════════════════════════════════════════════════════════
 const CONFIG_PATH = path.join(__dirname, 'config', 'parser-patterns.json');
 
+// Số hiệu của chính văn bản: nằm ở phần đầu và không đứng ngay sau tên một văn bản khác ("Luật", "Nghị định"...)
+const CITED_BEFORE = /(Luật|Bộ luật|Pháp lệnh|Nghị định|Nghị quyết|Thông tư|Quyết định|Chỉ thị|Hiến pháp|Công văn|Kế hoạch|Điều lệ|Quy chế|Hướng dẫn|Thông báo)[^\n]{0,80}$/i;
+// Dòng tên loại văn bản in hoa ("QUYẾT ĐỊNH", "THÔNG TƯ"...): số hiệu của văn bản luôn nằm phía trên dòng này
+const TYPE_LINE = /^(NGHI DINH|NGHI QUYET|QUYET DINH|THONG TU( LIEN TICH)?|CHI THI|KE HOACH|THONG BAO|BAO CAO|QUY CHE|QUY DINH|HUONG DAN|TO TRINH|BIEN BAN|CHUONG TRINH|PHUONG AN|PHAP LENH|LUAT)$/;
+
+/** Vùng được phép tìm số hiệu: từ dòng loại văn bản trở lên; không có dòng đó thì trước "Căn cứ", "Kính gửi"... */
+function ownCodeArea(text) {
+    const lines = text.split('\n');
+    let stop = lines.findIndex((l, i) => {
+        const line = l.trim();
+        return i > 0 && line === line.toUpperCase() && TYPE_LINE.test(removeDiacritics(line).toUpperCase());
+    });
+    if (stop < 0) {
+        stop = lines.findIndex((l, i) => i > 0 && /^\s*(Căn cứ|Kính gửi|Theo đề nghị|Xét đề nghị|Thực hiện)/i.test(l));
+    }
+    // "501//QĐ-BQP": OCR đọc nét số viết tay thành dấu "/", phần số không tin được nên để trống cho người đăng
+    return lines.slice(0, stop > 0 ? stop : 25).join('\n').replace(/\d{1,5}\s*\/\s*[\/-]\s*(?=[A-ZĐ])/g, '/')
+        .replace(/(S[ốo]\s*[:.]?\s*)\d{1,4}\s*\/(?!\s*20\d\d)\s*\d{1,4}\s*(?=\/)/g, '$1');
+}
+
+function findOwnCode(text) {
+    const head = ownCodeArea(text);
+    const pattern = new RegExp(COMPILED.codeStandard.source, 'gi');
+    let m;
+    while ((m = pattern.exec(head))) {
+        const before = head.slice(Math.max(0, m.index - 100), m.index);
+        if (CITED_BEFORE.test(before.split('\n').pop())) continue;
+        return m;
+    }
+    return null;
+}
+
 // [PATCH 3 — 4.1]
 // ═══════════════════════════════════════════════════════════════
 // [v4.3] CONFIG MẶC ĐỊNH — Chỉ là fallback an toàn khi thiếu file JSON.
@@ -444,15 +476,50 @@ async function extractTextItems(buffer) {
     return { pages, fullText };
 }
 
-// [PATCH 3 — 4.5] renderPdfToImages đọc scale mặc định từ PARSER_THRESHOLDS
+// [v2026.11] Đường dẫn WASM (jbig2.wasm, openjpeg.wasm) & tessdata cục bộ (Air-Gapped)
+const PDFJS_WASM_URL = (() => {
+    try {
+        const pdfjsRoot = path.dirname(require.resolve('pdfjs-dist/package.json'));
+        const wasmDir = path.join(pdfjsRoot, 'wasm');
+        if (fs.existsSync(wasmDir)) {
+            return wasmDir.replace(/\\/g, '/') + '/';
+        }
+    } catch (_) {}
+    return undefined;
+})();
+
+const TESSDATA_DIR = (() => {
+    const candidates = [__dirname, path.join(__dirname, '..', 'data')];
+    for (const dir of candidates) {
+        if (
+            fs.existsSync(path.join(dir, 'vie.traineddata')) &&
+            fs.existsSync(path.join(dir, 'eng.traineddata'))
+        ) {
+            return dir;
+        }
+    }
+    return null;
+})();
+
+// [PATCH 3 — 4.5] renderPdfToImages đọc scale mặc định từ PARSER_THRESHOLDS + truyền wasmUrl giải mã JBIG2
 async function renderPdfToImages(buffer, scale = PARSER_THRESHOLDS.renderScale, maxPages = 2) {
     try {
         const { pdf: pdfToImg } = await import('pdf-to-img');
         const images = [];
-        const document = await pdfToImg(buffer, { scale });
-        for await (const page of document) {
-            images.push(page);
-            if (maxPages && images.length >= maxPages) break;
+        const renderOpts = { scale };
+        if (PDFJS_WASM_URL) {
+            renderOpts.docInitParams = { wasmUrl: PDFJS_WASM_URL };
+        }
+        const document = await pdfToImg(buffer, renderOpts);
+        try {
+            for await (const page of document) {
+                images.push(page);
+                if (maxPages && images.length >= maxPages) break;
+            }
+        } finally {
+            if (typeof document.destroy === 'function') {
+                await document.destroy().catch(() => {});
+            }
         }
         return images;
     } catch (err) {
@@ -463,7 +530,13 @@ async function renderPdfToImages(buffer, scale = PARSER_THRESHOLDS.renderScale, 
 
 async function ocrImage(imageBuffer) {
     try {
-        const { data: { text } } = await Tesseract.recognize(imageBuffer, 'vie+eng', { logger: () => {} });
+        const tessOpts = { logger: () => {} };
+        if (TESSDATA_DIR) {
+            tessOpts.langPath = TESSDATA_DIR;
+            tessOpts.gzip = false;
+            tessOpts.cacheMethod = 'none';
+        }
+        const { data: { text } } = await Tesseract.recognize(imageBuffer, 'vie+eng', tessOpts);
         return text || '';
     } catch (err) {
         console.error('[ocrImage]', err.message);
@@ -535,10 +608,16 @@ async function ocrNumberFromHeader(buffer, pages) {
 
         if (darkRatio < PARSER_THRESHOLDS.headerOcrDarkRatioMin) return null;
 
-        const { data } = await Tesseract.recognize(croppedBuffer, 'eng', {
+        const headerTessOpts = {
             tessedit_char_whitelist: '0123456789',
             logger: () => {},
-        });
+        };
+        if (TESSDATA_DIR) {
+            headerTessOpts.langPath = TESSDATA_DIR;
+            headerTessOpts.gzip = false;
+            headerTessOpts.cacheMethod = 'none';
+        }
+        const { data } = await Tesseract.recognize(croppedBuffer, 'eng', headerTessOpts);
 
         const cleaned = data.text.replace(/\D/g, '').trim();
         const confidence = data.confidence || 0;
@@ -662,6 +741,101 @@ function findUnitsInText(text, catalog, opts = {}) {
     return { parent: shorter, unit: longer, candidates: nonOverlapping };
 }
 
+// ═══════════════════════════════════════════════════════════════
+// NGƯỜI KÝ — chỉ lấy trong khối chữ ký; không chắc thì để trống
+// ═══════════════════════════════════════════════════════════════
+// Họ phổ biến để phân biệt họ tên với dòng chữ ngắn bất kỳ (so đúng dấu: "Chu" là họ, "Chủ" thì không)
+const SURNAME_LIST = ('nguyễn trần lê phạm hoàng huỳnh phan vũ võ đặng bùi đỗ hồ ngô dương lý đào đinh mai trịnh '
+    + 'lâm phùng lương tô hà cao châu tạ thái quách triệu vương đoàn lưu tăng la mạc kiều nông giáp khuất chu trương đồng '
+    + 'thân tống phí ông lục ninh nghiêm bế hứa sầm vi đàm uông từ thạch sơn lạc ma lò cù kim viên diệp âu nhữ bạch tôn '
+    + 'yên văn mẫn khổng liễu nhâm tiêu').normalize('NFC').split(' ');
+const VN_SURNAMES = new Set(SURNAME_LIST);
+// Dùng khi bản quét mất hết dấu
+const VN_SURNAMES_PLAIN = new Set(SURNAME_LIST.map(w => removeDiacritics(w)));
+// Địa danh, cụm từ hành chính bắt đầu bằng chữ trùng họ người
+const NOT_PERSON = new Set(('hà nội|hà giang|hà nam|hà tĩnh|cao bằng|lâm đồng|lạng sơn|hồ chí minh|đồng nai|đồng tháp|thái nguyên|'
+    + 'thái bình|sơn la|ninh bình|ninh thuận|lai châu|văn phòng|văn bản|đồng chí|lưu trữ|tiêu chuẩn|tăng cường|từ ngày|lý do')
+    .normalize('NFC').split('|'));
+const RANK_PREFIX_NAME = /^((?:Đại|Thượng|Trung|Thiếu)\s+(?:tướng|tá|úy|uý)(?:\s+QNCN)?)\s+(.+)$/i;
+// Dấu hiệu mở đầu khối chữ ký (so trên chữ đã bỏ dấu)
+const SIGN_PREFIX = /^(tm|kt|tl|tuq|q|t\/m|k\/t)\s*[.\s]/;
+const SIGN_TITLE = /(thu tuong|bo truong|thu truong|chu tich|tu lenh|chinh uy|chinh tri vien|giam doc|hieu truong|chi huy truong|tham muu truong|chanh van phong|cuc truong|vu truong|vien truong|truong phong|truong ban|chu nhiem|bi thu|tieu doan truong|trung doan truong|su doan truong|lu doan truong)/;
+const SIGN_WINDOW_LINES = 40;
+
+function isTitleCaseWord(word) {
+    return /^\p{L}+$/u.test(word)
+        && word[0] === word[0].toUpperCase() && word[0] !== word[0].toLowerCase()
+        && word.slice(1) === word.slice(1).toLowerCase();
+}
+
+// Trả về { name, rank } nếu một đoạn của dòng đúng là họ tên người, ngược lại null
+function personNameInLine(line) {
+    const segments = line.split(/[;:.,()|]|\s[-–—]\s/);
+    for (const segment of segments) {
+        let candidate = segment.replace(/^[\s\-–—*'"]+|[\s\-–—*'"]+$/g, '');
+        let rank = null;
+        const ranked = candidate.match(RANK_PREFIX_NAME);
+        if (ranked) { rank = ranked[1]; candidate = ranked[2].trim(); }
+        const words = candidate.split(/\s+/);
+        if (words.length < 2 || words.length > 5) continue;
+        if (!words.every(isTitleCaseWord)) continue;
+        const name = words.join(' ');
+        const lower = name.normalize('NFC').toLowerCase();
+        const first = lower.split(' ')[0];
+        const unaccented = removeDiacritics(name) === lower;
+        if (!VN_SURNAMES.has(first) && !(unaccented && VN_SURNAMES_PLAIN.has(first))) continue;
+        if (NOT_PERSON.has(lower) || NOT_PERSON.has(lower.split(' ').slice(0, 2).join(' '))) continue;
+        return { name, rank };
+    }
+    return null;
+}
+
+function isSignatureAnchor(line) {
+    const plain = removeDiacritics(line);
+    if (plain.includes('noi nhan') || SIGN_PREFIX.test(plain)) return true;
+    // Chức danh trong khối chữ ký viết in hoa; chữ thường trong thân văn bản không tính
+    return line === line.toUpperCase() && SIGN_TITLE.test(plain);
+}
+
+/**
+ * Tìm người ký: họ tên đầu tiên đứng sau "Nơi nhận", "TM./KT./TL." hoặc dòng chức danh in hoa.
+ * Không có dấu hiệu khối chữ ký thì chỉ nhận dòng có cấp bậc đi kèm họ tên.
+ * anchored: họ tên đứng sau dấu hiệu khối chữ ký; standalone: đoạn cuối dòng chỉ ghi họ tên (kèm cấp bậc),
+ * phần trước dấu ngắt thường là đuôi dòng "Nơi nhận" lọt vào vùng cắt.
+ * @returns {{signer: string, position: string|null, anchored: boolean, standalone: boolean}|null}
+ */
+function extractSigner(rawText, catalog = null) {
+    const lines = sanitizeHiddenChars(rawText).split('\n').map(l => l.trim()).filter(Boolean);
+    let anchor = -Infinity;
+    let blockStart = 0;
+    let rankedOnly = null;
+
+    for (let i = 0; i < lines.length; i++) {
+        if (isSignatureAnchor(lines[i])) {
+            if (i - anchor > SIGN_WINDOW_LINES) blockStart = i;
+            anchor = i;
+            continue;
+        }
+        const person = personNameInLine(lines[i]);
+        if (!person) continue;
+        const signer = person.rank ? `${person.rank} ${person.name}` : person.name;
+        const tail = lines[i].split(/[;:.,()|]|\s[-–—]\s/)
+            .map(s => s.replace(/^[\s\-–—*'"]+|[\s\-–—*'"]+$/g, '').replace(/\s+/g, ' ')).filter(Boolean).pop() || '';
+        const standalone = tail.endsWith(person.name) && tail.length <= signer.length + 6;
+        if (i - anchor <= SIGN_WINDOW_LINES) {
+            let position = null;
+            if (catalog?.positionPattern) {
+                const block = lines.slice(Math.max(blockStart, i - 8), i + 1).join('\n');
+                const found = [...block.matchAll(new RegExp(catalog.positionPattern, 'g'))].map(m => m[0]);
+                if (found.length) position = found.reduce((a, b) => (a.length >= b.length ? a : b));
+            }
+            return { signer, position, anchored: true, standalone };
+        }
+        if (person.rank && !rankedOnly) rankedOnly = { signer, position: null, anchored: false, standalone };
+    }
+    return rankedOnly;
+}
+
 // [PATCH 3 — 4.8] extractMetadata — dùng COMPILED thay toàn bộ regex hard-code
 function extractMetadata(rawText, catalog = null) {
     if (!catalog) {
@@ -691,12 +865,18 @@ function extractMetadata(rawText, catalog = null) {
     // ═══════════════════════════════════════════════════════════════
     // Số hiệu — Dùng COMPILED.codeStandard
     // ═══════════════════════════════════════════════════════════════
-    const codeMatch = text.match(COMPILED.codeStandard);
+    // Chỉ tìm ở phần đầu (trước "Căn cứ", "Kính gửi"...) và bỏ số của văn bản được trích dẫn ("Luật ... số 36/2018/QH14").
+    // Nếu không thấy số hiệu thật thì để trống cho người đăng nhập, không lấy số của đoạn dưới.
+    const codeMatch = findOwnCode(text);
     if (codeMatch) {
         const num = (codeMatch[1] || '').trim();
         const sep = codeMatch[2] || '/';
         const rawSuffix = (codeMatch[3] || '').replace(/\s*([\/\-])\s*/g, '$1').trim().toUpperCase();
 
+        if (!num && codeMatch[2] && rawSuffix) {
+            // Chỉ thấy phần đuôi ("Số: /QĐ-BQP"): số viết tay bị mất, để bước đọc lại vùng đầu trang bù vào
+            result.document_code = `${sep}${rawSuffix}`;
+        }
         if (num) {
             result.document_number = num;
             result.document_code = `${num}${sep}${rawSuffix}`;
@@ -729,7 +909,8 @@ function extractMetadata(rawText, catalog = null) {
     if (result.document_code) {
         const isSuspicious = COMPILED.suspiciousCodePatterns.some(p => p.test(result.document_code));
         if (isSuspicious) {
-            const strictMatch = text.match(COMPILED.codeRematchStrict);
+            // Tìm lại cũng chỉ trong phần đầu, không lấy số của văn bản được trích dẫn ở phần căn cứ
+            const strictMatch = ownCodeArea(text).match(COMPILED.codeRematchStrict);
             if (strictMatch) {
                 const fixedCode = `${strictMatch[1]}/${strictMatch[2]}`.replace(/\s+/g, '');
                 if (fixedCode.length > result.document_code.length) {
@@ -816,13 +997,23 @@ function extractMetadata(rawText, catalog = null) {
 
     if (!result.title) {
         const normLines = lines.map(l => removeDiacritics(l).toUpperCase());
-        const docTypeIdx = normLines.findIndex(l => 
-            /^(NGHI DINH|NGHI QUYET|QUYET DINH|THONG TU|KE HOACH|THONG BAO|BAO CAO)\b/.test(l)
+        const docTypeIdx = normLines.findIndex(l =>
+            /^(NGHI DINH|NGHI QUYET|QUYET DINH|THONG TU|KE HOACH|THONG BAO|BAO CAO|QUY CHE|QUY DINH|CHI THI|CONG VAN|HUONG DAN|TO TRINH|BIEN BAN|CHUONG TRINH|DIEU LE|PHUONG AN)\b/.test(l)
         );
         if (docTypeIdx >= 0 && docTypeIdx + 1 < lines.length) {
-            const candidateTitle = lines[docTypeIdx + 1];
-            if (candidateTitle && !COMPILED.titleStop.test(candidateTitle) && candidateTitle.length > 10) {
-                result.title = candidateTitle;
+            const titleParts = [];
+            for (let j = docTypeIdx + 1; j < Math.min(docTypeIdx + 4, lines.length); j++) {
+                const candidate = lines[j];
+                if (!candidate || candidate.length < 5) break;
+                if (COMPILED.titleStop.test(candidate)) break;
+                if (COMPILED.romanHeading.test(candidate)) break;
+                if (/^(CAN CU|KINH GUI|THUC HIEN|NOI DUNG|NOI NHAN|CHUONG\s|DIEU\s)/i.test(removeDiacritics(candidate))) break;
+                if (titleParts.length > 0 && /^[A-Z0-9\s\.\-]+$/.test(removeDiacritics(candidate)) && candidate.length > 8) break;
+                titleParts.push(candidate);
+            }
+            const joinedTitle = titleParts.join(' ').trim();
+            if (joinedTitle.length > 10) {
+                result.title = joinedTitle;
             }
         }
     }
@@ -847,62 +1038,12 @@ function extractMetadata(rawText, catalog = null) {
     }
 
     // ═══════════════════════════════════════════════════════════════
-    // Người ký — COMPILED.rankPrefix / COMPILED.signerName
+    // Người ký và chức danh — chỉ trong khối chữ ký
     // ═══════════════════════════════════════════════════════════════
-    if (catalog.rankPattern) {
-        const signerRegex = new RegExp(`(${catalog.rankPattern})\\s+(?:QNCN\\s+)?([A-ZÀ-Ỹ][a-zà-ỹ]+(?:\\s+[A-ZÀ-Ỹ][a-zà-ỹ]+){1,4})`);
-        const signerMatch = text.match(signerRegex);
-        if (signerMatch) result.signer = `${signerMatch[1]} ${signerMatch[2]}`.trim();
-    }
-
-    if (!result.signer && catalog.ranks && catalog.ranks.length > 0) {
-        COMPILED.rankPrefix.lastIndex = 0;   // reset state (global regex)
-        let rankMatch;
-        while ((rankMatch = COMPILED.rankPrefix.exec(text)) !== null) {
-            const matchedRank = fuzzyMatch(rankMatch[0], catalog.ranks);
-            if (matchedRank) {
-                const after = text.slice(rankMatch.index + rankMatch[0].length);
-                const nameMatch = after.match(/^\s*,?\s*([A-ZÀ-Ỹa-zà-ỹ]+(?:\s+[A-ZÀ-Ỹa-zà-ỹ]+){1,4})/i);
-                if (nameMatch) {
-                    result.signer = `${matchedRank} ${nameMatch[1]}`.trim().replace(/\s+/g, ' ');
-                    break;
-                }
-            }
-        }
-    }
-
-    if (!result.signer && catalog.posPatternStr) {
-        const POSITION_SIGNER = new RegExp(`(?:${catalog.posPatternStr})`, 'i');
-        for (let i = lines.length - 1; i >= 0; i--) {
-            if (POSITION_SIGNER.test(lines[i])) {
-                for (let j = i + 1; j < Math.min(i + 6, lines.length); j++) {
-                    if (POSITION_SIGNER.test(lines[j])) continue;
-                    if (COMPILED.signerName.test(lines[j])) { result.signer = lines[j]; break; }
-                }
-                if (result.signer) break;
-            }
-        }
-    }
-
-    if (!result.signer) {
-        for (let i = lines.length - 1; i >= 0; i--) {
-            const line = lines[i];
-            if (line.length < 8) continue;
-            if (/^[0-9\s\.\,\-\/]+$/.test(line)) continue;
-            if (!/[À-Ỹà-ỹ]/.test(line) && !/Đ|đ/.test(line)) continue;
-            if (COMPILED.signerName.test(line)) { result.signer = line; break; }
-        }
-    }
-
-    // ═══════════════════════════════════════════════════════════════
-    // Chức danh — từ catalog (DB)
-    // ═══════════════════════════════════════════════════════════════
-    if (catalog.positionPattern) {
-        const posMatches = [...text.matchAll(new RegExp(catalog.positionPattern, 'g'))];
-        if (posMatches.length > 0) {
-            const longest = posMatches.reduce((a, b) => a[0].length >= b[0].length ? a : b);
-            result.signer_position = longest[0];
-        }
+    const signature = extractSigner(text, catalog);
+    if (signature) {
+        result.signer = signature.signer;
+        result.signer_position = signature.position;
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -1014,46 +1155,12 @@ async function ocrSignerFromTail(buffer, catalog, nLastPages = PARSER_THRESHOLDS
             continue;
         }
 
-        const parsed = extractMetadata(ocrText, catalog);
-        if (parsed.signer) {
-            console.log(`[signer-ocr] ✅ Page ${pageIdx} (catalog): "${parsed.signer}"`);
-            return { signer: parsed.signer, signer_position: parsed.signer_position, page: pageIdx };
+        const found = extractSigner(ocrText, catalog);
+        if (found) {
+            console.log(`[signer-ocr] ✅ Tìm thấy người ký ở trang ${pageIdx}`);
+            return { signer: found.signer, signer_position: found.position, page: pageIdx };
         }
-
-        if (catalog.ranks && catalog.ranks.length > 0) {
-            const rankPrefixRegex = /\b(Đại|Thượng|Trung|Thiếu|Chuẩn|Dai|Thuong|Thieu|Chuan)\s+[A-ZÀ-Ỹa-zà-ỹ]{1,5}/gi;
-            let rankMatch;
-            while ((rankMatch = rankPrefixRegex.exec(ocrText)) !== null) {
-                const matchedRank = fuzzyMatch(rankMatch[0], catalog.ranks);
-                if (matchedRank) {
-                    const after = ocrText.slice(rankMatch.index + rankMatch[0].length);
-                    const nameMatch = after.match(/^\s*,?\s*([A-ZÀ-Ỹa-zà-ỹ]+(?:\s+[A-ZÀ-Ỹa-zà-ỹ]+){1,4})/i);
-                    if (nameMatch) {
-                        const fullSigner = `${matchedRank} ${nameMatch[1]}`.trim().replace(/\s+/g, ' ');
-                        console.log(`[signer-ocr] ✅ Page ${pageIdx} (fuzzy DB): "${fullSigner}"`);
-                        return { signer: fullSigner, signer_position: null, page: pageIdx };
-                    }
-                }
-            }
-        }
-
-        const lines = ocrText.split('\n').map(l => l.trim()).filter(Boolean);
-        const nameRegex = /^[A-ZÀ-Ỹa-zà-ỹ]+(?:\s+[A-ZÀ-Ỹa-zà-ỹ]+){1,4}$/i;
-
-        for (let k = lines.length - 1; k >= Math.max(0, lines.length - 20); k--) {
-            const line = lines[k];
-            if (line.length < 8) continue;
-            if (/^[0-9\s\.\,\-\/]+$/.test(line)) continue;
-            if (!/[À-Ỹà-ỹ]/.test(line) && !/Đ|đ/.test(line)) continue;
-
-            if (nameRegex.test(line)) {
-                console.log(`[signer-ocr] ⚠️ Page ${pageIdx} (name-only, không rõ rank): "${line}"`);
-                return { signer: line, signer_position: null, page: pageIdx, warning: 'no_rank' };
-            }
-        }
-
-        console.log(`[signer-ocr] Page ${pageIdx}: không match signer. OCR text 200 ký tự cuối:`);
-        console.log('   >', ocrText.slice(-200).replace(/\n/g, ' | '));
+        console.log(`[signer-ocr] Page ${pageIdx}: không thấy khối chữ ký`);
     }
     console.log('[signer-ocr] ⚠️ Không tìm thấy người ký sau khi OCR các trang cuối');
     return null;
@@ -1139,7 +1246,7 @@ async function parseDocumentPdf(buffer, deps = {}, options = {}) {
             }
         } else {
             console.log('[parse] Phát hiện scan/garbage → Fallback OCR an toàn cho trang đầu...');
-            const ocrFullText = await ocrWholeDocument(buffer, 2);
+            const ocrFullText = options.noOcr ? '' : await ocrWholeDocument(buffer, 2);
             if (ocrFullText && ocrFullText.trim().length > 20) {
                 parsed = extractMetadata(ocrFullText, catalog);
                 sources = Object.fromEntries(Object.keys(parsed).filter(k => parsed[k]).map(k => [k, 'ocr-fallback']));
@@ -1164,7 +1271,11 @@ async function parseDocumentPdf(buffer, deps = {}, options = {}) {
         ['signer', 'signer_position'].includes(f)
     );
 
-    if (earlyMissing.length > 0 && !options.preExtractedText) {
+    // noOcr: đã quá hạn hoặc dịch vụ OCR đang quá tải — không chạy thêm OCR nào (Tesseract chạy trong
+    // tiến trình web mất nhiều phút và làm đứng cả máy chủ)
+    const mayOcr = () => !options.noOcr && !(options.deadline && Date.now() >= options.deadline);
+
+    if (earlyMissing.length > 0 && !options.preExtractedText && mayOcr()) {
         console.log(`[parse] Thiếu (đầu VB): ${earlyMissing.join(', ')} → OCR page 1`);
         let ocrText = '';
         // Ưu tiên gọi PaddleOCR Service (:8002) cho chất lượng cao và tốc độ nhanh
@@ -1176,7 +1287,7 @@ async function parseDocumentPdf(buffer, deps = {}, options = {}) {
             const ocrResp = await fetch(`${OCR_SERVICE_URL}/api/ocr/extract`, {
                 method: 'POST',
                 body: formData,
-                signal: AbortSignal.timeout(8000),
+                signal: AbortSignal.timeout(30000),
             });
             if (ocrResp.ok) {
                 const data = await ocrResp.json();
@@ -1190,7 +1301,7 @@ async function parseDocumentPdf(buffer, deps = {}, options = {}) {
         }
 
         // Fallback Tesseract nếu PaddleOCR offline
-        if (!ocrText) {
+        if (!ocrText && mayOcr()) {
             const images = await renderPdfToImages(buffer, PARSER_THRESHOLDS.renderScale);
             if (images.length > 0) {
                 ocrText = await ocrImage(images[0]);
@@ -1205,7 +1316,7 @@ async function parseDocumentPdf(buffer, deps = {}, options = {}) {
         }
     }
 
-    if (lateMissing.includes('signer') && !options.preExtractedText) {
+    if (lateMissing.includes('signer') && !options.preExtractedText && mayOcr()) {
         console.log(`[parse] Thiếu (cuối VB): signer → OCR các trang cuối`);
         // [PATCH 3 — 4.7] không truyền cứng 3 → dùng PARSER_THRESHOLDS.signerTailPages
         const signerResult = await ocrSignerFromTail(buffer, catalog);
@@ -1220,6 +1331,7 @@ async function parseDocumentPdf(buffer, deps = {}, options = {}) {
     }
 
     if (
+        mayOcr() &&
         parsed.document_code &&
         !parsed.document_number &&
         (parsed.document_code.startsWith('/') || parsed.document_code.startsWith('-'))
@@ -1301,6 +1413,7 @@ module.exports = {
     parseDocumentPdf,
     extractTextFromDigitalPdf,
     extractMetadata,
+    extractSigner,
     loadCatalogs,
     invalidateCatalogCache,
     sanitizeHiddenChars,

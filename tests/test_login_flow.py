@@ -3,10 +3,13 @@
 # Khắc phục Finding #1, #2 (Form POST + CSRF) và Finding #4 (Xác nhận đăng nhập & Cookie)
 # ==============================================================================
 
+import os
 import pytest
 from playwright.sync_api import sync_playwright
 
 BASE_URL = "https://127.0.0.1:8000"
+# Mật khẩu demo: trùng QUICK_LOGIN_PASSWORD trong backend/.env
+DEMO_PASSWORD = os.getenv('QUICK_LOGIN_PASSWORD', '12345678')
 
 
 def test_login_form_structure_and_post_attributes():
@@ -66,7 +69,7 @@ def test_login_authentication_cookies_and_health_check():
         pwd_input = page.locator("input[name='password']").first
 
         user_input.fill("USR-002")
-        pwd_input.fill("123456789")
+        pwd_input.fill(DEMO_PASSWORD)
 
         # Submit form
         submit_btn = page.locator("button[type='submit']").first

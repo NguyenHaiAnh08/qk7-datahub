@@ -9,6 +9,7 @@ import {
   Fingerprint,
 } from 'lucide-react';
 import { fingerprintService } from '../../services/fingerprintService';
+import { toast } from '../common/Toast';
 import { TouchIDFingerprint } from '../common/TouchIDFingerprint';
 
 export interface FingerprintEnrollModalProps {
@@ -303,6 +304,12 @@ export const FingerprintEnrollModal: React.FC<FingerprintEnrollModalProps> = ({
       animControlsRef.current.stop();
     }
     inFlightRef.current = false;
+    if (phase !== 'success') {
+      toast.info('Đã đóng quét vân tay.', {
+        title: 'Đã hủy đăng ký',
+        badge: 'ĐÃ ĐÓNG',
+      });
+    }
     onCancel();
   };
 
@@ -332,7 +339,7 @@ export const FingerprintEnrollModal: React.FC<FingerprintEnrollModalProps> = ({
     <AnimatePresence>
       <div
         key="fingerprint-enroll-modal-overlay"
-        className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-slate-900/30 dark:bg-black/50 backdrop-blur-md transition-all duration-300"
+        className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-all duration-300"
         onClick={handleCancel}
       >
         <motion.div

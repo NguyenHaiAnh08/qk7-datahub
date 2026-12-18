@@ -1,0 +1,15 @@
+pymupdf>=1.24,<2
+pytesseract>=0.3.13,<1
+Pillow>=10.4,<13
+# Match v3 for the shared on-disk index / Giữ cùng phiên bản v3 để dùng chung chỉ mục trên đĩa.
+chromadb==1.5.9
+rank-bm25>=0.2.2,<1
+numpy>=1.26,<3
+sentence-transformers>=3.2,<6
+onnxruntime>=1.20  # int8 ONNX reranker / reranker ONNX int8
+huggingface-hub>=0.24,<2
+pytest>=8,<10
+pywebview>=6.2,<7
+psutil>=5.9,<8
+# Bound imported native thread pools / Giới hạn pool luồng nội bộ đã nạp.
+threadpoolctl>=3.1,<4

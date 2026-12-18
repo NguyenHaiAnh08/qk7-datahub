@@ -1,0 +1,2 @@
+# Docling reading order and table structure / Phân tích thứ tự đọc và ô bảng bằng Docling.
+docling>=2.50,<3

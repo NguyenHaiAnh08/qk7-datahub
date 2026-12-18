@@ -1,0 +1,14 @@
+/.agents/
+/.venv/
+/.pytest_cache/
+# /.archify/
+/.githooks/
+/packaging/installer/dist/
+/packaging/installer/runtime/
+/build-exe-*/
+/mini_bench/
+/.claude/
+/benchmark_graph/
+/dianostics/
+/data/
+/installer/

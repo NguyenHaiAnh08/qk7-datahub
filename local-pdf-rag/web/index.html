@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Trợ lý Tri Thức Số</title>
+    <link rel="stylesheet" href="/ui.css" />
+    <link rel="stylesheet" href="/ui-review.css" />
+    <script src="/ui-progress.js" defer></script>
+    <script src="/ui-review.js" defer></script>
+    <script src="/ui-timeline.js" defer></script>
+    <script src="/ui.js" defer></script>
+    <script src="/dev/ui-dev-models.js" defer></script>
+    <script src="/dev/ui-dev-metrics.js" defer></script>
+    <script src="/ui-intake.js" defer></script>
+    <script src="/ui-feedback.js" defer></script>
+    <script src="/ui-update.js" defer></script>
+    <script src="/ui-chat.js" defer></script>
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand">
+        <span class="brandflip" id="brandFlip" role="img" aria-label="Logo"
+          ><span class="brandcard"
+            ><img class="brandmark brandface" src="/branding/logo_ban.svg" alt="" width="34" height="44" /><img
+              class="brandmark brandface back" src="/branding/logo-local.svg" alt="" width="34" height="44" /></span
+        ></span
+        ><span class="brandtext" role="text" aria-label="Trường Quân sự Quân khu 7 · Ban Khoa học quân sự"
+          ><span class="brandline" aria-hidden="true">BAN KHOA HỌC QUÂN SỰ</span
+          ><span class="brandline" aria-hidden="true">TRƯỜNG QUÂN SỰ QUÂN KHU 7</span></span
+        >
+      </div>
+      <span class="crumb">/</span><span>Không gian làm việc</span
+      ><button
+        type="button"
+        id="openSettings"
+        class="settings-button"
+        aria-haspopup="dialog"
+      >
+        Cài đặt
+      </button>
+      <div class="local"><i></i> Máy cục bộ</div>
+    </header>
+    <dialog id="settings" aria-labelledby="settingsTitle">
+      <form method="dialog">
+        <h2 id="settingsTitle">Cài đặt</h2>
+        <button type="submit" class="outline">Đóng</button>
+      </form>
+      <div class="setting-row">
+        <label for="themeToggle">Chế độ tối</label
+        ><label class="theme-switch">
+          <input
+            type="checkbox"
+            role="switch"
+            id="themeToggle"
+            aria-label="Chế độ tối"
+          />
+          <span class="theme-track" aria-hidden="true">
+            <span class="theme-orb">
+              <svg class="theme-crater theme-crater-1" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="50" />
+              </svg>
+              <svg class="theme-crater theme-crater-2" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="50" />
+              </svg>
+              <svg class="theme-crater theme-crater-3" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="50" />
+              </svg>
+              <svg class="theme-ray theme-ray-1" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="50" />
+              </svg>
+              <svg class="theme-ray theme-ray-2" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="50" />
+              </svg>
+              <svg class="theme-ray theme-ray-3" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="50" />
+              </svg>
+              <svg class="theme-cloud theme-cloud-1" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="50" />
+              </svg>
+              <svg class="theme-cloud theme-cloud-2" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="50" />
+              </svg>
+              <svg class="theme-cloud theme-cloud-3" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="50" />
+              </svg>
+              <svg class="theme-cloud theme-cloud-4" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="50" />
+              </svg>
+              <svg class="theme-cloud theme-cloud-5" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="50" />
+              </svg>
+              <svg class="theme-cloud theme-cloud-6" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="50" />
+              </svg>
+            </span>
+            <span class="theme-stars">
+              <svg class="theme-star theme-star-1" viewBox="0 0 20 20">
+                <path
+                  d="M0 10 C10 10 10 10 0 10 C10 10 10 10 10 20 C10 10 10 10 20 10 C10 10 10 10 10 0 C10 10 10 10 0 10Z"
+                />
+              </svg>
+              <svg class="theme-star theme-star-2" viewBox="0 0 20 20">
+                <path
+                  d="M0 10 C10 10 10 10 0 10 C10 10 10 10 10 20 C10 10 10 10 20 10 C10 10 10 10 10 0 C10 10 10 10 0 10Z"
+                />
+              </svg>
+              <svg class="theme-star theme-star-3" viewBox="0 0 20 20">
+                <path
+                  d="M0 10 C10 10 10 10 0 10 C10 10 10 10 10 20 C10 10 10 10 20 10 C10 10 10 10 10 0 C10 10 10 10 0 10Z"
+                />
+              </svg>
+              <svg class="theme-star theme-star-4" viewBox="0 0 20 20">
+                <path
+                  d="M0 10 C10 10 10 10 0 10 C10 10 10 10 10 20 C10 10 10 10 20 10 C10 10 10 10 10 0 C10 10 10 10 0 10Z"
+                />
+              </svg>
+            </span>
+          </span>
+        </label>
+      </div>
+      <details id="updateSettings">
+        <summary>Cập nhật</summary>
+        <div class="setting-row">
+          <p id="updateStatus" role="status"></p>
+          <button id="updateAction" type="button" class="outline">
+            Kiểm tra cập nhật
+          </button>
+        </div>
+        <progress id="updateProgress" max="1" value="0" hidden></progress>
+      </details>
+      <label class="setting-row" for="devmode"
+        >Dev mode<input type="checkbox" id="devmode"
+      /></label>
+      <div class="setting-row">
+        <label for="answerModel">Model trả lời</label
+        ><button id="reloadAnswerModels" type="button" class="outline">
+          Làm mới
+        </button>
+      </div>
+      <select
+        id="answerModel"
+        aria-describedby="answerModelStatus"
+        disabled
+      ></select>
+      <p id="answerModelStatus" role="status"></p>
+      <details id="pipelineModelSettings" data-dev hidden>
+        <summary>Model theo công đoạn</summary>
+        <div id="pipelineModels"></div>
+        <p id="pipelineModelStatus" role="status"></p>
+      </details>
+      <details id="feedbackSettings" data-dev hidden>
+        <summary>Báo cáo trả lời sai</summary>
+        <div class="setting-row">
+          <p id="feedbackStatus" role="status"></p>
+          <button id="exportFeedback" type="button" class="outline" disabled>
+            Xuất báo cáo
+          </button>
+        </div>
+      </details>
+    </dialog>
+    <main>
+      <div class="intro">
+        <h1>Trợ lý Tri Thức Số</h1>
+        <div class="edition">LOCAL PDF RAG <b>v4.0.7</b></div>
+      </div>
+      <div class="workspace" id="workspace">
+        <button
+          id="toggleIntake"
+          type="button"
+          aria-controls="intake"
+          aria-expanded="true"
+          title="Thu gọn khung nạp tài liệu"
+        >
+          ‹
+        </button>
+        <section class="pane ingest" id="intake">
+          <header class="panehead">
+            <div class="panelicon" data-icon="layers"></div>
+            <div>
+              <small data-dev hidden>LUỒNG 1</small>
+              <h2>Nạp tài liệu</h2>
+            </div>
+            <button
+              class="metrics"
+              data-dev
+              hidden
+              data-panel="docs"
+              aria-expanded="false"
+            >
+              <i data-icon="chart"></i>Thông số
+            </button>
+          </header>
+          <div class="pane-scroll">
+            <div class="leftbody">
+              <div id="drop" class="drop">
+                <div class="fileart" data-icon="file"></div>
+                <strong id="filetitle">Kéo thả tài liệu vào đây</strong
+                ><span>PDF, PNG, JPG, TIFF, WebP, BMP</span
+                ><button id="pick" class="outline">Chọn từ máy</button
+                ><button id="pickFolder" class="outline" type="button">
+                  Chọn thư mục</button
+                ><input
+                  id="folder"
+                  type="file"
+                  webkitdirectory
+                  multiple
+                  hidden
+                /><input
+                  id="file"
+                  type="file"
+                  multiple
+                  accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,.webp,.bmp"
+                  hidden
+                />
+              </div>
+              <button id="upload" class="primary wide" disabled>
+                <i data-icon="upload"></i>Tải tài liệu
+              </button>
+              <p id="uploadstatus" class="status" role="status"></p>
+              <div class="listhead">
+                <h3>Hàng chờ xử lý</h3>
+                <b id="count">0</b>
+                <button type="button" id="pauseAll" class="outline queue-all" data-dev hidden>Tạm dừng tất cả</button>
+                <button type="button" id="resumeAll" class="outline queue-all" data-dev hidden>Tiếp tục tất cả</button>
+              </div>
+              <label class="duplicate-filter"
+                ><input id="onlyDuplicates" type="checkbox" /> Chỉ hiện tệp
+                trùng nội dung</label
+              >
+              <div id="queue"></div>
+            </div>
+          </div>
+        </section>
+        <section class="pane chat">
+          <header class="panehead">
+            <div class="panelicon" data-icon="chat"></div>
+            <div>
+              <small data-dev hidden>LUỒNG 2</small>
+              <h2>Hỏi đáp tài liệu</h2>
+            </div>
+            <button
+              class="metrics"
+              data-dev
+              hidden
+              data-panel="chat"
+              aria-expanded="false"
+            >
+              <i data-icon="chart"></i>Thông số
+            </button>
+          </header>
+          <span id="copyStatus" class="visually-hidden" role="status"></span>
+          <div class="pane-scroll">
+            <div class="messages" id="messages" role="log">
+              <div class="welcome" id="welcome">
+                <div class="orbit"><i data-icon="chat"></i></div>
+                <h3>Bắt đầu cuộc trò chuyện</h3>
+                <p>Đặt câu hỏi về các tài liệu đã lập chỉ mục.</p>
+                <button id="suggest">
+                  Có bao nhiêu tài liệu? <i data-icon="arrow"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="compose">
+            <div class="status" id="chatstatus" role="status">
+              Sẵn sàng nhận câu hỏi.
+            </div>
+            <form id="ask">
+              <textarea
+                id="question"
+                rows="2"
+                placeholder="Nhập câu hỏi về tài liệu…"
+                aria-label="Câu hỏi"
+              ></textarea
+              ><button
+                class="send"
+                title="Gửi câu hỏi"
+                aria-label="Gửi câu hỏi"
+              >
+                <i data-icon="arrow"></i>
+              </button>
+            </form>
+            <small>Enter để gửi · Shift + Enter để xuống dòng</small>
+          </div>
+        </section>
+        <section
+          class="pane preview"
+          id="pdfPreview"
+          hidden
+          aria-labelledby="pdfTitle"
+        >
+          <header class="panehead">
+            <h2 id="pdfTitle">Tài liệu nguồn</h2>
+            <button
+              id="pdfExpand"
+              class="reader-button"
+              type="button"
+              aria-label="Mở rộng PDF"
+              title="Mở rộng PDF"
+              aria-pressed="false"
+            >
+              <i data-icon="expand"></i></button
+            ><button
+              id="pdfClose"
+              class="reader-button"
+              type="button"
+              aria-label="Đóng PDF"
+              title="Đóng PDF"
+            >
+              ×
+            </button>
+          </header>
+          <div class="pdf-tools">
+            <label
+              >Trang
+              <input type="number" id="pdfPage" min="1" value="1" /></label
+            ><span id="pdfPages"></span
+            ><button
+              id="pdfMinus"
+              class="reader-button"
+              type="button"
+              aria-label="Thu nhỏ"
+              title="Thu nhỏ"
+            >
+              −</button
+            ><output id="pdfZoom">100%</output
+            ><button
+              id="pdfPlus"
+              class="reader-button"
+              type="button"
+              aria-label="Phóng to"
+              title="Phóng to"
+            >
+              +
+            </button>
+          </div>
+          <div id="pdfViewport" tabindex="0" aria-label="Trang tài liệu nguồn">
+            <p id="pdfStatus" role="status"></p>
+            <div id="pdfDocument"></div>
+          </div>
+        </section>
+      </div>
+      <footer data-dev hidden>
+        <button id="resetData" type="button" class="outline document-remove">
+          Xóa toàn bộ dữ liệu
+        </button>
+        <div class="foothead">
+          <div>
+            <i data-icon="chip"></i>
+            <h3>Trạng thái model</h3>
+            <span id="summary"></span>
+          </div>
+          <button id="check"><i data-icon="refresh"></i> Kiểm tra model</button>
+        </div>
+        <div id="models" aria-live="polite"></div>
+      </footer>
+      <p class="release-credit">Released by Ban KHQS</p>
+    </main>
+    <dialog id="reads" aria-labelledby="reads-title">
+      <header>
+        <h2 id="reads-title">Kết quả đọc</h2>
+        <button id="closeReads" type="button">Đóng</button>
+      </header>
+      <div id="readPages"></div>
+    </dialog>
+    <dialog id="resetDialog" aria-labelledby="resetTitle">
+      <form id="resetForm">
+        <h2 id="resetTitle">Xóa toàn bộ dữ liệu ứng dụng</h2>
+        <p>Xóa chỉ mục, hàng chờ và lịch sử hỏi đáp trong kho đang dùng.</p>
+        <label id="resetInstruction" for="resetPhrase"></label>
+        <input id="resetPhrase" type="text" autocomplete="off" required />
+        <p id="resetError" role="alert"></p>
+        <div>
+          <button id="cancelReset" type="button">Hủy</button>
+          <button id="confirmReset" type="submit">Tiếp tục</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="sourceReview" aria-labelledby="sourceReviewTitle">
+      <header>
+        <h2 id="sourceReviewTitle">Xác minh nguồn</h2>
+        <button type="button" id="closeSourceReview">Đóng</button>
+      </header>
+      <p class="review-notice">
+        Chỉ xác nhận khi đã đối chiếu với PDF gốc. Không tự sửa nội dung vốn có
+        trong tài liệu.
+      </p>
+      <div id="sourceReviewRows"></div>
+    </dialog>
+  </body>
+</html>

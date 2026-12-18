@@ -1,0 +1,15 @@
+# Open PDFs, extract text and render pages / Mở PDF, lấy lớp chữ và kết xuất trang.
+PyMuPDF>=1.25,<2
+# Read multi-frame images and apply EXIF rotation / Đọc ảnh nhiều khung và xoay theo EXIF.
+Pillow>=11,<14
+# Validate embeddings and convert to float32 / Kiểm tra embedding và đổi vector sang float32.
+numpy>=2,<3
+# Build and read CPU HNSW indexes / Dựng và đọc chỉ mục HNSW trên CPU.
+faiss-cpu>=1.11,<2
+# Load encoders from local checkpoints / Nạp encoder từ checkpoint cục bộ.
+sentence-transformers>=5,<6
+# Physical-core budgets and native pools / Ngân sách lõi vật lý và pool nội bộ.
+psutil>=5.9,<8
+threadpoolctl>=3.1,<4
+# Provide encoder architectures and tokenizers / Cung cấp kiến trúc và tokenizer cho encoder.
+transformers>=4.51,<6

@@ -1,0 +1,2 @@
+# Optional Docling for the main environment; PaddleOCR uses requirements-ocr.txt / Docling tùy chọn ở môi trường chính; PaddleOCR dùng requirements-ocr.txt.
+docling>=2.50,<3

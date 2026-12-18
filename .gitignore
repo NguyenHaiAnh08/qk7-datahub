@@ -95,6 +95,8 @@ reports/
 .agents/
 .claude/
 .design-references/
+# Dự án Local PDF RAG (từ nhánh s0n9) có thư mục tools/ là mã nguồn thật
+!local-pdf-rag/tools/
 
 
 

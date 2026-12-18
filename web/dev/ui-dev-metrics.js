@@ -9,7 +9,8 @@ function showNextRead(){
 }
 function saveReport(job){
  const url=URL.createObjectURL(new Blob([JSON.stringify({
-  question:job.name,status:job.status,error:job.error,stages:job.rows,runs:job.runs,worker:job.worker,details:job.details,progress:job.progress,batch_progress:job.batch_progress,attempt_id:job.attempt_id,pending_reviews:job.pending_reviews
+  question:job.name,status:job.status,error:job.error,stages:job.rows,runs:job.runs,worker:job.worker,details:job.details,progress:job.progress,batch_progress:job.batch_progress,attempt_id:job.attempt_id,pending_reviews:job.pending_reviews,
+  answer:job.text||undefined // Answer text and sources / Nội dung câu trả lời và nguồn
  },null,2)],{type:"application/json"}));
  const link=element("a");
  link.href=url;link.download="rag-"+job.id+".json";

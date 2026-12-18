@@ -150,7 +150,7 @@ def execute(a):
         cache = Cache(getattr(kho, "root", None) if mode == "search" and not llama_runtime.external_host() else None)
         model = llama_runtime.model_path(a.models.resolve(), name)
         identity = (str(model), model.stat().st_mtime_ns, model.stat().st_size) if model else (name,)
-        prefix = cache_key("rag-field-search-v10-cited-numbers-agenda", verifier_identity(), policy.profile, overview, sorted(a.acl),
+        prefix = cache_key("rag-field-search-v11-items-fields", verifier_identity(), policy.profile, overview, sorted(a.acl),
                            corpus.revision, mode, a.doc,
                            a.date, a.number, identity, llama_runtime.external_host(), reranking, rules,
                            str(a.config.resolve()))

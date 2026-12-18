@@ -16,6 +16,8 @@ ROW = re.compile(r"^\s*(?:Từ\s+)?(\d{1,2}h\d{2})(?:\s*[-–]\s*(\d{1,2}h\d{2})
 # The question is about a programme table. / Câu hỏi về bảng chương trình.
 TABLE_ASK = re.compile(r"chương trình|bảng|lịch|\bdòng\b|\bphiên\b", re.I)
 BREAK = re.compile(r"\bnghỉ\b", re.I)
+# What happens, or who performs, at a time. / Hỏi nội dung hoặc người thực hiện vào một giờ.
+SLOT_ASK = re.compile(r"noi dung|lam gi|thuc hien|trinh bay|truyen dat|\bai\b|phat bieu")
 # Words that start a title after a person's name. / Từ mở đầu chức danh sau tên người.
 TITLE = {"Ủy", "Uỷ", "Tổng", "Bí", "Phó", "Bộ", "Trưởng", "Chủ", "Thứ", "Giám", "Chánh", "Đại", "Thiếu", "Thượng", "Trung"}
 
@@ -113,8 +115,11 @@ def agenda_answer(rows, question):
             if "phut" in folded and all(row["minutes"] is not None for row in work):
                 text += f" Tổng thời gian làm việc: {sum(row['minutes'] for row in work)} phút."
             return [_fact(text, work)]
-        return [_fact(f"{row['start']}: " + (row["person"] or "; ".join(row["contents"])) + ".",
-                      [row]) for row in span]
+        if re.search(r"\bai\b|nguoi|phu trach|chu tri", folded) and not re.search(r"noi dung|lam gi|gi\b", folded):
+            return [_fact(f"{row['start']}: " + (row["person"] or "; ".join(row["contents"])) + ".", [row]) for row in span]
+        # Asking what happens: the contents of every row, with who performs them. / Hỏi nội dung: nêu nội dung từng hàng kèm người thực hiện.
+        return [_fact(f"Dòng {_label(row)}: " + "; ".join(row["contents"]) +
+                      (f" (thực hiện: {row['person']})" if row["person"] else "") + ".", [row]) for row in span]
     picked = [row for clock in clocks if (row := _row_at(rows, clock))]
     if clocks:
         if len(picked) != len(clocks):
@@ -136,7 +141,8 @@ def agenda_answer(rows, question):
 def agenda_facts(kho, scope, question, rows=None):
     """Facts from the programme table of the named (or only) document holding one; [] otherwise.
     Dữ kiện từ bảng chương trình của tài liệu được nêu (hoặc duy nhất có bảng); không có thì []."""
-    if not scope or not TABLE_ASK.search(question):
+    # A clock time asked with what/who happens then points at the table too. / Giờ kèm câu hỏi nội dung/ai thực hiện cũng trỏ tới bảng.
+    if not scope or not (TABLE_ASK.search(question) or TIME.search(question) and SLOT_ASK.search(_fold(question))):
         return []
     chunks = list(rows.values()) if rows is not None else kho.table_chunks(scope)
     by_version = {}

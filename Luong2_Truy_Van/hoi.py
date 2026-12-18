@@ -19,7 +19,8 @@ from evidence import PURPOSE_QUERY, check_evidence, gather
 from facts import direct_facts
 from source_facts import cited_sources, source_facts
 from kiem import verify
-from kho import Kho
+from kho import Kho, open_source
+from question_intent import form_rules, kinds_for, locate_answer, search_text as intent_search, understand
 from models_local import Models
 from runtime_support.rag_policy import budget as rag_budget, complex_question
 from model_services import llama_runtime
@@ -68,15 +69,7 @@ def execute(a):
     scope = kho.scope() if kho and (mode != "count" or a.open is not None) else {}
     # Sơ đồ 02 · Bước 11 · Mở lại nguồn. Tra ID đoạn trong phạm vi hiện hành rồi mở đúng trang của bản gốc.
     if a.open is not None:
-        import webbrowser
-        row = kho.chunks([a.open], scope).get(a.open) if kho else None
-        if not row:
-            raise SystemExit("Nguồn đã đổi phiên bản hoặc ngoài quyền hiện tại.")
-        path = Path(scope[row["version"]]["original"])
-        if not path.is_file():
-            raise SystemExit("Thiếu tệp gốc của nguồn.")
-        webbrowser.open(path.resolve().as_uri() + f"#page={row['page']}")
-        return
+        return open_source(kho, scope, a.open)
     history_path = os.getenv("RAG_FLOW_HISTORY")
     if not history_path:
         data = Path(json.loads(a.config.read_text(encoding="utf-8"))["data"])
@@ -106,6 +99,8 @@ def execute(a):
     rules = GUIDANCE + "\n" + policy_file.read_text(encoding="utf-8-sig")
     if a.rules and a.rules.resolve() != policy_file.resolve():
         rules += "\n" + a.rules.read_text(encoding="utf-8-sig")
+    intent = understand(q, kho, a.models.resolve(), a.model or llama_runtime.DEFAULT_MODEL) if mode == "search" and scope else None  # LLM reads the question first / LLM đọc câu hỏi trước
+    rules += "\n" + form_rules(intent) if intent else ""
     corpus = CorpusSnapshot.capture(scope)
     publication_rows = {}
     ids = []
@@ -130,6 +125,9 @@ def execute(a):
         answer = "Chưa xác định được tài liệu được hỏi. Đồng chí có thể cung cấp tên tệp đầy đủ hoặc số hiệu văn bản."
     elif kho and scope and mode == "search" and marks_question(q):
         answer = marks_answer(kho.db, scope, q)  # Seals and digital signatures from image layers / Dấu, chữ ký số từ lớp ảnh
+    elif (located := locate_answer(kho, scope, intent)):
+        answer, publication_rows = located
+        ids = list(publication_rows)
     elif kho and not scope and mode != "mixed":
         answer = ("Chưa tìm thấy tài liệu READY có hiệu lực đã xác minh tại thời điểm được hỏi."
                   if a.as_of else "Chưa tìm thấy tài liệu READY phù hợp với quyền và bộ lọc.")
@@ -141,7 +139,7 @@ def execute(a):
         complex_query = complex_question(q, overview=overview, image=bool(a.image)) or len(parts) > 1
         policy = rag_budget(complex_query)
         # Output budget follows the question kind and sources found. / Ngân sách đầu ra theo dạng câu hỏi và số nguồn tìm được.
-        kinds = classify(q)
+        kinds = kinds_for(intent, classify(q))
         reranking = getattr(kho, "reranking", True)
         models = Models(a.models.resolve(), kho.embedding if kho else "", name,
                         gguf_embedding=kho.gguf_embedding if kho else None, reranking=reranking)
@@ -200,7 +198,7 @@ def execute(a):
                 if not scope or part in evidence_by_part:
                     continue
                 # Conversational references help retrieval without adding required subquestions. / Tham chiếu hội thoại giúp truy xuất, không thêm vế hỏi bắt buộc.
-                search_text = q if len(parts) == 1 else part
+                search_text = intent_search(q, intent) if len(parts) == 1 else part
                 pool_key = cache_key(prefix, "retrieval", search_text)
                 cached_ids = cache.get(3, pool_key)
                 cached_rows = kho.chunks(cached_ids, scope) if cached_ids else {}

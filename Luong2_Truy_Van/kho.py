@@ -23,6 +23,8 @@ class Kho:
         self.embedding = cfg["embedding"]
         self.gguf_embedding = embedding_model(cfg)
         self.reranking = cfg["dev_models"].get("rank") != "off"
+        # Experiment: LLM reads the question before retrieval. / Thử nghiệm: LLM đọc câu hỏi trước khi truy xuất.
+        self.question_intent = bool(cfg.get("llm_question_intent", False))
         self.revision = embedding_revision(cfg)
         # Open SQLite in read-only mode so queries cannot mutate the document store. / Mở SQLite bằng mode=ro để các lệnh truy vấn không thể ghi vào kho tài liệu.
         self.db = sqlite3.connect((self.root / "index.sqlite3").as_uri() + "?mode=ro", uri=True)
@@ -194,3 +196,16 @@ class Kho:
             ids = list(dict.fromkeys([cid for cid, _ in fused.most_common(limit)] + hints))[:limit]
             rows = self.chunks(ids, scope)
             return [rows[cid] for cid in ids if cid in rows]
+
+
+def open_source(kho, scope, cid):
+    """Open the cited page of the original file. / Mở đúng trang của bản gốc được dẫn."""
+    import webbrowser
+
+    row = kho.chunks([cid], scope).get(cid) if kho else None
+    if not row:
+        raise SystemExit("Nguồn đã đổi phiên bản hoặc ngoài quyền hiện tại.")
+    path = Path(scope[row["version"]]["original"])
+    if not path.is_file():
+        raise SystemExit("Thiếu tệp gốc của nguồn.")
+    webbrowser.open(path.resolve().as_uri() + f"#page={row['page']}")

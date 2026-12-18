@@ -403,6 +403,11 @@ class ResidentGenerator:
             self.stack.close()
 
 
+def output_limit(budget):
+    """Token cap sent to llama.cpp; -1 means no cap. / Trần token gửi llama.cpp; -1 là không giới hạn."""
+    return -1 if getattr(budget, "unlimited", False) else budget.output
+
+
 def stream(root, name, budget, prompt, image):
     """Stream local generation adaptively / Sinh câu cục bộ theo runtime phù hợp."""
     automatic = name == DEFAULT_MODEL
@@ -424,7 +429,7 @@ def stream(root, name, budget, prompt, image):
         content = [{"type": "text", "text": prompt},
                    {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{encoded}"}}]
     body = {"messages": [{"role": "user", "content": content}], "temperature": 0,
-            "max_tokens": budget.output, "stream": True, "cache_prompt": True,
+            "max_tokens": output_limit(budget), "stream": True, "cache_prompt": True,
             "chat_template_kwargs": {"enable_thinking": False}}
     if not image and not external_host():
         # Every local model writes its own sentence plus verbatim source quotes the verifier can check.
@@ -442,7 +447,7 @@ def stream(root, name, budget, prompt, image):
             # Its chat template returns nothing under grammar; prefill the end of thought instead.
             # Template của model này trả rỗng khi có grammar; điền sẵn phần kết thúc suy nghĩ.
             from model_services.gguf_claim_protocol import stream_claims
-            yield from stream_claims(client,url,prompt,budget.output)
+            yield from stream_claims(client,url,prompt,output_limit(budget))
             return
         # Chat template belongs to the model, not a hard-coded Qwen prompt.
         # Dùng chat template của model, không ép đường trích nguyên văn.

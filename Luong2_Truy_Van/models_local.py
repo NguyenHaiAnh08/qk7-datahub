@@ -141,5 +141,8 @@ class Models:
                 self.last_stop = stop
             if content:
                 yield content
+        limit = llama_runtime.output_limit(self.budget)
         report("llama.cpp · Sinh câu", {"Model": self.generator, "Lý do dừng": self.last_stop,
+                                           "Trần token ra": "không giới hạn" if limit < 0 else limit,
+                                           "Ngữ cảnh": self.budget.context,
                                            "Chờ token đầu (giây)": first, "Tổng (giây)": perf_counter()-started})

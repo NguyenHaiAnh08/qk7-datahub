@@ -62,7 +62,7 @@ def test_review_page_leaves_doubtful_cards_and_stops_without_model():
 
 
 def test_dev_option_is_off_by_default_and_keeps_runs():
-    from model_services.dev_models import apply
+    from dev_mode.stage_models import apply
     from Luong1_Nap_Tai_Lieu.ingestion_state import signature
 
     base = json.loads(CONFIG.read_text(encoding="utf-8"))

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from ingestion_services.flow_metrics import stage
 from model_services.llama_embedding import embedding_model, embedding_revision
-from model_services.dev_models import load as load_model_config
+from dev_mode.stage_models import load as load_model_config
 from Luong2_Truy_Van.document_registry import apply_replacements
 from Luong2_Truy_Van.resident_indexes import search as dense_search
 from model_services.model_client import available, call

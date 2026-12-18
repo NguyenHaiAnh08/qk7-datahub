@@ -29,10 +29,10 @@ def signature(config, dictionary=((),())):
     # Scheduling and device choice do not change source text. / Lập lịch và chọn thiết bị không đổi nội dung nguồn.
     excluded.update({'cpu_model_slots','serial_embedding','embedding_gpu'})
     # The experimental LLM check applies from the next page on; no restart. / Kiểm tra LLM thử nghiệm áp dụng từ trang kế tiếp, không chạy lại.
-    excluded.update({'llm_source_review','vote_source_review','defer_source_review'})
+    excluded.update({'llm_source_review','vote_source_review','defer_source_review','llm_question_intent'})
     content=legacy_names({k:v for k,v in config.items() if k not in excluded})
     if isinstance(content.get('dev_models'),dict):
-        content['dev_models']={k:v for k,v in content['dev_models'].items() if k!='verify'}
+        content['dev_models']={k:v for k,v in content['dev_models'].items() if k not in ('verify','intent')}
     # Explicit default affects canonical text / Mặc định ảnh hưởng nguyên văn.
     content["auto_source_review"] = config.get("auto_source_review", True)
     content["source_retry"] = config.get("source_retry", {})

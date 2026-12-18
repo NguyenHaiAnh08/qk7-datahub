@@ -40,7 +40,7 @@ def group(path):
                'runtime_support': 'runtime', 'web': 'web', 'tests': 'tests',
                'installer': 'delivery', 'pyinstaller': 'delivery', 'tools': 'tooling',
                # Module packages after regrouping. / Các gói module sau khi gom thư mục.
-               'app_server': 'shell', 'model_services': 'models', 'ingestion_services': 'runtime',
+               'app_server': 'shell', 'dev_mode': 'shell', 'model_services': 'models', 'ingestion_services': 'runtime',
                'storage': 'storage', 'packaging': 'delivery', 'requirements': 'runtime'}
     if first in folders:
         return folders[first]

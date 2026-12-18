@@ -25,7 +25,7 @@ from Luong1_Nap_Tai_Lieu.pipeline import IMAGE_EXTENSIONS, open_document, worker
 from model_services.llama_embedding import embedding_revision
 from model_services.model_status import inventory
 from model_services import llama_runtime
-from model_services import dev_models
+from dev_mode import stage_models as dev_models
 from app_server import feedback_store
 from app_server import app_updates
 from runtime_support.resource_paths import APP_ROOT as ROOT
@@ -165,7 +165,10 @@ class Handler(BaseHTTPRequestHandler):
                 "/ui-update.js":("ui-update.js","text/javascript; charset=utf-8"),
                 "/ui-progress.js":("ui-progress.js","text/javascript; charset=utf-8"),
                 "/ui-review.js":("ui-review.js","text/javascript; charset=utf-8"),
-                "/ui-timeline.js":("ui-timeline.js","text/javascript; charset=utf-8")}
+                "/ui-timeline.js":("ui-timeline.js","text/javascript; charset=utf-8"),
+                # Dev mode scripts. / Script của Dev mode.
+                "/dev/ui-dev-models.js":("dev/ui-dev-models.js","text/javascript; charset=utf-8"),
+                "/dev/ui-dev-metrics.js":("dev/ui-dev-metrics.js","text/javascript; charset=utf-8")}
         if route in assets:
             file,mime=assets[route]
             content = (ROOT/"web"/file).read_bytes()

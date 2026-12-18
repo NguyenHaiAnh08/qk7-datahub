@@ -1,26 +1,24 @@
-"""Experiment: the LLM reads the question first, states its intent and what to look for, before retrieval.
-Thử nghiệm: LLM đọc câu hỏi trước, xác định ý định và nội dung cần tìm, rồi mới truy xuất.
+"""Dev option: the LLM reads the question first (kind, meaning, what to find) before retrieval.
+Tùy chọn Dev: LLM đọc câu hỏi trước (thể loại, ý nghĩa, nội dung cần tìm) rồi mới truy xuất.
 
 The model never answers here; it only plans. A failed or slow call falls back to the rule-based flow.
 Model không trả lời ở bước này, chỉ lập kế hoạch. Gọi lỗi hoặc quá chậm thì quay về luồng theo luật.
 """
 import json
 import os
-import re
 
 from ingestion_services.flow_metrics import report, stage
 from query_helpers import document_words
+from question_locate import LOCATE_CUE
 
 TIMEOUT = 40
-# The question itself must ask for a place; quoting a page is not asking for one. / Chính câu hỏi phải hỏi vị trí; nêu số trang không phải là hỏi vị trí.
-LOCATE_CUE = re.compile(r"\b(?:o|tai|nam o|thuoc) (?:trang|muc|phan|chuong|dieu|khoan) (?:nao|may|bao nhieu)\b"
-                        r"|\btrang (?:nao|may|bao nhieu|so may)\b|\b(?:nam|duoc neu|xuat hien) o dau\b")
 # Intent → question kinds used by budget and composition. / Ý định → dạng câu hỏi dùng cho ngân sách và cách trình bày.
 KINDS = {"list": "list", "count": "numeric", "compare": "compare", "summary": "summary",
          "time": "temporal", "person": "person", "locate": "locate", "fact": "detail",
          "yes_no": "detail", "explain": "detail"}
-SCHEMA = {"type": "object", "additionalProperties": False, "required": ["intent", "target", "context", "search", "answer"],
+SCHEMA = {"type": "object", "additionalProperties": False, "required": ["intent", "meaning", "target", "context", "search", "answer"],
           "properties": {"intent": {"enum": sorted(KINDS)},
+                         "meaning": {"type": "string", "maxLength": 200},
                          "target": {"type": "string", "maxLength": 120},
                          "context": {"type": "string", "maxLength": 120},
                          "search": {"type": "array", "items": {"type": "string", "maxLength": 80}, "maxItems": 3},
@@ -30,6 +28,7 @@ SYSTEM = (
     "intent: list (liệt kê các ý), count (hỏi số lượng), locate (hỏi nằm ở trang/mục/phần nào), compare, summary, "
     "time (khi nào, thời hạn), person (ai), yes_no (có/không), explain (vì sao, như thế nào), fact (một dữ kiện khác).\n"
     "Chú ý: 'ở trang nào', 'nằm ở đâu', 'thuộc mục nào' là locate dù câu có nhắc tới một danh sách.\n"
+    "meaning: một câu nêu ý nghĩa câu hỏi, người hỏi thực sự muốn biết điều gì.\n"
     "target: đúng cụm nội dung cần tìm, chép nguyên chữ trong câu hỏi.\n"
     "context: tên tài liệu hoặc chủ đề giới hạn phạm vi (rỗng nếu không có).\n"
     "search: tối đa 3 cụm từ khóa có thể xuất hiện nguyên văn trong tài liệu.\n"
@@ -42,7 +41,7 @@ FORM = {"locate": "Câu hỏi hỏi VỊ TRÍ: chỉ nêu tài liệu và trang 
 
 
 def enabled(kho):
-    """Off by default; env RAG_QUESTION_INTENT overrides the library setting. / Mặc định tắt; biến môi trường ghi đè cấu hình."""
+    """Off unless chosen in Dev mode; env RAG_QUESTION_INTENT overrides. / Tắt trừ khi chọn trong Dev mode; biến môi trường ghi đè."""
     flag = os.getenv("RAG_QUESTION_INTENT")
     return flag == "1" if flag in ("0", "1") else bool(getattr(kho, "question_intent", False))
 
@@ -77,7 +76,7 @@ def understand(question, kho, root=None, name="auto", ask=None):
     if intent["intent"] == "locate" and not LOCATE_CUE.search(document_words(question)):
         intent["intent"] = "fact"
     intent["search"] = [s.strip() for s in intent.get("search") or [] if s.strip()]
-    report("Hiểu câu hỏi", {"Ý định": intent["intent"], "Nội dung cần tìm": intent.get("target"),
+    report("Hiểu câu hỏi", {"Ý định": intent["intent"], "Ý nghĩa": intent.get("meaning"), "Nội dung cần tìm": intent.get("target"),
                             "Phạm vi": intent.get("context"), "Từ khóa": intent["search"], "Dạng trả lời": intent.get("answer")})
     return intent
 
@@ -104,41 +103,6 @@ def form_rules(intent):
     """Extra prompt guidance for the answer form. / Chỉ dẫn thêm về dạng câu trả lời."""
     if not intent:
         return ""
-    lines = [FORM.get(intent["intent"], ""), f"Yêu cầu của câu hỏi: {intent['answer']}" if intent.get("answer") else ""]
+    lines = [FORM.get(intent["intent"], ""), f"Ý nghĩa câu hỏi: {intent['meaning']}" if intent.get("meaning") else "",
+             f"Yêu cầu của câu hỏi: {intent['answer']}" if intent.get("answer") else ""]
     return "\n".join(line for line in lines if line)
-
-
-def locate_answer(kho, scope, intent):
-    """Pages where the target phrase appears, read straight from the source rows. / Trang chứa cụm cần tìm, đọc thẳng từ nguồn.
-    Returns (text, rows) or None when the phrase is not found verbatim. / Trả (văn bản, hàng) hoặc None khi không thấy nguyên cụm."""
-    if not intent or intent["intent"] != "locate" or not hasattr(kho, "lexical"):
-        return None
-    # The whole target first, then keywords of 3+ words taken from it. / Cả cụm trước, rồi các từ khóa 3+ chữ lấy từ chính cụm đó.
-    target = re.sub(r"^(?:o |tai |trang |muc |phan )+|(?: o| tai)? trang nao$", "", document_words(intent.get("target", ""))).strip()
-    phrases = [(target, intent.get("target", ""))] + [(document_words(s), s) for s in intent["search"]
-                                                      if len(s.split()) >= 3 and document_words(s) in target]
-    context = set(document_words(intent.get("context", "")).split())
-    rows = kho.lexical(" ".join([intent.get("target", ""), *intent["search"]]), scope, 40)
-    found, shown = [], ""
-    for words, shown in phrases:
-        found = [row for row in rows if len(words.split()) >= 2 and words in document_words(row["raw"])]
-        if found:
-            break
-    if not found:
-        return None
-
-    def rank(row):
-        doc = scope[row["version"]]
-        named = len(context & set(document_words(f"{doc.get('name', '')} {doc.get('doc', '')} {row['raw']}").split()))
-        return -named, row["version"], row["page"], row["id"]
-
-    best = min(found, key=rank)
-    # Every match in the chosen document, first occurrence per page. / Mọi chỗ khớp trong tài liệu đã chọn, lần đầu ở mỗi trang.
-    pages = {}
-    for row in sorted((r for r in found if r["version"] == best["version"]), key=lambda r: (r["page"], r["id"])):
-        pages.setdefault(row["page"], row)
-    doc = scope[best["version"]]
-    name = doc.get("name") or doc.get("doc")
-    listed = ", ".join(str(p) for p in pages)
-    text = f"Nội dung “{shown}” nằm ở trang {listed} của tài liệu “{name}”."
-    return text, {row["id"]: row for row in pages.values()}

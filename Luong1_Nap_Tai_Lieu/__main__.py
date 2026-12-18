@@ -7,7 +7,7 @@ from contextlib import closing
 from pathlib import Path
 
 from model_services.llama_embedding import embedding_revision
-from model_services.dev_models import load as load_model_config
+from dev_mode.stage_models import load as load_model_config
 
 from .index import connect, enqueue, search
 from .pipeline import Embedder, ReadingPaused, run_version, worker_lock

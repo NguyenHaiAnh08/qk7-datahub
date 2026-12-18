@@ -44,7 +44,7 @@ def test_embedding_revision_and_signature_unchanged():
 
 
 def test_saved_ollama_choices_are_mapped():
-    from model_services.dev_models import apply
+    from dev_mode.stage_models import apply
 
     base = json.loads(CONFIG.read_text(encoding="utf-8"))
     config = apply(base, {"embedding": "ollama:qwen3-embedding:0.6b", "weak": "ollama:qwen3.5:2b"})

@@ -7,7 +7,7 @@ from importlib.util import find_spec
 
 def inventory(path, generator="auto"):
     """Report availability of configured runtimes and models. / Báo tình trạng sẵn sàng của runtime và model đã cấu hình."""
-    from model_services.dev_models import load, local_models
+    from dev_mode.stage_models import load, local_models
 
     cfg = load(path)
     root = (path.parent/cfg["models"]).resolve()

@@ -20,7 +20,8 @@ from facts import direct_facts
 from source_facts import cited_sources, source_facts
 from kiem import verify
 from kho import Kho, open_source
-from question_intent import form_rules, kinds_for, locate_answer, search_text as intent_search, understand
+from question_locate import locate_answer, locate_intent
+from dev_mode.question_reader import form_rules, kinds_for, search_text as intent_search, understand
 from models_local import Models
 from runtime_support.rag_policy import budget as rag_budget, complex_question
 from model_services import llama_runtime
@@ -99,7 +100,8 @@ def execute(a):
     rules = GUIDANCE + "\n" + policy_file.read_text(encoding="utf-8-sig")
     if a.rules and a.rules.resolve() != policy_file.resolve():
         rules += "\n" + a.rules.read_text(encoding="utf-8-sig")
-    intent = understand(q, kho, a.models.resolve(), a.model or llama_runtime.DEFAULT_MODEL) if mode == "search" and scope else None  # LLM reads the question first / LLM đọc câu hỏi trước
+    # Dev option: the LLM reads the question first; otherwise rules spot place questions. / Tùy chọn Dev: LLM đọc câu hỏi trước; nếu không, luật nhận câu hỏi vị trí.
+    intent = (understand(q, kho, a.models.resolve(), a.model or llama_runtime.DEFAULT_MODEL) or locate_intent(q)) if mode == "search" and scope else None
     rules += "\n" + form_rules(intent) if intent else ""
     corpus = CorpusSnapshot.capture(scope)
     publication_rows = {}
@@ -287,7 +289,7 @@ def execute(a):
                     evidence, context = [], []
                     hints = list(dict.fromkeys(cid for _, sources, _ in facts for cid in sources))
                 else:
-                    policy = adapt_budget(policy, checked, len(parts), models.token_count)
+                    policy = adapt_budget(policy, checked, len(parts), models.token_count, bool(set(kinds) & LISTING))
                     models.budget = policy
                     evidence, context, hints = pack_prompt(checked, models, policy, rules, q, parts, source_name=(next(iter(scope.values())).get("name") or a.doc) if a.doc and scope else None, overview=overview and len(scope)==1, image=bool(a.image))
             if evidence_by_part and not packed:
@@ -295,7 +297,7 @@ def execute(a):
             if packed:
                 evidence, context, hints = packed["evidence"], packed["context"], packed["ids"]
                 facts = packed["facts"]
-                policy = adapt_budget(policy, evidence, len(parts), models.token_count)
+                policy = adapt_budget(policy, evidence, len(parts), models.token_count, bool(set(kinds) & LISTING))
                 models.budget = policy
             elif hints and retrieval_complete:
                 cache.put(4, key, {"evidence": evidence, "context": context, "ids": hints, "facts": facts,
@@ -486,7 +488,7 @@ if __name__ == "__main__":
     os.environ.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1")
     from contextlib import nullcontext
     from runtime_support.resource_locks import gpu_slot
-    from model_services.dev_models import load as load_model_config
+    from dev_mode.stage_models import load as load_model_config
     args = arguments()
     gate = nullcontext()
     if args.config.is_file():

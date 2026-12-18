@@ -20,6 +20,7 @@ STAGES = {
     "embedding": "Embedding nạp và truy vấn",
     "rank": "Xếp hạng lại nguồn",
     "verify": "Tự xác minh nguồn bằng LLM (thử nghiệm)",
+    "intent": "LLM đọc câu hỏi trước khi truy xuất (thử nghiệm)",
 }
 
 
@@ -116,6 +117,9 @@ def options(path, cfg, selected):
     # Off by default; its own small server, separate from the answer model. / Mặc định tắt; server nhỏ riêng, tách khỏi model trả lời.
     choices("verify", "Mặc định · Tắt",
             installed([("llm", "qwen3.5:4b · Q4_K_M · llama.cpp · dùng chung server trả lời", local["llm"])]))
+    # Rules recognise the question by default; the LLM reading is an experiment. / Mặc định nhận dạng câu hỏi bằng luật; LLM đọc câu hỏi là thử nghiệm.
+    choices("intent", "Mặc định · Nhận dạng câu hỏi bằng luật",
+            installed([("llm", "qwen3.5:4b · thể loại, ý nghĩa, nội dung cần tìm", local["llm"])]))
     return stages
 
 
@@ -147,6 +151,8 @@ def apply(base, selected):
         # Only an explicit Dev choice overrides the library setting. / Chỉ lựa chọn Dev rõ ràng mới ghi đè cấu hình thư viện.
         config["llm_source_review"] = selected["verify"] == "llm"
     config.setdefault("llm_source_review", False)
+    if selected.get("intent") not in (None, "auto"):
+        config["llm_question_intent"] = selected["intent"] == "llm"
     config["dev_models"] = selected
     return config
 

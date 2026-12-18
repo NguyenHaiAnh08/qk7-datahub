@@ -24,7 +24,7 @@ from Luong1_Nap_Tai_Lieu.index import clean_deleted_files, connect, enqueue, que
 from Luong1_Nap_Tai_Lieu.pipeline import IMAGE_EXTENSIONS, open_document, worker_lock
 from model_services.llama_embedding import embedding_revision
 from model_services import llama_runtime
-from model_services import dev_models
+from dev_mode import stage_models as dev_models
 from runtime_support.resource_paths import APP_ROOT as ROOT
 
 LOCK = threading.RLock()

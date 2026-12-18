@@ -67,7 +67,7 @@ def test_review_page_applies_through_physical_reading_and_flags_later_looks():
 
 
 def test_dev_choice_only_overrides_an_explicit_library_setting():
-    from model_services.dev_models import apply
+    from dev_mode.stage_models import apply
     base = {"runners": {}, "llm_source_review": True}
     # A4: no Dev choice keeps the library value. / Không chọn trong Dev thì giữ cấu hình thư viện.
     assert apply(base, {})["llm_source_review"] is True

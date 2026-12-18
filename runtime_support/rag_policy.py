@@ -49,6 +49,8 @@ class Budget:
     evidence: int
     context: int
     output: int
+    # No output ceiling: generate until the answer ends or the context fills. / Bỏ trần đầu ra: sinh tới khi xong câu trả lời hoặc hết ngữ cảnh.
+    unlimited: bool = False
 
     def options(self):
         """Convert the profile budget into generator options. / Chuyển ngân sách cấu hình thành tùy chọn sinh câu."""

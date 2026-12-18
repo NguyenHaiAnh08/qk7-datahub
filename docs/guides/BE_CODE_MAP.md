@@ -17,7 +17,7 @@ Số tệp: 82 · Số route trích được: 239 · Dòng có route nhưng vi�
 | `src/agent-crypto.js` | 58 |  | Bảo mật tầng ứng dụng cho kênh Backend <-> Fingerprint Agent. Mục tiêu: kênh vẫn an toàn dù TLS bị diệt virus/proxy ký lại hoặc không xác minh được chứng chỉ. |
 | `src/ai-article.js` | 491 |  | Trả lời thẳng từ CSDL, không cần model: - "Điều 2 của QD6984BQP", "khoản 1 Điều 3 quyết định 6984": lấy đúng đoạn trong toàn văn, kèm số trang |
 | `src/ai-chat-helpers.js` | 273 |  | Phần xử lý câu hỏi của trợ lý AI không cần đến model - Câu hỏi đếm / liệt kê tài liệu: trả lời thẳng từ SQL Server |
-| `src/ai-clause.js` | 460 |  | Chat đọc cây điều khoản (DOCUMENT_CLAUSE) và từng câu (DOCUMENT_SENTENCE) đã lưu trong SQL. Bước 1  articleFromTree : "Điều 7 khoản 2", "điểm a khoản 3 Điều 5" -> trả... |
+| `src/ai-clause.js` | 465 |  | Chat đọc cây điều khoản (DOCUMENT_CLAUSE) và từng câu (DOCUMENT_SENTENCE) đã lưu trong SQL. Bước 1  articleFromTree : "Điều 7 khoản 2", "điểm a khoản 3 Điều 5" -> trả... |
 | `src/ai-doc-tools.js` | 154 |  | Việc chắc chắn thì làm bằng mã, không để model nhỏ đoán: so khớp không dấu, lọc hàng trong bảng, tách câu hỏi hai vế, chọn đoạn cho văn bản dài, kiểm lại số trong câu... |
 | `src/ai-facts.js` | 144 |  | Các thông tin có sẵn trong bố cục văn bản, lấy thẳng từ chữ đã đọc, không cần model: số hiệu, loại văn bản, cơ quan ban hành, địa danh, giờ ký số, quốc hiệu, số trang,... |
 | `src/ai-followup.js` | 152 |  | Giữ mạch hội thoại và liệt kê tài liệu theo người ký, trả thẳng từ CSDL (không cần model): - "vậy tài liệu xyz?"            : hỏi lại câu trước cho văn bản xyz |

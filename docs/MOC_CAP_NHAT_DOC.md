@@ -5,3 +5,4 @@ Tài liệu đã được đối chiếu đến commit dưới đây trên `fina
 | Ngày | Commit |
 |---|---|
 | 2026-12-16 | `6a403cdd` |
+| 2026-12-18 | `69055700` |

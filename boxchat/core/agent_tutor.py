@@ -13,6 +13,8 @@ import requests
 from typing import List, Dict, Any, Optional, Tuple, Set
 from contextvars import ContextVar
 
+from core.citation_anchor import anchor, closest
+
 # Thông số model cho riêng câu hỏi đang xử lý (màn hình "Cài đặt AI"); rỗng = dùng thông số trong .env
 LLM_OVERRIDE: ContextVar[Dict[str, Any]] = ContextVar("llm_override", default={})
 
@@ -649,14 +651,29 @@ class AgentTutor:
             user_position=user_position, user_name=user_name
         )
 
+        # Mã tự gắn từng ý vào đúng đoạn nguồn: trích dẫn chỉ còn đoạn thật sự được dùng, đúng tài liệu và trang
+        answer_text, fabricated_tags = self._verify_inline_citations(answer_text, prompt_chunks)
+        answer_text, used_sources = anchor(answer_text, prompt_chunks)
+        if not used_sources and NOT_ENOUGH_EVIDENCE_MESSAGE not in answer_text and NO_DATA_FALLBACK_MESSAGE not in answer_text:
+            used_sources = closest(f"{query}\n{answer_text}", prompt_chunks)
+        locked_cards = [c for c in citations if c.get("requires_biometric")]
+        citations = [{
+            "file_id": c.get("file_id"),
+            "document_code": c.get("document_code", "Văn bản"),
+            "title": c.get("title", "Tài liệu quân sự"),
+            "page": int(c.get("page", 1)),
+            "security_level_name": SECURITY_LEVEL_NAMES.get(int(c.get("security_level_id", 1)), "Nội bộ"),
+            "snippet": quote,
+            "requires_biometric": False,
+        } for c, quote in used_sources] + locked_cards
+
         # Nếu có tài liệu cấp 3+ bị che trong trường hợp hỗn hợp: Chèn thông báo cảnh báo ở cuối câu trả lời
         if classified_chunks and not biometric_verified and unclassified_chunks:
             answer_text += (
                 "\n\nLưu ý: Có các tài liệu Cấp 3+ liên quan đã bị ẩn. Vui lòng quét vân tay để xem chi tiết."
             )
 
-        # Hậu kiểm trích dẫn số trang trong câu trả lời
-        verified_answer, fabricated_tags = self._verify_inline_citations(answer_text, prompt_chunks)
+        verified_answer = answer_text
         if fabricated_tags:
             think_trace += (
                 f" [Kiểm toán an ninh] Đã phát hiện và tự động gỡ bỏ các trích dẫn số trang "
@@ -683,7 +700,9 @@ class AgentTutor:
             },
             "retrieval_mode": retrieval_mode,
             "synthesis_mode": synthesis_mode,
-            "requires_biometric": requires_bio_flag
+            "requires_biometric": requires_bio_flag,
+            # Mọi tài liệu đã đưa cho model: backend kiểm quyền trên danh sách này rồi bỏ, không gửi ra trình duyệt
+            "context_sources": sorted({str(c.get("file_id")) for c in prompt_chunks if c.get("file_id")}),
         }
 
     def _verify_inline_citations(
@@ -789,7 +808,7 @@ class AgentTutor:
                 title = c.get("title", "")
                 text = c.get("text", "").strip()
                 context_blocks.append(
-                    f"--- BẰNG CHỨNG {idx+1} [Số hiệu: {doc_code} | Tiêu đề: {title} | Trang {page} (p.{page})] ---\n{text}"
+                    f"--- Văn bản {doc_code} ({title}), trang {page} ---\n{text}"
                 )
 
             context_str = "\n\n".join(context_blocks)
@@ -819,7 +838,7 @@ class AgentTutor:
                 "   - Nội dung văn bản: Trích xuất trung thực nội dung thể hiện trong thân văn bản (kể cả khi văn bản ghi nội dung thử nghiệm như 'NỘI DUNG DEMO').\n"
                 "   - Số hiệu, ngày tháng năm, trích yếu: Nêu chính xác theo thông tin ghi trên văn bản.\n"
                 "3. TUYỆT ĐỐI KHÔNG tự bịa đặt, suy đoán ngoài văn bản, không nhầm lẫn thể loại văn bản khác.\n"
-                f"4. Tác phong xưng hô và trình bày chuẩn mực điều lệnh Quân đội: Mở đầu câu trả lời bằng lời chào riêng biệt '{salut_clean}.'. Sau đó xuống dòng nêu rõ căn cứ văn bản và nội dung quy định theo từng câu ngắn gọn, dứt khoát, không dồn thành đoạn dài lê thê.\n"
+                f"4. Tác phong xưng hô và trình bày chuẩn mực điều lệnh Quân đội: Mở đầu câu trả lời bằng lời chào riêng biệt '{salut_clean}.'. Sau đó xuống dòng nêu rõ căn cứ văn bản và nội dung quy định theo từng câu ngắn gọn, dứt khoát, không dồn thành đoạn dài lê thê. Chỉ trả lời đúng ý được hỏi, tối đa 4 ý; không chép nguyên cả đoạn, không thêm thông tin ngoài câu hỏi.\n"
                 "5. Mọi luận điểm, số liệu, trích dẫn bắt buộc phải kèm theo số trang chính xác dạng [p.X] ngay sau nội dung được trích xuất.\n"
                 f"6. Chỉ khi 100% danh sách bằng chứng hoàn toàn không có thông tin liên quan đến câu hỏi, mới trả lời duy nhất câu: '{NO_DATA_FALLBACK_MESSAGE}'. Nếu đã trích xuất được thông tin, TUYỆT ĐỐI KHÔNG chèn thêm câu từ chối này vào cuối câu trả lời.\n"
                 f"7. Nếu câu hỏi đề cập đến một số hiệu văn bản cụ thể mà số hiệu đó KHÔNG CÓ trong DANH SÁCH BẰNG CHỨNG, TUYỆT ĐỐI KHÔNG được suy đoán bừa (như tự nhận là Quân khu 7 hay bất kỳ cơ quan nào). Phải trả lời đúng mẫu từ chối quy định.\n"

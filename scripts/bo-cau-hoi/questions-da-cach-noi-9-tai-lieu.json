@@ -1,0 +1,174 @@
+{
+  "_ghi_chu": "20 câu chuẩn trên 9 tài liệu đang có, mỗi câu 3–5 cách hỏi. 'neo' là đoạn chữ nằm trong CÂU NGUỒN đúng (so sau khi bỏ dấu, chữ thường) theo đúng chữ đã OCR. kieu: goc | nguoi | khong-dau | dong-nghia | dao.",
+  "tai_lieu": [
+    {
+      "van_ban": "216/2026/TT-BQP",
+      "ten_goi": "theo thông tư 216/2026/TT-BQP",
+      "items": [
+        { "id": "A1", "chu_de": "ai quyết định cấp giấy phép", "neo": ["Quyết định cấp, thu hồi giấy phép"],
+          "hoi": [
+            { "kieu": "goc", "q": "Cơ quan nào cấp mới Giấy phép sử dụng thiết bị phát tín hiệu?" },
+            { "kieu": "nguoi", "q": "ai có thẩm quyền cấp giấy phép" },
+            { "kieu": "khong-dau", "q": "co quan nao quyet dinh cap giay phep" },
+            { "kieu": "dong-nghia", "q": "đơn vị nào có quyền cấp phép cho xe ưu tiên" },
+            { "kieu": "dao", "q": "việc cấp, thu hồi giấy phép do ai quyết định" } ] },
+        { "id": "A2", "chu_de": "khi nào phải nộp lại giấy phép", "neo": ["Xe ưu tiên bị hư hỏng không thể sửa chữa", "Giấy phép cấp không đúng đối tượng"],
+          "hoi": [
+            { "kieu": "goc", "q": "Trường hợp nào cơ quan, đơn vị phải nộp lại giấy phép?" },
+            { "kieu": "nguoi", "q": "khi nào thì giấy phép bị thu hồi" },
+            { "kieu": "khong-dau", "q": "nhung truong hop nao phai tra lai giay phep" },
+            { "kieu": "dong-nghia", "q": "những lý do nào khiến phải trả giấy phép về cơ quan cấp" } ] },
+        { "id": "A3", "chu_de": "xe lắp còi đèn cố định", "neo": ["Xe chữa cháy đi làm nhiệm vụ chữa cháy, xe cứu thương"],
+          "hoi": [
+            { "kieu": "goc", "q": "Những xe nào được phép lắp còi, đèn ưu tiên cố định?" },
+            { "kieu": "nguoi", "q": "xe cứu thương có được lắp còi ưu tiên cố định không" },
+            { "kieu": "khong-dau", "q": "xe nao duoc lap coi den co dinh" },
+            { "kieu": "dong-nghia", "q": "loại xe nào gắn cố định thiết bị phát tín hiệu" } ] },
+        { "id": "A4", "chu_de": "vị trí lắp còi trên xe mô tô", "neo": ["còi phát tín hiệu ưu tiên lắp đặt ở phía trước đầu xe"],
+          "hoi": [
+            { "kieu": "goc", "q": "Xe mô tô 02 bánh lắp còi phát tín hiệu ưu tiên ở vị trí nào?" },
+            { "kieu": "nguoi", "q": "còi ưu tiên trên xe máy lắp ở đâu" },
+            { "kieu": "khong-dau", "q": "xe mo to hai banh lap coi o vi tri nao" },
+            { "kieu": "dao", "q": "vị trí lắp còi của xe mô tô là ở đâu" } ] }
+      ]
+    },
+    {
+      "van_ban": "65/2026/VBHN-NĐ-BQP",
+      "ten_goi": "theo văn bản hợp nhất 65/2026/VBHN-NĐ-BQP về khu vực biên giới đất liền",
+      "items": [
+        { "id": "B1", "chu_de": "ai quy định mẫu biển báo", "neo": ["Bộ trưởng Bộ Quốc phòng quy định mẫu biển báo"],
+          "hoi": [
+            { "kieu": "goc", "q": "Ai quy định mẫu biển báo khu vực biên giới?" },
+            { "kieu": "nguoi", "q": "mẫu biển báo biên giới do ai quy định" },
+            { "kieu": "khong-dau", "q": "ai quy dinh mau bien bao khu vuc bien gioi" },
+            { "kieu": "dong-nghia", "q": "thẩm quyền ban hành kiểu biển cắm ở biên giới thuộc về ai" } ] },
+        { "id": "B2", "chu_de": "ở qua đêm vành đai", "neo": ["ở qua đêm trong vành đai biên giới phải thông báo bằng văn bản cho Đồn Biên phòng"],
+          "hoi": [
+            { "kieu": "goc", "q": "Ở qua đêm trong vành đai biên giới phải làm gì?" },
+            { "kieu": "nguoi", "q": "muốn ngủ lại trong vành đai biên giới thì báo cho ai" },
+            { "kieu": "khong-dau", "q": "o qua dem trong vanh dai bien gioi can thong bao cho ai" },
+            { "kieu": "dao", "q": "phải thông báo cho Đồn Biên phòng trong trường hợp nào" } ] }
+      ]
+    },
+    {
+      "van_ban": "5041/QĐ-BQP",
+      "ten_goi": "theo quyết định 5041/QĐ-BQP",
+      "items": [
+        { "id": "C1", "chu_de": "hiệu lực quyết định", "neo": ["Quyết định này có hiệu lực kể từ ngày ký"],
+          "hoi": [
+            { "kieu": "goc", "q": "Quyết định này có hiệu lực từ khi nào?" },
+            { "kieu": "nguoi", "q": "bao giờ quyết định bắt đầu có hiệu lực" },
+            { "kieu": "khong-dau", "q": "quyet dinh co hieu luc tu ngay nao" } ] },
+        { "id": "C2", "chu_de": "nội dung ban hành", "neo": ["Ban hành kèm theo Quyết định này Bộ tiêu chí và hướng dẫn"],
+          "hoi": [
+            { "kieu": "goc", "q": "Quyết định này ban hành nội dung gì?" },
+            { "kieu": "nguoi", "q": "quyết định ban hành bộ tiêu chí để làm gì" },
+            { "kieu": "dong-nghia", "q": "văn bản này phê duyệt cái gì kèm theo" },
+            { "kieu": "khong-dau", "q": "quyet dinh nay ban hanh bo tieu chi nao" } ] }
+      ]
+    },
+    {
+      "van_ban": "159/2026/TT-BQP",
+      "ten_goi": "theo thông tư 159/2026/TT-BQP",
+      "items": [
+        { "id": "D1", "chu_de": "hiệu lực thông tư", "neo": ["có hiệu lực thi hành kể từ ngày"],
+          "hoi": [
+            { "kieu": "goc", "q": "Thông tư này có hiệu lực thi hành từ ngày nào?" },
+            { "kieu": "nguoi", "q": "khi nào thông tư bắt đầu áp dụng" },
+            { "kieu": "khong-dau", "q": "thong tu co hieu luc ke tu ngay nao" } ] },
+        { "id": "D2", "chu_de": "đối tượng áp dụng", "neo": ["áp dụng đối với các cơ sở công nghiệp quốc phòng nòng cốt"],
+          "hoi": [
+            { "kieu": "goc", "q": "Thông tư này áp dụng đối với đối tượng nào?" },
+            { "kieu": "nguoi", "q": "ai phải thực hiện thông tư này" },
+            { "kieu": "dong-nghia", "q": "những cơ quan, tổ chức nào thuộc phạm vi điều chỉnh của thông tư" },
+            { "kieu": "khong-dau", "q": "doi tuong ap dung cua thong tu la ai" } ] }
+      ]
+    },
+    {
+      "van_ban": "137/2026/TT-BQP",
+      "ten_goi": "theo thông tư 137/2026/TT-BQP",
+      "items": [
+        { "id": "E1", "chu_de": "thời hạn phê duyệt hồ sơ thiết kế", "neo": ["trong thời hạn 07 ngày làm việc, kể từ ngày nhận đủ hồ sơ hợp lệ, Cục trưởng Cục Xe máy"],
+          "hoi": [
+            { "kieu": "goc", "q": "Trong bao nhiêu ngày Cục trưởng Cục Xe máy - Vận tải phê duyệt hồ sơ thiết kế?" },
+            { "kieu": "nguoi", "q": "nộp hồ sơ thiết kế xe máy chuyên dùng bao lâu thì được duyệt" },
+            { "kieu": "khong-dau", "q": "bao nhieu ngay thi phe duyet ho so thiet ke" },
+            { "kieu": "dong-nghia", "q": "thời gian xử lý hồ sơ thiết kế sản xuất lắp ráp tối đa là mấy ngày làm việc" } ] },
+        { "id": "E2", "chu_de": "hồ sơ chưa hợp lệ", "neo": ["trong thời hạn 03 ngày làm việc, Cục Xe máy - Vận tải thông báo bằng văn bản"],
+          "hoi": [
+            { "kieu": "goc", "q": "Hồ sơ chưa hợp lệ thì Cục Xe máy - Vận tải thông báo trong mấy ngày?" },
+            { "kieu": "nguoi", "q": "hồ sơ thiếu thì bao lâu được báo bổ sung" },
+            { "kieu": "dong-nghia", "q": "nếu hồ sơ không hợp lệ, bao lâu cơ quan có văn bản yêu cầu làm lại" } ] }
+      ]
+    },
+    {
+      "van_ban": "56/2026/VBHN-NĐ-BQP",
+      "ten_goi": "theo văn bản hợp nhất 56/2026/VBHN-NĐ-BQP",
+      "items": [
+        { "id": "F1", "chu_de": "lương bảo lưu", "neo": ["hưởng lương bảo lưu ngoài thời gian 18 tháng"],
+          "hoi": [
+            { "kieu": "goc", "q": "Ai quyết định việc tiếp tục cho hưởng lương bảo lưu ngoài thời gian 18 tháng?" },
+            { "kieu": "nguoi", "q": "hết 18 tháng bảo lưu lương thì ai xem xét cho hưởng tiếp" },
+            { "kieu": "khong-dau", "q": "luong bao luu qua 18 thang do ai quyet dinh" },
+            { "kieu": "dong-nghia", "q": "thời hạn bảo lưu lương kéo dài thêm do cấp nào cho phép" } ] },
+        { "id": "F2", "chu_de": "quân nhân chuyên nghiệp phục viên", "neo": ["không quá 01 năm (12 tháng) kể từ ngày quyết định phục viên có hiệu lực"],
+          "hoi": [
+            { "kieu": "goc", "q": "Quân nhân chuyên nghiệp đã phục viên về địa phương trong thời gian bao lâu thì được thực hiện chế độ, chính sách?" },
+            { "kieu": "nguoi", "q": "phục viên rồi trong bao lâu thì còn được hưởng chế độ" },
+            { "kieu": "khong-dau", "q": "quan nhan chuyen nghiep phuc vien trong vong may thang duoc huong che do" } ] }
+      ]
+    },
+    {
+      "van_ban": "5834/QĐ-BQP",
+      "ten_goi": "theo quyết định 5834/QĐ-BQP về quy trình xác minh tài sản, thu nhập",
+      "items": [
+        { "id": "G1", "chu_de": "thành phần tổ xác minh", "neo": ["Tổ xác minh tài sản, thu nhập gồm có Tổ trưởng và các thành viên"],
+          "hoi": [
+            { "kieu": "goc", "q": "Tổ xác minh tài sản, thu nhập gồm những ai?" },
+            { "kieu": "nguoi", "q": "tổ xác minh có những thành phần nào" },
+            { "kieu": "khong-dau", "q": "to xac minh tai san thu nhap gom nhung ai" },
+            { "kieu": "dao", "q": "thành viên của Tổ xác minh gồm có ai" } ] },
+        { "id": "G2", "chu_de": "gửi quyết định xác minh", "neo": ["Trong thời hạn 03 ngày làm việc kể từ ngày ban hành QĐ xác minh"],
+          "hoi": [
+            { "kieu": "goc", "q": "Quyết định xác minh phải được gửi trong thời hạn bao lâu?" },
+            { "kieu": "nguoi", "q": "ban hành quyết định xác minh rồi mấy ngày thì phải gửi đi" },
+            { "kieu": "dong-nghia", "q": "sau khi ra quyết định xác minh tài sản, thời hạn chuyển cho các bên liên quan là mấy ngày" } ] }
+      ]
+    },
+    {
+      "van_ban": "5997/TSQS-QHNT",
+      "ten_goi": "theo công văn 5997/TSQS-QHNT về tuyển bổ sung đại học quân sự",
+      "items": [
+        { "id": "H1", "chu_de": "thời gian nhận hồ sơ", "neo": ["Từ ngày 28/9 đến ngày 07/10/2026"],
+          "hoi": [
+            { "kieu": "goc", "q": "Thời gian tiếp nhận hồ sơ xét tuyển bổ sung là khi nào?" },
+            { "kieu": "nguoi", "q": "nộp hồ sơ xét tuyển bổ sung từ ngày nào đến ngày nào" },
+            { "kieu": "khong-dau", "q": "thoi gian nop ho so xet tuyen bo sung" },
+            { "kieu": "dong-nghia", "q": "hạn cuối đăng ký nguyện vọng bổ sung là ngày nào" } ] },
+        { "id": "H2", "chu_de": "nhóm 2 các trường", "neo": ["Kỹ thuật quân sự, Quân y, Khoa học quân sự"],
+          "hoi": [
+            { "kieu": "goc", "q": "Nhóm 2 gồm những học viện nào?" },
+            { "kieu": "nguoi", "q": "học viện kỹ thuật quân sự thuộc nhóm mấy" },
+            { "kieu": "khong-dau", "q": "nhom 2 gom nhung hoc vien nao" } ] }
+      ]
+    },
+    {
+      "van_ban": "14/2026/NĐ-CP",
+      "ten_goi": "theo nghị định 14/2026/NĐ-CP",
+      "items": [
+        { "id": "I1", "chu_de": "bãi bỏ phụ lục nghị định 62", "neo": ["Bãi bỏ Phụ lục I, Phụ lục II ban hành kèm theo Nghị định số 62/2016/NĐ-CP"],
+          "hoi": [
+            { "kieu": "goc", "q": "Những phụ lục nào của Nghị định số 62/2016/NĐ-CP bị bãi bỏ?" },
+            { "kieu": "nguoi", "q": "nghị định 62/2016 bị bỏ phụ lục nào" },
+            { "kieu": "khong-dau", "q": "bai bo phu luc nao cua nghi dinh 62/2016" },
+            { "kieu": "dong-nghia", "q": "phụ lục nào của Nghị định 62 hết hiệu lực" } ] },
+        { "id": "I2", "chu_de": "giấy phép nhân viên vận hành hết hiệu lực", "neo": ["Giấy phép nhân viên vận hành thiết bị hàng không, phương tiện hoạt động tại khu vực hạn chế của cảng hàng không, sân bay đã cấp hết hiệu lực"],
+          "hoi": [
+            { "kieu": "goc", "q": "Giấy phép nhân viên vận hành thiết bị hàng không đã cấp thì còn hiệu lực không?" },
+            { "kieu": "nguoi", "q": "giấy phép vận hành thiết bị tại sân bay đã cấp trước đây còn dùng được không" },
+            { "kieu": "khong-dau", "q": "giay phep nhan vien van hanh thiet bi hang khong con hieu luc khong" },
+            { "kieu": "dong-nghia", "q": "giấy phép cũ cho người vận hành phương tiện ở cảng hàng không có bị vô hiệu không" } ] }
+      ]
+    }
+  ]
+}

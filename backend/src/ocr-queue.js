@@ -21,6 +21,7 @@ const os = require('os');
 const path = require('path');
 const { collapseRepeats } = require('./text-clean');
 const { toParagraphs } = require('./ocr-paragraphs');
+const { tachHang } = require('./ocr-tach-hang');
 const soLoi = require('./ocr-so-loi');
 const vungHinh = require('./ocr-vung-hinh');
 
@@ -36,7 +37,9 @@ const ADMIN_FLAGS = intEnv('OCR_BG_ADMIN_FLAGS', 3);
 const LOW_AGING_HOURS = intEnv('OCR_BG_LOW_AGING_HOURS', 6);
 const BATCH_PAGES = intEnv('OCR_BG_BATCH_PAGES', 8);
 const BATCH_BUDGET_S = intEnv('OCR_BG_BATCH_BUDGET_S', 30);
-const PAGE_TIMEOUT_MS = intEnv('OCR_BG_REQUEST_TIMEOUT_MS', 330000); // phải lớn hơn OCR_NC_PAGES_TIMEOUT (300s) của ocr-service
+const ocrSettings = require('./ocr-settings');
+// Hạn đọc một lượt gửi (giây) theo Cài đặt OCR; hạn chờ của backend lớn hơn 30 giây để OCR tự báo lỗi trước
+const pageTimeoutS = () => ocrSettings.pageTimeoutS();
 const AI_PUSH_TIMEOUT_MS = intEnv('OCR_BG_AI_TIMEOUT_MS', 180000);
 const SWEEP_EVERY_MS = intEnv('OCR_BG_SWEEP_MS', 5 * 60 * 1000);
 const MAX_ATTEMPTS = 3;           // số lần lỗi LIÊN TIẾP: đọc thêm được một trang thì đếm lại từ đầu
@@ -110,6 +113,9 @@ async function init(options) {
       ALTER TABLE dbo.OCR_JOB ADD ai_skipped BIT NOT NULL CONSTRAINT DF_OCR_JOB_ai_skipped DEFAULT 0`);
     await pool.request().query(`/*OCRQ:forcecol*/ IF COL_LENGTH(N'dbo.OCR_JOB', N'force_read') IS NULL
       ALTER TABLE dbo.OCR_JOB ADD force_read BIT NOT NULL CONSTRAINT DF_OCR_JOB_force_read DEFAULT 0`);
+    // Kết quả dựng cây điều khoản lần gần nhất: lỗi (tree_error) và cảnh báo của bộ tách (tree_warn), để trang Tiến độ hiện ra
+    await pool.request().query(`/*OCRQ:treecol*/ IF COL_LENGTH(N'dbo.OCR_JOB', N'tree_error') IS NULL
+      ALTER TABLE dbo.OCR_JOB ADD tree_error NVARCHAR(300) NULL, tree_warn NVARCHAR(500) NULL`);
     await pool.request().query(`/*OCRQ:vercol*/ IF COL_LENGTH(N'dbo.OCR_JOB', N'ocr_version') IS NULL
       ALTER TABLE dbo.OCR_JOB ADD ocr_version NVARCHAR(30) NULL`);
     // Cột tọa độ có thể chưa được thêm: thiếu thì vẫn đọc và lưu chữ như thường
@@ -129,6 +135,11 @@ async function init(options) {
     if (sweepTimer.unref) sweepTimer.unref();
     const firstSweep = setTimeout(() => sweepAI().catch(() => {}), START_DELAY_MS);
     if (firstSweep.unref) firstSweep.unref();
+    // Văn bản đã có câu mà chưa đủ vectơ: nhúng nền sau khi hệ thống đã khởi động xong
+    const vecSweep = setTimeout(async () => {
+      try { await require('./ai-sentence-vec').sweepAll({ pool: await deps.getPool(), sql: deps.sql }); } catch (e) { console.warn('[vectơ câu] quét lúc khởi động lỗi:', e.message); }
+    }, START_DELAY_MS + 120000);
+    if (vecSweep.unref) vecSweep.unref();
   } catch (err) {
     enabled = false;
     console.warn('[OCR ngầm] Không khởi động được:', err.message);
@@ -571,12 +582,14 @@ async function ocrPages(buffer, pages, budgetSeconds) {
   form.append('pages', JSON.stringify(pages));
   form.append('dpi', DPI);
   form.append('budget_seconds', String(budgetSeconds));
+  const timeoutS = pageTimeoutS();
+  form.append('timeout_seconds', String(timeoutS));
   // Không để động cơ cũ đọc thay khi động cơ mới chưa sẵn sàng (chữ kém, không có tọa độ). Máy không cài ocr-nang-cao: đặt OCR_QUEUE_ALLOW_OLD=1
   if (process.env.OCR_QUEUE_ALLOW_OLD !== '1') form.append('require_new', '1');
   let data;
   try {
     const resp = await fetch(`${deps.ocrUrl}/api/ocr/pages`, {
-      method: 'POST', body: form, signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
+      method: 'POST', body: form, signal: AbortSignal.timeout((timeoutS + 30) * 1000),
     });
     if (!resp.ok) throw new Error(`dịch vụ OCR trả mã ${resp.status}`);
     data = await resp.json();
@@ -617,7 +630,8 @@ async function savePage(job, total, item) {
   // Lưu theo đoạn: các dòng quét cùng đoạn nối thành một dòng chữ, mỗi dòng trong layout có số đoạn g
   if (item.source === 'ocr' && item.layout) {
     try {
-      const grouped = toParagraphs(String(item.text || ''), item.layout);
+      // hàng nhiều ô nằm ngang (CHÍNH PHỦ | CỘNG HÒA…, Số | ngày) tách thành từng khối trước khi gom đoạn
+      const grouped = toParagraphs(tachHang(String(item.text || ''), item.layout), item.layout);
       item = { ...item, text: grouped.content, layout: grouped.layout };
     } catch (err) {
       console.warn(`[OCR ngầm] Không gom được đoạn trang ${item.page}: ${err.message}`);
@@ -900,6 +914,20 @@ async function skipInAI(fileId) {
     .query(`/*OCRQ:skipped*/ UPDATE OCR_JOB SET ai_synced_at = SYSDATETIME(), ai_skipped = 1 WHERE file_id = @f AND status = 'done'`);
 }
 
+/** Ghi kết quả dựng cây vào OCR_JOB (lỗi hoặc cảnh báo); chính việc ghi này lỗi thì chỉ ghi nhật ký, không chặn việc nạp kho AI. */
+async function ghiTrangThaiCay(jobId, error, warns) {
+  try {
+    const { sql, getPool } = deps;
+    await (await getPool()).request()
+      .input('j', sql.BigInt, jobId)
+      .input('e', sql.NVarChar(300), error ? String(error).slice(0, 300) : null)
+      .input('w', sql.NVarChar(500), warns && warns.length ? warns.join(' | ').slice(0, 500) : null)
+      .query(`/*OCRQ:treestate*/ UPDATE OCR_JOB SET tree_error = @e, tree_warn = @w WHERE job_id = @j`);
+  } catch (err) {
+    console.warn(`[cây điều khoản] không ghi được trạng thái dựng cây: ${err.message}`);
+  }
+}
+
 /** Chuyển chữ đã đọc đủ từ SQL sang kho AI. Chỉ khi việc đã xong 100% và tài liệu đang hiệu lực (không chờ duyệt/đã xóa). */
 async function pushToAI(fileId) {
   if (!enabled || pushing.has(fileId)) return false;
@@ -913,6 +941,17 @@ async function pushToAI(fileId) {
               FROM OCR_JOB j JOIN DOCUMENT d ON d.file_id = j.file_id
               WHERE j.file_id = @f ORDER BY j.job_id DESC`)).recordset[0];
     if (!row || row.status !== 'done' || row.deleted_at) return false;
+    // Dựng cây Chương - Mục - Điều - khoản - điểm từ chữ đã đọc; lỗi chỉ ghi nhật ký, không chặn việc nạp kho AI
+    try {
+      const r = await require('./clause-tree').saveTree({ pool, sql }, fileId);
+      if (r) console.log(`[cây điều khoản] ${fileId}: ${r.nodes} nút, ${r.segments} đoạn${r.warn.length ? `, ${r.warn.length} cảnh báo` : ''}`);
+      await ghiTrangThaiCay(row.job_id, null, r ? r.warn : []);
+      // Nhúng vectơ từng câu ở nền (chỉ câu mới/đổi), không chặn việc nạp kho AI
+      try { require('./ai-sentence-vec').scheduleEmbed({ pool, sql }, fileId); } catch { /* không có vectơ thì chat vẫn tìm bằng từ khoá */ }
+    } catch (err) {
+      console.warn(`[cây điều khoản] ${fileId}: không lưu được (${err.message})`);
+      await ghiTrangThaiCay(row.job_id, err.message, []);
+    }
     const canonical = (await pool.request().input('f', sql.VarChar(50), fileId)
       .query(`/*OCRQ:canonical*/ ${canonicalSql('@f')}`)).recordset?.[0]?.file_id;
     if (canonical && canonical !== fileId) {

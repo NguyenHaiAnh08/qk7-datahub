@@ -177,4 +177,4 @@ async function answerWholeDoc({ pool, sql, query, history, clearance, fileId, sa
   };
 }
 
-module.exports = { answerWholeDoc, assemble, signerRole, maxChars, pageOf, stripPages, NOT_FOUND };
+module.exports = { askModel, answerWholeDoc, assemble, signerRole, maxChars, pageOf, stripPages, NOT_FOUND };

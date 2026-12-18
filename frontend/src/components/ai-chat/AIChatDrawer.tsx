@@ -13,6 +13,8 @@ import {
   Maximize2,
   ShieldCheck,
   Quote,
+  Lock,
+  LockOpen,
 } from 'lucide-react';
 import { AIThinkingBubble } from './AIThinkingBubble';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -21,8 +23,10 @@ import { useAIChat } from '../../contexts/AIChatContext';
 import { aiService, AICitation } from '../../services/aiService';
 import { toast } from '../common/Toast';
 import { FingerprintScanModal } from '../users/FingerprintScanModal';
+import { PinVerifyModal } from '../users/PinVerifyModal';
 import { DocumentPreviewModal } from '../document-desk/DocumentPreviewModal';
 import { DocumentItem } from '../../types';
+import { SecurityLevelBadge, parseSecurityLevel } from '../common/SecurityLevelBadge';
 
 interface ChatMessage {
   id: string;
@@ -55,6 +59,30 @@ export const AIChatDrawer: React.FC = () => {
   const [isDecryptingRetry, setIsDecryptingRetry] = useState<boolean>(false);
   const lastUserQueryRef = useRef<string>('');
 
+  // Mở khoá tài liệu cấp cao cho chat chung: mặc định chỉ tìm cấp 1-2. Quét vân tay (cấp 3) hoặc vân tay + PIN (cấp 4-5)
+  // thì token có hạn mở thêm các cấp tới cấp của tài khoản. Token chỉ nằm trong bộ nhớ, đóng khung chat là mất.
+  const [unlock, setUnlock] = useState<{ token: string; level: number; expiresAt: number } | null>(null);
+  const [unlockScanOpen, setUnlockScanOpen] = useState<boolean>(false);
+  const [unlockPinOpen, setUnlockPinOpen] = useState<boolean>(false);
+  const [unlockTick, setUnlockTick] = useState<number>(0);
+  const accountLevel = Math.min(5, Math.max(1, user?.clearance_level_id || 1));
+  const getActiveUnlockToken = (): string | undefined => {
+    if (!unlock || Date.now() >= unlock.expiresAt) return undefined;
+    return unlock.token;
+  };
+  useEffect(() => {
+    if (!unlock) return;
+    const timer = setInterval(() => {
+      if (Date.now() >= unlock.expiresAt) {
+        setUnlock(null);
+        toast.info('Phiên mở khoá tài liệu cấp cao đã hết hạn. Chat quay về tìm tài liệu cấp 1-2.', { duration: 4000 });
+      } else {
+        setUnlockTick((n) => n + 1);
+      }
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [unlock]);
+
   // Lấy token vân tay còn hiệu lực nội bộ trong Chatbox (hạn 5 phút từ khi quét và đúng file)
   const getActiveFpToken = (forFileId?: string): string | null => {
     if (!fpToken || !fpTokenExpiresAt) return null;
@@ -74,6 +102,9 @@ export const AIChatDrawer: React.FC = () => {
     setIsChatOpen(false);
     setFpToken(null);
     setFpTokenExpiresAt(null);
+    setUnlock(null);
+    setUnlockScanOpen(false);
+    setUnlockPinOpen(false);
     setTargetScanFileId('');
     setTargetScanDocCode('');
     setScanModalOpen(false);
@@ -169,6 +200,9 @@ export const AIChatDrawer: React.FC = () => {
   // Dọn dẹp phiên sinh trắc học khi Chatbox bị đóng qua bất kỳ luồng nào
   useEffect(() => {
     if (!isChatOpen) {
+      setUnlock(null);
+      setUnlockScanOpen(false);
+      setUnlockPinOpen(false);
       setFpToken(null);
       setFpTokenExpiresAt(null);
       setTargetScanFileId('');
@@ -249,6 +283,7 @@ export const AIChatDrawer: React.FC = () => {
         history,
         fingerprint_token: activeToken,
         file_id: fileIdOverride,
+        unlock_token: getActiveUnlockToken(),
       });
       const aiMsg: ChatMessage = {
         id: `ai-${Date.now()}`,
@@ -333,6 +368,19 @@ export const AIChatDrawer: React.FC = () => {
     setPreviewDoc(docItem);
     setPreviewPage(page);
     setPreviewOpen(true);
+  };
+
+  // Bậc 1: quét vân tay mở thêm cấp 3. Bậc 2: nhập PIN mở thêm cấp 4-5 (tới cấp của tài khoản), không quét lại vân tay.
+  // Máy chủ cấp token theo từng bậc, hạn mặc định 5 phút, và kiểm lại ở mọi câu hỏi.
+  const handleUnlockSuccess = (token: string, level: number) => {
+    setUnlockScanOpen(false);
+    setUnlockPinOpen(false);
+    if (!token) return;
+    setUnlock({ token, level, expiresAt: Date.now() + 5 * 60 * 1000 });
+    toast.success(`Đã mở khoá tài liệu đến cấp ${level} trong 5 phút. Đồng chí hỏi lại để tìm cả tài liệu vừa mở.`, {
+      title: 'MỞ KHOÁ TÀI LIỆU CẤP CAO',
+      duration: 4000,
+    });
   };
 
   const handleFingerprintSuccess = async (token: string) => {
@@ -536,9 +584,15 @@ export const AIChatDrawer: React.FC = () => {
                       ) : (
                         <AIMessageRenderer
                           text={msg.text}
-                          onOpenPage={(p) => {
-                            const matchingCit = msg.citations?.find((c) => c.page === p) || msg.citations?.[0];
-                            if (matchingCit) {
+                          onOpenPage={(p, n) => {
+                            // Nhãn [p.X:n] chỉ đích danh thẻ thứ n. Nhãn không số thì chỉ mở khi mọi thẻ cùng một tài liệu,
+                            // không đoán giữa nhiều tài liệu (mở nhầm tài liệu tệ hơn không mở).
+                            const cits = msg.citations || [];
+                            const oneDoc = new Set(cits.map((c) => c.file_id)).size === 1;
+                            const matchingCit = (n ? cits[n - 1] : undefined) || (oneDoc ? cits[0] : undefined);
+                            if (!matchingCit) {
+                              toast.info('Chưa xác định được tài liệu của trích dẫn này. Đồng chí bấm thẻ trích dẫn bên dưới.', { duration: 3500 });
+                            } else {
                               handleOpenPdf(
                                 matchingCit.file_id,
                                 p,
@@ -631,6 +685,7 @@ export const AIChatDrawer: React.FC = () => {
                                       <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 px-1.5 py-0.2 rounded bg-emerald-500/10 shrink-0">
                                         Trang {c.page || 1}
                                       </span>
+                                      <SecurityLevelBadge level={parseSecurityLevel(c.security_level_id ?? c.security_level_name)} />
                                     </div>
                                     <div className="text-xs font-bold text-slate-900 dark:text-white truncate group-hover/cit:text-emerald-600 dark:group-hover/cit:text-emerald-400 transition-colors mt-0.5">
                                       {c.title || c.document_code || 'Văn bản bảo mật'}
@@ -661,6 +716,58 @@ export const AIChatDrawer: React.FC = () => {
 
               {/* THANH NHẬP LIỆU GHIM CỐ ĐỊNH Ở ĐÁY (SẠCH SẼ, SÁNG SỦA Ở LIGHT MODE) */}
               <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f172a] shrink-0 shadow-2xs">
+                {/* Tài khoản cấp 3 trở lên: mặc định chỉ tìm cấp 1-2, có chỗ mở khoá tài liệu cấp cao. Không nêu số tài liệu đang ẩn. */}
+                {accountLevel >= 3 && (
+                  <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2">
+                    <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                      <SecurityLevelBadge level={1} />
+                      <SecurityLevelBadge level={2} />
+                      {unlock &&
+                        [3, 4, 5].filter((l) => l <= unlock.level).map((l) => <SecurityLevelBadge key={l} level={l} />)}
+                      {unlock && (
+                        <span className="font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400">
+                          {(() => {
+                            void unlockTick;
+                            const left = Math.max(0, Math.ceil((unlock.expiresAt - Date.now()) / 1000));
+                            return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+                          })()}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {!unlock && (
+                        <button
+                          type="button"
+                          onClick={() => setUnlockScanOpen(true)}
+                          className="min-h-[44px] px-3 rounded-xl text-xs font-bold border border-amber-500/50 text-amber-800 dark:text-amber-300 hover:bg-amber-500/10 flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <LockOpen className="w-4 h-4" />
+                          <span>Mở cấp 3 (vân tay)</span>
+                        </button>
+                      )}
+                      {unlock && accountLevel >= 4 && unlock.level < accountLevel && (
+                        <button
+                          type="button"
+                          onClick={() => setUnlockPinOpen(true)}
+                          className="min-h-[44px] px-3 rounded-xl text-xs font-bold border border-orange-500/50 text-orange-800 dark:text-orange-300 hover:bg-orange-500/10 flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <LockOpen className="w-4 h-4" />
+                          <span>{accountLevel === 4 ? 'Mở thêm cấp 4 (PIN)' : 'Mở thêm cấp 4-5 (PIN)'}</span>
+                        </button>
+                      )}
+                      {unlock && (
+                        <button
+                          type="button"
+                          onClick={() => setUnlock(null)}
+                          className="min-h-[44px] px-3 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Lock className="w-4 h-4" />
+                          <span>Khoá lại</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
                 <div
                   className={`flex items-end rounded-2xl px-3.5 py-2 border transition-all duration-200 ${
                     isDark
@@ -719,6 +826,25 @@ export const AIChatDrawer: React.FC = () => {
         onCancel={() => setScanModalOpen(false)}
       />
 
+      {/* Bậc vân tay: mã giả LEVEL:3 để máy chủ cấp token cấp 3, không theo tài liệu */}
+      <FingerprintScanModal
+        open={unlockScanOpen}
+        fileId="LEVEL:3"
+        onSuccess={(token) => handleUnlockSuccess(token, 3)}
+        onCancel={() => setUnlockScanOpen(false)}
+      />
+
+      {/* Bậc PIN: dựa trên token vân tay cấp 3 đang có, thêm cấp 4-5 */}
+      <PinVerifyModal
+        open={unlockPinOpen}
+        pinChallengeToken=""
+        unlockToken={unlock?.token}
+        securityLevelId={accountLevel}
+        documentLabel={accountLevel === 4 ? 'Tài liệu cấp 4' : 'Tài liệu cấp 4-5'}
+        onSuccess={(token) => handleUnlockSuccess(token, accountLevel)}
+        onCancel={() => setUnlockPinOpen(false)}
+      />
+
       <DocumentPreviewModal
         open={previewOpen}
         document={previewDoc}
@@ -738,7 +864,7 @@ export const AIChatDrawer: React.FC = () => {
 // ==========================================
 interface AIMessageRendererProps {
   text: string;
-  onOpenPage?: (page: number) => void;
+  onOpenPage?: (page: number, citationNo?: number) => void;
 }
 
 /**
@@ -1013,12 +1139,12 @@ const AIMessageRenderer: React.FC<AIMessageRendererProps> = ({ text, onOpenPage 
 // Hàm phân tích định dạng nội tuyến: In đậm, Mã nội tuyến, Trang trích dẫn
 function renderInlineFormatted(
   text: string,
-  onOpenPage?: (page: number) => void
+  onOpenPage?: (page: number, citationNo?: number) => void
 ): React.ReactNode {
   if (!text) return null;
 
   // Regex nhận diện **in đậm**, `mã`, [p.XX]
-  const regex = /(\*\*[^*]+\*\*|`[^`]+`|\[p\.\d+\])/g;
+  const regex = /(\*\*[^*]+\*\*|`[^`]+`|\[p\.\d+(?::\d+)?\])/g;
   const parts = text.split(regex);
 
   return parts.map((part, index) => {
@@ -1039,13 +1165,15 @@ function renderInlineFormatted(
         </code>
       );
     }
-    if (/^\[p\.\d+\]$/.test(part)) {
-      const pageNum = parseInt(part.replace(/[^\d]/g, ''), 10);
+    const tag = /^\[p\.(\d+)(?::(\d+))?\]$/.exec(part);
+    if (tag) {
+      const pageNum = Number(tag[1]);
+      const citationNo = tag[2] ? Number(tag[2]) : undefined;
       return (
         <button
           key={index}
           type="button"
-          onClick={() => onOpenPage?.(pageNum)}
+          onClick={() => onOpenPage?.(pageNum, citationNo)}
           className="inline-flex items-center gap-1 px-1.5 py-0.2 mx-0.5 rounded-md text-[10px] font-bold font-mono text-amber-900 bg-amber-500/15 border border-amber-600/30 dark:text-amber-300 dark:bg-amber-500/20 hover:bg-amber-500/30 transition-colors cursor-pointer align-baseline"
           title={`Bấm để mở xem Toàn màn hình tại trang ${pageNum}`}
         >

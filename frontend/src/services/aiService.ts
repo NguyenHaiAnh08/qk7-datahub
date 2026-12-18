@@ -95,6 +95,8 @@ export const aiService = {
     file_id?: string;
     history?: Array<{ role: string; content: string }>;
     fingerprint_token?: string;
+    /** Token mở khoá cấp 3-5 cho chat chung (có hạn); không có thì chỉ tìm tài liệu cấp 1-2 */
+    unlock_token?: string;
   }): Promise<AIChatResponse> {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
@@ -113,6 +115,7 @@ export const aiService = {
         file_id: params.file_id,
         history: params.history,
         fingerprint_token: effectiveToken,
+        unlock_token: params.unlock_token,
       }),
       skipErrorNotification: false,
     });

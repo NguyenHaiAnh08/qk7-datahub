@@ -28,10 +28,31 @@ async function findBlockedCitations({ pool, sql, citations, clearance, isBiometr
     let reason = null;
     if (level === undefined) reason = 'khong_co_trong_csdl';
     else if (!(level <= clearance)) reason = 'vuot_cap';
-    else if (level >= 3 && !c.requires_biometric && !isBiometricTrustedForDoc({ file_id: fileId })) reason = 'chua_quet_van_tay';
+    else if (level >= 3 && !c.requires_biometric && !isBiometricTrustedForDoc({ file_id: fileId, security_level_id: level })) reason = 'chua_quet_van_tay';
     if (reason) blocked.push({ file_id: fileId, reason });
   }
   return blocked;
 }
 
-module.exports = { findBlockedCitations };
+// Cấp đã mở khoá trong token (0 = không hợp lệ). Token do server cấp: vân tay → cấp 3, vân tay + PIN → cấp 4-5.
+// Không bao giờ vượt cấp thật của tài khoản; token của người khác hoặc sai mục đích đều bị bỏ.
+function unlockedLevelFromToken({ jwt, secret, token, userId, realClearance }) {
+  if (!userId || !token || typeof token !== 'string') return 0;
+  try {
+    const decoded = jwt.verify(token, secret);
+    const level = Number(decoded?.level);
+    if (decoded?.purpose !== 'level_unlock' || decoded.user_id !== userId || ![3, 4, 5].includes(level)) return 0;
+    const allowed = decoded.pin_verified === true ? level : Math.min(level, 3);
+    return Math.min(allowed, realClearance);
+  } catch (e) {
+    return 0;
+  }
+}
+
+// Cấp dùng để tìm kiếm trong chat chung: mặc định 1-2, chỉ cao hơn khi đã mở khoá. Hỏi trong một tài liệu giữ cấp thật.
+function effectiveClearance({ realClearance, unlockedLevel, hasFileId }) {
+  if (hasFileId) return realClearance;
+  return Math.min(realClearance, Math.max(2, unlockedLevel || 0));
+}
+
+module.exports = { findBlockedCitations, unlockedLevelFromToken, effectiveClearance };

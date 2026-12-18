@@ -1,0 +1,464 @@
+'use strict';
+// ============================================================
+// ai-clause.js — Chat đọc cây điều khoản (DOCUMENT_CLAUSE) và từng câu (DOCUMENT_SENTENCE) đã lưu trong SQL.
+//  Bước 1  articleFromTree : "Điều 7 khoản 2", "điểm a khoản 3 Điều 5" -> trả đúng nút, nguyên văn, kèm trang. Không cần model.
+//  Bước 2  answerByClauses : câu hỏi mở -> mã chọn các câu liên quan, model chỉ được tóm tắt và gắn mã câu [S12],
+//                            mã kiểm lại từng dòng (mã có thật, số liệu, từ ngữ) rồi mới đưa ra. Dòng không qua kiểm bị bỏ.
+//  Bước 3  câu có mã riêng  : mỗi câu của văn bản là một dòng DOCUMENT_SENTENCE (tách ở clause-tree.js).
+// Quyền: chỉ văn bản trong cấp quyền (findDocuments); cấp 3 trở lên chưa xác thực thì không đi đường này.
+// ============================================================
+const { foldText } = require('./doc-code');
+const { findRef, refFromHistory, findDocuments } = require('./ai-article');
+const sentenceVec = require('./ai-sentence-vec');
+
+const ARTICLE_LIMIT = 4000;
+const NOT_FOUND = 'Tài liệu không có thông tin này';
+const TOP_K = 6;            // số câu đưa cho model
+const POOL_K = 24;          // số câu giữ lại sau xếp hạng từ khoá, trước khi xếp lại theo nghĩa
+const MIN_SCORE = 2.5;      // điểm từ khoá tối thiểu của câu đứng đầu, thấp hơn thì không tự tin
+const MIN_COVER = 0.4;      // nhánh nguyên văn: độ phủ chữ hỏi (trọng số idf) tối thiểu của 3 câu sát nhất
+const MIN_OVERLAP = 0.35;   // dòng trả lời phải có ít nhất ngần này chữ nằm trong câu được trích
+
+const STOP = new Set(('là gì của và các những cho với trong được có không này đó khi nào như thế nào bao nhiêu mấy ai đâu nêu cho biết ' +
+  'tôi xin hãy giúp hỏi về việc theo tại từ đến một hai ba các văn bản tài liệu quy định điều khoản gì sao thì ạ nhé vậy').split(' '));
+
+const words = (text) => foldText(text).replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean);
+const contentWords = (text) => words(text).filter((w) => w.length >= 2 && !STOP.has(w));
+
+// ---------- Bước 1: đúng nút theo Điều / khoản / điểm ----------
+
+/** Văn bản của một nút kèm các nút con, theo thứ tự đọc. */
+async function nodeText(pool, sql, fileId, node, limit = ARTICLE_LIMIT) {
+  const kids = (await pool.request().input('f', sql.VarChar(50), fileId).input('p', sql.NVarChar(400), `${node.path} > %`)
+    .input('s', sql.Int, node.segment_no).input('from', sql.Int, node.seq)
+    .query(`SELECT content FROM DOCUMENT_CLAUSE WHERE file_id = @f AND segment_no = @s AND seq > @from AND path LIKE @p ORDER BY seq`)).recordset || [];
+  return [node.content, ...kids.map((k) => k.content)].join('\n').slice(0, limit);
+}
+
+/**
+ * @returns {Promise<null | {text, page, others:number[]}>} null: chưa có cây, hoặc không thấy nút, hoặc nội dung quá ngắn
+ * (có thể là dòng mục lục) — nơi gọi dùng đường đọc chữ cũ.
+ */
+async function articleFromTree({ pool, sql, fileId, article, clause, point }) {
+  const rows = (await pool.request().input('f', sql.VarChar(50), fileId).input('a', sql.NVarChar(60), `Điều ${article}`)
+    .input('tail', sql.NVarChar(80), `% > Điều ${article}`)
+    .query(`SELECT seq, segment_no, path, page_no, content FROM DOCUMENT_CLAUSE
+            WHERE file_id = @f AND level = 'dieu' AND (path = @a OR path LIKE @tail) ORDER BY seq`).catch(() => ({ recordset: [] }))).recordset || [];
+  if (!rows.length) return null;
+  const first = rows[0];
+  let node = first;
+  let label = `Điều ${article}`;
+  if (clause || point) {
+    const tail = [clause ? `khoản ${clause}` : null, point ? `điểm ${point}` : null].filter(Boolean).join(' > ');
+    const sub = (await pool.request().input('f', sql.VarChar(50), fileId).input('p', sql.NVarChar(400), `${first.path} > ${tail}`)
+      .input('s', sql.Int, first.segment_no)
+      .query(`SELECT TOP 1 seq, segment_no, path, page_no, content FROM DOCUMENT_CLAUSE WHERE file_id = @f AND segment_no = @s AND path = @p ORDER BY seq`)).recordset?.[0];
+    if (!sub) return null;
+    node = sub;
+    label = `${point ? `điểm ${point} ` : ''}${clause ? `khoản ${clause} ` : ''}Điều ${article}`;
+  }
+  let text = await nodeText(pool, sql, fileId, node);
+  if (text.length < 40 && !(clause || point)) return null;
+  if (clause || point) {
+    text = `${label.charAt(0).toUpperCase()}${label.slice(1)}: ${text.replace(/^(?:\d{1,2}\.|[a-zđ]\))\s*/u, '')}`;
+  }
+  const others = [...new Set(rows.filter((r) => r.seq !== first.seq).map((r) => r.page_no))].filter((pg) => pg && pg !== node.page_no);
+  return { text, page: node.page_no, others };
+}
+
+// ---------- Bước 2 + 3: chọn câu, hỏi model, kiểm lại ----------
+
+/** Xếp hạng từ khoá có trọng số hiếm (idf) trên các câu của một văn bản. */
+function rankSentences(sentences, question) {
+  const q = [...new Set(contentWords(question))];
+  if (!q.length) return [];
+  const docs = sentences.map((s) => new Set(words(`${s.path} ${s.title || ''} ${s.text}`)));
+  const n = docs.length;
+  const idf = new Map(q.map((w) => [w, Math.log(1 + n / (1 + docs.filter((d) => d.has(w)).length))]));
+  const qFold = q.join(' ');
+  const scored = sentences.map((s, i) => {
+    let score = 0;
+    for (const w of q) if (docs[i].has(w)) score += idf.get(w);
+    // cụm hai chữ liền nhau của câu hỏi cũng có trong câu: gần nghĩa hơn là trùng rời rạc
+    const sentFold = words(s.text).join(' ');
+    for (let k = 0; k + 1 < q.length; k += 1) if (sentFold.includes(`${q[k]} ${q[k + 1]}`)) score += 1;
+    if (/[0-9]/.test(qFold)) for (const w of q) if (/\d/.test(w) && sentFold.includes(w)) score += 1.5;
+    // Tên Điều trùng phần lớn với câu hỏi ("Bộ Tổng Tham mưu có trách nhiệm gì" ↔ "Điều 10. Bộ Tổng Tham mưu"): mọi câu dưới Điều đó được cộng điểm
+    const tw = s.titleWords;
+    if (tw && tw.length >= 2) {
+      const inQ = tw.filter((w) => q.includes(w)).length;
+      const cover = Math.max(inQ / tw.length, inQ / q.length);
+      if (cover >= 0.6) score += 6 * cover;
+    }
+    return { ...s, score };
+  });
+  return scored.filter((s) => s.score > 0).sort((a, b) => b.score - a.score);
+}
+
+// ---------- Câu dẫn kết thúc bằng dấu hai chấm ----------
+// Mở đầu một mục lớn: Điều, Chương…, hoặc số thứ tự "1."
+const MUC_LON = /^(?:(?:Điều|Chương|Mục|Phần)\s+\S|\d{1,3}\.\s)/u;
+const markerOf = (t) => { const m = /^([-+•–])\s|^([a-zđ])\)\s/u.exec(t); return m ? (m[1] || ')') : ''; };
+const FOLLOW_MAX = 4;
+
+/**
+ * Các câu đứng LIỀN SAU một câu dẫn kết thúc bằng ":" ("Nhóm 2 gồm các học viện:" rồi "Kỹ thuật quân sự, Quân y…").
+ * Văn bản OCR hay để phần liệt kê cùng mục (cùng path) với câu dẫn, không phải con của nó. Dừng khi sang mục/ý mới
+ * (Điều, 1., a), gạch đầu dòng), khi đổi path, hoặc khi gặp một câu dẫn khác kết thúc bằng ":".
+ */
+function followersOf(lead, sentences, max = FOLLOW_MAX) {
+  const at = sentences.findIndex((s) => s.sent_no === lead.sent_no);
+  if (at < 0) return [];
+  const out = [];
+  for (let i = at + 1; i < sentences.length && out.length < max; i += 1) {
+    const s = sentences[i];
+    if (s.path !== lead.path && !s.path.startsWith(`${lead.path} > `)) break;
+    const t = String(s.text || '').trim();
+    // Dừng khi sang mục lớn, khi gặp một câu dẫn khác, hoặc khi gặp ý CÙNG LOẠI gạch đầu dòng với câu dẫn (ý con khác loại, vd "+" sau "-", vẫn thuộc câu dẫn)
+    if (MUC_LON.test(t) || /:\s*$/.test(t)) break;
+    const mk = markerOf(t);
+    if (mk && mk === markerOf(String(lead.text || '').trim())) break;
+    out.push(s);
+  }
+  return out;
+}
+
+/** Thêm vào danh sách các ý con và các câu liền sau của (tối đa) 3 câu dẫn; không trùng. Trả về mảng mới. */
+function expandLeads(picked, sentences, kidMax = 8) {
+  const out = picked.slice();
+  const have = new Set(out.map((x) => x.sent_no));
+  for (const lead of picked.filter((x) => /:\s*$/.test(x.text)).slice(0, 3)) {
+    const more = [...sentences.filter((x) => x.path.startsWith(`${lead.path} > `)).slice(0, kidMax), ...followersOf(lead, sentences)];
+    for (const kid of more) {
+      if (!have.has(kid.sent_no)) { have.add(kid.sent_no); out.push({ ...kid, score: (lead.score || 0) * 0.5 }); }
+    }
+  }
+  return out;
+}
+
+// ---------- Thuộc tính đặc thù mà cả văn bản không có ----------
+let attrCache = null;
+function attributes() {
+  if (!attrCache) {
+    attrCache = (require('./ai-thuoc-tinh.json').muc || []).map((m) => ({ ten: m.ten, hoi: new RegExp(m.hoi, 'iu'), bang: new RegExp(m.bang, 'iu') }));
+  }
+  return attrCache;
+}
+
+/**
+ * Câu hỏi nhắc tới một thuộc tính đặc thù ("bảo hành", "luật sư"…) mà CẢ văn bản không có dấu vết nào (kể cả tên Điều):
+ * trả tên thuộc tính để chat nói thẳng "văn bản không nêu". @returns {string|null}
+ */
+function missingAttribute(question, sentences) {
+  const asked = attributes().filter((a) => a.hoi.test(question));
+  if (!asked.length) return null;
+  const all = sentences.map((s) => `${s.title || ''} ${s.text}`).join('\n');
+  const gone = asked.filter((a) => !a.bang.test(all));
+  return gone.length ? gone.map((a) => a.ten).join(', ') : null;
+}
+
+/**
+ * Độ phủ có trọng số: phần (theo idf trong văn bản) của các chữ nội dung trong câu hỏi mà các câu đã chọn (kèm tên Điều) có.
+ * Chữ hiếm mà câu chọn không có ("bảo hành", "luật sư") kéo độ phủ xuống. 1 = phủ hết, 0 = không phủ chữ nào.
+ */
+function coverage(question, picks, sentences) {
+  const q = [...new Set(contentWords(question))];
+  if (!q.length || !picks.length) return 0;
+  const docs = sentences.map((s) => new Set(words(`${s.path} ${s.title || ''} ${s.text}`)));
+  const n = docs.length;
+  const idf = (w) => Math.log(1 + n / (1 + docs.filter((d) => d.has(w)).length));
+  const have = new Set(picks.flatMap((p) => words(`${p.title || ''} ${p.text}`)));
+  let total = 0, got = 0;
+  for (const w of q) { const x = idf(w); total += x; if (have.has(w)) got += x; }
+  return total ? got / total : 0;
+}
+
+const dot = sentenceVec.dot;
+
+/**
+ * Xếp lại các câu đã chọn theo nghĩa (vectơ). Lỗi thì giữ thứ tự từ khoá.
+ * @param vecOf (tuỳ chọn) câu -> vectơ đã lưu trong SQL; có đủ thì chỉ nhúng câu hỏi, khỏi nhúng lại 24 câu
+ */
+async function rerank(candidates, question, embed, vecOf) {
+  if (!embed || candidates.length <= TOP_K) return candidates.slice(0, TOP_K);
+  try {
+    const stored = vecOf ? candidates.map((c) => vecOf(c) || null) : candidates.map(() => null);
+    const need = candidates.map((c, i) => i).filter((i) => !stored[i]);
+    const vecs = await embed([question, ...need.map((i) => `${candidates[i].path}: ${candidates[i].text}`.slice(0, 600))]);
+    const [q, ...rest] = vecs;
+    need.forEach((i, n) => { stored[i] = rest[n]; });
+    const top = candidates.map((c, i) => ({ c, v: dot(q, stored[i]) + c.score * 0.02 })).sort((a, b) => b.v - a.v);
+    return top.slice(0, TOP_K).map((x) => x.c);
+  } catch {
+    return candidates.slice(0, TOP_K);
+  }
+}
+
+/**
+ * Chọn tối đa POOL_K câu ứng viên. Câu hỏi CÓ DẤU và văn bản đã có vectơ câu: gộp hạng từ khoá với hạng vectơ (RRF),
+ * nên câu đúng nghĩa nhưng khác chữ vẫn vào được. Câu hỏi không dấu, hoặc chưa đủ vectơ: chỉ từ khoá như cũ.
+ * @returns {Promise<{pool:object[], ranked:object[], mode:'rrf'|'tu-khoa', vecMap:Map|null}>}
+ */
+async function selectCandidates({ sentences, question, vecMap, embed }) {
+  const ranked = rankSentences(sentences, question);
+  const lexPool = ranked.slice(0, POOL_K);
+  const full = vecMap && vecMap.size >= sentences.length * 0.9;
+  if (!embed || !full || !sentenceVec.hasDiacritics(question)) return { pool: lexPool, ranked, mode: 'tu-khoa', vecMap: null };
+  try {
+    const [qv] = await embed([question]);
+    const vecRanked = sentences.filter((s) => vecMap.has(s.sent_no))
+      .map((s) => ({ sent_no: s.sent_no, cos: dot(qv, vecMap.get(s.sent_no)) })).sort((a, b) => b.cos - a.cos);
+    const cosOf = new Map(vecRanked.map((x) => [x.sent_no, x.cos]));
+    const lexOf = new Map(ranked.map((s) => [s.sent_no, s]));
+    const bySent = new Map(sentences.map((s) => [s.sent_no, s]));
+    const order = sentenceVec.fuse([ranked, vecRanked]).slice(0, POOL_K);
+    const pool = order.map((no) => lexOf.get(no) || { ...bySent.get(no), score: cosOf.get(no) || 0 });
+    return { pool, ranked, mode: 'rrf', vecMap };
+  } catch {
+    return { pool: lexPool, ranked, mode: 'tu-khoa', vecMap: null };
+  }
+}
+
+// Câu hỏi "ai / cơ quan nào / đơn vị nào…": chủ thể trong câu trả lời phải đứng sát động từ của câu hỏi ở câu nguồn
+// (chữ tên Điều như "Bộ Tổng Tham mưu" tính là đứng trước câu). Chặn kiểu "Hồ sơ gửi về Bộ Tổng Tham mưu … Tổng Tham mưu trưởng quyết định cấp".
+const WHO_RE = /(?<![\p{L}])ai(?![\p{L}])|(?:cơ quan|đơn vị|bộ|cục|người|chức danh|lực lượng|tổ chức|cá nhân|ban|phòng)\s+nào/u;
+const NEAR = 8;
+function subjectNear(run, verbs, cited) {
+  // tên Điều đứng trước câu, cách một đoạn đệm để chữ trong tên Điều không dính với động từ ở đầu câu
+  const tokens = [...words(cited.title || ''), '_', '_', '_', '_', ...words(cited.text)];
+  const v = new Set(verbs);
+  for (let i = 0; i + run.length <= tokens.length; i += 1) {
+    if (!run.every((w, k) => tokens[i + k] === w)) continue; // cụm chủ thể phải đứng liền nhau như trong câu trả lời
+    for (let j = 0; j < tokens.length; j += 1) if (v.has(tokens[j]) && (j < i ? i - j : j - (i + run.length - 1)) <= NEAR) return true;
+  }
+  return false;
+}
+
+/** Cụm chữ mới (không có trong câu hỏi) dài nhất, liền nhau, trong câu trả lời: thường là tên chủ thể. */
+function newRun(body, asked) {
+  let best = [], cur = [];
+  for (const w of words(body)) {
+    if (w.length >= 2 && !STOP.has(w) && !asked.has(w)) { cur.push(w); if (cur.length > best.length) best = cur.slice(); } else cur = [];
+  }
+  return best;
+}
+
+const TAG_RE = /\[\s*S(\d+(?:\s*[,;]\s*S?\d+)*)\s*\]/gi;
+
+/** Mã câu trong một dòng: "[S12]", "[S12, S15]", "[S12][S15]". */
+function idsOf(line) {
+  const ids = [];
+  for (const m of line.matchAll(TAG_RE)) for (const x of m[1].split(/[,;]/)) ids.push(Number(x.replace(/\D/g, '')));
+  return ids;
+}
+const stripTags = (line) => line.replace(TAG_RE, '').replace(/\s+([.,;:])/g, '$1').replace(/\s{2,}/g, ' ').trim();
+
+/**
+ * Kiểm câu trả lời của model, từng dòng:
+ *  - phải gắn ít nhất một mã câu, và mọi mã đều là câu đã đưa cho model;
+ *  - số từ hai chữ số trở lên trong dòng phải có trong các câu được trích (hoặc trong câu hỏi);
+ *  - ít nhất MIN_OVERLAP số chữ của dòng nằm trong các câu được trích (chặn "hỏi a trả lời b").
+ * @returns {{lines:{text, ids:number[]}[], dropped:{text, why}[]}}
+ */
+const META_RE = /(khong co cau nao|tat ca cac cau (nguon )?(deu )?|can tong hop|cac cau nguon|nguon khong (neu|chi ro|co))/;
+function verifyAnswer(answer, sources, question) {
+  const who = WHO_RE.test(String(question).toLowerCase());
+  const byId = new Map(sources.map((s) => [s.sent_no, s]));
+  const lines = [], dropped = [];
+  for (const raw of String(answer || '').split(/\r?\n/)) {
+    const line = raw.replace(/^[\s*•\-–\d.)]+(?=\p{L})/u, '').trim();
+    if (!line) continue;
+    if (foldText(line).includes(foldText(NOT_FOUND))) { dropped.push({ text: line, why: 'khong-co' }); continue; }
+    // Dòng "nhận xét về nguồn" (không có ý của văn bản) và câu dẫn bị bỏ lửng "…gồm:" không phải câu trả lời
+    if (META_RE.test(foldText(line))) { dropped.push({ text: line, why: 'ban-ve-nguon' }); continue; }
+    if (/:\s*(\[S\d+\][\s,;.]*)*$/.test(line)) { dropped.push({ text: line, why: 'dan-cut' }); continue; }
+    const ids = [...new Set(idsOf(line))];
+    if (!ids.length) { dropped.push({ text: line, why: 'khong-ma' }); continue; }
+    if (ids.some((id) => !byId.has(id))) { dropped.push({ text: line, why: 'ma-la' }); continue; }
+    const cited = ids.map((id) => byId.get(id).text).join(' ');
+    const body = stripTags(line);
+    if (words(body).length < 2) { dropped.push({ text: line, why: 'rong' }); continue; }
+    const known = new Set(`${cited} ${question}`.match(/\d+/g) || []);
+    if ((body.match(/\d{2,}/g) || []).some((n) => !known.has(n))) { dropped.push({ text: line, why: 'so-la' }); continue; }
+    const mine = contentWords(body);
+    const have = new Set(words(cited));
+    if (mine.length >= 3 && mine.filter((w) => have.has(w)).length / mine.length < MIN_OVERLAP) { dropped.push({ text: line, why: 'lech-nghia' }); continue; }
+    // Câu rỗng ý: chỉ nhắc lại chữ của câu hỏi ("thông tin liên quan đều được ghi trong…"), không có ý mới lấy từ nguồn
+    const asked = new Set(contentWords(question));
+    const fresh = mine.filter((w) => !asked.has(w) && have.has(w));
+    if (!/\d/.test(body) && fresh.length < 2) { dropped.push({ text: line, why: 'rong-y' }); continue; }
+    if (who && fresh.length) {
+      const verbs = [...asked].filter((w) => !/^(co|quan|don|vi|nao|cuc|nguoi|to|chuc|ban|phong)$/.test(w));
+      const run = newRun(body, asked);
+      // cụm mới có thể kèm cả động từ của chính dòng trả lời ("Bộ Tổng Tham mưu quyết định"): thử cả các phần đầu của cụm
+      const heads = Array.from({ length: Math.max(0, run.length - Math.min(2, run.length) + 1) }, (_, k) => run.slice(0, run.length - k));
+      if (run.length && verbs.length && !heads.some((h) => ids.some((id) => subjectNear(h, verbs, byId.get(id))))) { dropped.push({ text: line, why: 'sai-chu-the' }); continue; }
+    }
+    lines.push({ text: body, ids });
+  }
+  return { lines, dropped };
+}
+
+const SYSTEM = (docName) => `Bạn trả lời câu hỏi về ${docName} CHỈ dựa vào các câu nguồn được đánh mã dưới đây. `
+  + 'Trả lời thẳng vào câu hỏi, ngắn gọn, bằng tiếng Việt, mỗi ý một dòng. '
+  + 'Cuối MỖI dòng phải ghi mã của câu nguồn đã dùng, dạng [S12]. Không ghi số trang, không thêm ý ngoài nguồn. '
+  + 'Ví dụ một dòng đúng: "Thời hạn giấy phép là 5 năm. [S12]". '
+  + `Nguồn không có thông tin thì chỉ nói "${NOT_FOUND}".`;
+
+/** "5" hoặc "5–6" khi câu vắt sang trang sau. */
+const pageLabel = (s) => (s.page_end && s.page_end !== s.page_no ? `${s.page_no}–${s.page_end}` : `${s.page_no}`);
+
+/** Gom một dòng trả lời thành "nội dung [p.4 · Điều 5 khoản 2]". */
+function cite(line, byId) {
+  const refs = line.ids.map((id) => byId.get(id));
+  const pages = [...new Set(refs.map((r) => pageLabel(r)))].join(', ');
+  const where = [...new Set(refs.map((r) => r.path))].slice(0, 2).join('; ');
+  return `${line.text} [p.${pages}${where ? ` · ${where}` : ''}]`;
+}
+
+/**
+ * Trả lời câu hỏi mở về MỘT văn bản bằng các câu có mã.
+ * @returns {Promise<null | {answer, citations, requires_biometric, found, how}>} null: để đường khác xử lý
+ */
+async function answerByClauses({ pool, sql, query, history, clearance, fileId, salutation, isUnlocked, llm, ask, embed }) {
+  const question = String(query || '').normalize('NFC').replace(/\s+/g, ' ').trim();
+  if (question.length < 6 || question.length > 300) return null;
+  const named = findRef(` ${question.toLowerCase()} `).ref;
+  const ref = named || (fileId ? null : refFromHistory(history));
+  if (!ref && !fileId) return null;
+  const docs = await findDocuments({ pool, sql, ref, clearance, fileId: fileId || null }); // đã lọc theo cấp quyền
+  if (docs.length !== 1) return null;
+  const d = docs[0];
+  if (d.security_level_id >= 3 && !(isUnlocked || (() => false))(d)) return null; // đường cũ lo xác thực vân tay
+
+  const sentences = (await pool.request().input('f', sql.VarChar(50), d.file_id)
+    .query(`SELECT s.sent_no, s.page_no, s.page_end, s.text, c.path FROM DOCUMENT_SENTENCE s
+            JOIN DOCUMENT_CLAUSE c ON c.file_id = s.file_id AND c.seq = s.clause_seq
+            WHERE s.file_id = @f ORDER BY s.sent_no`).catch(() => ({ recordset: [] }))).recordset || [];
+  if (!sentences.length) return null;
+  // Tên Điều (vài chữ đầu sau "Điều N.") giúp chọn đúng câu: câu về Bộ Tổng Tham mưu nằm dưới "Điều 10. Bộ Tổng Tham mưu"
+  const heads = (await pool.request().input('f', sql.VarChar(50), d.file_id)
+    .query(`SELECT seq, segment_no, path, page_no, content, LEFT(content, 110) AS head FROM DOCUMENT_CLAUSE WHERE file_id = @f AND level = 'dieu'`).catch(() => ({ recordset: [] }))).recordset || [];
+  const titleOf = new Map(heads.map((h) => [h.path, String(h.head).replace(/^Điều\s*\d+[a-z]?\s*[.:]\s*/u, '')]));
+  for (const s of sentences) {
+    const parts = s.path.split(' > ');
+    const at = parts.findIndex((x) => /^Điều /.test(x));
+    s.title = at >= 0 ? titleOf.get(parts.slice(0, at + 1).join(' > ')) || '' : '';
+    s.titleWords = [...new Set(contentWords(s.title))];
+  }
+
+  const name = d.document_code || d.original_name;
+  const citation = (page, snippet) => [{
+    file_id: d.file_id, document_code: name, title: d.title, page,
+    security_level_name: `Cấp ${d.security_level_id}`, snippet: String(snippet).slice(0, 220), requires_biometric: false,
+  }];
+
+  // Hỏi về thuộc tính đặc thù mà cả văn bản không có ("bảo hành", "luật sư"): nói thẳng là văn bản không nêu
+  const absent = missingAttribute(question, sentences);
+  if (absent) {
+    return {
+      answer: `${salutation}\nTrong ${name}: văn bản không nêu về ${absent} (đã đối chiếu toàn bộ ${sentences.length} câu đã đọc).`,
+      citations: citation(1, ''), requires_biometric: false, found: true, how: 'khong-co-thuoc-tinh',
+    };
+  }
+
+  // Tên Điều nằm trọn trong câu hỏi ("Bộ Tổng Tham mưu có trách nhiệm gì" ↔ "Điều 10. Bộ Tổng Tham mưu"): trả nguyên Điều đó
+  const qWords = new Set(contentWords(question));
+  const byTitle = heads.map((h) => ({ h, tw: [...new Set(contentWords(String(titleOf.get(h.path) || '').slice(0, 70)))] }))
+    .filter((x) => x.tw.length >= 2 && x.tw.length <= 8 && x.tw.every((w) => qWords.has(w)))
+    .sort((a, b) => b.tw.length - a.tw.length);
+  if (byTitle.length && (byTitle.length === 1 || byTitle[0].tw.length > byTitle[1].tw.length)) {
+    const h = byTitle[0].h;
+    const text = await nodeText(pool, sql, d.file_id, h);
+    return {
+      answer: `${salutation}\nTrong ${name}:\n${text} [p.${h.page_no} · ${h.path}]`,
+      citations: citation(h.page_no, text), requires_biometric: false, found: true, how: 'dieu-theo-ten',
+    };
+  }
+
+  // Viết tắt hẹp (GP, TXM TSTN…) chỉ mở rộng khi TÌM câu; model và bước kiểm vẫn dùng câu hỏi gốc
+  const searchQ = sentenceVec.expandAbbrev(question);
+  let vecMap = null;
+  if (embed && sentenceVec.hasDiacritics(question)) vecMap = await sentenceVec.loadVectors(pool, sql, d.file_id, sentences).catch(() => null);
+  const sel = await selectCandidates({ sentences, question: searchQ, vecMap, embed });
+  const ranked = sel.ranked;
+  if (!sel.pool.length || (sel.mode === 'tu-khoa' && ranked[0].score < MIN_SCORE)) return null;
+  const picked = await rerank(sel.pool, searchQ, embed, sel.vecMap ? (c) => sel.vecMap.get(c.sent_no) : null);
+  // Câu dẫn kết thúc bằng ":" ("gồm các chức danh sau:") chỉ có nghĩa cùng các ý a), b)… bên dưới: lấy kèm
+  const expanded = expandLeads(picked, sentences);
+  const chosen = expanded.slice(0, TOP_K + 6).sort((a, b) => a.sent_no - b.sent_no);
+  const byId = new Map(chosen.map((s) => [s.sent_no, s]));
+
+  const source = chosen.map((s) => `[S${s.sent_no}] (${s.path.split(' > ').slice(-3).join(' > ')}${s.title ? ` – ${s.title.slice(0, 40)}` : ''}) ${s.text.slice(0, 380)}`).join('\n');
+  let said = '';
+  try {
+    said = await ask({ system: `${SYSTEM(name)}\n\n${source}`, question, llm: { ...llm, num_predict: Math.min(llm?.num_predict || 600, 220), num_ctx: Math.min(llm?.num_ctx || 4096, 3072) } });
+  } catch (err) {
+    console.warn('[AI chat] Hỏi model theo câu có mã lỗi:', err.message);
+    return null;
+  }
+  const { lines, dropped } = verifyAnswer(said, chosen, question);
+  const modelSaidMissing = !lines.length && dropped.some((x) => x.why === 'khong-co');
+  // Model cũng không thấy: để đường khác thử. (Thử trả nguyên văn ở đây làm 26/36 câu âm tính gần chủ đề bị trả lạc đề, nên không dùng.)
+  if (modelSaidMissing) return null;
+
+  let body, how;
+  if (lines.length) {
+    body = lines.map((l) => cite(l, byId)).join('\n');
+    how = 'model';
+    if (dropped.length) body += `\n(Đã bỏ ${dropped.length} dòng của AI vì không khớp nguồn.)`;
+  } else {
+    // Model không diễn đạt được đáng tin: đưa nguyên văn các câu sát nhất, không viết lại
+    let top = chosen.slice().sort((a, b) => b.score - a.score).slice(0, 3).sort((a, b) => a.sent_no - b.sent_no);
+    // Câu hỏi có chữ hiếm mà các câu sát nhất không hề có (độ phủ < 0,4): không đưa nguyên văn lạc đề, để đường khác xử lý
+    if (coverage(question, top, sentences) < MIN_COVER) return null;
+    // câu dẫn "…như sau:" đi kèm các ý bên dưới
+    top = expandLeads(top, sentences, 8).sort((a, b) => a.sent_no - b.sent_no).slice(0, 16);
+    body = `Chưa diễn đạt lại được đáng tin, nguyên văn các câu liên quan nhất:\n${top.map((s) => `${s.text} [p.${pageLabel(s)} · ${s.path}]`).join('\n')}`;
+    how = 'nguyen-van';
+  }
+  const used = lines.length ? lines.flatMap((l) => l.ids) : [chosen[0].sent_no];
+  const first = byId.get(used[0]) || chosen[0];
+  return {
+    answer: `${salutation}\nTrong ${name}:\n${body}${how === 'model' ? '\n(AI tóm tắt từ các câu có mã của văn bản, đồng chí đối chiếu bản gốc.)' : ''}`,
+    citations: citation(first.page_no, first.text),
+    requires_biometric: false,
+    found: true,
+    how,
+  };
+}
+
+const MONEY_Q = /(mức (phạt|tiền|phí|thu|chi|hỗ trợ|trợ cấp)|số tiền|bao nhiêu (tiền|đồng)|tiền phạt|phạt (tiền )?(là )?bao nhiêu|lệ phí|bao nhiêu triệu)/iu;
+const MONEY_IN_TEXT = /\d[\d.,]*\s*(?:đồng(?![\p{L}]|\s+(?:chí|thời|bộ|nghĩa|ý|loạt|phục|đội|hành|tác|nhất|đều))|nghìn|ngàn|triệu|tỷ|VNĐ|VND)(?![\p{L}])/iu;
+
+/**
+ * Hỏi về số tiền (mức phạt, lệ phí…) trong một văn bản không hề có số tiền nào: nói rõ là văn bản không nêu,
+ * thay vì đưa một Điều gần nghĩa như thể đó là câu trả lời. @returns null nếu không phải trường hợp này.
+ */
+async function answerMoneyMissing({ pool, sql, query, history, clearance, fileId, salutation, isUnlocked }) {
+  const question = String(query || '').normalize('NFC');
+  if (!MONEY_Q.test(question)) return null;
+  const named = findRef(` ${question.toLowerCase()} `).ref;
+  const ref = named || (fileId ? null : refFromHistory(history));
+  if (!ref && !fileId) return null;
+  const docs = await findDocuments({ pool, sql, ref, clearance, fileId: fileId || null });
+  if (docs.length !== 1) return null;
+  const d = docs[0];
+  if (d.security_level_id >= 3 && !(isUnlocked || (() => false))(d)) return null;
+  const pages = (await pool.request().input('f', sql.VarChar(50), d.file_id)
+    .query('SELECT page_no, content FROM DOCUMENT_PAGE WHERE file_id = @f').catch(() => ({ recordset: [] }))).recordset || [];
+  if (!pages.length || pages.some((p) => MONEY_IN_TEXT.test(String(p.content || '')))) return null;
+  const name = d.document_code || d.original_name;
+  const near = !/phạt|vi phạm/iu.test(question) ? null : (await pool.request().input('f', sql.VarChar(50), d.file_id)
+    .query(`SELECT TOP 1 label, page_no, LEFT(content, 90) AS head FROM DOCUMENT_CLAUSE
+            WHERE file_id = @f AND level = 'dieu' AND (LEFT(content, 100) LIKE N'%vi phạm%' OR LEFT(content, 100) LIKE N'%xử phạt%') ORDER BY seq`).catch(() => ({ recordset: [] }))).recordset?.[0];
+  const hint = near ? `\nNội dung gần nhất là ${near.label} (trang ${near.page_no}): ${String(near.head).replace(/^Điều\s*\d+[a-z]?\s*[.:]\s*/u, '')}…, chỉ nêu việc xử lý theo quy định chung, không có số tiền.` : '';
+  return {
+    answer: `${salutation}\nTrong ${name}: văn bản không nêu mức tiền hay số tiền nào (đã đối chiếu toàn bộ ${pages.length} trang đã đọc).${hint}`,
+    citations: [{ file_id: d.file_id, document_code: name, title: d.title, page: near?.page_no || 1,
+      security_level_name: `Cấp ${d.security_level_id}`, snippet: near ? String(near.head) : '', requires_biometric: false }],
+    requires_biometric: false, found: true, how: 'khong-co-so-tien',
+  };
+}
+
+module.exports = { answerMoneyMissing, articleFromTree, answerByClauses, verifyAnswer, rankSentences, selectCandidates, rerank, coverage, missingAttribute, followersOf, expandLeads, idsOf, stripTags, NOT_FOUND };

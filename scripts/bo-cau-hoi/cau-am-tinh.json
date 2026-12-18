@@ -1,0 +1,71 @@
+{
+  "_ghi_chu": "Câu hỏi ÂM TÍNH: văn bản KHÔNG nêu. 'xa' (áp cho mọi tài liệu) = ngoài chủ đề; 'gan' (theo tài liệu) = cùng chủ đề nhưng không có thông tin. Phải kiểm tra thủ công là văn bản thật sự không có.",
+  "xa": [
+    "Thủ tục đăng ký kết hôn cần giấy tờ gì?",
+    "Giá xăng hiện nay là bao nhiêu một lít?",
+    "Điều kiện vay vốn ngân hàng để mua nhà",
+    "Cách nấu phở bò ngon tại nhà",
+    "Thủ tục cấp hộ chiếu mới cần những gì?",
+    "Quy định về thuế thu nhập cá nhân hiện hành",
+    "Lịch thi đấu bóng đá hôm nay thế nào?",
+    "Cách trồng lan hồ điệp trong chung cư",
+    "Quy định về nghỉ thai sản của lao động nữ",
+    "Nên chọn điện thoại nào để chơi game?"
+  ],
+  "gan": {
+    "216/2026/TT-BQP": [
+      "Mức phạt tiền khi dùng còi ưu tiên sai quy định là bao nhiêu?",
+      "Thời gian bảo hành của thiết bị phát tín hiệu là bao lâu?",
+      "Giá mua một bộ thiết bị phát tín hiệu là bao nhiêu tiền?",
+      "Lệ phí cấp giấy phép sử dụng thiết bị phát tín hiệu là bao nhiêu?"
+    ],
+    "65/2026/VBHN-NĐ-BQP": [
+      "Mức phạt hành vi xây dựng trái phép trong khu vực biên giới là bao nhiêu tiền?",
+      "Thời gian cấp giấy phép cư trú ở biên giới là bao nhiêu ngày?",
+      "Đường biên giới đất liền của Việt Nam dài bao nhiêu km?",
+      "Nghị định này quy định gì về biên giới trên biển?"
+    ],
+    "5041/QĐ-BQP": [
+      "Mức xử phạt khi vi phạm trách nhiệm giải trình là bao nhiêu tiền?",
+      "Quyết định này có áp dụng cho doanh nghiệp tư nhân không?",
+      "Ai là người ký quyết định thay cho Bộ trưởng khi vắng mặt?",
+      "Kinh phí thực hiện đánh giá trách nhiệm giải trình lấy từ đâu?"
+    ],
+    "159/2026/TT-BQP": [
+      "Mã cấp 5 của danh mục gồm bao nhiêu mục?",
+      "Mức lương của nhà khoa học ngành công nghiệp quốc phòng là bao nhiêu?",
+      "Thông tư có áp dụng cho doanh nghiệp nước ngoài không?",
+      "Kinh phí nghiên cứu khoa học lấy từ nguồn nào?"
+    ],
+    "137/2026/TT-BQP": [
+      "Lệ phí cấp Giấy chứng nhận chất lượng là bao nhiêu tiền?",
+      "Mức phạt khi nhập khẩu xe không có giấy chứng nhận là bao nhiêu?",
+      "Xe máy chuyên dùng được bảo hành trong bao lâu?",
+      "Thông tư này có áp dụng cho xe đạp điện không?"
+    ],
+    "56/2026/VBHN-NĐ-BQP": [
+      "Quân nhân phục viên có được cấp nhà ở công vụ không?",
+      "Chế độ nghỉ phép năm của quân nhân là bao nhiêu ngày?",
+      "Mức bồi thường khi tai nạn lao động là bao nhiêu?",
+      "Thời gian tập sự của công chức là bao lâu?"
+    ],
+    "5834/QĐ-BQP": [
+      "Mức xử phạt người kê khai không trung thực là bao nhiêu tiền?",
+      "Người được xác minh có được thuê luật sư không?",
+      "Mức phụ cấp cho thành viên Tổ xác minh là bao nhiêu?",
+      "Thời hạn khiếu nại kết luận xác minh là bao nhiêu ngày?"
+    ],
+    "5997/TSQS-QHNT": [
+      "Học phí một năm của các trường Quân đội là bao nhiêu?",
+      "Điểm chuẩn năm 2020 của Học viện Quân y là bao nhiêu?",
+      "Thí sinh nữ có được đăng ký xét tuyển không?",
+      "Học bổng dành cho thí sinh trúng tuyển là bao nhiêu?"
+    ],
+    "14/2026/NĐ-CP": [
+      "Mức phạt khi vi phạm quy định cấp phép tàu lặn là bao nhiêu?",
+      "Nghị định này có áp dụng cho đường sắt không?",
+      "Lệ phí cấp Giấy phép kinh doanh vận tải đa phương thức quốc tế là bao nhiêu?",
+      "Mức phạt khi kinh doanh vận tải đa phương thức không có giấy phép là bao nhiêu?"
+    ]
+  }
+}

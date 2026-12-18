@@ -8,15 +8,17 @@ const fs = require('fs');
 const path = require('path');
 const jwt = require('jsonwebtoken');
 const { sql, getPool } = require('./db');
-const { findBlockedCitations } = require('./ai-guard');
+const { findBlockedCitations, unlockedLevelFromToken, effectiveClearance } = require('./ai-guard');
 const { foldText, findDocCodes } = require('./doc-code');
 const { parseDocQuestion, answerDocQuestion, answerBySemantic, refFromHistory, findRef } = require('./ai-article');
-const { answerWholeDoc } = require('./ai-whole-doc');
+const { answerWholeDoc, askModel } = require('./ai-whole-doc');
+const { answerByClauses, answerMoneyMissing } = require('./ai-clause');
 const semantic = require('./ai-semantic');
 const { createUnansweredLog } = require('./ai-unanswered');
 const { parseSwitchQuestion, answerSignerList } = require('./ai-followup');
 const { logChatTime } = require('./ai-timing');
 const aiSettings = require('./ai-settings');
+const ocrSettings = require('./ocr-settings');
 const { parseStatsQuestion, queryStats, formatStats, extractKeywords, isNoAnswer,
   parseLookupQuestion, lookupDocs, formatLookup } = require('./ai-chat-helpers');
 
@@ -117,6 +119,13 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
     }
 
     return false;
+  }
+
+  // Cấp đã mở khoá cho chat chung (0 = chưa mở). Token do server cấp sau vân tay (cấp 3) hoặc vân tay + PIN (cấp 4-5),
+  // hết hạn theo FINGERPRINT_TOKEN_EXPIRES_IN. Không bao giờ vượt cấp thật của tài khoản đang đăng nhập.
+  function readUnlockedLevel(req, realClearance) {
+    return unlockedLevelFromToken({ jwt, secret: effectiveJwtSecret, token: req.body?.unlock_token,
+      userId: req.user?.user_id, realClearance });
   }
 
   async function callAI(path, method = 'GET', body = null, timeoutMs = 3000, extraHeaders = {}) {
@@ -229,13 +238,59 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
     }
   });
 
+  // ─── Cài đặt OCR (số tài liệu đọc cùng lúc, hạn đọc một trang). Dấu máy lấy từ OCR nâng cao, không nhận từ trình duyệt ───
+  const OCR_NC_URL = () => String(process.env.OCR_NC_URL || 'http://127.0.0.1:8003').replace(/\/+$/, '');
+  const ocrEngineCall = async (method, body) => {
+    try {
+      const resp = await fetch(`${OCR_NC_URL()}/api/cau-hinh`, {
+        method, signal: AbortSignal.timeout(8000),
+        ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
+      });
+      return resp.ok ? await resp.json() : null;
+    } catch { return null; }
+  };
+
+  router.get('/ocr-settings', requirePermission('AI_SYNC'), adminOnly, async (req, res) => {
+    res.json(ocrSettings.view(ocrSettings.load(), await ocrEngineCall('GET')));
+  });
+
+  router.put('/ocr-settings', requirePermission('AI_SYNC'), adminOnly, async (req, res) => {
+    try {
+      if (!['auto', 'manual'].includes(req.body?.mode)) {
+        return res.status(400).json({ error: 'INVALID_SETTINGS', message: 'Máy chủ không nhận được nội dung cài đặt, chưa lưu gì.' });
+      }
+      const info = await ocrEngineCall('GET');
+      const wanted = ocrSettings.sanitize(req.body);
+      if (wanted.mode === 'manual') {
+        if (!info) {
+          return res.status(503).json({ error: 'OCR_ENGINE_DOWN', message: 'OCR nâng cao chưa chạy nên chưa biết cấu hình máy, chưa lưu cài đặt tay.' });
+        }
+        wanted.so_bo_doc = Math.min(wanted.so_bo_doc, info.toi_da);
+      }
+      const saved = ocrSettings.save({ ...wanted, hardware_key: info?.dau_may || '' });
+      ocrSettings.resetCache();
+      // Báo OCR nâng cao đọc lại cài đặt. Chưa chạy được thì lần khởi động sau tự đọc tệp.
+      const applied = info ? await ocrEngineCall('POST', {}) : null;
+      await logAudit(req, 'OCR_SETTINGS', `Đổi cài đặt OCR: ${JSON.stringify({ ...saved, hardware_key: undefined })}`, null);
+      const fresh = (await ocrEngineCall('GET')) || info;
+      res.json({ ...ocrSettings.view(saved, fresh), applying: Boolean(applied?.doi) });
+    } catch (err) {
+      console.error('[PUT /api/ai/ocr-settings]', err);
+      res.status(500).json({ error: 'Không lưu được cài đặt OCR' });
+    }
+  });
+
   // ─── 2. CHAT (with Smart SQL Fallback & Audit Trail & Biometric Guard) ───
   router.post('/chat', requirePermission('AI_QUERY'), async (req, res) => {
     try {
       const { query, file_id } = req.body;
       if (!query || !query.trim()) return res.status(400).json({ error: 'Thiếu câu hỏi' });
 
-      const user_clearance = req.user.clearance_level_id || 1;
+      const real_clearance = req.user.clearance_level_id || 1;
+      // Chat chung chỉ tìm tài liệu cấp 1-2. Cấp 3-5 ẩn hẳn (không tiêu đề, không số lượng) cho tới khi người dùng
+      // mở khoá bằng vân tay (cấp 3) hoặc vân tay + PIN (cấp 4-5). Hỏi trong một tài liệu cụ thể (file_id) giữ cách cũ.
+      const unlocked_level = file_id ? 0 : readUnlockedLevel(req, real_clearance);
+      const user_clearance = effectiveClearance({ realClearance: real_clearance, unlockedLevel: unlocked_level, hasFileId: Boolean(file_id) });
       // Giữ mạch văn bản đang hỏi cần nhiều lượt hơn; model chỉ nhận 6 lượt gần nhất
       const history = Array.isArray(req.body.history) ? req.body.history.slice(-20) : [];
       logChatTime(res, user_clearance);
@@ -272,6 +327,9 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
 
       // Helper quyết định xem có được tin tưởng biometric cho citation này không
       const isBiometricTrustedForDoc = (d) => {
+        // Đã mở khoá cấp cho chat chung: tài liệu có cấp trong phạm vi đã mở thì không cần quét lại
+        const docLevel = Number(d.security_level_id);
+        if (!file_id && unlocked_level >= 3 && docLevel >= 1 && docLevel <= unlocked_level) return true;
         if (!biometric_verified) return false;
         if (file_id) {
           return String(d.file_id) === String(file_id);
@@ -363,6 +421,13 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
         return true;
       };
 
+      // Hỏi số tiền (mức phạt, lệ phí…) mà văn bản không có số tiền nào: nói rõ là không nêu, không đưa một Điều gần nghĩa
+      try {
+        const noMoney = await answerMoneyMissing({ ...asker, pool: await getPool(), query, history });
+        if (noMoney) return await sendDoc(noMoney, 'Văn bản không có số tiền nào nên nói rõ là không nêu.');
+      } catch (moneyErr) {
+        console.warn('[AI chat] Kiểm tra câu hỏi số tiền lỗi:', moneyErr.message);
+      }
       // "Điều N", ngày ban hành, người ký, các điều; không nêu tên thì dùng văn bản nhắc ở câu trước
       // "vậy tài liệu xyz?" thì hỏi lại câu trước cho xyz
       const docQuestion = (file_id ? null : parseSwitchQuestion(query, history)) || parseDocQuestion(query);
@@ -424,6 +489,29 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
         }
       }
 
+      // Câu hỏi về thông tin có sẵn của văn bản (ngày, người ký, số hiệu, nơi ban hành, số căn cứ…): trả thẳng từ CSDL,
+      // nhanh và không bịa. Chỉ nhận khi tìm thấy thật; "chưa thấy" thì để model đọc cả tài liệu xét tiếp.
+      const byIntent = await trySemantic(true);
+      if (byIntent && byIntent.found) return await sendDoc(byIntent, think);
+
+      // Câu hỏi mở về một văn bản đã có cây điều khoản: chọn các câu có mã, model chỉ tóm tắt và gắn mã, mã kiểm lại từng dòng
+      try {
+        const llm = aiSettings.effective(aiSettings.load(), await aiHardware());
+        const byClause = await answerByClauses({ ...asker, pool: await getPool(), query, history, llm, ask: askModel, embed: semantic.embedCached });
+        if (byClause) {
+          const { found, how, ...clauseBody } = byClause;
+          if (clauseBody.citations.length && docViewGate && !(await docViewGate(req, res, 'DOC_VIEW'))) return;
+          return res.json({
+            ...clauseBody,
+            retrieval_mode: 'sql_clause',
+            synthesis_mode: how === 'model' ? 'ai_clause' : 'sql_clause',
+            reasoning: { mem: `[Câu có mã] Cấp quyền ${user_clearance}`, think: 'Chọn các câu liên quan trong văn bản, model chỉ tóm tắt và gắn mã câu, mã kiểm lại.', tool_call: '[SQL Server] DOCUMENT_SENTENCE / DOCUMENT_CLAUSE.' },
+          });
+        }
+      } catch (clauseErr) {
+        console.warn('[AI chat] Đọc câu có mã lỗi:', clauseErr.message);
+      }
+
       if (await sendWholeDoc()) return;
 
       const bySense = await trySemantic(false);
@@ -458,7 +546,8 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
             user_clearance,
             file_id: file_id || null,
             history: history.slice(-6),
-            biometric_verified,
+            // Chat chung đã mở khoá: kho AI chỉ nhận tài liệu ≤ cấp hiệu lực (user_clearance) nên có thể hiện nội dung đã mở
+            biometric_verified: biometric_verified || (!file_id && unlocked_level >= 3),
             ...(llm ? { llm } : {}),
           }, chatTimeoutMs);
         } catch (chatErr) {
@@ -479,12 +568,15 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
       }
 
       if (aiRes) {
+        // Kiểm quyền trên cả đoạn đã đưa cho model dù không được trích dẫn; danh sách này không gửi ra trình duyệt
+        const contextSources = (Array.isArray(aiRes.context_sources) ? aiRes.context_sources : []).map((id) => ({ file_id: id }));
+        delete aiRes.context_sources;
         // Máy bận có thể làm câu kiểm tra quyền quá hạn: thử lại một lần, vẫn lỗi thì không hiển thị câu trả lời
         let blocked = null;
         for (let attempt = 1; attempt <= 2 && !blocked; attempt++) {
           try {
             blocked = await findBlockedCitations({
-              pool: await getPool(), sql, citations: aiRes.citations, clearance: user_clearance, isBiometricTrustedForDoc,
+              pool: await getPool(), sql, citations: [...(aiRes.citations || []), ...contextSources], clearance: user_clearance, isBiometricTrustedForDoc,
             });
           } catch (checkErr) {
             console.warn(`[AI chat] Kiểm tra quyền trích dẫn lỗi (lần ${attempt}):`, checkErr.message);
@@ -767,7 +859,7 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
         SELECT d.file_id, d.document_code, d.title, d.original_name, d.security_level_id,
                ISNULL(j.status, 'none') AS status, j.priority, j.done_pages, j.total_pages,
                j.slices, j.red_flags, j.busy_seconds, j.needs_admin, j.ai_synced_at,
-               j.last_error, j.updated_at, j.force_read, j.ocr_version,
+               j.last_error, j.tree_error, j.tree_warn, j.updated_at, j.force_read, j.ocr_version,
                CASE WHEN d.stored_path LIKE 'uploads/thu-vien-so/%' THEN 'sach' ELSE 'vanban' END AS module,
                CASE WHEN j.status = 'running' AND (j.locked_at IS NULL OR j.locked_at < DATEADD(MINUTE, -10, SYSDATETIME()))
                     THEN 1 ELSE 0 END AS interrupted,

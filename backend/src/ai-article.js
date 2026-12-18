@@ -96,8 +96,10 @@ function parseDocQuestion(query) {
   const article = text.match(ARTICLES_RE);
   const { numbers, cut } = article ? articleNumbers(article[0]) : { numbers: [], cut: false };
   const clause = text.match(/(?<![\p{L}])khoản (\d{1,2})(?![\p{N}])/u);
+  const point = article && text.match(/(?<![\p{L}])điểm ([a-zđ])(?![\p{L}\p{N}])/u);
   if (article) text = text.replace(article[0], ' ');
   if (clause) text = text.replace(clause[0], ' ');
+  if (point) text = text.replace(point[0], ' ');
 
   // Hỏi theo mục lớn La Mã: chỉ nhận khi cả câu chỉ có từ đã biết, câu nhiều ý để AI xử lý
   const section = !article && text.match(SECTION_RE);
@@ -113,7 +115,7 @@ function parseDocQuestion(query) {
   const all = !article && ALL_RE.test(text);
   const intent = article || all ? null : INTENTS.find(([, re]) => re.test(text))?.[0];
   if (!article && !intent && !all) return null; // thiếu tên văn bản thì nơi gọi lấy từ câu hỏi trước
-  if (clause && numbers.length !== 1) return null;
+  if ((clause || point) && numbers.length !== 1) return null;
   const words = text.replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').filter(Boolean);
   const listing = all || numbers.length > 1;
   if (words.some((w) => !ALLOWED.has(w) && !(intent && INFO_WORDS.has(w)) && !(listing && LIST_WORDS.has(w)))) return null;
@@ -121,7 +123,7 @@ function parseDocQuestion(query) {
   if (all) return { kind: 'all', ref };
   if (numbers.length > 1) return { kind: 'articles', articles: numbers, ref, cut };
   return article
-    ? { kind: 'article', article: numbers[0], clause: clause ? Number(clause[1]) : null, ref }
+    ? { kind: 'article', article: numbers[0], clause: clause ? Number(clause[1]) : null, ...(point ? { point: point[1] } : {}), ref }
     : { kind: intent, ref };
 }
 
@@ -405,9 +407,12 @@ async function answerDocQuestion({ pool, sql, parsed, clearance, fileId, salutat
     // Văn bản không chia Điều (kế hoạch, công văn) thì "gồm những gì" để AI tóm tắt
     return parsed.kind === 'all' ? null : reply(`Chưa tìm thấy các Điều được hỏi trong ${name}.`, [cite(d, 1, cleanTitle(d.title))]);
   }
-  const article = extractArticle(pages, parsed.article, parsed.clause);
+  // Có cây điều khoản đã lưu thì lấy đúng nút (Điều, khoản, điểm); chưa có hoặc không thấy thì đọc chữ như cũ
+  const viaTree = await require('./ai-clause').articleFromTree({ pool, sql, fileId: d.file_id, article: parsed.article, clause: parsed.clause, point: parsed.point })
+    .catch(() => null);
+  const article = viaTree || (parsed.point ? null : extractArticle(pages, parsed.article, parsed.clause));
   if (!article) {
-    const what = `${parsed.clause ? `khoản ${parsed.clause} ` : ''}Điều ${parsed.article}`;
+    const what = `${parsed.point ? `điểm ${parsed.point} ` : ''}${parsed.clause ? `khoản ${parsed.clause} ` : ''}Điều ${parsed.article}`;
     return reply(`Chưa tìm thấy ${what} trong ${name}.`, [cite(d, 1, cleanTitle(d.title))]);
   }
   const more = article.others.length ? `\n(Điều ${parsed.article} còn xuất hiện ở trang ${article.others.join(', ')}.)` : '';

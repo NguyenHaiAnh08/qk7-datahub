@@ -1,0 +1,143 @@
+{
+  "_ghi_chu": "Bộ đo recall tầng 1 của đường đọc câu. Mỗi mục: một đáp án (chuỗi 'neo' nằm trong CÂU NGUỒN đúng, so sau khi bỏ dấu và chữ hoa) và nhiều cách hỏi. 'kieu' của cách hỏi: goc (câu chuẩn), nguoi (người thật hay hỏi), khong-dau (gõ thiếu dấu), dong-nghia (đổi từ), dao (đảo thứ tự/chủ ngữ). Neo viết theo chữ trong DỮ LIỆU ĐÃ OCR, không theo PDF gốc.",
+  "van_ban": "216/2026/TT-BQP",
+  "ten_goi": "theo thông tư 216/2026/TT-BQP",
+  "items": [
+    {
+      "id": "D01", "chu_de": "thời hạn giấy phép",
+      "neo": ["không quá 05 năm"],
+      "hoi": [
+        { "kieu": "goc", "q": "Thời hạn của giấy phép sử dụng thiết bị phát tín hiệu là bao lâu?" },
+        { "kieu": "nguoi", "q": "giấy phép dùng được tối đa mấy năm" },
+        { "kieu": "khong-dau", "q": "thoi han giay phep thiet bi phat tin hieu la bao lau" },
+        { "kieu": "dong-nghia", "q": "giấy phép có hiệu lực trong bao nhiêu năm" },
+        { "kieu": "dao", "q": "bao lâu thì giấy phép hết hạn" }
+      ]
+    },
+    {
+      "id": "D02", "chu_de": "ai quyết định cấp giấy phép",
+      "neo": ["Quyết định cấp, thu hồi giấy phép"],
+      "hoi": [
+        { "kieu": "goc", "q": "Cơ quan nào cấp mới Giấy phép sử dụng thiết bị phát tín hiệu?" },
+        { "kieu": "nguoi", "q": "ai có thẩm quyền cấp giấy phép" },
+        { "kieu": "khong-dau", "q": "co quan nao quyet dinh cap giay phep" },
+        { "kieu": "dong-nghia", "q": "đơn vị nào có quyền cấp phép cho xe ưu tiên" },
+        { "kieu": "dao", "q": "việc cấp, thu hồi giấy phép do ai quyết định" }
+      ]
+    },
+    {
+      "id": "D03", "chu_de": "thời hạn thẩm định hồ sơ",
+      "neo": ["trong thời hạn 03 ngày làm việc, kể từ ngày nhận đủ hồ sơ"],
+      "hoi": [
+        { "kieu": "goc", "q": "Trong bao nhiêu ngày thì hồ sơ đề nghị cấp giấy phép được thẩm định?" },
+        { "kieu": "nguoi", "q": "nộp hồ sơ xin cấp phép bao lâu thì có kết quả" },
+        { "kieu": "khong-dau", "q": "thoi gian tham dinh ho so cap giay phep la may ngay" },
+        { "kieu": "dong-nghia", "q": "thời gian xử lý hồ sơ đề nghị cấp phép tối đa là bao nhiêu ngày" }
+      ]
+    },
+    {
+      "id": "D04", "chu_de": "hồ sơ không đủ điều kiện",
+      "neo": ["trong thời hạn 02 ngày làm việc, Cục Quân huấn"],
+      "hoi": [
+        { "kieu": "goc", "q": "Hồ sơ không đủ điều kiện thì Cục Quân huấn trả lời trong bao lâu?" },
+        { "kieu": "nguoi", "q": "nếu hồ sơ không đạt thì mấy ngày có văn bản trả lời" },
+        { "kieu": "dong-nghia", "q": "trường hợp hồ sơ không hợp lệ, thời hạn phản hồi là bao nhiêu ngày" }
+      ]
+    },
+    {
+      "id": "D05", "chu_de": "nơi gửi hồ sơ",
+      "neo": ["Hồ sơ gửi về Bộ Tổng Tham mưu qua Cục Quân huấn"],
+      "hoi": [
+        { "kieu": "goc", "q": "Hồ sơ đề nghị cấp giấy phép được gửi về đâu?" },
+        { "kieu": "nguoi", "q": "nộp hồ sơ xin cấp phép cho cơ quan nào" },
+        { "kieu": "khong-dau", "q": "ho so cap giay phep gui ve dau" },
+        { "kieu": "dong-nghia", "q": "hồ sơ xin cấp giấy phép gửi qua đường nào" }
+      ]
+    },
+    {
+      "id": "D06", "chu_de": "vị trí lắp còi trên xe mô tô",
+      "neo": ["còi phát tín hiệu ưu tiên lắp đặt ở phía trước đầu xe"],
+      "hoi": [
+        { "kieu": "goc", "q": "Xe mô tô 02 bánh lắp còi phát tín hiệu ưu tiên ở vị trí nào?" },
+        { "kieu": "nguoi", "q": "còi ưu tiên trên xe máy lắp ở đâu" },
+        { "kieu": "khong-dau", "q": "xe mo to hai banh lap coi o vi tri nao" },
+        { "kieu": "dao", "q": "vị trí lắp còi của xe mô tô là ở đâu" }
+      ]
+    },
+    {
+      "id": "D07", "chu_de": "vị trí cờ hiệu",
+      "neo": ["cờ hiệu ưu tiên lắp đặt ở đầu xe, phía bên trái của người lái xe"],
+      "hoi": [
+        { "kieu": "goc", "q": "Cờ hiệu ưu tiên lắp đặt ở vị trí nào trên xe?" },
+        { "kieu": "nguoi", "q": "lá cờ ưu tiên gắn ở phía nào của xe" },
+        { "kieu": "dong-nghia", "q": "cờ ưu tiên được gắn ở đâu so với người lái" }
+      ]
+    },
+    {
+      "id": "D08", "chu_de": "khi nào phải nộp lại giấy phép",
+      "neo": ["Xe ưu tiên bị hư hỏng không thể sửa chữa", "Giấy phép cấp không đúng đối tượng"],
+      "hoi": [
+        { "kieu": "goc", "q": "Trường hợp nào cơ quan, đơn vị phải nộp lại giấy phép?" },
+        { "kieu": "nguoi", "q": "khi nào thì giấy phép bị thu hồi" },
+        { "kieu": "khong-dau", "q": "nhung truong hop nao phai tra lai giay phep" },
+        { "kieu": "dong-nghia", "q": "những lý do nào khiến phải trả giấy phép về cơ quan cấp" }
+      ]
+    },
+    {
+      "id": "D09", "chu_de": "văn bản bị thay thế",
+      "neo": ["Thông tư số 167/2018/TT-BQP"],
+      "hoi": [
+        { "kieu": "goc", "q": "Thông tư này thay thế văn bản nào?" },
+        { "kieu": "nguoi", "q": "thông tư này có hiệu lực thì cái cũ nào hết hiệu lực" },
+        { "kieu": "dong-nghia", "q": "văn bản nào bị bãi bỏ khi thông tư có hiệu lực" },
+        { "kieu": "khong-dau", "q": "thong tu nay thay the thong tu nao" }
+      ]
+    },
+    {
+      "id": "D10", "chu_de": "hạn báo cáo định kỳ",
+      "neo": ["trước ngày 15 tháng 12"],
+      "hoi": [
+        { "kieu": "goc", "q": "Báo cáo thống kê định kỳ hằng năm nộp trước ngày nào?" },
+        { "kieu": "nguoi", "q": "hạn chót báo cáo hàng năm là bao giờ" },
+        { "kieu": "dong-nghia", "q": "đến ngày nào phải nộp báo cáo thống kê thiết bị" }
+      ]
+    },
+    {
+      "id": "D11", "chu_de": "lực lượng kiểm tra xử lý vi phạm",
+      "neo": ["phát hiện, xử lý và báo cáo cấp có thẩm quyền những hành vi vi phạm"],
+      "hoi": [
+        { "kieu": "goc", "q": "Lực lượng Kiểm soát quân sự có nhiệm vụ gì đối với thiết bị phát tín hiệu?" },
+        { "kieu": "nguoi", "q": "ai kiểm tra việc dùng còi đèn ưu tiên" },
+        { "kieu": "dong-nghia", "q": "lực lượng nào xử lý hành vi vi phạm sử dụng thiết bị ưu tiên" }
+      ]
+    },
+    {
+      "id": "D12", "chu_de": "số bộ thiết bị cấp phát",
+      "neo": ["05 bộ"],
+      "hoi": [
+        { "kieu": "goc", "q": "Mỗi đầu mối trực thuộc Bộ Quốc phòng được cấp phát bao nhiêu bộ thiết bị?" },
+        { "kieu": "nguoi", "q": "mỗi đơn vị trực thuộc bộ được cấp mấy bộ" },
+        { "kieu": "dong-nghia", "q": "số lượng thiết bị cấp cho từng đầu mối là bao nhiêu" }
+      ]
+    },
+    {
+      "id": "D13", "chu_de": "xe lắp còi đèn cố định",
+      "neo": ["Xe chữa cháy đi làm nhiệm vụ chữa cháy, xe cứu thương"],
+      "hoi": [
+        { "kieu": "goc", "q": "Những xe nào được phép lắp còi, đèn ưu tiên cố định?" },
+        { "kieu": "nguoi", "q": "xe cứu thương có được lắp còi ưu tiên cố định không" },
+        { "kieu": "khong-dau", "q": "xe nao duoc lap coi den co dinh" },
+        { "kieu": "dong-nghia", "q": "loại xe nào gắn cố định thiết bị phát tín hiệu" }
+      ]
+    },
+    {
+      "id": "D14", "chu_de": "đối tượng xe chỉ huy",
+      "neo": ["Tư lệnh, phó tư lệnh - tham mưu trưởng"],
+      "hoi": [
+        { "kieu": "goc", "q": "Tư lệnh các quân khu có được lắp còi ưu tiên cố định trên xe chỉ huy không?" },
+        { "kieu": "nguoi", "q": "xe của tư lệnh quân khu có gắn còi ưu tiên không" },
+        { "kieu": "dong-nghia", "q": "chức danh nào ở quân khu, quân chủng được lắp còi trên xe chỉ huy" }
+      ]
+    }
+  ]
+}

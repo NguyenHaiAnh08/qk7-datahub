@@ -960,6 +960,7 @@ async def extract_pages_with_budget(
     dpi: int = Form(default=DEFAULT_DPI),
     budget_seconds: float = Form(default=0.0),
     require_new: bool = Form(default=False),
+    timeout_seconds: float = Form(default=0.0),
 ):
     """
     Đọc lần lượt các trang yêu cầu. Trang văn bản số lấy thẳng lớp chữ (gần như không tốn thời gian);
@@ -1008,7 +1009,7 @@ async def extract_pages_with_budget(
             raise RuntimeError("NEW_ENGINE_NOT_READY")
         if dong_co_moi.san_sang():
             try:
-                data = dong_co_moi.doc_trang(content, pages, budget_seconds)
+                data = dong_co_moi.doc_trang(content, pages, budget_seconds, timeout_seconds)
                 return data["total_pages"], [OcrPagesItem(**item) for item in data["results"]], data.get("engine_version")
             except Exception as err:
                 if strict:

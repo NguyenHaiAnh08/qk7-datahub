@@ -14,6 +14,8 @@ export interface PinVerifyModalProps {
   pinChallengeToken: string;
   securityLevelId: number;
   documentLabel?: string;
+  /** Có giá trị: mở khoá bậc PIN của chat AI (cấp 4-5), không dùng pinChallengeToken */
+  unlockToken?: string;
   onSuccess: (fingerprintToken: string) => void;
   onCancel: () => void;
 }
@@ -25,6 +27,7 @@ export const PinVerifyModal: React.FC<PinVerifyModalProps> = ({
   pinChallengeToken,
   securityLevelId,
   documentLabel,
+  unlockToken,
   onSuccess,
   onCancel,
 }) => {
@@ -91,7 +94,9 @@ export const PinVerifyModal: React.FC<PinVerifyModalProps> = ({
       const rm = prefersReducedMotion();
 
       try {
-        const res = await pinService.verify(pinChallengeToken, value);
+        const res = unlockToken
+          ? await pinService.unlockHigher(unlockToken, value)
+          : await pinService.verify(pinChallengeToken, value);
         if (!mountedRef.current) return;
 
         if (res.success && res.fingerprint_token) {
@@ -123,7 +128,7 @@ export const PinVerifyModal: React.FC<PinVerifyModalProps> = ({
         }, rm ? 300 : 700);
       }
     },
-    [codeStatus, pinChallengeToken, onSuccess]
+    [codeStatus, pinChallengeToken, unlockToken, onSuccess]
   );
 
   // ✅ Đóng modal AN TOÀN: blur + clear trước khi gọi onCancel

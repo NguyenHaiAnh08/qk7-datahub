@@ -1798,6 +1798,12 @@ app.post('/api/auth/pin/verify', requireAuth, pinVerifyLimiter, async (req, res)
 
 
 
+// Bậc mở khoá thứ hai của chat AI: có token vân tay cấp 3 rồi, nhập PIN để thêm cấp 4-5 (không quét lại vân tay)
+app.post('/api/auth/unlock/pin', requireAuth, pinVerifyLimiter, require('./src/unlock-pin').createUnlockPinHandler({
+  jwt, secret: JWT_SECRET, getPool, sql, bcrypt, writeAccessLog, getClientIp, pinVault,
+  expiresIn: FINGERPRINT_TOKEN_EXPIRES_IN,
+}));
+
 // ═══════════════════════════════════════════════════════════════
 // [v5.1] USER GỬI YÊU CẦU CẤP PIN (khi chưa có pin_hash)
 // ═══════════════════════════════════════════════════════════════
@@ -1934,11 +1940,21 @@ app.post('/api/auth/fingerprint/verify', requireAuth, requirePermission('FP_VERI
       });
     }
 
+    // "LEVEL:3" = bậc mở khoá cấp 3 bằng vân tay trong chat AI (không gắn với tài liệu nào).
+    // Cấp 4-5 mở thêm bằng PIN ở /api/auth/unlock/pin, không đi qua đây. Chuỗi khác đi theo nhánh tài liệu như cũ.
+    const levelMatch = /^LEVEL:(3)$/.exec(String(file_id));
+    const unlockLevel = levelMatch ? Number(levelMatch[1]) : 0;
+    // Nhật ký không ghi mã giả này vào cột file_id (cột liên kết với tài liệu)
+    const logFileId = unlockLevel ? null : file_id;
+
     const pool = await getPool();
 
     let security_level_id = 1;
     let isDeleted = false;
 
+    if (unlockLevel) {
+      security_level_id = unlockLevel;
+    } else {
     // 1. Ưu tiên check DIGITAL_LECTURE trước (vì đây là ngữ cảnh bài giảng)
     const lecRes = await pool.request()
       .input('file_id', sql.VarChar(50), file_id)
@@ -1960,6 +1976,7 @@ app.post('/api/auth/fingerprint/verify', requireAuth, requirePermission('FP_VERI
         return res.status(404).json({ error: 'Không tìm thấy tài liệu hoặc bài giảng' });
       }
     }
+    }
 
     const isAdminUser = (req.user.roles || []).includes('ROL-01');
     if (isDeleted && !isAdminUser) {
@@ -1970,7 +1987,7 @@ app.post('/api/auth/fingerprint/verify', requireAuth, requirePermission('FP_VERI
     // (trước đây thiếu kiểm tra này → quét vân tay xong dùng token để đọc tài liệu quá cấp)
     if (security_level_id > (req.user.clearance_level_id || 0)) {
       await writeAccessLog({
-        userId: req.user.user_id, fileId: file_id, action: 'DENIED',
+        userId: req.user.user_id, fileId: logFileId, action: 'DENIED',
         ip: getClientIp(req), note: `Yêu cầu quét vân tay cho tài liệu Cấp ${security_level_id} vượt cấp mật của người dùng`,
       });
       return res.status(403).json({ error: 'Không có quyền truy cập tài liệu này' });
@@ -1996,7 +2013,7 @@ app.post('/api/auth/fingerprint/verify', requireAuth, requirePermission('FP_VERI
       console.error(`[fingerprint/verify] ❌ Template vân tay của user (${req.user.user_id}) bị hỏng hoặc sai khóa mã hóa FP_ENC_KEY.`);
       await writeAccessLog({
         userId: req.user.user_id,
-        fileId: file_id,
+        fileId: logFileId,
         action: 'VERIFY_FAIL_FP',
         ip: getClientIp(req),
         note: 'Xác thực vân tay thất bại: Template vân tay bị hỏng hoặc sai khóa mã hóa FP_ENC_KEY'
@@ -2036,7 +2053,7 @@ app.post('/api/auth/fingerprint/verify', requireAuth, requirePermission('FP_VERI
       }
       if (err.message === 'SCAN_TIMEOUT') {
         await writeAccessLog({
-          userId: req.user.user_id, fileId: file_id, action: 'FINGERPRINT_FAIL',
+          userId: req.user.user_id, fileId: logFileId, action: 'FINGERPRINT_FAIL',
           ip: getClientIp(req), note: 'Timeout chờ quét',
         });
         return res.status(408).json({ error: 'Hết thời gian chờ quét vân tay.' });
@@ -2050,7 +2067,7 @@ app.post('/api/auth/fingerprint/verify', requireAuth, requirePermission('FP_VERI
       }
       if (scanResult.error === 'DEVICE_OFFLINE') {
         await writeAccessLog({
-          userId: req.user.user_id, fileId: file_id, action: 'FINGERPRINT_FAIL',
+          userId: req.user.user_id, fileId: logFileId, action: 'FINGERPRINT_FAIL',
           ip: getClientIp(req), note: 'Lỗi: DEVICE_OFFLINE',
         });
         return res.status(503).json({
@@ -2061,7 +2078,7 @@ app.post('/api/auth/fingerprint/verify', requireAuth, requirePermission('FP_VERI
       }
       if (scanResult.error === 'TIMEOUT') {
         await writeAccessLog({
-          userId: req.user.user_id, fileId: file_id, action: 'FINGERPRINT_FAIL',
+          userId: req.user.user_id, fileId: logFileId, action: 'FINGERPRINT_FAIL',
           ip: getClientIp(req), note: 'Timeout chờ quét',
         });
         return res.status(408).json({
@@ -2071,7 +2088,7 @@ app.post('/api/auth/fingerprint/verify', requireAuth, requirePermission('FP_VERI
       }
       if (scanResult.error) {
         await writeAccessLog({
-          userId: req.user.user_id, fileId: file_id, action: 'FINGERPRINT_FAIL',
+          userId: req.user.user_id, fileId: logFileId, action: 'FINGERPRINT_FAIL',
           ip: getClientIp(req), note: `Lỗi thiết bị: ${scanResult.error}`,
         });
         return res.status(500).json({
@@ -2082,7 +2099,7 @@ app.post('/api/auth/fingerprint/verify', requireAuth, requirePermission('FP_VERI
 
       const note = `Không khớp (score=${scanResult.score})`;
       await writeAccessLog({
-        userId: req.user.user_id, fileId: file_id, action: 'FINGERPRINT_FAIL',
+        userId: req.user.user_id, fileId: logFileId, action: 'FINGERPRINT_FAIL',
         ip: getClientIp(req), note,
       });
       return res.status(403).json({
@@ -2103,7 +2120,7 @@ app.post('/api/auth/fingerprint/verify', requireAuth, requirePermission('FP_VERI
       // Chưa có PIN → ghi log yêu cầu Admin cấp, từ chối
       if (!pinHash) {
         await writeAccessLog({
-          userId: req.user.user_id, fileId: file_id, action: 'PIN_REQUEST',
+          userId: req.user.user_id, fileId: logFileId, action: 'PIN_REQUEST',
           ip: getClientIp(req),
           note: `Vân tay OK nhưng chưa có PIN — cần Quản trị viên hoặc Nhân viên IT cấp (Cấp ${security_level_id})`,
         });
@@ -2118,7 +2135,7 @@ app.post('/api/auth/fingerprint/verify', requireAuth, requirePermission('FP_VERI
       const pinChallenge = jwt.sign(
         {
           user_id: req.user.user_id,
-          file_id,
+          file_id: logFileId,
           security_level_id: security_level_id,                        // ← MỚI
           purpose: 'pin_challenge',
         },
@@ -2127,7 +2144,7 @@ app.post('/api/auth/fingerprint/verify', requireAuth, requirePermission('FP_VERI
       );
 
       await writeAccessLog({
-        userId: req.user.user_id, fileId: file_id, action: 'FINGERPRINT_OK_PIN_PENDING',
+        userId: req.user.user_id, fileId: logFileId, action: 'FINGERPRINT_OK_PIN_PENDING',
         ip: getClientIp(req),
         note: `FP OK (score=${scanResult.score}, device=${deviceId}) — chờ PIN (Cấp ${security_level_id})`,  // ← MỚI
       });
@@ -2144,14 +2161,18 @@ app.post('/api/auth/fingerprint/verify', requireAuth, requirePermission('FP_VERI
     }
 
 // ─── Level 3 (hoặc thấp hơn): cấp token ngay như cũ ───
+// Mở khoá cấp 3 cho chat AI: token riêng (purpose khác nên không dùng được để mở tệp nào)
 const fpToken = jwt.sign(
-  { user_id: req.user.user_id, file_id, purpose: 'file_access' },
+  unlockLevel
+    ? { user_id: req.user.user_id, level: unlockLevel, purpose: 'level_unlock' }
+    : { user_id: req.user.user_id, file_id, purpose: 'file_access' },
   JWT_SECRET, { expiresIn: FINGERPRINT_TOKEN_EXPIRES_IN }
 );
 
 await writeAccessLog({
-  userId: req.user.user_id, fileId: file_id, action: 'FINGERPRINT_OK',
-  ip: getClientIp(req), note: `OK (score=${scanResult.score}, device=${deviceId})`,
+  userId: req.user.user_id, fileId: logFileId, action: 'FINGERPRINT_OK',
+  ip: getClientIp(req),
+  note: `OK (score=${scanResult.score}, device=${deviceId})${unlockLevel ? ` — mở khoá chat AI cấp ${unlockLevel}` : ''}`,
 });
 
 res.json({

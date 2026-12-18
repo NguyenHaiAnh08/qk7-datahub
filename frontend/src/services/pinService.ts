@@ -31,6 +31,17 @@ export const pinService = {
       signal,
     }),
 
+  /** Bậc mở khoá chat AI: đã có token vân tay cấp 3, nhập PIN để thêm cấp 4-5. Trả token mới dưới tên fingerprint_token cho khớp modal PIN. */
+  unlockHigher: async (unlockToken: string, pin: string): Promise<PinVerifyResponse> => {
+    const res = await http<{ success: boolean; unlock_token: string; expires_in: string }>('/api/auth/unlock/pin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ unlock_token: unlockToken, pin }),
+      skipErrorNotification: true,
+    });
+    return { success: res.success, fingerprint_token: res.unlock_token, expires_in: res.expires_in };
+  },
+
   verify: async (pinChallengeToken: string, pin: string): Promise<PinVerifyResponse> => {
     return http<PinVerifyResponse>('/api/auth/pin/verify', {
       method: 'POST',

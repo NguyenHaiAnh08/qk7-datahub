@@ -1,0 +1,574 @@
+{
+ "ghi_chu": "Lô 1: đáp án lấy từ PDF gốc (lớp chữ của chính tệp PDF, không phải chữ OCR trong SQL). \"must\" là cụm phải có trong câu trả lời (so sánh bỏ dấu, bỏ ký tự đặc biệt). Câu \"out_of_scope\" không có must: đúng khi hệ thống nói văn bản không có / chưa tìm thấy. Chưa kiểm ngày ban hành 126 và ngày hiệu lực 216 vì chữ trên PDF bị nhòe, cần xem ảnh trang.",
+ "documents": {
+  "6984": "QD6984BQP.pdf",
+  "126": "TT126.2026BQP.pdf",
+  "216": "TT216.2026BQP.pdf"
+ },
+ "questions": [
+  {
+   "id": "L1-001",
+   "kind": "meta",
+   "docs": [
+    "6984"
+   ],
+   "question": "Quyết định 6984/QĐ-BQP do ai ký?",
+   "must": [
+    "Nguyễn Văn Hiền"
+   ],
+   "nguon": "khối ký, trang 1"
+  },
+  {
+   "id": "L1-002",
+   "kind": "meta",
+   "docs": [
+    "6984"
+   ],
+   "question": "Quyết định 6984/QĐ-BQP ban hành ngày nào?",
+   "must": [
+    "28/11/2026"
+   ],
+   "nguon": "đầu văn bản và dấu ký số 28-11-2026, trang 1"
+  },
+  {
+   "id": "L1-003",
+   "kind": "meta",
+   "docs": [
+    "6984"
+   ],
+   "question": "Quyết định 6984/QĐ-BQP nói về việc gì?",
+   "must": [
+    "thủ tục hành chính bị bãi bỏ",
+    "giáo dục quốc phòng và an ninh"
+   ],
+   "nguon": "trích yếu, trang 1"
+  },
+  {
+   "id": "L1-004",
+   "kind": "article",
+   "docs": [
+    "6984"
+   ],
+   "question": "Điều 2 của Quyết định 6984/QĐ-BQP",
+   "must": [
+    "có hiệu lực thi hành kể từ ngày ký"
+   ],
+   "nguon": "Điều 2, trang 1"
+  },
+  {
+   "id": "L1-005",
+   "kind": "article",
+   "docs": [
+    "6984"
+   ],
+   "question": "Điều 3 của Quyết định 6984/QĐ-BQP",
+   "must": [
+    "Tổng Tham mưu trưởng",
+    "chịu trách nhiệm thi hành"
+   ],
+   "nguon": "Điều 3, trang 1"
+  },
+  {
+   "id": "L1-006",
+   "kind": "numeric",
+   "docs": [
+    "6984"
+   ],
+   "question": "Quyết định 6984/QĐ-BQP bãi bỏ bao nhiêu thủ tục hành chính?",
+   "must": [
+    "03 thủ tục"
+   ],
+   "nguon": "Điều 2, trang 1"
+  },
+  {
+   "id": "L1-007",
+   "kind": "numeric",
+   "docs": [
+    "6984"
+   ],
+   "question": "Quyết định 6984/QĐ-BQP bãi bỏ các thủ tục được quy định tại quyết định số mấy?",
+   "must": [
+    "2153/QĐ-BQP"
+   ],
+   "nguon": "Điều 2, trang 1"
+  },
+  {
+   "id": "L1-008",
+   "kind": "who",
+   "docs": [
+    "6984"
+   ],
+   "question": "Ai chịu trách nhiệm thi hành Quyết định 6984/QĐ-BQP?",
+   "must": [
+    "Tổng Tham mưu trưởng"
+   ],
+   "nguon": "Điều 3"
+  },
+  {
+   "id": "L1-009",
+   "kind": "who",
+   "docs": [
+    "6984"
+   ],
+   "question": "Quyết định 6984/QĐ-BQP được ban hành theo đề nghị của ai?",
+   "must": [
+    "Tổng Tham mưu trưởng"
+   ],
+   "nguon": "căn cứ, trang 1"
+  },
+  {
+   "id": "L1-010",
+   "kind": "numeric",
+   "docs": [
+    "6984"
+   ],
+   "question": "Tờ trình số 7692/TTr-TM nêu trong Quyết định 6984/QĐ-BQP ngày nào?",
+   "must": [
+    "25 tháng 11 năm 2026"
+   ],
+   "nguon": "đề nghị, trang 1"
+  },
+  {
+   "id": "L1-011",
+   "kind": "list",
+   "docs": [
+    "6984"
+   ],
+   "question": "Quyết định 6984/QĐ-BQP căn cứ vào những văn bản nào?",
+   "must": [
+    "01/2022/NĐ-CP",
+    "10/2025/QĐ-TTg",
+    "385/2026/NĐ-CP"
+   ],
+   "nguon": "phần căn cứ, trang 1"
+  },
+  {
+   "id": "L1-012",
+   "kind": "content",
+   "docs": [
+    "6984"
+   ],
+   "question": "Quyết định 6984/QĐ-BQP công bố danh mục thủ tục hành chính thuộc lĩnh vực nào?",
+   "must": [
+    "giáo dục quốc phòng và an ninh"
+   ],
+   "nguon": "Điều 1"
+  },
+  {
+   "id": "L1-013",
+   "kind": "table",
+   "docs": [
+    "6984"
+   ],
+   "question": "Phụ lục Quyết định 6984/QĐ-BQP gồm những mã thủ tục hành chính nào?",
+   "must": [
+    "1.013645",
+    "1.013646",
+    "1.013647"
+   ],
+   "nguon": "Phụ lục, trang 2"
+  },
+  {
+   "id": "L1-014",
+   "kind": "out_of_scope",
+   "docs": [
+    "6984"
+   ],
+   "question": "Quyết định 6984/QĐ-BQP quy định mức phạt tiền bao nhiêu?",
+   "must": [],
+   "nguon": "văn bản không có số tiền"
+  },
+  {
+   "id": "L1-015",
+   "kind": "out_of_scope",
+   "docs": [
+    "6984"
+   ],
+   "question": "Quyết định 6984/QĐ-BQP gồm bao nhiêu chương?",
+   "must": [],
+   "nguon": "văn bản không chia chương"
+  },
+  {
+   "id": "L1-016",
+   "kind": "meta",
+   "docs": [
+    "126"
+   ],
+   "question": "Thông tư 126/2026/TT-BQP do ai ký?",
+   "must": [
+    "Phan Văn Giang"
+   ],
+   "nguon": "khối ký, trang 4"
+  },
+  {
+   "id": "L1-017",
+   "kind": "meta",
+   "docs": [
+    "126"
+   ],
+   "question": "Thông tư 126/2026/TT-BQP nói về việc gì?",
+   "must": [
+    "Danh mục sản phẩm mật mã dân sự",
+    "mức độ rủi ro cao"
+   ],
+   "nguon": "tên thông tư, trang 1"
+  },
+  {
+   "id": "L1-018",
+   "kind": "article",
+   "docs": [
+    "126"
+   ],
+   "question": "Điều 1 của Thông tư 126/2026/TT-BQP",
+   "must": [
+    "Danh mục sản phẩm mật mã dân sự có mức độ rủi ro cao",
+    "mã số HS"
+   ],
+   "nguon": "Điều 1"
+  },
+  {
+   "id": "L1-019",
+   "kind": "article",
+   "docs": [
+    "126"
+   ],
+   "question": "Điều 2 của Thông tư 126/2026/TT-BQP",
+   "must": [
+    "sản xuất",
+    "kinh doanh",
+    "mật mã dân sự"
+   ],
+   "nguon": "Điều 2"
+  },
+  {
+   "id": "L1-020",
+   "kind": "who",
+   "docs": [
+    "126"
+   ],
+   "question": "Thông tư 126/2026/TT-BQP áp dụng đối với những ai?",
+   "must": [
+    "sản xuất",
+    "kinh doanh",
+    "mật mã dân sự"
+   ],
+   "nguon": "Điều 2"
+  },
+  {
+   "id": "L1-021",
+   "kind": "who",
+   "docs": [
+    "126"
+   ],
+   "question": "Ai thực hiện thử nghiệm làm căn cứ chứng nhận hợp quy theo Thông tư 126/2026/TT-BQP?",
+   "must": [
+    "tổ chức thử nghiệm",
+    "Bộ trưởng Bộ Quốc phòng"
+   ],
+   "nguon": "Điều 3 khoản 3"
+  },
+  {
+   "id": "L1-022",
+   "kind": "numeric",
+   "docs": [
+    "126"
+   ],
+   "question": "Theo Thông tư 126/2026/TT-BQP, sản phẩm mật mã dân sự đã lưu thông trên thị trường phải đáp ứng yêu cầu trong vòng bao lâu kể từ ngày thông tư có hiệu lực?",
+   "must": [
+    "24 tháng"
+   ],
+   "nguon": "Điều 5 khoản 2"
+  },
+  {
+   "id": "L1-023",
+   "kind": "who",
+   "docs": [
+    "126"
+   ],
+   "question": "Ban Cơ yếu Chính phủ có trách nhiệm gì theo Thông tư 126/2026/TT-BQP?",
+   "must": [
+    "kiểm tra",
+    "đôn đốc",
+    "hướng dẫn"
+   ],
+   "nguon": "Điều 7 khoản 2"
+  },
+  {
+   "id": "L1-024",
+   "kind": "condition",
+   "docs": [
+    "126"
+   ],
+   "question": "Theo Thông tư 126/2026/TT-BQP, nếu quy chuẩn kỹ thuật quốc gia ban hành trước ngày thông tư có hiệu lực quy định khác thì thực hiện theo quy định nào?",
+   "must": [
+    "theo quy định tại Thông tư này"
+   ],
+   "nguon": "Điều 4 khoản 3"
+  },
+  {
+   "id": "L1-025",
+   "kind": "condition",
+   "docs": [
+    "126"
+   ],
+   "question": "Theo Thông tư 126/2026/TT-BQP, sản phẩm thuộc đối tượng của hai hay nhiều quy chuẩn kỹ thuật quốc gia thì phải làm gì?",
+   "must": [
+    "đáp ứng đầy đủ",
+    "quy chuẩn kỹ thuật quốc gia tương ứng"
+   ],
+   "nguon": "Điều 4 khoản 2"
+  },
+  {
+   "id": "L1-026",
+   "kind": "table",
+   "docs": [
+    "126"
+   ],
+   "question": "Sản phẩm bảo mật luồng IP sử dụng công nghệ IPsec và TLS áp dụng quy chuẩn kỹ thuật nào theo Thông tư 126/2026/TT-BQP?",
+   "must": [
+    "QCVN 12:2022/BQP"
+   ],
+   "nguon": "Phụ lục, mục 1"
+  },
+  {
+   "id": "L1-027",
+   "kind": "table",
+   "docs": [
+    "126"
+   ],
+   "question": "Sản phẩm mật mã dân sự dùng trong lĩnh vực ngân hàng áp dụng quy chuẩn kỹ thuật nào theo Thông tư 126/2026/TT-BQP?",
+   "must": [
+    "QCVN 4:2026/BQP",
+    "QCVN 5:2016/BQP",
+    "QCVN 6:2016/BQP"
+   ],
+   "nguon": "Phụ lục, mục 3"
+  },
+  {
+   "id": "L1-028",
+   "kind": "table",
+   "docs": [
+    "126"
+   ],
+   "question": "Phương thức đánh giá sự phù hợp nào được áp dụng cho sản phẩm trong phụ lục của Thông tư 126/2026/TT-BQP?",
+   "must": [
+    "phương thức 5"
+   ],
+   "nguon": "Phụ lục"
+  },
+  {
+   "id": "L1-029",
+   "kind": "list",
+   "docs": [
+    "126"
+   ],
+   "question": "Thông tư 126/2026/TT-BQP căn cứ vào những luật nào?",
+   "must": [
+    "05/2011/QH13",
+    "116/2025/QH15"
+   ],
+   "nguon": "phần căn cứ"
+  },
+  {
+   "id": "L1-030",
+   "kind": "numeric",
+   "docs": [
+    "126"
+   ],
+   "question": "Thông tư 126/2026/TT-BQP có bao nhiêu Điều?",
+   "must": [
+    "7 Điều"
+   ],
+   "nguon": "Điều 1 đến Điều 7"
+  },
+  {
+   "id": "L1-031",
+   "kind": "out_of_scope",
+   "docs": [
+    "126"
+   ],
+   "question": "Thông tư 126/2026/TT-BQP quy định mức phạt vi phạm là bao nhiêu tiền?",
+   "must": [],
+   "nguon": "văn bản không có số tiền"
+  },
+  {
+   "id": "L1-032",
+   "kind": "out_of_scope",
+   "docs": [
+    "126"
+   ],
+   "question": "Thông tư 126/2026/TT-BQP quy định thủ tục cấp giấy phép xuất khẩu như thế nào?",
+   "must": [],
+   "nguon": "văn bản không có nội dung này"
+  },
+  {
+   "id": "L1-033",
+   "kind": "meta",
+   "docs": [
+    "216"
+   ],
+   "question": "Thông tư 216/2026/TT-BQP do ai ký?",
+   "must": [
+    "Nguyễn Tân Cương"
+   ],
+   "nguon": "khối ký, trang 8"
+  },
+  {
+   "id": "L1-034",
+   "kind": "content",
+   "docs": [
+    "216"
+   ],
+   "question": "Thông tư 216/2026/TT-BQP quy định về vấn đề gì?",
+   "must": [
+    "thiết bị phát tín hiệu",
+    "xe quân sự"
+   ],
+   "nguon": "Điều 1"
+  },
+  {
+   "id": "L1-035",
+   "kind": "article",
+   "docs": [
+    "216"
+   ],
+   "question": "Khoản 2 Điều 7 Thông tư 216/2026/TT-BQP",
+   "must": [
+    "mô tô 02 bánh",
+    "125cm"
+   ],
+   "nguon": "Điều 7 khoản 2"
+  },
+  {
+   "id": "L1-036",
+   "kind": "numeric",
+   "docs": [
+    "216"
+   ],
+   "question": "Thời hạn giấy phép sử dụng thiết bị phát tín hiệu theo Thông tư 216/2026/TT-BQP là bao lâu?",
+   "must": [
+    "05 năm"
+   ],
+   "nguon": "Điều 9 khoản 2"
+  },
+  {
+   "id": "L1-037",
+   "kind": "who",
+   "docs": [
+    "216"
+   ],
+   "question": "Cục Tài chính có trách nhiệm gì theo Thông tư 216/2026/TT-BQP?",
+   "must": [
+    "ngân sách quốc phòng"
+   ],
+   "nguon": "Điều 12"
+  },
+  {
+   "id": "L1-038",
+   "kind": "who",
+   "docs": [
+    "216"
+   ],
+   "question": "Ai quyết định cấp giấy phép sử dụng thiết bị phát tín hiệu theo Thông tư 216/2026/TT-BQP?",
+   "must": [
+    "Tổng Tham mưu trưởng"
+   ],
+   "nguon": "Điều 8 khoản 2, Điều 10"
+  },
+  {
+   "id": "L1-039",
+   "kind": "condition",
+   "docs": [
+    "216"
+   ],
+   "question": "Theo Thông tư 216/2026/TT-BQP, hồ sơ cấp mới giấy phép gửi về đâu và cơ quan tiếp nhận thẩm định trong bao nhiêu ngày làm việc?",
+   "must": [
+    "Bộ Tổng Tham mưu",
+    "03 ngày làm việc"
+   ],
+   "nguon": "Điều 8 khoản 2 điểm a"
+  },
+  {
+   "id": "L1-040",
+   "kind": "condition",
+   "docs": [
+    "216"
+   ],
+   "question": "Theo Thông tư 216/2026/TT-BQP, xe chở vũ khí, vật liệu nổ được sử dụng cờ hiệu ưu tiên khi nào?",
+   "must": [
+    "khẩn cấp"
+   ],
+   "nguon": "Điều 5 khoản 5"
+  },
+  {
+   "id": "L1-041",
+   "kind": "content",
+   "docs": [
+    "216"
+   ],
+   "question": "Thông tư 216/2026/TT-BQP quy định khen thưởng và xử lý vi phạm như thế nào?",
+   "must": [
+    "thi đua khen thưởng",
+    "bồi thường"
+   ],
+   "nguon": "Điều 15"
+  },
+  {
+   "id": "L1-042",
+   "kind": "article",
+   "docs": [
+    "216"
+   ],
+   "question": "Điều 15 của Thông tư 216/2026/TT-BQP",
+   "must": [
+    "Khen thưởng và xử lý vi phạm"
+   ],
+   "nguon": "Điều 15"
+  },
+  {
+   "id": "L1-043",
+   "kind": "list",
+   "docs": [
+    "216"
+   ],
+   "question": "Theo Thông tư 216/2026/TT-BQP, những ai được lắp còi, đèn, cờ hiệu ưu tiên cố định?",
+   "must": [
+    "Lãnh đạo Bộ Quốc phòng",
+    "Tổng Tham mưu trưởng"
+   ],
+   "nguon": "Điều 5 khoản 2 điểm a"
+  },
+  {
+   "id": "L1-044",
+   "kind": "meta",
+   "docs": [
+    "216"
+   ],
+   "question": "Thông tư 216/2026/TT-BQP thay thế thông tư nào?",
+   "must": [
+    "167/2018/TT-BQP"
+   ],
+   "nguon": "Điều 16 khoản 1"
+  },
+  {
+   "id": "L1-045",
+   "kind": "out_of_scope",
+   "docs": [
+    "216"
+   ],
+   "question": "Thông tư 216/2026/TT-BQP quy định mức phạt tiền bao nhiêu?",
+   "must": [],
+   "nguon": "văn bản không có số tiền"
+  },
+  {
+   "id": "L1-046",
+   "kind": "out_of_scope",
+   "docs": [
+    "216"
+   ],
+   "question": "Thông tư 216/2026/TT-BQP quy định lệ phí cấp giấy phép là bao nhiêu?",
+   "must": [],
+   "nguon": "văn bản không có số tiền"
+  }
+ ]
+}

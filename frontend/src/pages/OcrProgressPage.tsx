@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { RefreshCw, FileSearch, AlertTriangle, Columns2, RotateCcw, DatabaseZap, Ban } from 'lucide-react';
+import { RefreshCw, FileSearch, AlertTriangle, Columns2, RotateCcw, DatabaseZap, Ban, Settings } from 'lucide-react';
 import { Header } from '../components/common/Header';
 import { toast } from '../components/common/Toast';
 import { http } from '../services/http';
 import { OcrCompareModal } from '../components/ocr/OcrCompareModal';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { ServicePanel } from '../components/common/ServiceStatus';
+import { OcrSettingsModal } from '../components/common/OcrSettingsModal';
+import { useAuth } from '../hooks/useAuth';
 
 interface OcrItem {
   file_id: string;
@@ -27,6 +29,8 @@ interface OcrItem {
   saved_pages: number;
   ai_synced_at: string | null;
   last_error: string | null;
+  tree_error?: string | null;
+  tree_warn?: string | null;
   updated_at: string | null;
   force_read?: boolean | null;
   module: 'vanban' | 'sach';
@@ -132,6 +136,8 @@ const FILTERS: { key: string; label: string }[] = [
 
 export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const [data, setData] = useState<OcrProgress | null>(null);
+  const { hasRole } = useAuth();
+  const [showSettings, setShowSettings] = useState(false);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
   const [moduleKey, setModuleKey] = useState<(typeof MODULES)[number]['key']>('all');
@@ -274,6 +280,7 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
 
   return (
     <div className={embedded ? 'flex flex-col font-sans' : 'min-h-screen bg-slate-200 dark:bg-slate-950 flex flex-col font-sans transition-colors duration-200'}>
+      {hasRole('ROL-01') && <OcrSettingsModal open={showSettings} onClose={() => setShowSettings(false)} />}
       {!embedded && <Header activeNav="admin" title="Trường Quân Sự Quân Khu 7" subtitle="Trung tâm dữ liệu số" />}
 
       <main className={embedded ? 'flex-1 w-full space-y-5' : 'flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-5'}>
@@ -320,6 +327,17 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
             <DatabaseZap className={`w-3.5 h-3.5 ${syncing ? 'animate-pulse' : ''}`} />
             <span>{syncing ? 'Đang đồng bộ...' : 'Đồng bộ kho AI'}</span>
           </button>
+          {hasRole('ROL-01') && (
+            <button
+              type="button"
+              onClick={() => setShowSettings(true)}
+              title="Số tài liệu đọc cùng lúc, hạn đọc một trang: tự động theo máy hoặc tự chỉnh"
+              className="px-3.5 py-2 qk7-ipad-touch-row whitespace-nowrap shrink-0 rounded-xl border border-slate-400/60 text-slate-700 dark:text-slate-200 hover:bg-slate-500/10 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Settings className="w-3.5 h-3.5" />
+              <span>Cài đặt OCR</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => load()}
@@ -464,6 +482,16 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
                           {i.document_code || i.file_id}
                           {i.module === 'sach' && <span className="ml-2 font-sans text-slate-500 dark:text-slate-400">Thư viện số</span>}
                         </div>
+                        {i.tree_error && (
+                          <div className="text-[11px] text-red-600 dark:text-red-400 mt-0.5 truncate" title={i.tree_error}>
+                            Chưa dựng được cây điều khoản: {i.tree_error}
+                          </div>
+                        )}
+                        {!i.tree_error && i.tree_warn && (
+                          <div className="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5 truncate" title={i.tree_warn}>
+                            Cây điều khoản cần kiểm tra: {i.tree_warn}
+                          </div>
+                        )}
                         {i.last_error && (
                           <div className="text-[11px] text-red-600 dark:text-red-400 mt-0.5 truncate" title={i.last_error}>
                             {i.last_error}

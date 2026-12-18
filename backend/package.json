@@ -9,7 +9,8 @@
     "start": "node --max-old-space-size=4096 server.js",
     "dev": "node server.js",
     "setup:passwords": "node setup-passwords.js",
-    "test": "node -c server.js && node -c pdf-parser.js && node --test test/ai-article.test.js"
+    "test:y-hoi": "node --test test/ai-intent.test.js",
+    "test": "node -c server.js && node -c pdf-parser.js && node --test test/ai-article.test.js test/ai-unlock.test.js test/unlock-pin.test.js test/clause-tree.test.js test/ai-clause.test.js test/ai-sentence-vec.test.js"
   },
   "keywords": [],
   "author": "",

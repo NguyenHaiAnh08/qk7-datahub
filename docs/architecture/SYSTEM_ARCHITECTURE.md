@@ -624,6 +624,10 @@ Trước khi gọi model, Gateway thử trả lời thẳng từ SQL Server, lu�
 - **Đo thời gian** (`ai-timing.js`): mỗi câu ghi thời điểm, mili-giây, mã HTTP, chế độ, cấp quyền vào `backend/logs/thoi-gian-chat.log`, **không ghi nội dung câu hỏi**.
 - **Câu chưa trả lời được** (`ai-unanswered.js`): ghi vào `cau-hoi-chua-tra-loi.jsonl` để quản trị viên gom và bổ sung câu mẫu. Không ghi người hỏi và tên văn bản. Thư mục ghi, theo thứ tự ưu tiên: biến `QK7_QUESTION_LOG_DIR`, thư mục `qk7-nhat-ky-chat` **nằm cạnh thư mục dự án** (để đổi nhánh Git không làm mất), cuối cùng là `backend/logs`.
 
+### 7.3b. Đường Đọc Câu Theo Cây Điều Khoản (backend, `ai-clause.js`)
+
+Với câu hỏi về một văn bản đã có `DOCUMENT_CLAUSE`/`DOCUMENT_SENTENCE`: chọn ứng viên bằng **hybrid** (xếp hạng từ khoá + xếp hạng vectơ bge-m3, hợp bằng RRF, chỉ khi câu hỏi có dấu và văn bản đã có vectơ ≥ 90% số câu trong bảng `DOCUMENT_SENTENCE_VEC`; không thì chỉ từ khoá) → 24 ứng viên → xếp lại → 6 câu → kéo thêm câu con và câu liệt kê sau câu dẫn ":" (tối đa 12) → model qwen2.5:3b viết lại kèm thẻ `[S<số>]` → `verifyAnswer` kiểm thẻ, số, từ trùng; không đạt thì trả nguyên văn. Có chặn "thuộc tính không có trong văn bản" (`ai-thuoc-tinh.json`) và mở rộng viết tắt hẹp (GP, QS…) chỉ khi tìm. Vectơ câu nhúng nền sau khi dựng cây (`ai-sentence-vec.js`), khoá theo băm nội dung câu. Trả null thì rơi xuống đọc cả văn bản rồi tới tìm ngữ nghĩa/boxchat. Quyền và cấp mật vẫn lọc ở backend trước khi vào đường này.
+
 ### 7.4. Cài Đặt AI Theo Cấu Hình Máy (Chỉ Quản Trị Viên)
 - Nút **"Cài đặt AI"** trong menu tài khoản (`frontend/src/components/common/AiSettingsModal.tsx`), chỉ hiện với vai trò `ROL-01`. Backend chặn lại lần nữa: `GET/PUT /api/ai/settings` cần quyền `AI_QUERY` **và** vai trò `ROL-01`, mỗi lần lưu ghi nhật ký kiểm toán.
 - **Tự động theo máy:** boxchat dò CPU/RAM/GPU và model Ollama đã cài (`GET /ai/hardware`, `boxchat/core/hardware.py`). Có GPU thì chọn model Qwen lớn nhất phù hợp mức VRAM (7–20GB, 20–40GB, từ 40GB). Không GPU: RAM dưới 16GB dùng 4 đoạn / 400 token / chờ 180 giây; từ 16GB dùng 5 đoạn / 600 token / chờ 150 giây; model vẫn theo `.env`. Các mức này là điểm khởi đầu, chưa đo trên máy GPU.
@@ -1826,3 +1830,11 @@ Câu hỏi tự do về **một văn bản đã biết** (đang mở, nêu số 
 Backend gọi thẳng Ollama (mặc định `qwen2.5:3b`, hoặc model trong Cài đặt AI), không qua chat AI cổng 8001 và hàng đợi của nó.
 
 **Giới hạn đã biết** (đo trên máy không GPU): văn bản dài mất hơn 2 phút ở câu đầu, 20–30 giây ở câu sau; model 3b còn ghép nhầm ý giữa các đoạn nên câu trả lời có dòng nhắc đối chiếu bản gốc. Chưa thử khi nhiều người hỏi cùng lúc.
+
+### 39.5. Cài đặt OCR (`ocr-settings.js`, `ocr-nang-cao/thiet_bi.py`)
+Nút **Cài đặt OCR** ở trang Tiến độ đọc toàn văn (chỉ ROL-01), cùng kiểu Cài đặt AI. API: `GET/PUT /api/ai/ocr-settings`, lưu ở `backend/config/ocr-settings.json` (riêng từng máy, không lên git, kèm "dấu máy": chép sang máy khác thì tự về tự động).
+
+- **Tự động:** số tài liệu đọc cùng lúc theo phần cứng (nhân vật lý chừa 1/3 cho web, SQL, AI; mỗi bộ đọc cần 4 nhân và khoảng 3 GB RAM; RAM chừa 8 GB). Ví dụ máy 8 nhân, 16 GB cho 1 bộ.
+- **Tự chỉnh:** số bộ đọc (1 đến số nhân vật lý, tối đa 8) và hạn đọc một trang (60 đến 900 giây, mặc định 300). Giao diện cảnh báo, không chặn, khi vượt RAM hoặc nhân.
+- **Áp dụng không cần khởi động lại:** backend báo `POST 127.0.0.1:8003/api/cau-hinh`, OCR nâng cao dựng lại nhóm bộ đọc (trang đang đọc chạy nốt, `/health` báo chưa sẵn sàng trong lúc nạp, hàng đợi tự tạm dừng). Hạn đọc một trang gửi kèm từng lượt (`timeout_seconds`), nên đổi là có hiệu lực ngay.
+- **Thứ tự ưu tiên số bộ đọc:** biến `OCR_SO_BO_DOC` (nếu đặt, ép tay) > cài đặt tay > tự động. Biến `OCR_BG_REQUEST_TIMEOUT_MS` vẫn đặt được hạn mặc định cho chế độ tự động.

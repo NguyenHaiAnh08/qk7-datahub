@@ -10,7 +10,7 @@
  */
 
 const BULLET = /^(?:[•–-]\s?|(?:\d+|[a-zA-Zđ])[.)]\s)/;
-const HEADING = /^(?:Điều|Chương|Mục|Phần|[IVX]+\.)\s/;
+const HEADING = /^(?:Điều\s+\d+[a-zA-Z]?\s*[.:]|Chương|Mục|Phần|[IVX]+\.)\s/;
 const SENTENCE_END = /[.:;!?]["”)]?$/;
 
 const percentile = (values, q) => values.slice().sort((a, b) => a - b)[Math.floor(q * (values.length - 1))] || 0;

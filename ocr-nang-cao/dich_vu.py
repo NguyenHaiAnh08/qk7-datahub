@@ -95,6 +95,43 @@ def chay(ham, *args):
         raise
 
 
+doi_bo = threading.Lock()
+
+
+def ap_dung(so_moi):
+    """Dựng lại nhóm bộ đọc với số mới. Chờ trang đang đọc xong, trong lúc đó /health báo chưa sẵn sàng (backend tạm dừng gửi trang)."""
+    global so_bo, pool
+    with doi_bo:
+        if so_moi == so_bo and ready.is_set():
+            return
+        ready.clear()
+        cu, pool = pool, None
+        if cu is not None:
+            cu.shutdown(wait=True, cancel_futures=True)
+        else:  # model đang nạp trong tiến trình chính: giải phóng RAM trước khi dựng bộ đọc riêng
+            quy_trinh.corrector.cache_clear()
+            quy_trinh.paddle.cache_clear()
+            gc.collect()
+        so_bo = so_moi
+        log.info("Đổi số tài liệu đọc cùng lúc thành %d.", so_bo)
+        load_models()
+
+
+@app.get("/api/cau-hinh")
+def cau_hinh():
+    return {**thiet_bi.thong_tin(so_bo), "san_sang": ready.is_set()}
+
+
+@app.post("/api/cau-hinh")
+async def doi_cau_hinh(request: Request):
+    """Backend gọi sau khi quản trị lưu Cài đặt OCR. Tự tính lại số bộ đọc theo thứ tự: biến môi trường, cài đặt tay, tự động."""
+    so_moi = thiet_bi.so_bo_doc()
+    if so_moi == so_bo and ready.is_set():
+        return {"success": True, "doi": False, **thiet_bi.thong_tin(so_bo)}
+    threading.Thread(target=ap_dung, args=(so_moi,), daemon=True).start()
+    return {"success": True, "doi": True, "so_bo_moi": so_moi}
+
+
 @app.get("/health")
 def health():
     if not ready.is_set():

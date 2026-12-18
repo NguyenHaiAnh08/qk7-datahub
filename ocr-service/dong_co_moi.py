@@ -99,9 +99,10 @@ def doc_anh(pil_image, min_left: float = 0.0) -> list:
     return boxes
 
 
-def doc_trang(content: bytes, pages: str, budget_seconds: float) -> dict:
+def doc_trang(content: bytes, pages: str, budget_seconds: float, timeout_seconds: float = 0.0) -> dict:
+    """timeout_seconds: hạn đọc một lượt gửi từ backend (Cài đặt OCR); 0 = dùng OCR_NC_PAGES_TIMEOUT."""
     response = _session.post(f"{URL}/api/ocr/pages", files={"file": ("doc.pdf", content, "application/pdf")},
-                             data={"pages": pages, "budget_seconds": str(budget_seconds)}, timeout=PAGES_TIMEOUT)
+                             data={"pages": pages, "budget_seconds": str(budget_seconds)}, timeout=timeout_seconds if 30 <= timeout_seconds <= 1800 else PAGES_TIMEOUT)
     response.raise_for_status()
     data = response.json()
     if not data.get("success"):

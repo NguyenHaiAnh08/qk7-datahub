@@ -509,7 +509,7 @@ export const FingerprintScanModal: React.FC<FingerprintScanModalProps> = ({
         open={Boolean(pinChallenge)}
         pinChallengeToken={pinChallenge?.token || ''}
         securityLevelId={pinChallenge?.level || 4}
-        documentLabel={fileId}
+        documentLabel={/^LEVEL:3$/.test(fileId) ? 'Tài liệu cấp 3' : fileId}
         onSuccess={(finalToken) => {
           setPinChallenge(null);
           onSuccess(finalToken);

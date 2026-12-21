@@ -22,6 +22,8 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 - Reranker bge-reranker-v2-m3 **int8 ONNX** (`F:\model`, 565 MB, `scripts/do-reranker-onnx.py`): @6 90% (cosine 84%), trung vị 5,3 giây cho 24 ứng viên trên CPU (bản PyTorch đầy đủ 18,7 giây, cùng chất lượng); 12 ứng viên 2,5 giây nhưng @6 chỉ 86%. Độ đúng đầu ra trên 51 câu: 26 → 32 (được 10, mất 4); nhóm "hỏi theo người" 1 → 6/9. Chưa nối vào chat; chưa đo trên GTX 1650.
 - Câu ghép hai văn bản: 0/6 (đường đọc câu chỉ làm một văn bản).
 
+**Tài liệu**: bổ sung `SYSTEM_ARCHITECTURE.md` 7.3b/7.3c và `BO_CAU_HOI_CHAT.md` (cách chạy bộ đo); `che-do.bat` không còn được nhắc ở đâu.
+
 **Ghi nhận**: `findBlockedCitations` không chặn trích dẫn cấp 3+ có `requires_biometric=true` (thiết kế: boxchat gắn khi đã che nội dung), nên backend tin cờ do cổng 8001 gửi mà cổng này chưa xác thực. Văn bản 216/2026/TT-BQP có lỗi OCR "ngày 19 tháng 14 năm 2026" (đúng ra tháng 12). Ollama chính đang đặt `OLLAMA_MODELS=F:\models` nên không thấy model cũ (còn ở `~/.ollama/models`).
 
 ## [v1.8.104-tham-chieu-cheo-log-tang-2] — 2026-12-19

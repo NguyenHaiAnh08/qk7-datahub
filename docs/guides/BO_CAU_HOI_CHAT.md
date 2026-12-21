@@ -319,3 +319,17 @@ Hỏi kèm số hiệu ở câu đầu, các câu sau hỏi nối tiếp.
 - **Điều lặp số trong văn bản hợp nhất và mẫu biểu**: chat ưu tiên phần chính (dãy Điều tăng dần từ Điều 1) và báo "còn xuất hiện ở trang…".
 - **Cấp mật**: mọi câu trả lời kiểm cấp mật ở backend; văn bản cấp 3 trở lên cần vân tay.
 - **Thêm cách hỏi mới**: thêm câu vào nhóm đúng trong `backend/src/ai-intents.json`, khởi động lại backend. Câu chat chưa hiểu tự được ghi vào `backend/logs/cau-hoi-chua-hieu.md`.
+
+## Bộ đo chat AI (đọc cây điều khoản và năm ranh giới)
+
+`scripts/do-chat-ai.js` (chạy từ thư mục `backend/`, chỉ đọc CSDL) dùng chính các tệp `scripts/bo-cau-hoi/questions-da-cach-noi-*.json` (203 câu dương, có "neo" là đoạn chữ phải nằm trong câu trả lời) và `cau-am-tinh.json` (36 câu âm tính, phải bị từ chối):
+
+```cmd
+node ..\scripts\do-chat-ai.js quyen       :: phân quyền, không gọi model, vài giây
+node ..\scripts\do-chat-ai.js ranhgioi    :: thẩm quyền + chỉ dẫn cài trong tài liệu, không gọi model
+node ..\scripts\do-chat-ai.js dung --moi 4 :: độ đúng, lấy mẫu cứ 4 câu 1 (gọi model, khoảng 20 giây/câu trên CPU)
+node ..\scripts\do-chat-ai.js am           :: câu âm tính phải từ chối
+node ..\scripts\do-chat-ai.js so-sanh cu.json moi.json
+```
+
+Ollama phải có model (`qwen2.5:3b`, `bge-m3`); bộ đo tự dừng nếu thiếu. `scripts/do-fact-check.js` chạy lại các luật kiểm câu trả lời trên kết quả đã thu (`dung --trace 1`) mà không gọi model; `scripts/do-reranker-onnx.py` đo reranker int8.

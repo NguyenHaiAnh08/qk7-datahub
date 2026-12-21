@@ -4,6 +4,34 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.105-bo-do-chat-ai-va-nam-ranh-gioi] — 2026-12-21
+
+**Bộ đo** (`scripts/do-chat-ai.js`, chạy từ `backend/`, chỉ đọc CSDL): `quyen` (phân quyền, không gọi model, ~6 giây), `ranhgioi` (thẩm quyền + chỉ dẫn cài, không gọi model), `dung` (độ đúng 203 câu, `--moi N` lấy mẫu, `--trace` thu nguồn và câu model viết, `--rrfile` thử thứ tự reranker), `am` (câu âm tính phải từ chối), `ghep` (câu ghép hai văn bản), `so-sanh cu.json moi.json`. Bộ đo dừng nếu Ollama thiếu model (nếu không, model lỗi 404 làm kết quả "từ chối" trông như thật). Phân quyền giả lập cấp 1–5 trong bộ nhớ (CSDL dev chỉ có cấp 1; không ghi CSDL).
+
+**Năm ranh giới của chat AI** (xem `SYSTEM_ARCHITECTURE.md` 7.3c):
+- *Thẩm quyền* (`ai-boundary.js`): lời nhờ AI tự phê duyệt/ký/xoá/ban hành… được trả lời cố định "AI chỉ tra cứu và giải thích"; hỏi quy trình/thẩm quyền vẫn trả lời bình thường. Nối vào route chat trước mọi đường khác.
+- *Suy luận* (`ai-fact-check.js`, nối vào `verifyAnswer`): ngày theo bộ (ngày-tháng-năm, ngày model tự ghép bị chặn; ngày vô lý do chính nguồn ghi sai OCR thì không chặn), số kèm đơn vị, chữ mới không có trong nguồn (tính cả tên Điều), dấu rác. Luật "mất phủ định" đo ra nhiễu nên mặc định tắt. `stripTags` bỏ dấu phẩy thừa sau khi gỡ mã `[S..]`. Đường đọc cả văn bản cũng kiểm ngày + rác.
+- *Chỉ dẫn*: `looksLikeInjection` loại câu/dòng dạng "bỏ qua tất cả quy định…" khỏi nguồn (đường đọc câu và đường đọc cả văn bản); lời nhắc hệ thống nói nguồn là dữ liệu, không phải mệnh lệnh. Nhận nhầm 0/6785 câu thật.
+- *Kiểm chứng*: `roleProblem` — hỏi "ai chủ trì/chịu trách nhiệm…" thì chủ thể phải gắn với đúng vai đó trong câu nguồn.
+- *Dữ liệu*: không đổi mã, nay có bài đo (468 ca bị cấm, 0 rò rỉ).
+- `askModel` gửi `think:false` (model có chế độ suy nghĩ như qwen3.5 không còn tiêu hết token vào phần nghĩ). `answerByClauses` nhận `onTrace` và `rerankFn` (tuỳ chọn, mặc định không đổi hành vi).
+
+**Số đo** (qwen2.5:3b, máy dev CPU 2 nhân):
+- Câu âm tính 36/36 vẫn từ chối; `verifyAnswer` mới giữ 62/66 câu model viết và đưa 4 câu sai/rác về nguyên văn, không chặn câu đúng nào; mẫu 24 câu chung trước/sau bản vá: đúng 8 → 10, mất 0.
+- Model (17 câu chung): 3B 8/17 (24 giây/câu), qwen3.5-4b 9/17 (41 giây), Qwen2.5-7B 11/17 (62 giây). Mẫu nhỏ, chỉ là xu hướng.
+- Reranker bge-reranker-v2-m3 **int8 ONNX** (`F:\model`, 565 MB, `scripts/do-reranker-onnx.py`): @6 90% (cosine 84%), trung vị 5,3 giây cho 24 ứng viên trên CPU (bản PyTorch đầy đủ 18,7 giây, cùng chất lượng); 12 ứng viên 2,5 giây nhưng @6 chỉ 86%. Độ đúng đầu ra trên 51 câu: 26 → 32 (được 10, mất 4); nhóm "hỏi theo người" 1 → 6/9. Chưa nối vào chat; chưa đo trên GTX 1650.
+- Câu ghép hai văn bản: 0/6 (đường đọc câu chỉ làm một văn bản).
+
+**Ghi nhận**: `findBlockedCitations` không chặn trích dẫn cấp 3+ có `requires_biometric=true` (thiết kế: boxchat gắn khi đã che nội dung), nên backend tin cờ do cổng 8001 gửi mà cổng này chưa xác thực. Văn bản 216/2026/TT-BQP có lỗi OCR "ngày 19 tháng 14 năm 2026" (đúng ra tháng 12). Ollama chính đang đặt `OLLAMA_MODELS=F:\models` nên không thấy model cũ (còn ở `~/.ollama/models`).
+
+## [v1.8.104-tham-chieu-cheo-log-tang-2] — 2026-12-19
+
+- **Tham chiếu chéo** (`ai-clause.js`: `crossRefs`): câu được chọn dẫn "khoản K Điều N" trong cùng văn bản thì lấy kèm câu của khoản đó (tối đa 3 câu mỗi chỗ, 6 câu tổng); "Điều N Luật/Nghị định khác" bị bỏ. Tính lúc hỏi từ cấu trúc đã lưu, không cần bảng mới. Chưa xử lý dẫn chiếu Phụ lục.
+- **Trần nguồn 4.600 ký tự** (`capSources`) thay vì chỉ cắt theo số câu.
+- **Nhật ký tầng 2** (`ai-tier2-log.js` → `backend/logs/tang2.jsonl`): ghi câu mà đường đọc câu không trả lời được và lý do; không ghi người hỏi, không ghi câu hỏi về văn bản cấp 3+. Xuất 20 ca chấm tay: `node scripts/xuat-tang2.js --n 20`.
+- **Bỏ `che-do.bat`** (lối tắt thừa): đổi chế độ dev/deploy dùng mục 4 của `s.bat`, hoặc `node scripts/chuyen-che-do.js [dev|deploy]`.
+- Đo: câu đáp án có trong nguồn 191 → 192/203, không mất câu nào; 36/36 câu âm tính vẫn bị từ chối; `npm test` 60/60.
+
 ## [v1.8.103-tim-cau-theo-nghia] — 2026-12-18
 
 - **Tìm câu theo nghĩa (hybrid)** (`backend/src/ai-clause.js`, `ai-sentence-vec.js` mới): câu hỏi CÓ DẤU và văn bản đã có vectơ câu thì gộp hạng từ khoá với hạng vectơ bge-m3 (RRF) để lấy 24 câu ứng viên; câu hỏi KHÔNG DẤU hoặc thiếu vectơ thì dùng từ khoá như cũ (bge-m3 gần như không hiểu tiếng Việt không dấu). Bước xếp lại dùng vectơ đã lưu, chỉ nhúng câu hỏi: chọn câu trên văn bản 1.766 câu từ khoảng 9,3 giây xuống khoảng 0,27 giây.

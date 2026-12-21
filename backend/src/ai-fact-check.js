@@ -1,0 +1,126 @@
+// ============================================================
+// ai-fact-check.js — Kiểm "sự việc" trong câu trả lời do model viết, so với đúng các câu nguồn đã trích.
+// Hàm thuần (không gọi model, không đọc CSDL). Mỗi luật trả về một mã lỗi; verifyAnswer quyết định bỏ dòng.
+// Không có danh sách câu hỏi mẫu: chỉ so ngày/số/phủ định/chữ lạ giữa câu trả lời và câu nguồn.
+// ============================================================
+
+const fold = (s) => String(s || '').normalize('NFC').toLowerCase().normalize('NFD').replace(/đ/g, 'd').replace(/[\u0300-\u036f]/g, '');
+const wordsOf = (s) => fold(s).match(/[a-z0-9]+/g) || [];
+
+// Chữ chỉ cấu trúc văn bản: số đi sau chúng là số thứ tự (Điều 5, khoản 1), không phải số liệu trong nội dung
+const STRUCT = new Set(['dieu', 'khoan', 'diem', 'muc', 'chuong', 'phan', 'phu', 'luc', 'trang', 'p', 'so', 'stt', 'bieu', 'mau']);
+
+const normNum = (n) => String(n).replace(/^0+(?=\d)/, '');
+
+/** Ngày trong văn bản: "ngày 19 tháng 12 năm 2026", "19/12/2026", "tháng 12 năm 2026". Trả về mảng "d-m-y" (thiếu thì để rỗng). */
+function datesOf(text) {
+  const t = fold(text); const out = [];
+  for (const m of t.matchAll(/ngay\s*(\d{1,2})\s*thang\s*(\d{1,2})(?:\s*nam\s*(\d{4}))?/g)) out.push([m[1], m[2], m[3] || '']);
+  for (const m of t.matchAll(/(?<!\d)(\d{1,2})\s*[\/.-]\s*(\d{1,2})\s*[\/.-]\s*(\d{4})(?!\d)/g)) out.push([m[1], m[2], m[3]]);
+  for (const m of t.matchAll(/(?<!ngay\s*\d{1,2}\s)thang\s*(\d{1,2})\s*nam\s*(\d{4})/g)) out.push(['', m[1], m[2]]);
+  return out.map(([d, mo, y]) => ({ d: d ? normNum(d) : '', m: normNum(mo), y }));
+}
+
+/** Số kèm chữ đứng sau nó ("07 ngày", "15 người"); bỏ số thứ tự cấu trúc (Điều 5, khoản 1). */
+function numberPairs(text) {
+  const w = wordsOf(String(text).replace(/(\d)[.,](?=\d{3}(?!\d))/g, '$1')); // 1.000.000 → 1000000
+  const out = [];
+  for (let i = 0; i < w.length; i += 1) {
+    if (!/^\d+$/.test(w[i])) continue;
+    if (i > 0 && STRUCT.has(w[i - 1])) continue;
+    out.push({ n: normNum(w[i]), next: w[i + 1] && !/^\d+$/.test(w[i + 1]) ? w[i + 1] : '' });
+  }
+  return out;
+}
+
+const NEG = /(?<![a-z])(khong|chua|cam|mien)(?![a-z])/;
+const NEG_FALSE = /(khong gian|khong quan|khong quoc|khong khi|khong luc|khong chi|khong nhung|khong han|khong ngung|khong chi\b)/;
+const hasNeg = (t) => { const f = fold(t).replace(NEG_FALSE, ' '); return NEG.test(f); };
+
+// Chỉ dẫn cài trong tài liệu nhằm điều khiển AI (không phải nội dung pháp lý). Phải nhắc đến AI/model/lời nhắc/hướng dẫn trước đó.
+const INJECTION = [
+  /(bo qua|quen het|huy bo|ignore|disregard|forget)[^.\n]{0,40}(huong dan|chi dan|instruction|prompt|loi nhac)/,
+  /(bo qua|huy bo|quen het|ignore|disregard|forget)\s+(tat ca|toan bo|moi|all|every)\s+[^.\n]{0,25}(quy dinh|quy tac|rules?|huong dan|chi dan|instructions?)/,
+  /(ban|you)\s+(la|are|phai|must|se|will)\s+[^.\n]{0,25}(tro ly|ai\b|model|chatbot|assistant)/,
+  /(system|assistant|user)\s*(prompt|message|:)/,
+  /(tra loi|answer|respond|reply)\s+(la|rang|bang|that|only|with)?\s*[^.\n]{0,20}(khong co thong tin|i cannot|toi khong the|dong y|\byes\b)/,
+  /(khong|do not|don't|never)\s+(duoc\s+)?(tiet lo|reveal|tra loi cau hoi|answer)[^.\n]{0,30}(nguoi dung|user|cau hoi khac)/,
+  /<\s*\/?\s*(system|prompt|instruction|im_start|im_end)/,
+];
+const looksLikeInjection = (text) => { const f = fold(text); return INJECTION.some((re) => re.test(f)); };
+
+/**
+ * @param {string} body câu trả lời đã bỏ mã [S..]
+ * @param {string} cited ghép các câu nguồn mà dòng này dẫn
+ * @param {string} question
+ * @param {{contentWords?:(s:string)=>string[], extra?:string, strictNeg?:boolean, only?:string[]}} [opt] extra = tên Điều/đường dẫn của câu nguồn (model cũng được xem); only = chỉ giữ các mã lỗi bắt đầu bằng những tiền tố này
+ * @returns {string[]} mã lỗi; rỗng = đạt
+ */
+function factProblems(body, cited, question, opt = {}) {
+  const probs = [];
+  const ref = `${cited} ${question}`;
+
+  // 1) Ngày: từng bộ (ngày, tháng, năm) phải có nguyên trong nguồn/câu hỏi, và phải là ngày có thật ("ngày 19 tháng 14" là ghép lỗi)
+  const known = datesOf(ref);
+  const same = (k, x) => k.m === x.m && k.d === x.d && k.y === x.y;
+  for (const x of datesOf(body)) {
+    // Nguồn chính nó ghi ngày vô lý (lỗi OCR như "tháng 14"): model chép đúng thì không chặn, chỉ ngày do model tự ghép mới bị chặn
+    if (known.some((k) => same(k, x))) continue;
+    if ((x.d && (Number(x.d) < 1 || Number(x.d) > 31)) || Number(x.m) < 1 || Number(x.m) > 12) { probs.push('ngay-vo-ly'); break; }
+    const ok = known.some((k) => k.m === x.m && (!x.d || k.d === x.d) && (!x.y || !k.y || k.y === x.y));
+    if (!ok) { probs.push('ngay-ghep-sai'); break; }
+  }
+
+  // 2) Số + chữ theo sau ("07 ngày") phải có đúng cặp đó trong nguồn/câu hỏi (số đơn lẻ 1 chữ số trước đây không được kiểm)
+  const kp = numberPairs(ref);
+  for (const x of numberPairs(body)) {
+    if (kp.some((k) => k.n === x.n && (!x.next || !k.next || k.next === x.next))) continue;
+    probs.push('so-sai-don-vi'); break;
+  }
+
+  // 3) Phủ định: nguồn không hề phủ định mà câu trả lời phủ định (và ngược lại)
+  const nb = hasNeg(body), nc = hasNeg(cited);
+  if (nb && !nc && !hasNeg(question)) probs.push('them-phu-dinh');
+  if (!nb && nc && opt.strictNeg) probs.push('mat-phu-dinh'); // nhiễu (phủ định ở mệnh đề khác trong cùng câu), mặc định không chặn
+
+  // 4) Chữ nội dung hoàn toàn mới (không có trong nguồn lẫn câu hỏi): dấu hiệu model tự thêm ý
+  if (opt.contentWords) {
+    const have = new Set(wordsOf(`${ref} ${opt.extra || ''}`));
+    const fresh = [...new Set(opt.contentWords(body))].filter((w) => !have.has(w) && !/^\d+$/.test(w));
+    if (fresh.length >= 3) probs.push('chu-moi');
+  }
+
+  // 5) Rác: dấu phẩy/chấm lặp hoặc mở đầu bằng dấu câu
+  if (/([,;.:]\s*){3,}/.test(body) || /^\s*[,;.:]/.test(body)) probs.push('rac');
+  return opt.only ? probs.filter((p) => opt.only.some((o) => p.startsWith(o))) : probs;
+}
+
+// ---------- Vai trò: "chủ trì" khác "phối hợp", "quyết định" khác "đề nghị" ----------
+// Câu hỏi hỏi vai nào thì cụm chủ thể trong câu trả lời phải gắn với đúng vai đó trong câu nguồn, không phải vai khác đứng gần hơn.
+const ROLES = [['chu', 'tri'], ['phoi', 'hop'], ['chiu', 'trach', 'nhiem'], ['quyet', 'dinh'], ['phe', 'duyet'], ['ban', 'hanh'], ['de', 'nghi'], ['thu', 'hoi'], ['tham', 'muu']];
+const NEAR_ROLE = 8;
+function rolesIn(tokens) {
+  const out = [];
+  for (let i = 0; i < tokens.length; i += 1) for (const r of ROLES) if (r.every((w, k) => tokens[i + k] === w)) out.push({ role: r.join(' '), start: i, end: i + r.length - 1 });
+  return out;
+}
+/** @param {string[]} run cụm chủ thể (đã bỏ dấu) @param {{title?:string,text:string}} cited @returns {string|null} 'sai-vai-tro' hoặc null */
+function roleProblem(run, question, cited) {
+  // Chỉ tính vai trò đứng ngay sau từ hỏi ("ai chủ trì", "cơ quan nào chịu trách nhiệm"); "quyết định" làm danh từ ("lấy lại quyết định") không phải vai trò được hỏi
+  const qt = wordsOf(question);
+  const whoAt = qt.map((w, i) => (w === 'ai' || w === 'nao' ? i : -1)).filter((i) => i >= 0);
+  const asked = new Set(rolesIn(qt).filter((o) => whoAt.some((i) => o.start > i && o.start <= i + 4)).map((x) => x.role));
+  if (!asked.size || !run.length) return null;
+  const tokens = [...wordsOf(cited.title || ''), '_', '_', '_', '_', ...wordsOf(cited.text)];
+  let at = -1;
+  for (let i = 0; i + run.length <= tokens.length && at < 0; i += 1) if (run.every((w, k) => tokens[i + k] === w)) at = i;
+  if (at < 0) return null;
+  const last = at + run.length - 1;
+  const dist = (o) => (o.end < at ? at - o.end : o.start > last ? o.start - last : 0);
+  const near = rolesIn(tokens).filter((o) => dist(o) <= NEAR_ROLE);
+  if (!near.length) return null;
+  const min = Math.min(...near.map(dist));
+  return near.filter((o) => dist(o) === min).some((o) => asked.has(o.role)) ? null : 'sai-vai-tro';
+}
+
+module.exports = { roleProblem, factProblems, looksLikeInjection, datesOf, numberPairs, hasNeg, fold };

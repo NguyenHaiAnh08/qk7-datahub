@@ -7,6 +7,8 @@
 const { findRef, refFromHistory, findDocuments, parseDocQuestion, answerDocQuestion } = require('./ai-article');
 const semantic = require('./ai-semantic');
 const tools = require('./ai-doc-tools');
+const { factProblems, looksLikeInjection } = require('./ai-fact-check');
+const { SOURCE_IS_DATA } = require('./ai-boundary');
 
 const OLLAMA = () => (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/$/, '');
 const DEFAULT_MODEL = 'qwen2.5:3b';
@@ -16,6 +18,7 @@ const RESERVED_TOKENS = 500; // chỉ dẫn, câu hỏi, vài lượt trước
 
 const NOT_FOUND = 'Tài liệu không có thông tin này';
 const SYSTEM = 'Bạn trả lời câu hỏi CHỈ dựa vào tài liệu dưới đây. Trả lời thẳng vào câu hỏi, ngắn gọn, bằng tiếng Việt, '
+  + SOURCE_IS_DATA
   + 'không ghi số trang. Sau "KT.", "TUQ.", "TL." là chức vụ của người ký thay, người ký không phải cấp được ký thay. '
   + `Tài liệu không có thì chỉ nói "${NOT_FOUND}".`;
 const MISSING_RE = /(tài liệu|văn bản) không (có|đề cập|nêu|quy định)/iu;
@@ -76,6 +79,7 @@ async function askModel({ system, question, llm }) {
     body: JSON.stringify({
       model: llm?.model || process.env.OLLAMA_MODEL || DEFAULT_MODEL,
       stream: false,
+      think: false, // model có chế độ "suy nghĩ" (qwen3.5…) sẽ tiêu hết số token cho phần nghĩ và trả nội dung trống
       options: { num_ctx: llm?.num_ctx || 4096, num_predict: llm?.num_predict || 600, temperature: llm?.temperature ?? 0 },
       messages: [{ role: 'system', content: system }, { role: 'user', content: question }],
     }),
@@ -120,8 +124,10 @@ async function answerPart({ part, ref, d, pages, llm, ask, context, split }) {
   if (!said) return null;
   if (MISSING_RE.test(said)) return long ? null : { text: said, page: pages[0].page_no, missing: true };
   const page = pageOf(said, pages).page_no;
+  // Ranh giới suy luận: ngày ghép sai hoặc chuỗi rác cũng không đưa ra (kiểm số đã có ở dưới)
+  const bad = factProblems(said, `${doc} ${part}`, part, { only: ['ngay', 'rac'] });
   // Số không có trong tài liệu là số model tự đặt ra: không đưa câu trả lời đó ra
-  if (tools.inventedNumbers(said, `${doc} ${part}`).length) {
+  if (bad.length || tools.inventedNumbers(said, `${doc} ${part}`).length) {
     return { text: `Chưa xác định chắc chắn được từ chữ đã đọc, đồng chí xem trực tiếp trang ${page}.`, page, unsure: true };
   }
   return { text: said, page };
@@ -145,6 +151,8 @@ async function answerWholeDoc({ pool, sql, query, history, clearance, fileId, sa
   const pages = (await pool.request().input('f', sql.VarChar(50), d.file_id)
     .query('SELECT page_no, content FROM DOCUMENT_PAGE WHERE file_id = @f ORDER BY page_no')).recordset || [];
   if (!pages.length) return null;
+  // Ranh giới chỉ dẫn: dòng trong tài liệu nhằm điều khiển AI không được đưa cho model
+  for (const p of pages) p.content = String(p.content || '').split('\n').filter((l) => !looksLikeInjection(l)).join('\n');
 
   const context = { pool, sql, clearance, fileId: fileId || null, salutation, isUnlocked: isUnlocked || (() => false) };
   const parts = tools.splitAsks(question);

@@ -175,3 +175,16 @@ test('mở rộng câu dẫn: thêm câu liền sau vào danh sách, không trù
   const ids = out.map((s) => s.sent_no);
   assert.deepEqual(ids.sort((a, b) => a - b), [10, 11, 12]);
 });
+
+test('tham chiếu chéo: lấy đúng khoản được dẫn, bỏ Điều của văn bản khác', () => {
+  const { crossRefs, capSources } = require('../src/ai-clause');
+  const s = [
+    { sent_no: 1, path: 'Điều 2', text: 'Doanh nghiệp quy định tại khoản 1 Điều 5 của Nghị định này nộp hồ sơ.' },
+    { sent_no: 2, path: 'Điều 5 > khoản 1', text: 'Doanh nghiệp được thành lập hợp pháp.' },
+    { sent_no: 3, path: 'Điều 5 > khoản 2', text: 'Có phương án kinh doanh.' },
+    { sent_no: 4, path: 'Điều 9', text: 'Xác minh theo quy định tại Điều 5 Luật Phòng, chống tham nhũng.' },
+  ];
+  assert.deepEqual(crossRefs([s[0]], s).map((x) => x.sent_no), [2]);
+  assert.deepEqual(crossRefs([s[3]], s), []);
+  assert.equal(capSources(s, 150).length, 1);
+});

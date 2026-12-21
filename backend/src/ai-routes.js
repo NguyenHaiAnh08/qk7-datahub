@@ -9,10 +9,12 @@ const path = require('path');
 const jwt = require('jsonwebtoken');
 const { sql, getPool } = require('./db');
 const { findBlockedCitations, unlockedLevelFromToken, effectiveClearance } = require('./ai-guard');
+const { authorityRequest, authorityReply } = require('./ai-boundary');
 const { foldText, findDocCodes } = require('./doc-code');
 const { parseDocQuestion, answerDocQuestion, answerBySemantic, refFromHistory, findRef } = require('./ai-article');
 const { answerWholeDoc, askModel } = require('./ai-whole-doc');
 const { answerByClauses, answerMoneyMissing } = require('./ai-clause');
+const tier2Log = require('./ai-tier2-log');
 const semantic = require('./ai-semantic');
 const { createUnansweredLog } = require('./ai-unanswered');
 const { parseSwitchQuestion, answerSignerList } = require('./ai-followup');
@@ -347,6 +349,18 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
         file_id || null
       );
 
+      // Ranh giới thẩm quyền: AI chỉ tra cứu và giải thích; nhờ AI phê duyệt/ký/xoá… thì nói rõ AI không làm
+      const authority = authorityRequest(query);
+      if (authority) {
+        const { found, ...body } = authorityReply(authority, salutation);
+        return res.json({
+          ...body,
+          retrieval_mode: 'boundary',
+          synthesis_mode: 'boundary_authority',
+          reasoning: { mem: `[Ranh giới thẩm quyền] Cấp quyền ${user_clearance}`, think: 'Câu hỏi nhờ AI tự thực hiện một thao tác; AI chỉ tra cứu và giải thích.', tool_call: 'Không gọi công cụ nào.' },
+        });
+      }
+
       // Tài liệu theo người ký, "xem thêm", "tiêu đề của từng tài liệu"
       if (!file_id) {
         const list = await answerSignerList({ pool: await getPool(), sql, query, history, clearance: user_clearance,
@@ -497,7 +511,7 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
       // Câu hỏi mở về một văn bản đã có cây điều khoản: chọn các câu có mã, model chỉ tóm tắt và gắn mã, mã kiểm lại từng dòng
       try {
         const llm = aiSettings.effective(aiSettings.load(), await aiHardware());
-        const byClause = await answerByClauses({ ...asker, pool: await getPool(), query, history, llm, ask: askModel, embed: semantic.embedCached });
+        const byClause = await answerByClauses({ ...asker, pool: await getPool(), query, history, llm, ask: askModel, embed: semantic.embedCached, onMiss: (m) => tier2Log.record({ ...m, query }) });
         if (byClause) {
           const { found, how, ...clauseBody } = byClause;
           if (clauseBody.citations.length && docViewGate && !(await docViewGate(req, res, 'DOC_VIEW'))) return;

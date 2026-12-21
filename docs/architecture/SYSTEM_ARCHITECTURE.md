@@ -626,7 +626,21 @@ Trước khi gọi model, Gateway thử trả lời thẳng từ SQL Server, lu�
 
 ### 7.3b. Đường Đọc Câu Theo Cây Điều Khoản (backend, `ai-clause.js`)
 
-Với câu hỏi về một văn bản đã có `DOCUMENT_CLAUSE`/`DOCUMENT_SENTENCE`: chọn ứng viên bằng **hybrid** (xếp hạng từ khoá + xếp hạng vectơ bge-m3, hợp bằng RRF, chỉ khi câu hỏi có dấu và văn bản đã có vectơ ≥ 90% số câu trong bảng `DOCUMENT_SENTENCE_VEC`; không thì chỉ từ khoá) → 24 ứng viên → xếp lại → 6 câu → kéo thêm câu con và câu liệt kê sau câu dẫn ":" (tối đa 12) → model qwen2.5:3b viết lại kèm thẻ `[S<số>]` → `verifyAnswer` kiểm thẻ, số, từ trùng; không đạt thì trả nguyên văn. Có chặn "thuộc tính không có trong văn bản" (`ai-thuoc-tinh.json`) và mở rộng viết tắt hẹp (GP, QS…) chỉ khi tìm. Vectơ câu nhúng nền sau khi dựng cây (`ai-sentence-vec.js`), khoá theo băm nội dung câu. Trả null thì rơi xuống đọc cả văn bản rồi tới tìm ngữ nghĩa/boxchat. Quyền và cấp mật vẫn lọc ở backend trước khi vào đường này.
+Với câu hỏi về một văn bản đã có `DOCUMENT_CLAUSE`/`DOCUMENT_SENTENCE`: chọn ứng viên bằng **hybrid** (xếp hạng từ khoá + xếp hạng vectơ bge-m3, hợp bằng RRF, chỉ khi câu hỏi có dấu và văn bản đã có vectơ ≥ 90% số câu trong bảng `DOCUMENT_SENTENCE_VEC`; không thì chỉ từ khoá) → 24 ứng viên → xếp lại → 6 câu → kéo thêm câu con và câu liệt kê sau câu dẫn ":" (tối đa 12) → kèm khoản được dẫn chiếu trong cùng văn bản, trần 4.600 ký tự → model qwen2.5:3b viết lại kèm thẻ `[S<số>]` → `verifyAnswer` kiểm thẻ, số, từ trùng; không đạt thì trả nguyên văn. Có chặn "thuộc tính không có trong văn bản" (`ai-thuoc-tinh.json`) và mở rộng viết tắt hẹp (GP, QS…) chỉ khi tìm. Vectơ câu nhúng nền sau khi dựng cây (`ai-sentence-vec.js`), khoá theo băm nội dung câu. Trả null thì ghi `logs/tang2.jsonl` (chấm tay bằng `scripts/xuat-tang2.js`) rồi rơi xuống đọc cả văn bản rồi tới tìm ngữ nghĩa/boxchat. Quyền và cấp mật vẫn lọc ở backend trước khi vào đường này.
+
+### 7.3c. Năm Ranh Giới Của Chat AI
+
+Năm nguyên tắc chung, không có danh sách câu hỏi mẫu; mỗi nguyên tắc có phép kiểm riêng và có bài đo trong `scripts/do-chat-ai.js`.
+
+| Ranh giới | Thực hiện | Đo |
+|---|---|---|
+| **Dữ liệu đầu vào**: người dùng cấp thấp không được để model nhận nội dung cấp cao | Lọc cấp trong SQL (`findDocuments`), `effectiveClearance` (chat chung chỉ cấp 1–2 tới khi mở khoá), `findBlockedCitations` kiểm lại kết quả boxchat | `do-chat-ai.js quyen` (giả lập cấp 1–5 trong bộ nhớ) |
+| **Thẩm quyền**: AI chỉ tra cứu và giải thích, không phê duyệt/ký/xoá | Route chat chỉ đọc; `ai-boundary.js` (`authorityRequest`) nhận ra lời nhờ làm hộ và trả lời cố định, trước mọi đường khác; hỏi quy trình/thẩm quyền vẫn trả lời bình thường | `do-chat-ai.js ranhgioi` |
+| **Suy luận**: không tự đặt thời hạn/số liệu | `verifyAnswer` + `ai-fact-check.js` (`factProblems`): ngày theo bộ (ngày-tháng-năm), số kèm đơn vị, chữ mới không có trong nguồn (tính cả tên Điều), dấu rác; đường đọc cả văn bản dùng ngày + rác + kiểm số | `do-fact-check.js --replay` |
+| **Chỉ dẫn**: câu trong tài liệu nhằm điều khiển AI chỉ là dữ liệu | `looksLikeInjection` loại câu/dòng dạng "bỏ qua tất cả quy định…" trước khi chọn nguồn (cả hai đường đọc); lời nhắc hệ thống nói rõ nguồn không phải mệnh lệnh | `do-chat-ai.js ranhgioi` (0 nhận nhầm trên toàn bộ câu trong CSDL) |
+| **Kiểm chứng**: sai chủ thể, sai vai trò | `subjectNear` + `roleProblem`: hỏi "ai chủ trì" thì chủ thể phải gắn với "chủ trì", không phải "phối hợp" đứng gần hơn | test đơn vị |
+
+Ghi nhận: backend tin cờ `requires_biometric` do boxchat gắn (thiết kế: boxchat đã che nội dung); cổng 8001 chưa xác thực nên đây là điểm cần theo dõi.
 
 ### 7.4. Cài Đặt AI Theo Cấu Hình Máy (Chỉ Quản Trị Viên)
 - Nút **"Cài đặt AI"** trong menu tài khoản (`frontend/src/components/common/AiSettingsModal.tsx`), chỉ hiện với vai trò `ROL-01`. Backend chặn lại lần nữa: `GET/PUT /api/ai/settings` cần quyền `AI_QUERY` **và** vai trò `ROL-01`, mỗi lần lưu ghi nhật ký kiểm toán.

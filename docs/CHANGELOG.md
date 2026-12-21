@@ -4,6 +4,12 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.108-kiem-sql-du-phong-reranker-cham-trich-dan] — 2026-12-21
+
+- **2A — SQL dự phòng có kiểm lần cuối** (`ai-routes.js`): trước khi liệt kê văn bản, chạy lại `findBlockedCitations` (cùng bộ kiểm với đường AI) cho các văn bản tìm được; văn bản vượt cấp, không còn trong CSDL hoặc cấp 3+ chưa quét vân tay mà không gắn cờ vân tay bị bỏ và ghi nhật ký `AI_ANSWER_BLOCKED`; không kiểm được (CSDL bận) thì không trả danh sách. Bộ đo HTTP (`do-chat-http.js --ky`): 400 yêu cầu, 228 ca vượt quyền → 0 rò rỉ, 172 ca được phép đều có trích dẫn.
+- **1B — chấm trích dẫn** (`scripts/do-chat-ai.js dung`): thêm `trich_dan_chua_neo` (mọi thẻ trích dẫn, không chỉ thẻ đầu), `dung_co_can_cu`, `dung_thieu_can_cu`; dòng tổng kết "Trích dẫn (1B)".
+- **4A — reranker nối vào chat, mặc định TẮT**: `reranker-service/server.py` (bge-reranker-v2-m3 int8 ONNX, chỉ nghe 127.0.0.1:8004, `RERANKER_MODEL_DIR`, `AI_INTERNAL_KEY` tuỳ chọn; cần `onnxruntime` và `tokenizers`) và `backend/src/ai-reranker.js` (bật bằng `AI_RERANKER_ENABLED=1`, `AI_RERANKER_URL`, `AI_RERANKER_TIMEOUT_MS` mặc định 8000). Dịch vụ chết/quá giờ/trả sai dạng thì quay về xếp hạng cosine như cũ. Chỉ nhận các câu đã qua lọc cấp mật. Test: `test/ai-reranker.test.js` (4). Chưa thử trên GTX 1650 / máy chủ thật.
+
 ## [v1.8.107-bao-mat-duong-dan-token-khoa-noi-bo] — 2026-12-21
 
 - **Không trả đường dẫn tệp máy chủ cho trình duyệt**: `backend/src/redact-paths.js` bọc `res.json` toàn máy chủ — `stored_path` → `file_module` (chỉ tên module), `new_stored_path` → `has_new_file` (true/false), các trường `*_stored_path`, `file_path`, `abs_path`, `disk_path` bị bỏ. Giao diện đã đổi theo (`DuplicateDocumentsPanel`, `ApprovalDiffModal`, `ApprovalQueuePage`, `documentService`, `types/document`). Cần **build lại giao diện** (`npm run build`) cùng lúc khởi động lại backend.

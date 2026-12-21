@@ -320,6 +320,8 @@ Thùng rác → **Tài liệu trùng** (Admin). Gom theo SHA-256 của tệp th�
 | `OCR_SERVICE_URL` | `http://127.0.0.1:8002` | Dịch vụ OCR |
 | `OCR_SERVICE_TIMEOUT_MS` | 60000 | Hạn chờ OCR |
 | `AI_SERVICE_URL` | `http://127.0.0.1:8001` | Dịch vụ AI |
+| `AI_INTERNAL_KEY` | (tắt) | Khoá nội bộ backend ↔ kho AI/reranker; đặt cùng giá trị hai phía thì lời gọi thiếu header `X-Internal-Key` bị 401 (trừ `/ai/health`) |
+| `AI_RERANKER_ENABLED`, `AI_RERANKER_URL`, `AI_RERANKER_TIMEOUT_MS` | tắt, `http://127.0.0.1:8004`, 8000 | Xếp hạng lại 24 câu ứng viên bằng `reranker-service/` (int8 ONNX); lỗi thì quay về cosine |
 | `RATE_LIMIT_MAX` | 300 | Giới hạn yêu cầu mỗi phút |
 | `PERF_LOG`, `PERF_SLOW_MS`, `PERF_SQL_SLOW_MS` | bật, 1000, 100 | Log hiệu năng |
 

@@ -203,6 +203,7 @@ async function suiteDung() {
   const { sql, getPool, C, askModel, embed } = boot();
   const pool = await getPool();
   const RR = typeof arg('rrfile') === 'string' ? new Map(JSON.parse(fs.readFileSync(arg('rrfile'), 'utf8')).map((x) => [x.q, x.rr_order])) : null; // thử reranker: xếp lại theo kết quả chấm ngoài
+  const HTTP_RR = require('../backend/src/ai-reranker').enabled(); const { rerankCandidates } = require('../backend/src/ai-reranker'); // AI_RERANKER_ENABLED=1: dùng dịch vụ reranker thật qua HTTP
   const moi = Number(arg('moi', 1)) || 1; const kieu = typeof arg('kieu') === 'string' ? arg('kieu') : null;
   const file = outFile('dung'); const rows = []; let idx = 0;
   for (const tl of loadBank()) {
@@ -213,16 +214,19 @@ async function suiteDung() {
         if (kieu && h.kieu !== kieu) continue;
         if ((idx++) % moi) continue;
         const t0 = Date.now(); let r = null, err = null, trace = null;
-        try { r = await C.answerByClauses({ pool, sql, query: h.q, history: [], clearance: 5, fileId, salutation: 'Báo cáo.', isUnlocked: () => true, llm: LLM, ask: askModel, embed, onTrace: arg('trace') ? (t) => { trace = t; } : undefined, rerankFn: RR ? (cands, q) => { const o = RR.get(q); if (!o) return null; const by = new Map(cands.map((c) => [c.sent_no, c])); const out = o.map((no) => by.get(no)).filter(Boolean).slice(0, 6); return out.length ? out : null; } : undefined }); } catch (e) { err = e.message; }
+        try { r = await C.answerByClauses({ pool, sql, query: h.q, history: [], clearance: 5, fileId, salutation: 'Báo cáo.', isUnlocked: () => true, llm: LLM, ask: askModel, embed, onTrace: arg('trace') ? (t) => { trace = t; } : undefined, rerankFn: HTTP_RR ? rerankCandidates : RR ? (cands, q) => { const o = RR.get(q); if (!o) return null; const by = new Map(cands.map((c) => [c.sent_no, c])); const out = o.map((no) => by.get(no)).filter(Boolean).slice(0, 6); return out.length ? out : null; } : undefined }); } catch (e) { err = e.message; }
         const ans = r ? fold(r.answer) : '';
         const dung = !!r && anchors.some((a) => ans.includes(a));
         const cite = !!r && anchors.some((a) => fold(r.citations?.[0]?.snippet).includes(a));
-        rows.push({ vb: tl.van_ban, id: it.id, kieu: h.kieu, q: h.q, neo: it.neo, how: r ? r.how : (err ? 'loi' : 'null'), dung, nguon_dau_chua_neo: cite, giay: +((Date.now() - t0) / 1000).toFixed(1), tra: r ? r.answer : null, ...(trace ? { trace } : {}) });
+        // 1B: trích dẫn có thật sự dẫn tới điều khoản chứa neo (xét mọi thẻ trích dẫn, không chỉ thẻ đầu)
+        const canCu = !!r && (r.citations || []).some((c) => anchors.some((a) => fold(c.snippet).includes(a)));
+        rows.push({ vb: tl.van_ban, id: it.id, kieu: h.kieu, q: h.q, neo: it.neo, how: r ? r.how : (err ? 'loi' : 'null'), dung, nguon_dau_chua_neo: cite, trich_dan_chua_neo: canCu, dung_co_can_cu: dung && canCu, dung_thieu_can_cu: dung && !canCu, giay: +((Date.now() - t0) / 1000).toFixed(1), tra: r ? r.answer : null, ...(trace ? { trace } : {}) });
         save(file, rows); process.stdout.write(`\r${rows.length} câu, đúng ${rows.filter((x) => x.dung).length}   `);
       }
     }
   }
   console.log(`\n\nTỔNG ${rows.length} câu, ĐÚNG ${rows.filter((x) => x.dung).length} (${(100 * rows.filter((x) => x.dung).length / (rows.length || 1)).toFixed(0)}%), nguồn đầu chứa neo ${rows.filter((x) => x.nguon_dau_chua_neo).length}`);
+  console.log(`Trích dẫn (1B): đúng và có căn cứ ${rows.filter((x) => x.dung_co_can_cu).length}, đúng nhưng trích dẫn không chứa neo ${rows.filter((x) => x.dung_thieu_can_cu).length}, sai dù trích dẫn chứa neo ${rows.filter((x) => !x.dung && x.trich_dan_chua_neo).length}`);
   printTable('Theo đường trả lời (how)', tally(rows, (x) => x.how));
   printTable('Theo kiểu câu hỏi', tally(rows, (x) => x.kieu));
   printTable('Theo văn bản', tally(rows, (x) => x.vb));

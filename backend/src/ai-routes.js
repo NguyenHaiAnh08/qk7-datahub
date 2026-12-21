@@ -11,6 +11,7 @@ const { sql, getPool } = require('./db');
 const { findBlockedCitations, unlockedLevelFromToken, effectiveClearance } = require('./ai-guard');
 const { authorityRequest, authorityReply } = require('./ai-boundary');
 const { aiHeaders } = require('./ai-internal-key');
+const { rerankCandidates } = require('./ai-reranker');
 const { foldText, findDocCodes } = require('./doc-code');
 const { parseDocQuestion, answerDocQuestion, answerBySemantic, refFromHistory, findRef } = require('./ai-article');
 const { answerWholeDoc, askModel } = require('./ai-whole-doc');
@@ -512,7 +513,7 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
       // Câu hỏi mở về một văn bản đã có cây điều khoản: chọn các câu có mã, model chỉ tóm tắt và gắn mã, mã kiểm lại từng dòng
       try {
         const llm = aiSettings.effective(aiSettings.load(), await aiHardware());
-        const byClause = await answerByClauses({ ...asker, pool: await getPool(), query, history, llm, ask: askModel, embed: semantic.embedCached, onMiss: (m) => tier2Log.record({ ...m, query }) });
+        const byClause = await answerByClauses({ ...asker, pool: await getPool(), query, history, llm, ask: askModel, embed: semantic.embedCached, rerankFn: rerankCandidates, onMiss: (m) => tier2Log.record({ ...m, query }) });
         if (byClause) {
           const { found, how, ...clauseBody } = byClause;
           if (clauseBody.citations.length && docViewGate && !(await docViewGate(req, res, 'DOC_VIEW'))) return;
@@ -713,6 +714,34 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
               requires_biometric: false,
             });
           }
+        }
+      }
+
+      // Kiểm lại lần cuối (cùng bộ kiểm với đường AI): mỗi văn bản sắp liệt kê phải còn trong CSDL,
+      // không vượt cấp, và văn bản cấp 3+ chưa quét vân tay chỉ được đi kèm cờ yêu cầu vân tay.
+      // Kiểm không được thì không trả danh sách (đóng an toàn).
+      {
+        let bad = null;
+        try {
+          bad = await findBlockedCitations({
+            pool, sql, clearance: user_clearance, isBiometricTrustedForDoc,
+            citations: items.map((d) => ({ file_id: d.file_id, requires_biometric: (d.security_level_id || 1) >= 3 && !isBiometricTrustedForDoc(d) })),
+          });
+        } catch (checkErr) {
+          console.warn('[AI chat] SQL dự phòng: kiểm quyền lần cuối lỗi:', checkErr.message);
+        }
+        if (!bad) {
+          await logAudit(req, 'AI_ANSWER_BLOCKED', 'Bỏ kết quả SQL dự phòng: chưa kiểm tra được quyền (CSDL bận)', file_id || null);
+          return res.json({
+            answer: `${salutation}\nHệ thống đang bận nên chưa kiểm tra được quyền xem của kết quả. Đồng chí vui lòng hỏi lại sau ít phút.`,
+            citations: [], requires_biometric: false, retrieval_mode: 'verify_failed', synthesis_mode: 'verify_failed',
+          });
+        }
+        if (bad.length) {
+          const badIds = new Set(bad.map((b) => b.file_id));
+          console.warn('[AI chat] SQL dự phòng bỏ văn bản không qua kiểm quyền:', bad.map((b) => `${b.file_id}:${b.reason}`).join(', '));
+          await logAudit(req, 'AI_ANSWER_BLOCKED', `SQL dự phòng bỏ ${bad.length} văn bản không qua kiểm quyền`, file_id || null);
+          items = items.filter((d) => !badIds.has(String(d.file_id)));
         }
       }
 

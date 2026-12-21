@@ -9,7 +9,8 @@ import numpy as np
 import onnxruntime as ort
 from tokenizers import Tokenizer
 
-MODEL_DIR = os.environ.get("RERANKER_MODEL_DIR", r"F:\model\bge-reranker-v2-m3-int8").rstrip("/\\")
+# Mặc định: thư mục models cạnh dự án (C:\QK7_DataHub\models), không phụ thuộc USB. Đổi bằng RERANKER_MODEL_DIR.
+MODEL_DIR = os.environ.get("RERANKER_MODEL_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "models", "bge-reranker-v2-m3-int8")).rstrip("/\\")
 PORT = int(os.environ.get("RERANKER_PORT", "8004"))
 THREADS = int(os.environ.get("RERANKER_THREADS", "2"))
 KEY = os.environ.get("AI_INTERNAL_KEY", "")

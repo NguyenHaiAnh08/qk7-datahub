@@ -13,7 +13,7 @@ export interface DuplicateDocumentRef {
   unit_name: string | null;
   created_at: string | null;
   state: 'ACTIVE' | 'PENDING' | 'TRASH';
-  stored_path: string;
+  file_module?: string;
   file_missing: boolean;
 }
 
@@ -199,7 +199,7 @@ export const documentService = {
 
   uploadDocument: async (
     formData: FormData
-  ): Promise<{ success: boolean; file_id: string; stored_path: string; sha256: string }> => {
+  ): Promise<{ success: boolean; file_id: string; sha256: string }> => {
     return http(API_ENDPOINTS.DOCUMENTS.UPLOAD, {
       method: 'POST',
       body: formData,
@@ -245,7 +245,7 @@ export const documentService = {
   updateDocument: async (
     fileId: string,
     formData: FormData
-  ): Promise<{ success: boolean; file_id: string; replaced_file: boolean; stored_path: string }> => {
+  ): Promise<{ success: boolean; file_id: string; replaced_file: boolean }> => {
     return http(API_ENDPOINTS.DOCUMENTS.UPDATE(fileId), {
       method: 'PUT',
       body: formData,

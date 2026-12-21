@@ -22,7 +22,7 @@ const MODULE_NAMES: Record<string, string> = {
   'van-ban-so': 'Văn bản số',
   'thu-vien-so': 'Thư viện số',
 };
-const moduleOf = (path?: string | null) => MODULE_NAMES[String(path || '').split(/[\\/]/)[1]] || 'Khác';
+const moduleOf = (fileModule?: string | null) => MODULE_NAMES[String(fileModule || '')] || 'Khác';
 
 /** Báo cáo tài liệu trùng nội dung. Quản trị viên chọn bản thừa để xóa vĩnh viễn. */
 export const DuplicateDocumentsPanel: React.FC = () => {
@@ -190,7 +190,7 @@ export const DuplicateDocumentsPanel: React.FC = () => {
                         <td className="py-2.5 px-4 font-mono tabular-nums font-bold text-amber-600 dark:text-amber-400">
                           {d.document_code || d.file_id}
                         </td>
-                        <td className="py-2.5 px-4 whitespace-nowrap font-semibold text-slate-700 dark:text-slate-200">{moduleOf(d.stored_path)}</td>
+                        <td className="py-2.5 px-4 whitespace-nowrap font-semibold text-slate-700 dark:text-slate-200">{moduleOf(d.file_module)}</td>
                         <td className="py-2.5 px-4 text-slate-900 dark:text-white">
                           <span className="line-clamp-2" title={d.title}>{d.title}</span>
                           {d.unit_name && <span className="block text-slate-400">{d.unit_name}</span>}

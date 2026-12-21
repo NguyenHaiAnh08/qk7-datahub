@@ -23,7 +23,6 @@ export interface DocumentItem {
   created_at?: string;
   updated_at?: string;
   original_name?: string;
-  stored_path?: string;
   sha256?: string;
   folder_id?: string;
   category_id?: string;

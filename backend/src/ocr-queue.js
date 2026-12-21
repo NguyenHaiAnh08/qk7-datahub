@@ -23,6 +23,7 @@ const { collapseRepeats } = require('./text-clean');
 const { toParagraphs } = require('./ocr-paragraphs');
 const { tachHang } = require('./ocr-tach-hang');
 const soLoi = require('./ocr-so-loi');
+const { aiHeaders } = require('./ai-internal-key');
 const vungHinh = require('./ocr-vung-hinh');
 
 const intEnv = (name, fallback) => {
@@ -174,7 +175,7 @@ async function enqueue(fileId, { replace = false } = {}) {
       await pool.request()
         .input('f', sql.VarChar(50), fileId)
         .query(`/*OCRQ:replace*/ DELETE FROM OCR_JOB WHERE file_id = @f; DELETE FROM DOCUMENT_PAGE WHERE file_id = @f;`);
-      fetch(`${deps.aiUrl}/ai/documents/${encodeURIComponent(fileId)}`, { method: 'DELETE', signal: AbortSignal.timeout(15000) })
+      fetch(`${deps.aiUrl}/ai/documents/${encodeURIComponent(fileId)}`, { method: 'DELETE', headers: aiHeaders(), signal: AbortSignal.timeout(15000) })
         .catch((err) => console.warn('[OCR ngầm] Chưa gỡ được tệp cũ khỏi kho AI:', err.message));
     }
     // Chờ duyệt, bị từ chối hoặc nằm trong thùng rác: chưa được đọc. Duyệt hoặc khôi phục sẽ gọi lại.
@@ -908,7 +909,7 @@ const canonicalSql = (me) => `SELECT TOP 1 o.file_id FROM DOCUMENT me
 /** Gỡ một bản trùng khỏi kho AI và ghi nhận là đã bỏ qua. Lỗi thì ném ra để lần sau thử lại. */
 async function skipInAI(fileId) {
   const { sql, getPool } = deps;
-  const resp = await fetch(`${deps.aiUrl}/ai/documents/${encodeURIComponent(fileId)}`, { method: 'DELETE', signal: AbortSignal.timeout(15000) });
+  const resp = await fetch(`${deps.aiUrl}/ai/documents/${encodeURIComponent(fileId)}`, { method: 'DELETE', headers: aiHeaders(), signal: AbortSignal.timeout(15000) });
   if (!resp.ok) throw new Error(`kho AI trả mã ${resp.status}`);
   await (await getPool()).request().input('f', sql.VarChar(50), fileId)
     .query(`/*OCRQ:skipped*/ UPDATE OCR_JOB SET ai_synced_at = SYSDATETIME(), ai_skipped = 1 WHERE file_id = @f AND status = 'done'`);
@@ -980,7 +981,7 @@ async function pushToAI(fileId) {
     const t0 = Date.now();
     const resp = await fetch(`${deps.aiUrl}/ai/ingest-pages`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: aiHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({
         file_id: fileId,
         document_code: row.document_code || fileId,

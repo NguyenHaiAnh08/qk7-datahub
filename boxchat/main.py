@@ -138,6 +138,23 @@ app.add_middleware(
 )
 
 
+# Khoá nội bộ (tuỳ chọn): đặt AI_INTERNAL_KEY ở cả backend và boxchat thì mọi lời gọi
+# phải kèm header X-Internal-Key. Chỉ /ai/health và /api/ai/health để mở cho giám sát.
+_INTERNAL_KEY = os.getenv("AI_INTERNAL_KEY", "")
+_OPEN_PATHS = {"/ai/health", "/api/ai/health"}
+
+
+@app.middleware("http")
+async def _internal_key_guard(request, call_next):
+    if _INTERNAL_KEY and request.method != "OPTIONS" and request.url.path not in _OPEN_PATHS:
+        import secrets
+        got = request.headers.get("x-internal-key", "")
+        if not secrets.compare_digest(got.encode("utf-8"), _INTERNAL_KEY.encode("utf-8")):
+            from fastapi.responses import JSONResponse
+            return JSONResponse({"detail": "Unauthorized"}, status_code=401)
+    return await call_next(request)
+
+
 class LLMOptions(BaseModel):
     """Giới hạn cứng để một yêu cầu không làm cạn bộ nhớ máy chạy AI."""
     model: Optional[str] = Field(None, max_length=100)

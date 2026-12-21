@@ -4,6 +4,19 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.107-bao-mat-duong-dan-token-khoa-noi-bo] — 2026-12-21
+
+- **Không trả đường dẫn tệp máy chủ cho trình duyệt**: `backend/src/redact-paths.js` bọc `res.json` toàn máy chủ — `stored_path` → `file_module` (chỉ tên module), `new_stored_path` → `has_new_file` (true/false), các trường `*_stored_path`, `file_path`, `abs_path`, `disk_path` bị bỏ. Giao diện đã đổi theo (`DuplicateDocumentsPanel`, `ApprovalDiffModal`, `ApprovalQueuePage`, `documentService`, `types/document`). Cần **build lại giao diện** (`npm run build`) cùng lúc khởi động lại backend.
+- **Bỏ xác thực bằng `?token=` trên URL** (lộ vào log, lịch sử trình duyệt); chỉ còn header `Authorization: Bearer`, `x-access-token` hoặc cookie.
+- **Khoá nội bộ cho kho AI (cổng 8001), tuỳ chọn**: đặt `AI_INTERNAL_KEY` (cùng giá trị ở backend và boxchat) thì backend (`ai-internal-key.js`, dùng trong `ai-routes.js`, `server.js`, `ocr-queue.js`) gửi header `X-Internal-Key`, boxchat từ chối 401 lời gọi thiếu/sai khoá (so sánh hằng thời gian); `/ai/health` để mở. Không đặt biến thì giữ hành vi cũ. Đã thử middleware riêng (200/401/401/200); chưa thử boxchat thật và chưa đặt khoá vào `.env`.
+- Test: thêm `test/redact-paths.test.js`; `npm test` 75/75.
+
+## [v1.8.106-do-phan-quyen-qua-http] — 2026-12-21
+
+- **`scripts/do-chat-http.js`** (chạy từ `backend/`; `--ky` bản nhanh): dựng đúng router `ai-routes.js` trong một máy chủ express nội bộ (127.0.0.1, cổng ngẫu nhiên), đăng nhập giả qua header, cấp mật 1–5 giả lập trong bộ nhớ, **chặn mọi lệnh ghi CSDL**, nhật ký chuyển sang thư mục tạm, **AI tắt hẳn** để đi vào đường SQL dự phòng ("AI tắt vẫn lọc cấp mật"). Kiểm: cổng quyền (401/403 cho thiếu đăng nhập, thiếu `AI_QUERY`, không phải quản trị, thiếu `AI_SYNC`), người cấp thấp có token mở khoá cấp 5, token của người khác hay thiếu vân tay đều không thấy nội dung/tiêu đề văn bản vượt quyền, không phản hồi nào chứa đường dẫn tệp máy chủ.
+- Kết quả: cổng quyền 7/7; 1500 yêu cầu, 816 ca vượt quyền → **0 rò rỉ**; 684 ca được phép đều có trích dẫn (đối chứng). Thẻ trích dẫn của tài liệu cấp 3+ chưa quét vân tay hiện tiêu đề (siêu dữ liệu) và che nội dung — đúng thiết kế, bộ đo không tính là rò rỉ.
+- Chưa phủ: quyền `DOC_VIEW` (`docViewGate` được giả là cho qua), đường có model và boxchat (tắt), và phân quyền ở các route ngoài `/api/ai`.
+
 ## [v1.8.105-bo-do-chat-ai-va-nam-ranh-gioi] — 2026-12-21
 
 **Bộ đo** (`scripts/do-chat-ai.js`, chạy từ `backend/`, chỉ đọc CSDL): `quyen` (phân quyền, không gọi model, ~6 giây), `ranhgioi` (thẩm quyền + chỉ dẫn cài, không gọi model), `dung` (độ đúng 203 câu, `--moi N` lấy mẫu, `--trace` thu nguồn và câu model viết, `--rrfile` thử thứ tự reranker), `am` (câu âm tính phải từ chối), `ghep` (câu ghép hai văn bản), `so-sanh cu.json moi.json`. Bộ đo dừng nếu Ollama thiếu model (nếu không, model lỗi 404 làm kết quả "từ chối" trông như thật). Phân quyền giả lập cấp 1–5 trong bộ nhớ (CSDL dev chỉ có cấp 1; không ghi CSDL).

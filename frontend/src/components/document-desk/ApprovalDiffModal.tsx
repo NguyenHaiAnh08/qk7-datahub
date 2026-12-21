@@ -58,7 +58,7 @@ export interface DiffProposalData {
   current_unit_name?: string;
   current_issued_date?: string;
   document_issuing_unit_id?: string;
-  new_stored_path?: string;
+  has_new_file?: boolean;
   new_original_name?: string;
   new_file_size?: number;
   deleted_reason?: string;
@@ -735,7 +735,7 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
                       ))}
 
                       {/* Hàng đính kèm tệp PDF mới (nếu có) */}
-                      {activeProposal.new_stored_path && (
+                      {activeProposal.has_new_file && (
                         <tr className="hover:bg-blue-50/30 dark:hover:bg-blue-950/20 transition-colors">
                           <td className="w-[22%] min-w-[200px] p-4 sm:p-5 align-top bg-blue-50/20 dark:bg-blue-950/10 font-semibold text-xs text-blue-700 dark:text-blue-300">
                             <div className="flex items-center gap-2">

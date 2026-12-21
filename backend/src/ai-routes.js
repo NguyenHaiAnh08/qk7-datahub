@@ -10,6 +10,7 @@ const jwt = require('jsonwebtoken');
 const { sql, getPool } = require('./db');
 const { findBlockedCitations, unlockedLevelFromToken, effectiveClearance } = require('./ai-guard');
 const { authorityRequest, authorityReply } = require('./ai-boundary');
+const { aiHeaders } = require('./ai-internal-key');
 const { foldText, findDocCodes } = require('./doc-code');
 const { parseDocQuestion, answerDocQuestion, answerBySemantic, refFromHistory, findRef } = require('./ai-article');
 const { answerWholeDoc, askModel } = require('./ai-whole-doc');
@@ -136,7 +137,7 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
     try {
       const res = await fetch(`${AI_BASE}${path}`, {
         method,
-        headers: { 'Content-Type': 'application/json', ...extraHeaders },
+        headers: aiHeaders({ 'Content-Type': 'application/json', ...extraHeaders }),
         body: body ? JSON.stringify(body) : undefined,
         signal: ctrl.signal,
       });

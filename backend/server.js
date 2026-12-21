@@ -211,6 +211,8 @@ app.use(cors({
 }));
 app.use(lectureSandbox.blockContentOrigin); // mã trong gói bài giảng không được gọi API
 app.use(express.json({ limit: '2mb' }));
+// Không trả đường dẫn tệp trên máy chủ cho trình duyệt: gỡ mọi khoá đường dẫn khỏi phản hồi JSON (src/redact-paths.js)
+app.use(require('./src/redact-paths').redactJsonPaths);
 app.disable('x-powered-by');
 
 app.use(function chuanHoaPhanHoi(req, res, next) {
@@ -745,9 +747,7 @@ app.use('/api', async function xacThucPhien(req, res, next) {
   if (authHeader && authHeader.startsWith('Bearer ')) {
     rawToken = authHeader.slice(7).trim();
     tokenSource = 'header';
-  } else if (req.query && req.query.token) {
-    rawToken = String(req.query.token).trim();
-    tokenSource = 'query';
+  // Không nhận token trên URL (lọt vào nhật ký máy chủ, lịch sử trình duyệt, Referer); chỉ header Authorization, x-access-token hoặc cookie httpOnly
   } else if (req.headers['x-access-token']) {
     rawToken = String(req.headers['x-access-token']).trim();
     tokenSource = 'header';
@@ -2878,18 +2878,20 @@ function buildStoredPath({ docTypeId, documentCode, fallbackId }) {
   return { yyyy, mm, yyyymmdd, typeSafe, codeSafe };
 }
 
+const { aiHeaders } = require('./src/ai-internal-key');
 const AI_BASE = process.env.AI_SERVICE_URL || 'http://127.0.0.1:8001';
 const syncToAI = async (action, doc) => {
   try {
     if (action === 'ingest') {
       await fetch(`${AI_BASE}/ai/ingest`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: aiHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(doc),
       });
     } else if (action === 'delete') {
       await fetch(`${AI_BASE}/ai/documents/${encodeURIComponent(doc.file_id)}`, {
         method: 'DELETE',
+        headers: aiHeaders(),
       });
     }
   } catch (aiErr) {

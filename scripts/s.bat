@@ -63,7 +63,7 @@ REM --- Dong co OCR moi (:8003, chi trong may). Chua cai dat thi ocr-service dun
 if exist "%ROOT%ocr-nang-cao\venv\Scripts\python.exe" (
     start "QK7 OCR nang cao" cmd /k "cd /d "%ROOT%ocr-nang-cao" && start.bat"
 ) else (
-    echo [CANH BAO] Chua cai ocr-nang-cao ^(chay ocr-nang-cao\setup.bat^). OCR dung dong co cu.
+    echo [CANH BAO] Chua cai ocr-nang-cao ^(chay setup\ocr-nang-cao-setup.bat^). OCR dung dong co cu.
 )
 
 REM --- Reranker (:8004, chi trong may): xep lai cau nguon cho chat AI. Co model thi tu chay. Tat han: AI_RERANKER_ENABLED=0 ---

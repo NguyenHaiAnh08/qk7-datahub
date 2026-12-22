@@ -104,10 +104,10 @@ flowchart TD
 | [scripts/switch-ip.ps1](../../scripts/switch-ip.ps1) | UTF-8 BOM + CRLF | Tự động đồng bộ 7 tầng: tự dò IP LAN (hoặc nhận `-NewIP`), cập nhật `.env` & `backend/.env` (UTF-8 không BOM, khử key trùng, tự nối vào `ADMIN_ALLOWED_IP`), cấp lại cert SSL SAN, cập nhật `hosts`, sinh `config/client.info`, cập nhật DNS Zone & HAProxy, mở Firewall `443/80/8000/53`. |
 | [scripts/dns-server.js](../../scripts/dns-server.js) | UTF-8 (Node.js thuần) | **Máy chủ DNS Nội bộ RFC 1035** (UDP/TCP `:53`, không cần gói npm ngoài): trả lời `trungtamdulieuso.tqsqk7.edu`, `*.tqsqk7.edu`, `tqsqk7.cntt` -> `SERVER_IP` (`<1ms`), trả `NOERROR` cho `AAAA` & `HTTPS Type 65` (tương thích iPadOS Safari), tự động reload `.env` mỗi 3 giây, hỗ trợ chuyển tiếp các miền ngoài về `192.168.1.1` (hoặc `DNS_UPSTREAM=none` cho Air-Gap tuyệt đối). |
 | [scripts/start-dns.bat](../../scripts/start-dns.bat) | ASCII + CRLF | Khởi động nhanh `dns-server.js` với quyền Admin và tự mở Firewall cổng `53` (UDP/TCP). |
-| [scripts/cai-dat-may-con.bat](../../scripts/cai-dat-may-con.bat) | ASCII + CRLF | Script độc lập copy sang máy con Windows qua USB/Share LAN: 1 click nạp `rootCA.crt` + ánh xạ `hosts` + mở `https://trungtamdulieuso.tqsqk7.edu` (không cần vào Router `192.168.1.1`). |
+| [setup/cai-dat-may-con.bat](../../setup/cai-dat-may-con.bat) | ASCII + CRLF | Script độc lập copy sang máy con Windows qua USB/Share LAN: 1 click nạp `rootCA.crt` + ánh xạ `hosts` + mở `https://trungtamdulieuso.tqsqk7.edu` (không cần vào Router `192.168.1.1`). |
 | [scripts/gen_cert.ps1](../../scripts/gen_cert.ps1) | UTF-8 BOM + CRLF | Cấp chứng chỉ SSL SAN hỗ trợ 3 chế độ (`mkcert`, `military-pki`, `certbot`), tự tìm `mkcert` trong PATH hoặc `deploy/https/may-chu/mkcert.exe`, đồng bộ `rootCA.pem` sang `backend/certs/` & `fingerprint/`, tự xuất `QK7-DataHub-RootCA.mobileconfig`. |
-| [scripts/setup-military-pki.ps1](../../scripts/setup-military-pki.ps1) | UTF-8 BOM + CRLF | Khởi tạo trọn bộ **2-Tier Private Military PKI** bằng OpenSSL (Offline Root CA 20 năm $\rightarrow$ Online Issuing CA 10 năm $\rightarrow$ Leaf Fullchain 397 ngày) + tự xuất `.mobileconfig` (iPad MDM) và `install-root-ca-client.ps1` (Windows AD GPO). |
-| [scripts/setup-military-dns.ps1](../../scripts/setup-military-dns.ps1) | UTF-8 BOM + CRLF | Cập nhật Zone RFC 1035 (`tqsqk7.edu.zone`) và cập nhật trực tiếp **Windows Server Active Directory DNS** nếu máy chủ chạy DNS Role. |
+| [setup/setup-military-pki.ps1](../../setup/setup-military-pki.ps1) | UTF-8 BOM + CRLF | Khởi tạo trọn bộ **2-Tier Private Military PKI** bằng OpenSSL (Offline Root CA 20 năm $\rightarrow$ Online Issuing CA 10 năm $\rightarrow$ Leaf Fullchain 397 ngày) + tự xuất `.mobileconfig` (iPad MDM) và `install-root-ca-client.ps1` (Windows AD GPO). |
+| [setup/setup-military-dns.ps1](../../setup/setup-military-dns.ps1) | UTF-8 BOM + CRLF | Cập nhật Zone RFC 1035 (`tqsqk7.edu.zone`) và cập nhật trực tiếp **Windows Server Active Directory DNS** nếu máy chủ chạy DNS Role. |
 | [scripts/generate-client-config.bat](../../scripts/generate-client-config.bat) & [scripts/s.bat](../../scripts/s.bat) | ASCII + CRLF | Sinh `config/client.info` ưu tiên `wss://trungtamdulieuso.tqsqk7.edu/ws/fingerprint` và khởi động toàn bộ stack Backend + AI + OCR. |
 
 ### 3.3. Cấu Hình Hạ Tầng Quân Đội Quy Mô Lớn (`config/military-infra/`)
@@ -146,7 +146,7 @@ Sau khi chạy xong (mất ~3 giây), khởi động lại bằng `scripts\s.bat
 - **Trên Máy Con Windows PC:**
   1. Mở trình duyệt vào **`http://192.168.1.229/ca`** *(thay bằng IP máy chủ thực tế)*.
   2. Bấm nút vàng **"Tải Bộ Cài 1-Click Windows (.bat)"** $\rightarrow$ chạy file vừa tải, bấm **Yes** (Admin).
-     *(Hoặc copy file `scripts\cai-dat-may-con.bat` sang máy con rồi click đúp).*
+     *(Hoặc copy file `setup\cai-dat-may-con.bat` sang máy con rồi click đúp).*
   3. Hệ thống tự động nạp Root CA + ánh xạ `trungtamdulieuso.tqsqk7.edu` + mở thẳng **`https://trungtamdulieuso.tqsqk7.edu`**.
 - **Trên iPad Air M4 (Safari):**
   1. Mở **Safari** vào **`http://192.168.1.229/ca`** $\rightarrow$ chạm **"Tải Hồ Sơ Chứng Chỉ iPad (.mobileconfig)"** $\rightarrow$ chọn **Cho phép (Allow)**.
@@ -165,11 +165,11 @@ Sau khi chạy xong (mất ~3 giây), khởi động lại bằng `scripts\s.bat
 3. Trên mọi PC / iPad mới: Mở `http://trungtamdulieuso.tqsqk7.edu/ca` cài chứng chỉ 1 lần duy nhất $\rightarrow$ từ đó truy cập `https://trungtamdulieuso.tqsqk7.edu`.
 
 ### 4.5. Triển khai Cấp Quân Khu / Toàn Quân (10.000 – 1.000.000+ thiết bị)
-1. **PKI 2 Tầng:** Chạy `powershell -ExecutionPolicy Bypass -File scripts\setup-military-pki.ps1 -ServerIP <VIP> -Hostname trungtamdulieuso.tqsqk7.edu`. Sau đó di chuyển khóa `root-ca.key.pem` ra lưu ngoại tuyến (HSM / két sắt).
+1. **PKI 2 Tầng:** Chạy `powershell -ExecutionPolicy Bypass -File setup\setup-military-pki.ps1 -ServerIP <VIP> -Hostname trungtamdulieuso.tqsqk7.edu`. Sau đó di chuyển khóa `root-ca.key.pem` ra lưu ngoại tuyến (HSM / két sắt).
 2. **Đẩy Root CA tự động xuống 1.000.000+ thiết bị:**
    - **800.000+ PC Windows:** Đẩy `backend/certs/rootCA.pem` qua **Active Directory GPO** (`Trusted Root Certification Authorities`).
    - **100.000+ iPad Air M4:** Đẩy `backend/certs/QK7-Military-Root-CA.mobileconfig` qua hệ thống **MDM nội bộ**.
-3. **DNS Phân Cấp / Anycast:** Chạy `scripts\setup-military-dns.ps1` trên Windows AD DNS Server (hoặc cụm CoreDNS `config/military-infra/dns/`). Khi đổi IP máy chủ trên quy mô 1 triệu thiết bị, chỉ chạy đúng 1 lệnh trên DNS Server:
+3. **DNS Phân Cấp / Anycast:** Chạy `setup\setup-military-dns.ps1` trên Windows AD DNS Server (hoặc cụm CoreDNS `config/military-infra/dns/`). Khi đổi IP máy chủ trên quy mô 1 triệu thiết bị, chỉ chạy đúng 1 lệnh trên DNS Server:
    ```cmd
    dnscmd /RecordDelete tqsqk7.edu trungtamdulieuso A /f && dnscmd /RecordAdd tqsqk7.edu trungtamdulieuso 30 A <IP_MỚI>
    ```
@@ -184,10 +184,10 @@ Sau khi chạy xong (mất ~3 giây), khởi động lại bằng `scripts\s.bat
 
 | Giai đoạn | Quy mô thiết bị | Hạ tầng chính | Công cụ đã có sẵn trong repo |
 | :---: | :--- | :--- | :--- |
-| **GĐ 1** | 1 – 50 máy (Phòng Lab / LAN dây) | Express HTTPS `:443` + Cổng `/ca` 1-Click + `doi-ip.bat` | `scripts/doi-ip.bat`, `scripts/cai-dat-may-con.bat`, `backend/src/ca-portal.js` |
+| **GĐ 1** | 1 – 50 máy (Phòng Lab / LAN dây) | Express HTTPS `:443` + Cổng `/ca` 1-Click + `doi-ip.bat` | `scripts/doi-ip.bat`, `setup/cai-dat-may-con.bat`, `backend/src/ca-portal.js` |
 | **GĐ 2** | 50 – 5.000 máy (Cấp Trường / Đơn vị) | Máy chủ DNS nội bộ (`:53`) + Router DHCP Option 6 + Cổng `/ca` (iPad `.mobileconfig`) | `scripts/start-dns.bat`, `scripts/dns-server.js`, `scripts/gen_cert.ps1` |
 | **GĐ 3** | 5.000 – 100.000 máy (Cấp Quân khu) | Nginx / HAProxy + Keepalived VIP + Cụm Express Gateway + SQL Server Always On | `config/military-infra/proxy/*`, `docker-compose.military.yml` |
-| **GĐ 4** | 100.000 – 1.000.000+ máy (Toàn quân) | Anycast Authoritative DNS + 2-Tier Military PKI (Offline HSM Root CA) + AD GPO + MDM | `scripts/setup-military-pki.ps1`, `scripts/setup-military-dns.ps1`, `config/military-infra/dns/*`, `config/military-infra/pki/*` |
+| **GĐ 4** | 100.000 – 1.000.000+ máy (Toàn quân) | Anycast Authoritative DNS + 2-Tier Military PKI (Offline HSM Root CA) + AD GPO + MDM | `setup/setup-military-pki.ps1`, `setup/setup-military-dns.ps1`, `config/military-infra/dns/*`, `config/military-infra/pki/*` |
 
 ---
 

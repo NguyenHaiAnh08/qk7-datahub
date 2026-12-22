@@ -1,5 +1,5 @@
 # ==============================================================================
-# scripts/setup-military-dns.ps1
+# setup/setup-military-dns.ps1
 # Tu dong dong bo Zone DNS Noi bo Tu Chu (Air-Gapped Authoritative DNS)
 # Ho tro:
 #   1. Cap nhat file Zone chuan RFC 1035 cho CoreDNS (config/military-infra/dns/tqs.com.zone)
@@ -33,7 +33,7 @@ if (Test-Path $ZoneFile) {
     $zoneContent = @"
 ; ==============================================================================
 ; RFC 1035 Authoritative DNS Zone  $zoneName (QK7 DataHub Air-Gapped Military LAN)
-; Cap nhat tu dong boi: scripts\setup-military-dns.ps1 | scripts\doi-ip.bat
+; Cap nhat tu dong boi: setup\setup-military-dns.ps1 | scripts\doi-ip.bat
 ; Khi doi IP may chu tren quy mo 1.000.000 thiet bi: CHI dOI IP TAI dAY!
 ; ==============================================================================
 `$ORIGIN $zoneName.

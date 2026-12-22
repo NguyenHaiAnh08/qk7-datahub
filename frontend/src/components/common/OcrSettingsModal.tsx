@@ -18,6 +18,7 @@ interface View {
   hardware: {
     nhan_that: number; nhan_logic: number; ram_gb: number | null; gpu: boolean;
     goi_y: number; toi_da: number; dang_dung: number | null;
+    gpu_chan_doan?: { card: string | null; driver: string | null; vram_mb: number | null; dang_dung: boolean; van_de: string | null; cach_sua: string | null };
   } | null;
   recommended: { so_bo_doc: number; page_timeout_s: number; reason: string } | null;
   effective: { so_bo_doc: number | null; page_timeout_s: number; manual: boolean };
@@ -92,7 +93,12 @@ export const OcrSettingsModal: React.FC<{ open: boolean; onClose: () => void }> 
             {hw ? (
               <>
                 <div>Máy đọc OCR: <b className="font-mono tabular-nums">{hw.nhan_that}</b> nhân thật ({hw.nhan_logic} luồng), <b className="font-mono tabular-nums">{hw.ram_gb ?? '?'}</b> GB RAM</div>
-                <div>GPU: {hw.gpu ? 'có' : 'không có, đọc bằng CPU'}</div>
+                <div>GPU: {hw.gpu ? `có${hw.gpu_chan_doan?.card ? ` (${hw.gpu_chan_doan.card}, ${Math.round((hw.gpu_chan_doan.vram_mb ?? 0) / 1024)} GB)` : ''}` : hw.gpu_chan_doan?.card ? `máy có ${hw.gpu_chan_doan.card} nhưng chưa dùng được, đọc bằng CPU` : 'không có, đọc bằng CPU'}</div>
+                {hw.gpu_chan_doan?.van_de && (
+                  <p className="rounded-md border border-amber-500/50 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 p-2 text-xs">
+                    {hw.gpu_chan_doan.van_de}. Cách sửa: {hw.gpu_chan_doan.cach_sua}.
+                  </p>
+                )}
                 <div>Đang đọc cùng lúc: <b className="font-mono tabular-nums">{hw.dang_dung ?? '?'}</b> tài liệu, theo {view.source ? SOURCE_LABEL[view.source] : '—'}</div>
                 {!view.ready && <div className="text-amber-700 dark:text-amber-400">OCR đang nạp lại model, tạm dừng nhận trang.</div>}
               </>

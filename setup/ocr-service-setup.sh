@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # QK7 DataHub - Cai dat OCR (PaddleOCR + VietOCR). Can Internet va Python 3.13.
-# Dung GPU: GPU=1 ./setup.sh
+# Dung GPU: GPU=1 ./setup/ocr-service-setup.sh
 set -e
-cd "$(dirname "${BASH_SOURCE[0]}")"
+cd "$(dirname "${BASH_SOURCE[0]}")/../ocr-service"
 
 [ -d venv ] || python3 -m venv venv
 PY=./venv/bin/python

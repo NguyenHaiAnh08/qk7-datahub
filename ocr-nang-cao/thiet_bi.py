@@ -23,6 +23,80 @@ def dung_gpu():
         return False
 
 
+def _nvidia_smi():
+    """(tên card, phiên bản trình điều khiển, VRAM MB) theo nvidia-smi; None nếu không có lệnh hoặc không thấy card.
+    Dò bằng phần cứng thật, không phụ thuộc torch (torch bản CPU vẫn thấy card ở đây)."""
+    import shutil
+    import subprocess
+
+    exe = shutil.which("nvidia-smi")
+    if not exe:
+        return None
+    try:
+        ra = subprocess.run([exe, "--query-gpu=name,driver_version,memory.total", "--format=csv,noheader,nounits"],
+                            capture_output=True, text=True, timeout=6, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        dong = next((d for d in ra.stdout.splitlines() if d.strip()), "")
+        phan = [p.strip() for p in dong.split(",")]
+        if ra.returncode != 0 or len(phan) < 3:
+            return None
+        return phan[0], phan[1], int(float(phan[2]))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+def _thu_torch():
+    """(module torch, None) hoặc (None, mô tả lỗi) khi torch thiếu hoặc cài hỏng."""
+    try:
+        import torch
+
+        return torch, None
+    except Exception as e:  # cài dở dang báo ModuleNotFoundError, thiếu DLL báo OSError...
+        return None, f"{type(e).__name__}: {str(e)[:160]}"
+
+
+def _onnx_co_cuda():
+    try:
+        import onnxruntime
+
+        return "CUDAExecutionProvider" in onnxruntime.get_available_providers()
+    except Exception:
+        return False
+
+
+_chan_doan = None
+
+
+def chan_doan_gpu(lam_moi=False):
+    """Vì sao máy có card NVIDIA mà OCR chưa dùng GPU. van_de None = không có gì cần báo (đang dùng GPU, hoặc máy không có card).
+    Kết quả nhớ trong tiến trình: cài lại thư viện thì khởi động lại OCR nâng cao."""
+    global _chan_doan
+    if _chan_doan is not None and not lam_moi:
+        return _chan_doan
+    card = _nvidia_smi()
+    ra = {"card": card[0] if card else None, "driver": card[1] if card else None, "vram_mb": card[2] if card else None,
+          "dang_dung": dung_gpu(), "van_de": None, "cach_sua": None}
+    if card:
+        torch, loi = _thu_torch()
+        if os.environ.get("OCR_THIET_BI", "auto").strip().lower() == "cpu":
+            ra["van_de"] = "Biến OCR_THIET_BI=cpu đang ép OCR chạy bằng CPU"
+            ra["cach_sua"] = "Bỏ biến OCR_THIET_BI rồi khởi động lại OCR nâng cao"
+        elif torch is None:
+            ra["van_de"] = f"Máy có card NVIDIA nhưng torch trong venv bị hỏng hoặc thiếu ({loi})"
+            ra["cach_sua"] = "Tắt OCR nâng cao, gỡ sạch thư mục torch trong venv rồi chạy setup\\cai-gpu.bat"
+        elif not torch.cuda.is_available():
+            if getattr(torch.version, "cuda", None) is None:
+                ra["van_de"] = "Máy có card NVIDIA nhưng torch trong venv là bản chỉ chạy CPU"
+                ra["cach_sua"] = "Tắt OCR nâng cao rồi chạy setup\\cai-gpu.bat (cai-gpu.bat cu128 cho card RTX 50xx)"
+            else:
+                ra["van_de"] = "torch có CUDA nhưng không dùng được card (trình điều khiển NVIDIA quá cũ hoặc lỗi)"
+                ra["cach_sua"] = "Cập nhật trình điều khiển NVIDIA, khởi động lại máy rồi khởi động lại OCR nâng cao"
+        elif not _onnx_co_cuda():
+            ra["van_de"] = "torch dùng được GPU nhưng onnxruntime chỉ có CPU: model nhận dạng chữ vẫn chạy bằng CPU"
+            ra["cach_sua"] = "Tắt OCR nâng cao rồi chạy setup\\cai-gpu.bat (gỡ onnxruntime, cài onnxruntime-gpu)"
+    _chan_doan = ra
+    return ra
+
+
 def nhan_that():
     try:
         import psutil
@@ -125,7 +199,7 @@ def thong_tin(dang_dung=None):
         "nhan_that": nhan_that(), "nhan_logic": nhan_logic(), "ram_gb": round(ram, 1) if ram else None,
         "gpu": dung_gpu(), "dau_may": dau_may(), "goi_y": goi_y(), "toi_da": toi_da_cho_phep(),
         "ram_moi_bo_gb": GB_RAM_MOI_BO, "ram_chua_gb": GB_RAM_CHUA, "nhan_moi_bo": NHAN_MOI_BO,
-        "nguon": nguon_so_bo(), "dang_dung": dang_dung,
+        "nguon": nguon_so_bo(), "dang_dung": dang_dung, "gpu_chan_doan": chan_doan_gpu(),
     }
 
 

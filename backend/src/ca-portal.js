@@ -17,7 +17,7 @@ const crypto = require('crypto');
 
 const CERTS_DIR = path.resolve(__dirname, '..', 'certs');
 const ROOT_CA_PEM_PATH = path.join(CERTS_DIR, 'rootCA.pem');
-const CLIENT_BAT_TEMPLATE_PATH = path.resolve(__dirname, '..', '..', 'scripts', 'cai-dat-may-con.bat');
+const CLIENT_BAT_TEMPLATE_PATH = path.resolve(__dirname, '..', '..', 'setup', 'cai-dat-may-con.bat');
 
 /**
  * Đọc và kiểm định nghiêm ngặt tệp chứng chỉ gốc CÔNG KHAI (rootCA.pem).
@@ -155,7 +155,7 @@ ${wrappedB64}
 }
 
 /**
- * Tạo bộ cài 1-click cho máy con Windows dựa trên mẫu chuẩn scripts/cai-dat-may-con.bat,
+ * Tạo bộ cài 1-click cho máy con Windows dựa trên mẫu chuẩn setup/cai-dat-may-con.bat,
  * tự động điền địa chỉ IP máy chủ và tên miền nội bộ hiện tại.
  * Tách riêng file .bat khỏi .js để tránh phần mềm diệt virus (Kaspersky) nhận diện nhầm.
  */
@@ -479,7 +479,7 @@ function handleCaPortalRequest(req, res, { serverDomain, serverIp } = {}) {
     const bat = buildWindowsInstallerBat(hostname, ip, reqHostHeader);
     if (!bat) {
       res.writeHead(404, { ...baseHeaders, 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end('Không tìm thấy tệp mẫu scripts/cai-dat-may-con.bat trên máy chủ.');
+      res.end('Không tìm thấy tệp mẫu setup/cai-dat-may-con.bat trên máy chủ.');
       return true;
     }
     res.writeHead(200, {

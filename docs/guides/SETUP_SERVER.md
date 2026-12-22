@@ -98,7 +98,7 @@ Quản trị viên chỉnh model và thông số chat trên web (menu tài kho�
 ---
 
 ### 5. Cài đặt dependencies (Chỉ lần đầu)
-Có thể chạy trình cài đặt tự động **`setup.bat`** ở thư mục gốc dự án (tự động nhận diện chế độ Online hoặc Air-Gap Offline qua `offline_packages`), hoặc mở Command Prompt (CMD) cài thủ công lần lượt:
+Có thể chạy trình cài đặt tự động **`setup\setup.bat`** (thư mục `setup` ở gốc dự án) (tự động nhận diện chế độ Online hoặc Air-Gap Offline qua `offline_packages`), hoặc mở Command Prompt (CMD) cài thủ công lần lượt:
 ```cmd
 cd /d D:\QK7_DataHub\qk7-datahub\backend
 npm install
@@ -112,7 +112,7 @@ pip install -r requirements.txt
 cd /d D:\QK7_DataHub\qk7-datahub\fingerprint
 pip install -r requirements.txt
 ```
-*(Dịch vụ OCR `:8002` dùng virtualenv riêng trong `ocr-service\venv`, xem chi tiết ở Mục D.4 hoặc chạy qua `setup.bat`).*
+*(Dịch vụ OCR `:8002` dùng virtualenv riêng trong `ocr-service\venv`, xem chi tiết ở Mục D.4 hoặc chạy qua `setup\setup.bat`).*
 
 ---
 
@@ -163,7 +163,7 @@ New-NetFirewallRule -DisplayName "QK7 Internal DNS 53" -Direction Inbound -Local
 
 1. **Khởi động hệ thống máy chủ (Backend `:8000`/`:443`, AI boxchat `:8001`, OCR Service `:8002`, OCR nâng cao `:8003`, reranker `:8004`, DNS nội bộ `:53`):**
    - Click đúp vào tệp `s.bat` ở thư mục gốc (hoặc chạy `scripts\s.bat`).
-   - `ocr-nang-cao` chỉ được bật khi đã có `ocr-nang-cao\venv\Scripts\python.exe` (cài bằng `ocr-nang-cao\setup.bat`); chưa cài thì `s.bat` báo cảnh báo và OCR dùng PaddleOCR + VietOCR.
+   - `ocr-nang-cao` chỉ được bật khi đã có `ocr-nang-cao\venv\Scripts\python.exe` (cài bằng `setup\ocr-nang-cao-setup.bat`); chưa cài thì `s.bat` báo cảnh báo và OCR dùng PaddleOCR + VietOCR.
 2. **Khởi động trạm quét vân tay trên máy chủ (nếu server có cắm máy quét ZK9500):**
    ```cmd
    cd /d D:\QK7_DataHub\qk7-datahub\fingerprint
@@ -386,9 +386,9 @@ Các bước thủ công dưới đây dùng khi không chạy script.
 
 ### Giai đoạn 2 — Các bước bung ra trên MÁY MỚI (Offline)
 
-> **Cách nhanh nhất (1-Click Tự động hoàn toàn có thanh `%` tiến trình trực quan):** Chạy trực tiếp tệp **`F:\QK7_Migrate\qk7-datahub\scripts\cai-dat-may-moi-offline.bat`** (hoặc copy tệp `scripts\cai-dat-may-moi-offline.bat` ra `F:\QK7_Migrate\` rồi click đúp). Script tự xin quyền Administrator, **tắt QuickEdit chống treo console**, **hỏi chọn ổ đĩa đích (`E`, `D`, `C`...) và tùy chọn tên thư mục dự án (ví dụ nhập `trungtamdulieuso` $\rightarrow$ `E:\trungtamdulieuso\qk7-datahub`, hoặc nhấn `Enter` $\rightarrow$ `E:\qk7-datahub`)**, hiển thị thanh `%` tiến trình tổng và `%` sao chép thực (`GB`, `MB/s`, tên file) cho từng bước: phần mềm nền → chép dự án → `Python313` (kiểm tra đủ thư viện `boxchat`) + `PATH` + tự sửa `pyvenv.cfg` → `ollama_models` → model reranker vào thư mục `models` cạnh dự án (tùy chọn, thiếu thì chỉ cảnh báo) → cấu hình SQL Server Mixed Mode/TCP `1433` & kiểm tra `QK7_ThuVienSo` (**3 tùy chọn nếu đã có DB cũ: `[1]` Cài đè, `[2]` Xóa sạch cài lại từ `.bak`, `[3]` Giữ DB hiện tại**) → **tự nhận IP LAN mới và gọi `scripts\switch-ip.ps1` đồng bộ `SERVER_IP` trong `.env` gốc (cho DNS `:53`), `ADMIN_ALLOWED_IP`, SSL, `hosts` & mở Firewall `8000`/`443`/`80`/`53`** → báo `[ĐỦ RỒI]` / tự bổ sung phần thiếu → tự chạy `scripts\s.bat`.
+> **Cách nhanh nhất (1-Click Tự động hoàn toàn có thanh `%` tiến trình trực quan):** Chạy trực tiếp tệp **`F:\QK7_Migrate\qk7-datahub\setup\cai-dat-may-moi-offline.bat`** (hoặc copy tệp `setup\cai-dat-may-moi-offline.bat` ra `F:\QK7_Migrate\` rồi click đúp). Script tự xin quyền Administrator, **tắt QuickEdit chống treo console**, **hỏi chọn ổ đĩa đích (`E`, `D`, `C`...) và tùy chọn tên thư mục dự án (ví dụ nhập `trungtamdulieuso` $\rightarrow$ `E:\trungtamdulieuso\qk7-datahub`, hoặc nhấn `Enter` $\rightarrow$ `E:\qk7-datahub`)**, hiển thị thanh `%` tiến trình tổng và `%` sao chép thực (`GB`, `MB/s`, tên file) cho từng bước: phần mềm nền → chép dự án → `Python313` (kiểm tra đủ thư viện `boxchat`) + `PATH` + tự sửa `pyvenv.cfg` → `ollama_models` → model reranker vào thư mục `models` cạnh dự án (tùy chọn, thiếu thì chỉ cảnh báo) → cấu hình SQL Server Mixed Mode/TCP `1433` & kiểm tra `QK7_ThuVienSo` (**3 tùy chọn nếu đã có DB cũ: `[1]` Cài đè, `[2]` Xóa sạch cài lại từ `.bak`, `[3]` Giữ DB hiện tại**) → **tự nhận IP LAN mới và gọi `scripts\switch-ip.ps1` đồng bộ `SERVER_IP` trong `.env` gốc (cho DNS `:53`), `ADMIN_ALLOWED_IP`, SSL, `hosts` & mở Firewall `8000`/`443`/`80`/`53`** → báo `[ĐỦ RỒI]` / tự bổ sung phần thiếu → tự chạy `scripts\s.bat`.
 >
-> **Gỡ cài đặt sạch 100% (khi cần xóa bỏ toàn bộ dự án trên máy vừa cài):** Click đúp tệp **`scripts\go-cai-dat-toan-bo.bat`** (trực tiếp từ thư mục dự án đã cài hoặc copy ra Desktop / USB `F:\QK7_Migrate\`). Script tự xin quyền Administrator, **tự tách bản sao chạy từ `%TEMP%` và tự xóa bản tạm khi kết thúc** (tránh khóa thư mục dự án), tự bảo vệ nguồn `QK7_Migrate` (không bao giờ xóa nhầm ổ USB gốc), hỗ trợ 2 chế độ: `[1]` Gỡ sạch 100% dự án (mã nguồn + mọi file ẩn/hệ thống/read-only/Junction/đường dẫn >260 ký tự, thư mục cha rỗng, `Python313` + `PATH`, `.ollama`, DB `[QK7_ThuVienSo]` + file `.bak`, chứng chỉ RootCA + `mkcert`, `hosts`, Firewall `QK7 *`, Fingerprint Agent, cache AI ẩn & `%TEMP%`) hoặc `[2]` Gỡ sạch 100% cả phần mềm nền (`Ollama`, `Node.js`, driver `ZK9500`, tùy chọn riêng `SQL Server Express`), kèm bảng kiểm tra xác minh `[SACH 100%]` cuối quy trình.
+> **Gỡ cài đặt sạch 100% (khi cần xóa bỏ toàn bộ dự án trên máy vừa cài):** Click đúp tệp **`setup\go-cai-dat-toan-bo.bat`** (trực tiếp từ thư mục dự án đã cài hoặc copy ra Desktop / USB `F:\QK7_Migrate\`). Script tự xin quyền Administrator, **tự tách bản sao chạy từ `%TEMP%` và tự xóa bản tạm khi kết thúc** (tránh khóa thư mục dự án), tự bảo vệ nguồn `QK7_Migrate` (không bao giờ xóa nhầm ổ USB gốc), hỗ trợ 2 chế độ: `[1]` Gỡ sạch 100% dự án (mã nguồn + mọi file ẩn/hệ thống/read-only/Junction/đường dẫn >260 ký tự, thư mục cha rỗng, `Python313` + `PATH`, `.ollama`, DB `[QK7_ThuVienSo]` + file `.bak`, chứng chỉ RootCA + `mkcert`, `hosts`, Firewall `QK7 *`, Fingerprint Agent, cache AI ẩn & `%TEMP%`) hoặc `[2]` Gỡ sạch 100% cả phần mềm nền (`Ollama`, `Node.js`, driver `ZK9500`, tùy chọn riêng `SQL Server Express`), kèm bảng kiểm tra xác minh `[SACH 100%]` cuối quy trình.
 >
 > Nếu muốn thao tác thủ công từng bước, thực hiện theo trình tự dưới đây:
 

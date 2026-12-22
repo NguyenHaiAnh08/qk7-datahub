@@ -6,7 +6,7 @@
  *   Đang bận (không trả lời, CPU vẫn chạy) -> để yên, quá 30 phút mới coi là đứng (backend: 5 phút)
  *
  * Tối đa 5 lần khởi động lại LIÊN TIẾP (không tính theo ngày), giãn dần; dịch vụ chạy lại được 5 phút là đếm lại từ 0.
- * Theo dõi: backend, OCR, OCR nâng cao, Chat AI, reranker, SQL Server (SQL cần cấp quyền một lần: scripts\cai-quyen-sql.bat).
+ * Theo dõi: backend, OCR, OCR nâng cao, Chat AI, reranker, SQL Server (SQL cần cấp quyền một lần: setup\cai-quyen-sql.bat).
  * Chạy: scripts\giam-sat.bat (s.bat tự mở). Tạm ngưng can thiệp: tạo tệp backend\logs\giam-sat\tam-dung.
  */
 require('./khong-dau');
@@ -279,7 +279,7 @@ async function restart(service, m, procs, snap, reason) {
     m.failSince = m.idleSince = m.cpu = null;
     m.state = failed ? 'tat' : 'dang-khoi-dong';
     history.push({ at: when, service: service.label, event: failed
-      ? `Không bật lại được (${failed}). Nếu là thiếu quyền: chạy scripts\\cai-quyen-sql.bat một lần`
+      ? `Không bật lại được (${failed}). Nếu là thiếu quyền: chạy setup\\cai-quyen-sql.bat một lần`
       : `Khởi động lại lần ${m.count}: ${reason}` });
     if (failed) log(`${service.label}: không bật lại được: ${failed}`);
     return;

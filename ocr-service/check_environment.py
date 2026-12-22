@@ -55,7 +55,7 @@ def check_torch():
         return True
     except ImportError:
         print("  [CHƯA CÀI ĐẶT] ❌ Chưa tìm thấy thư viện 'torch' trong môi trường này.")
-        print("  👉 Khắc phục: chạy setup.bat trong thư mục ocr-service.")
+        print("  👉 Khắc phục: chạy setup\ocr-service-setup.bat.")
         return False
 
 

@@ -4,11 +4,11 @@ setlocal
 title QK7 DATAHUB - TRINH GO CAI DAT TOAN BO DU AN (SACH 100%)
 
 REM ==============================================================================
-REM scripts\go-cai-dat-toan-bo.bat
+REM setup\go-cai-dat-toan-bo.bat
 REM
 REM Muc tieu:
 REM   Go bo HOAN TOAN 100% du an QK7 DataHub sau khi cai dat sang may khac bang
-REM   scripts\cai-dat-may-moi-offline.bat (ke ca moi file an, thu muc dotfile,
+REM   setup\cai-dat-may-moi-offline.bat (ke ca moi file an, thu muc dotfile,
 REM   Junction vong lap, duong dan >260 ky tu, Python313, PATH, Ollama models,
 REM   Database SQL Server + file .bak, chung chi RootCA + mkcert, hosts, Firewall,
 REM   Fingerprint Agent, file tam %TEMP%, va tuy chon go luon phan mem nen).
@@ -19,7 +19,7 @@ REM   thu muc du an dang bi xoa. Sau khi hoan tat, ban sao trong %TEMP% cung tu
 REM   xoa vinh vien -> DAM BAO 100% KHONG CON SOT BAT KY FILE NAO.
 REM
 REM Cach dung:
-REM   - Click dup truc tiep tu <ThuMucDuAn>\scripts\go-cai-dat-toan-bo.bat
+REM   - Click dup truc tiep tu <ThuMucDuAn>\setup\go-cai-dat-toan-bo.bat
 REM   - Hoac copy ra Desktop / o USB (vd F:\QK7_Migrate\) roi click dup chay.
 REM   - Hoac truyen duong dan du an: go-cai-dat-toan-bo.bat "E:\trungtamdulieuso\qk7-datahub"
 REM ==============================================================================

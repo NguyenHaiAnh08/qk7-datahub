@@ -5,7 +5,7 @@ title QK7 DATAHUB - TRINH CAI DAT TOAN DIEN (AUTO-INSTALLER v4)
 color 0A
 
 REM Thiet lap thu muc goc he thong
-set "ROOT=%~dp0"
+for %%I in ("%~dp0..") do set "ROOT=%%~fI\"
 cd /d "%ROOT%"
 
 echo ========================================================================

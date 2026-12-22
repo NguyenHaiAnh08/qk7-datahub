@@ -1,5 +1,5 @@
 # ==============================================================================
-# scripts/setup-military-pki.ps1
+# setup/setup-military-pki.ps1
 # Khoi tao Ha tang Khoa Cong Khai Quan su 2 Tang (2-Tier Private Military PKI)
 #   Tang 1: Offline Root CA       (QK7 Military Root CA  RSA 4096, 20 nam)
 #   Tang 2: Online Issuing CA     (TQS Military Issuing CA  RSA 4096, 10 nam)

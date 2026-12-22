@@ -4,10 +4,10 @@ rem   cai-gpu.bat          card doi GTX 10xx den RTX 40xx (CUDA 12.6)
 rem   cai-gpu.bat cu128    card Blackwell / RTX 50xx (CUDA 12.8)
 rem   cai-gpu.bat cpu      quay lai ban chi dung CPU
 setlocal
-cd /d "%~dp0"
+cd /d "%~dp0..\ocr-nang-cao"
 set PY=venv\Scripts\python.exe
 if not exist %PY% (
-  echo Chua cai dat. Chay setup.bat truoc.
+  echo Chua cai dat. Chay setup\ocr-nang-cao-setup.bat truoc.
   exit /b 1
 )
 set CU=%1

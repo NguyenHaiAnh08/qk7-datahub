@@ -115,7 +115,7 @@ async function tools() {
   4. Mở bộ giám sát (khi lỡ đóng)
   Enter = quay lại`);
   const a = await ask('  Chọn: ');
-  if (a === '1') bat('scripts/cai-quyen-sql.bat');
+  if (a === '1') bat('setup/cai-quyen-sql.bat');
   else if (a === '2') {
     const ip = await ask('  IP hiện tại của máy chủ (Enter = tự dò): ');
     if (ip && !net.isIPv4(ip)) console.log('  IP không hợp lệ.');
@@ -134,7 +134,7 @@ async function gpu() {
   const arg = { 1: 'cu126', 2: 'cu128', 3: 'cpu' }[await ask('  Chọn: ')];
   if (!arg) return;
   if (await listening(8003)) { console.log('  Phải dừng dịch vụ trước (mục 2).'); return; }
-  bat('ocr-nang-cao/cai-gpu.bat', arg);
+  bat('setup/cai-gpu.bat', arg);
 }
 
 const ACTIONS = {
@@ -142,7 +142,7 @@ const ACTIONS = {
   2: async () => { if (await sure('Dừng tất cả dịch vụ? Người đang dùng sẽ bị ngắt.')) { stopAll(); await status(); } },
   3: () => status(),
   4: async () => { node('scripts/chuyen-che-do.js'); },
-  5: async () => { if (await sure('Chạy trình cài đặt toàn bộ?')) bat('setup.bat'); },
+  5: async () => { if (await sure('Chạy trình cài đặt toàn bộ?')) bat('setup/setup.bat'); },
   6: gpu,
   7: async () => {
     if (!(await sure('Build lại giao diện và thêm chỉ mục cơ sở dữ liệu?'))) return;

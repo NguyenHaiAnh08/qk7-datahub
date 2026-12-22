@@ -2,13 +2,13 @@
 title QK7 DataHub - Cai Dat 1-Click Cho May Con
 
 REM ==============================================================================
-REM scripts\cai-dat-may-con.bat - Cai dat 1 cham tren May Con Windows
+REM setup\cai-dat-may-con.bat - Cai dat 1 cham tren May Con Windows
 REM
 REM Cach dung tren May Con:
 REM   1) Mo trinh duyet tren May Con vao:  http://192.168.1.229/ca
 REM      roi bam nut vang "Tai Bo Cai 1-Click Windows (.bat)".
 REM   2) Hoac copy file nay sang May Con va click dup chay:
-REM      scripts\cai-dat-may-con.bat [IP_MAY_CHU]
+REM      setup\cai-dat-may-con.bat [IP_MAY_CHU]
 REM ==============================================================================
 
 set "SRV_IP=%~1"

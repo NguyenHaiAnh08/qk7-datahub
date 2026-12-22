@@ -56,8 +56,21 @@ def nap_bo_doc(so_luong=0):
     quy_trinh.paddle()
 
 
+def ghi_log_gpu():
+    """Ghi vào log lúc khởi động: máy có card NVIDIA mà chưa dùng được GPU thì nêu lý do và cách sửa."""
+    try:
+        gpu = thiet_bi.chan_doan_gpu()
+        if gpu["van_de"]:
+            log.warning("GPU: %s. Card: %s, trình điều khiển %s. Cách sửa: %s", gpu["van_de"], gpu["card"], gpu["driver"], gpu["cach_sua"])
+        elif gpu["dang_dung"]:
+            log.info("GPU: dùng %s (%s MB VRAM)", gpu["card"], gpu["vram_mb"])
+    except Exception:
+        log.exception("Không chẩn đoán được GPU")
+
+
 def load_models():
     global pool
+    ghi_log_gpu()
     try:
         if so_bo == 1:
             nap_bo_doc()
@@ -136,7 +149,9 @@ async def doi_cau_hinh(request: Request):
 def health():
     if not ready.is_set():
         return JSONResponse({"status": "loading"}, status_code=503)  # backend dùng OCR thường trong lúc chờ
-    return {"status": "ok", "engine": "ocr-nang-cao", "version": PHIEN_BAN, "so_bo_doc": so_bo}
+    gpu = thiet_bi.chan_doan_gpu()
+    return {"status": "ok", "engine": "ocr-nang-cao", "version": PHIEN_BAN, "so_bo_doc": so_bo,
+            "gpu": gpu["dang_dung"], "gpu_card": gpu["card"], "gpu_van_de": gpu["van_de"], "gpu_cach_sua": gpu["cach_sua"]}
 
 
 def layout_of(page, result):

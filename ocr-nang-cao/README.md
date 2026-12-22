@@ -29,7 +29,7 @@ Giới hạn: độ chính xác mới đo trên **một trang**, bản chuẩn d
 
 ## Cài đặt
 
-1. `setup.bat` (cần internet một lần để tải thư viện).
+1. `setup\ocr-nang-cao-setup.bat` ở thư mục gốc dự án (cần internet một lần để tải thư viện).
 2. Chép ba thư mục model (không đưa vào git): `model/` (ProtonX TC v1.4), `tessdata/` (vie, eng), `ppocr/` (3 tệp .onnx).
 3. `start.bat`, hoặc `scripts\s.bat` khởi động cùng cả hệ thống.
 

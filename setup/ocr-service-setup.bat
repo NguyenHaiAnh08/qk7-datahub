@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 title QK7 DataHub - Cai dat OCR Service
-cd /d "%~dp0"
+cd /d "%~dp0..\ocr-service"
 
 echo ==============================================================
 echo   QK7 DataHub - Cai dat OCR (PaddleOCR + VietOCR)
@@ -14,7 +14,7 @@ set "HW=1"
 set /p HW="Chon [1-2] (mac dinh 1): "
 
 if not exist venv python -m venv venv || goto :loi
-set "PY=%~dp0venv\Scripts\python.exe"
+set "PY=%~dp0..\ocr-service\venv\Scripts\python.exe"
 
 if "%HW%"=="2" (
     "%PY%" -m pip install paddlepaddle-gpu==3.3.0 -i https://www.paddlepaddle.org.cn/packages/stable/cu118/ --extra-index-url https://pypi.org/simple || goto :loi

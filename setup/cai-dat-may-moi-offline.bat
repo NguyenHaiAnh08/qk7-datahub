@@ -4,7 +4,7 @@ setlocal enabledelayedexpansion
 title QK7 DATAHUB - TRINH BUNG VA CAI DAT MAY MOI (OFFLINE / AIR-GAP)
 
 REM ==============================================================================
-REM scripts\cai-dat-may-moi-offline.bat
+REM setup\cai-dat-may-moi-offline.bat
 REM
 REM Muc tieu:
 REM   Tu dong kiem tra tung dieu kien tu nho nhat -> Thong bao "[DU ROI]" neu da
@@ -13,7 +13,7 @@ REM   quan -> Chay thanh cong scripts\s.bat.
 REM
 REM Cach dung tren MAY MOI:
 REM   1) Tuong tac truc quan (click dup truc tiep):
-REM      F:\QK7_Migrate\qk7-datahub\scripts\cai-dat-may-moi-offline.bat
+REM      F:\QK7_Migrate\qk7-datahub\setup\cai-dat-may-moi-offline.bat
 REM   2) Chi dinh thu muc dich / tu dong hoa khong hoi (CLI):
 REM      cai-dat-may-moi-offline.bat "D:\trungtamdulieuso-tqs" --auto
 REM ==============================================================================

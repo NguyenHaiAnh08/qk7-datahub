@@ -858,7 +858,7 @@ Write-Done "Da cap nhat QK7_ThuVienSo.bak: Cu [$prevBakDesc] -> Moi [$newBakDesc
 # ==============================================================================
 Write-Step 96 "[6/6] Cap nhat trinh cai 1-Click & Kiem dinh toan ven goi $MigrateRoot"
 
-$srcInstallerBat = Join-Path $SourceProject 'scripts\cai-dat-may-moi-offline.bat'
+$srcInstallerBat = Join-Path $SourceProject 'setup\cai-dat-may-moi-offline.bat'
 $topInstallerBat = Join-Path $MigrateRoot   'cai-dat-may-moi-offline.bat'
 if (Test-Path -LiteralPath $srcInstallerBat) {
     Copy-Item -LiteralPath $srcInstallerBat -Destination $topInstallerBat -Force
@@ -876,7 +876,7 @@ $auditItems = @(
     @{ Name = 'qk7-datahub\boxchat + qdrant_data';      Ok = ((Test-Path -LiteralPath (Join-Path $DestProject 'boxchat\.env')) -and (Test-Path -LiteralPath (Join-Path $DestProject 'boxchat\local_storage\qdrant_data'))) },
     @{ Name = 'qk7-datahub\ocr-service (venv + model)'; Ok = ((Test-Path -LiteralPath (Join-Path $DestProject 'ocr-service\venv\Scripts\python.exe')) -and (Test-Path -LiteralPath (Join-Path $DestProject 'ocr-service\model_weight\vietocr\vgg_seq2seq.pth')) -and (Test-Path -LiteralPath (Join-Path $DestProject 'ocr-service\model_weight\paddleocr\paddlex_cache\official_models\PP-OCRv5_mobile_det'))) },
     @{ Name = 'qk7-datahub\ocr-nang-cao (venv + model)';Ok = ((Test-Path -LiteralPath (Join-Path $DestProject 'ocr-nang-cao\venv\Scripts\python.exe')) -and (Test-Path -LiteralPath (Join-Path $DestProject 'ocr-nang-cao\model\model.safetensors')) -and (Test-Path -LiteralPath (Join-Path $DestProject 'ocr-nang-cao\ppocr\PP-OCRv6_rec_medium.onnx')) -and (Test-Path -LiteralPath (Join-Path $DestProject 'ocr-nang-cao\tessdata\vie.traineddata'))) },
-    @{ Name = 'cai-dat-may-moi-offline.bat (1-Click)';  Ok = ((Test-Path -LiteralPath (Join-Path $DestProject 'scripts\cai-dat-may-moi-offline.bat')) -and (Test-Path -LiteralPath $topInstallerBat)) },
+    @{ Name = 'cai-dat-may-moi-offline.bat (1-Click)';  Ok = ((Test-Path -LiteralPath (Join-Path $DestProject 'setup\cai-dat-may-moi-offline.bat')) -and (Test-Path -LiteralPath $topInstallerBat)) },
     @{ Name = 'Python313\python.exe';                   Ok = (Test-Path -LiteralPath (Join-Path $DestPython 'python.exe')) },
     @{ Name = 'ollama_models\manifests';                Ok = (Test-Path -LiteralPath (Join-Path $DestOllama 'manifests')) },
     @{ Name = "QK7_ThuVienSo.bak (hom nay)";            Ok = ((Test-Path -LiteralPath $DestBak) -and ((Get-Item -LiteralPath $DestBak).LastWriteTime -gt (Get-Date).AddMinutes(-10))) }

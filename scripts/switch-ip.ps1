@@ -277,7 +277,7 @@ if ($DryRun) {
     Write-Host "   [DRY-RUN] Se cap nhat config\military-infra\dns\tqsqk7.edu.zone & haproxy-ha.cfg -> $NewIP" -ForegroundColor Magenta
 }
 else {
-    $dnsScript = Join-Path $ScriptDir "setup-military-dns.ps1"
+    $dnsScript = Join-Path $ScriptDir "..\setup\setup-military-dns.ps1"
     if (Test-Path $dnsScript) {
         & $dnsScript -ServerIP $NewIP -Hostname $Hostname
     }

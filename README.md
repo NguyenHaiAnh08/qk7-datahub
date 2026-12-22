@@ -235,7 +235,8 @@ qk7-datahub/
 ├── README.md                                   # Sổ tay hướng dẫn khởi động nhanh & hệ sinh thái
 ├── docker-compose.yml                          # Điều phối container Docker cho toàn hệ thống
 ├── package.json                                # Scripts điều phối monorepo
-├── s.bat / setup.bat                           # Script khởi động & cài đặt nhanh
+├── s.bat                                       # Script khởi động nhanh
+├── setup/                                      # Mọi tệp cài đặt: setup.bat, cài máy mới/máy con, cài GPU OCR, PKI/DNS, gỡ cài đặt
 │
 ├── backend/                                    # 🟢 MÁY CHỦ EXPRESS 5 & WEBSOCKET GATEWAY (:8000)
 │   ├── src/                                    # API nghiệp vụ, CSDL SQL Server, phân quyền, WebSocket
@@ -275,9 +276,7 @@ qk7-datahub/
 │   ├── start-ai.bat                            # Khởi động AI Boxchat & Ollama GPU Server
 │   ├── start-dns.bat / dns-server.js           # Máy chủ DNS nội bộ phục vụ LAN không cần sửa hosts
 │   ├── dongbocode.bat                          # Đồng bộ dự án + DB .bak sang ổ di động F:\QK7_Migrate (có/không skill)
-│   ├── cai-dat-may-moi-offline.bat             # Cài máy mới 1-click từ gói F:\QK7_Migrate (Air-Gap)
-│   ├── cham-cau-hoi.js / cham-cau-hoi-http.js  # Chấm bộ câu hỏi mẫu cho chat (trực tiếp / qua HTTP)
-│   └── cai-dat-may-con.bat                     # Tự động hóa cài đặt RootCA và cấu hình trạm máy con
+│   └── cham-cau-hoi.js / cham-cau-hoi-http.js  # Chấm bộ câu hỏi mẫu cho chat (trực tiếp / qua HTTP)
 │
 ├── data/                                       # 📦 DỮ LIỆU TĨNH (Traineddata Tesseract / OCR)
 │   ├── eng.traineddata                         # Dữ liệu ngôn ngữ Tiếng Anh

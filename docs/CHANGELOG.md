@@ -4,6 +4,16 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.115-highlighter-smooth-and-quick-login-pw] — 2026-12-22
+
+### 1. Làm mượt nét Bút đánh dấu PDF (`DocumentHighlighter.tsx`, `PdfPagesViewer.tsx`)
+- Bổ sung hàm `drawSmoothHighlighterStroke` dùng đường cong `quadraticCurveTo` với `lineCap = 'butt'`, `lineJoin = 'round'` và độ mờ `0.4` cho cả lớp vẽ trực tiếp và lớp lưu/hiển thị trang PDF.
+
+### 2. Đồng bộ mật khẩu thử nghiệm mặc định (`backend/.env.example`, `backend/src/quick-login.js`)
+- Cập nhật giá trị mẫu `QUICK_LOGIN_PASSWORD` sang `Tqs@2026`.
+
+---
+
 ## [v1.8.114-nen-dang-nhap-gif] — 2026-12-21
 
 - **Nền trang đăng nhập đổi từ MP4 sang GIF** (`TechVideoBackground.tsx`): dùng `videos/tech-matrix-bg-nhe.gif` (1600×900, 12,5 khung/giây, 64 màu, 46 MB), tạo từ `tech-matrix-bg.mp4` và cắt còn một vòng lặp 10 giây (bản gốc 30 giây là 3 vòng giống nhau).

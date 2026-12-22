@@ -10,6 +10,43 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
 const EMPTY_STROKES: HighlighterStroke[] = [];
 
+// Vẽ toàn bộ nét bút dạ quang trong 1 path liên tục để màu đều 100%, không bị chồng chấm tròn đậm/nhạt
+function drawSmoothHighlighterStroke(ctx: CanvasRenderingContext2D, stroke: HighlighterStroke) {
+  const pts = stroke.points;
+  if (!pts || pts.length === 0) return;
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 0.4;
+  ctx.strokeStyle = stroke.color;
+  ctx.lineWidth = stroke.width;
+  // Đầu bút dẹt (butt) + nối góc mượt (round) loại bỏ hoàn toàn hình tròn ở hai đầu nét vẽ
+  ctx.lineCap = 'butt';
+  ctx.lineJoin = 'round';
+
+  ctx.beginPath();
+  if (pts.length === 1) {
+    // Chạm đơn: vẽ vạch dạ quang ngang ngắn thay vì chấm tròn
+    const half = Math.max(4, stroke.width * 0.35);
+    ctx.moveTo(pts[0].x - half, pts[0].y);
+    ctx.lineTo(pts[0].x + half, pts[0].y);
+  } else if (pts.length === 2) {
+    ctx.moveTo(pts[0].x, pts[0].y);
+    ctx.lineTo(pts[1].x, pts[1].y);
+  } else {
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length - 1; i++) {
+      const midX = (pts[i].x + pts[i + 1].x) / 2;
+      const midY = (pts[i].y + pts[i + 1].y) / 2;
+      ctx.quadraticCurveTo(pts[i].x, pts[i].y, midX, midY);
+    }
+    const last = pts[pts.length - 1];
+    ctx.lineTo(last.x, last.y);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
 export interface HighlighterStroke {
   color: string;
   width: number;
@@ -717,8 +754,9 @@ const SinglePdfPage: React.FC<SinglePdfPageProps> = React.memo(({
     return () => observer.disconnect();
   }, [isCitedPage]);
 
-  // Vẽ lại toàn bộ strokes của trang này lên highlightCanvas
-  const redrawStrokes = useCallback(() => {
+  // Vẽ lại toàn bộ strokes (kèm nét đang kéo nếu có) lên highlightCanvas trong 1 lượt duy nhất
+  // để tránh hiện tượng chồng alpha/chấm tròn gây chỗ đậm chỗ nhạt khi di chuột
+  const redrawStrokes = useCallback((activeStroke?: HighlighterStroke | null) => {
     const canvas = highlightCanvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -730,30 +768,12 @@ const SinglePdfPage: React.FC<SinglePdfPageProps> = React.memo(({
     ctx.restore();
 
     strokes.forEach((stroke) => {
-      if (!stroke.points || stroke.points.length === 0) return;
-      ctx.save();
-      ctx.globalCompositeOperation = 'multiply';
-      ctx.globalAlpha = 0.42;
-      ctx.strokeStyle = stroke.color;
-      ctx.lineWidth = stroke.width;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-
-      ctx.beginPath();
-      const p0 = stroke.points[0];
-      ctx.moveTo(p0.x, p0.y);
-
-      if (stroke.points.length === 1) {
-        ctx.lineTo(p0.x + 0.1, p0.y + 0.1);
-      } else {
-        for (let i = 1; i < stroke.points.length; i++) {
-          const p = stroke.points[i];
-          ctx.lineTo(p.x, p.y);
-        }
-      }
-      ctx.stroke();
-      ctx.restore();
+      drawSmoothHighlighterStroke(ctx, stroke);
     });
+
+    if (activeStroke && activeStroke.points.length > 0) {
+      drawSmoothHighlighterStroke(ctx, activeStroke);
+    }
   }, [strokes]);
 
   // Render trang PDF và TextLayer bằng pdf.js khi isInView = true
@@ -887,22 +907,11 @@ const SinglePdfPage: React.FC<SinglePdfPageProps> = React.memo(({
     const pos = getPos(e);
     currentPointsRef.current = [pos];
 
-    const canvas = highlightCanvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    ctx.save();
-    ctx.globalCompositeOperation = 'multiply';
-    ctx.globalAlpha = 0.42;
-    ctx.strokeStyle = highlighterColor;
-    ctx.lineWidth = 20;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(pos.x, pos.y);
-    ctx.lineTo(pos.x + 0.1, pos.y + 0.1);
-    ctx.stroke();
-    ctx.restore();
+    redrawStrokes({
+      color: highlighterColor,
+      width: 20,
+      points: currentPointsRef.current,
+    });
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -914,23 +923,11 @@ const SinglePdfPage: React.FC<SinglePdfPageProps> = React.memo(({
 
     pts.push(pos);
 
-    const canvas = highlightCanvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    ctx.save();
-    ctx.globalCompositeOperation = 'multiply';
-    ctx.globalAlpha = 0.42;
-    ctx.strokeStyle = highlighterColor;
-    ctx.lineWidth = 20;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo(last.x, last.y);
-    ctx.lineTo(pos.x, pos.y);
-    ctx.stroke();
-    ctx.restore();
+    redrawStrokes({
+      color: highlighterColor,
+      width: 20,
+      points: pts,
+    });
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -1012,13 +1009,14 @@ const SinglePdfPage: React.FC<SinglePdfPageProps> = React.memo(({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
-        className={`absolute inset-0 w-full h-full ${
+        className={`absolute inset-0 w-full h-full opacity-100 ${
           isHighlighterActive
-            ? 'cursor-crosshair opacity-100 pointer-events-auto z-20'
-            : 'pointer-events-none opacity-90 z-5'
+            ? 'cursor-crosshair pointer-events-auto z-20'
+            : 'pointer-events-none z-5'
         }`}
         style={{
           touchAction: isHighlighterActive ? 'none' : 'auto',
+          mixBlendMode: 'multiply',
         }}
       />
 

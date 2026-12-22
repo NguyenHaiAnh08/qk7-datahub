@@ -40,16 +40,24 @@ async function embedCached(texts) {
 
 const dot = (a, b) => a.reduce((sum, x, i) => sum + x * b[i], 0);
 
-const SAMPLES = Object.entries(INTENTS).filter(([k]) => !k.startsWith('_'))
-  .flatMap(([intent, list]) => list.map((text) => ({ intent, text })));
-
-/** Nạp model và câu mẫu sẵn để câu hỏi đầu tiên không phải chờ. */
-const warmUp = () => embedCached(SAMPLES.map((s) => s.text));
-
 // Tên loại văn bản làm lệch điểm ("thông tư này quy định…" kéo mọi câu có chữ đó về một nhóm), nên đổi về "văn bản".
 // Câu "A hay B" (quyết định hay nghị định) giữ nguyên vì chính tên loại là điều đang hỏi.
 const TYPE_WORDS = /(?<![\p{L}])(?:thông tư liên tịch|thông tư|nghị định|quyết định|nghị quyết|chỉ thị|kế hoạch|công văn|thông báo)(?![\p{L}])/giu;
 const generic = (question) => (/(?<![\p{L}])hay(?![\p{L}])/u.test(question) ? question : question.replace(TYPE_WORDS, 'văn bản').replace(/(văn bản)(?:\s+văn bản)+/giu, '$1'));
+
+// Câu mẫu: bản có dấu trong ai-intents.json, thêm bản không dấu (tự sinh) để người gõ không dấu vẫn được nhận ý.
+// Đo 22/12 (scripts/do-nhan-y.js, 210 câu chưa nằm trong mẫu): không dấu 8,7% -> 74,0%, có dấu giữ 92,8%.
+const SAMPLES = (() => {
+  const base = Object.entries(INTENTS).filter(([k]) => !k.startsWith('_'))
+    .flatMap(([intent, list]) => list.map((text) => ({ intent, text })));
+  const have = new Set(base.map((s) => s.text));
+  const plain = base.map((s) => ({ intent: s.intent, text: foldText(generic(s.text)).replace(/\s+/g, ' ').trim() }))
+    .filter((s) => s.text && !have.has(s.text));
+  return base.concat(plain);
+})();
+
+/** Nạp model và câu mẫu sẵn để câu hỏi đầu tiên không phải chờ. */
+const warmUp = () => embedCached(SAMPLES.map((s) => s.text));
 
 /** Ý hỏi gần nhất với câu mẫu, hoặc null (kể cả khi là câu hỏi nội dung). */
 async function detectIntent(question) {
@@ -134,4 +142,4 @@ function tableRowsFor(text, question) {
   return [...header, ...picked].join('\n');
 }
 
-module.exports = { detectIntent, findPassages, splitPassages, warmUp, tableRowsFor, embedCached, embedRaw: embed };
+module.exports = { SAMPLES, detectIntent, findPassages, splitPassages, warmUp, tableRowsFor, embedCached, embedRaw: embed };

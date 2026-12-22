@@ -9,6 +9,8 @@ Dùng để:
 
 Quy ước cột "Cách chat trả lời": **Trực tiếp** = lấy thẳng từ cơ sở dữ liệu, dưới 1 giây, không cần model. **Theo nghĩa** = chọn đoạn sát nghĩa bằng model nhúng (bge-m3), vài trăm mili giây. **AI** = cần model sinh chữ, chậm.
 
+**Đo nhận ý hỏi** (chỉ bước phân nhóm ý, không gọi model sinh chữ, không ghi CSDL; cần Ollama có bge-m3). Chạy từ `backend/`: `node ../scripts/do-nhan-y.js [--ra <thư-mục>] [--chi-tiet]`. Lấy các "cách hỏi khác nhau" của Phần A cộng câu soạn tay, thêm bản không dấu, tách câu đã nằm trong `ai-intents.json` khỏi câu chưa nằm trong mẫu (số chính), rồi in độ đúng theo nhóm, các cặp nhầm, chênh lệch Top-1/Top-2 và bảng thử ngưỡng. Đo 22/12: câu chưa trong mẫu có dấu 92,8%, không dấu 74,0%.
+
 **Chấm tự động** (thư mục chứa các tệp `questions*.json`, mỗi câu có các cụm `must` phải xuất hiện):
 
 ```cmd

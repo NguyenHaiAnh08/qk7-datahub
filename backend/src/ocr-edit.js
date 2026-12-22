@@ -1,7 +1,9 @@
 /* Sửa tay chữ OCR: thay đúng đoạn tương ứng trong chữ của trang (DOCUMENT_PAGE.content).
    Chữ của trang và chữ từng dòng được sửa dấu riêng nên có thể lệch nhau vài từ, vì vậy dò gần đúng theo từ. */
 
-const words = (text) => [...String(text).matchAll(/[^\s|]+/g)].map((m) => ({ w: m[0], from: m.index, to: m.index + m[0].length }));
+// Khoá so sánh bỏ gạch, dấu câu ở hai đầu từ ("——mu" khớp "mu"): chữ của trang đã được làm sạch, chữ từng dòng thì còn nguyên rác
+const core = (token) => token.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '') || token;
+const words = (text) => [...String(text).matchAll(/[^\s|]+/g)].map((m) => ({ w: core(m[0]), from: m.index, to: m.index + m[0].length }));
 
 /** Số từ chung theo đúng thứ tự */
 function common(a, b) {

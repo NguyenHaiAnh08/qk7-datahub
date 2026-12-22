@@ -28,10 +28,11 @@ function take(text, phrases) {
 
 const COUNT_WORDS = ['bao nhiêu', 'có mấy', 'tổng số', 'số lượng', 'tổng cộng', 'thống kê', 'đếm', 'mấy'];
 const LIST_WORDS = ['liệt kê', 'danh sách', 'kể tên', 'nào'];
+const NEWEST_WORDS = ['mới ban hành nhất', 'gần đây nhất', 'mới đây nhất', 'mới nhất', 'gần nhất', 'vừa mới ban hành', 'vừa ban hành', 'mới ban hành'];
 const DOC_NOUNS = ['tài liệu', 'văn bản', 'đầu sách', 'cuốn sách', 'quyển sách', 'sách', 'cuốn', 'quyển'];
 const FILLERS = new Set(('trong ở tại của có là các những hiện nay đang hệ thống kho tất cả toàn bộ cho tôi biết xem được ' +
   'giúp hãy xin vậy thế nhé ạ ơi đồng chí trợ lý thuộc loại mức độ cấp mật tổng và đã ra số | ' +
-  'phân mục gồm về mặt ban hành').split(' '));
+  'phân mục gồm về mặt ban hành ngày ký').split(' '));
 // "về" chỉ được coi là từ đệm khi không còn nội dung nào khác đi kèm (câu hỏi theo chủ đề luôn còn chữ)
 
 /**
@@ -64,15 +65,24 @@ function parseStatsQuestion(query) {
     }
   }
 
+  // "mới nhất / gần nhất": văn bản có ngày ban hành mới nhất (kèm số lượng nếu hỏi "5 tài liệu mới nhất")
+  const newest = take(text, NEWEST_WORDS);
+  text = newest.out;
+  // "liệt kê 5 tài liệu", "5 văn bản": số lượng muốn xem (tối đa LIST_LIMIT)
+  let limit = null;
+  const nm = text.match(/ (?:liệt kê|kể tên|cho xem|xem|top) (\d{1,2}) /) || text.match(/ (\d{1,2}) (?=(?:tài liệu|văn bản|đầu sách|cuốn sách|quyển sách|sách) )/);
+  if (nm) { limit = Math.min(LIST_LIMIT, Math.max(1, Number(nm[1]))); text = text.replace(nm[1], ' '); }
+
   const count = take(text, COUNT_WORDS);
   const list = take(count.out, LIST_WORDS);
   const nouns = take(list.out, DOC_NOUNS);
   const hasNoun = nouns.found || module !== null;
-  if (!hasNoun || !(count.found || list.found)) return null;
+  if (!hasNoun || !(count.found || list.found || newest.found)) return null;
   if (!module && /sách|cuốn|quyển/.test(clean(query).replaceAll(' danh sách ', ' '))) module = 'sach';
   if (nouns.out.split(' ').some((w) => w && !FILLERS.has(w))) return null;
 
-  return { kind: count.found ? 'count' : 'list', module, level, year };
+  if (newest.found && !count.found) return { kind: 'newest', module, level, year, limit: limit || 1 };
+  return { kind: count.found ? 'count' : 'list', module, level, year, limit };
 }
 
 /** Lấy số liệu đúng theo quy tắc hiển thị của hai trang danh sách. */
@@ -98,8 +108,16 @@ async function queryStats({ pool, sql, parsed, clearance, modules }) {
     let items = [];
     if (parsed.kind === 'list') {
       // Tên văn bản cấp 3 trở lên không liệt kê trong khung chat
+      const top = Math.min(LIST_LIMIT, Math.max(1, Number(parsed.limit) || LIST_LIMIT));
       items = (await request().query(
-        `SELECT TOP ${LIST_LIMIT} d.document_code, d.title ${scope}${filters} AND d.security_level_id <= 2
+        `SELECT TOP ${top} d.document_code, d.title ${scope}${filters} AND d.security_level_id <= 2
+         ORDER BY d.issued_date DESC, d.document_code`
+      )).recordset;
+    } else if (parsed.kind === 'newest') {
+      // Mới nhất theo NGÀY BAN HÀNH (không phải ngày đăng tải); văn bản chưa có ngày ban hành thì bỏ qua
+      const top = Math.min(LIST_LIMIT, Math.max(1, Number(parsed.limit) || 1));
+      items = (await request().query(
+        `SELECT TOP ${top} d.document_code, d.title, d.issued_date ${scope}${filters} AND d.security_level_id <= 2 AND d.issued_date IS NOT NULL
          ORDER BY d.issued_date DESC, d.document_code`
       )).recordset;
     }
@@ -117,6 +135,18 @@ function formatStats({ parsed, results, salutation }) {
   for (const r of results) {
     const name = r.module === 'sach' ? 'Thư viện số' : 'Văn bản số';
     const noun = r.module === 'sach' ? 'cuốn sách/tài liệu' : 'tài liệu';
+    if (parsed.kind === 'newest') {
+      const fmtDate = (v) => { const d = new Date(v); return Number.isNaN(d.getTime()) ? '?' : `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`; };
+      if (!r.items.length) {
+        lines.push(`\n**${name}**: Không đủ dữ liệu: chưa có ${noun} nào có ngày ban hành${scopeText ? ` ${scopeText}` : ''} để so sánh.`);
+      } else {
+        lines.push(`\n**${name}** — ${r.items.length === 1 ? 'tài liệu có ngày ban hành mới nhất' : `${r.items.length} tài liệu có ngày ban hành mới nhất`}${scopeText ? ` (${scopeText})` : ''}:`);
+        r.items.forEach((d, i) => lines.push(`${i + 1}. ${d.document_code || '(chưa có số hiệu)'} — ${d.title} (ban hành ${fmtDate(d.issued_date)})`));
+      }
+      const secretNew = r.levels.filter((x) => x.lv >= 3).reduce((a2, x) => a2 + x.n, 0);
+      if (secretNew) lines.push(`(${secretNew} văn bản cấp 3 trở lên không xét ở đây, xem tại trang ${name}.)`);
+      continue;
+    }
     let line = `\n**${name}**: ${r.total} ${noun}${scopeText ? ` ${scopeText}` : ''}.`;
     if (!parsed.level && r.levels.length > 1) {
       line += ` Trong đó: ${r.levels.map((x) => `${LEVEL_NAMES[x.lv] || `cấp ${x.lv}`} ${x.n}`).join(', ')}.`;
@@ -241,7 +271,7 @@ async function lookupDocs({ pool, sql, term, clearance }) {
 /** Câu trả lời tra cứu; văn bản cấp 3 trở lên chưa mở khoá thì không nêu tên. */
 function formatLookup({ term, items, more, salutation, isUnlocked }) {
   if (!items.length) {
-    return `${salutation}\nKhông tìm thấy văn bản nào có "${term}" trong phạm vi cấp quyền hiện tại.`;
+    return `${salutation}\nKhông đủ dữ liệu: không có văn bản nào chứa "${term}" trong các văn bản đồng chí đang tra cứu được.`;
   }
   const open = items.filter((d) => d.security_level_id <= 2 || isUnlocked(d));
   const locked = items.length - open.length;
@@ -259,7 +289,7 @@ function formatLookup({ term, items, more, salutation, isUnlocked }) {
   return lines.join('\n');
 }
 
-const NO_ANSWER_RE = /(nội dung này không có trong các văn bản thuộc phạm vi cấp quyền( hiện tại)?|chưa tìm thấy đủ bằng chứng để trả lời câu hỏi này)/i;
+const NO_ANSWER_RE = /(nội dung này không có trong các văn bản thuộc phạm vi cấp quyền( hiện tại)?|chưa tìm thấy đủ bằng chứng để trả lời câu hỏi này|không đủ dữ liệu để trả lời[^.]*\.)/i;
 
 /** Câu trả lời chỉ gồm lời chào và câu "không có trong các văn bản..." */
 function isNoAnswer(answer) {

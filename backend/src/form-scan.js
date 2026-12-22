@@ -177,4 +177,29 @@ function buildTimeNotice(parsed, formScan, overDeadline) {
   };
 }
 
-module.exports = { scanForForm, buildReview, buildTimeNotice, titleMayBeCut };
+/**
+ * So số hiệu đọc được với số trong tên tệp (QD5834BQP.pdf, TT137.2026BQP.pdf, 14-2026-ND-CP.pdf).
+ * Chỉ CẢNH BÁO: tên tệp do người đặt, có thể đặt tắt hoặc sai, không chặn đăng. Không so được thì trả null.
+ * @returns {{message: string, file_number: string, code_number: string} | null}
+ */
+function codeNameMismatch(documentCode, fileName) {
+  const code = String(documentCode || '').match(/^\s*(\d{1,6})\s*\/\s*(?:(\d{4})\s*\/)?/);
+  const base = String(fileName || '').replace(/\.[A-Za-z0-9]{2,4}$/, '');
+  // Chỉ so khi tên tệp có dạng số hiệu: loại văn bản đứng trước số (QD5834, TT-137), hoặc có cả năm (14-2026-ND-CP)
+  const kind = '(?:QĐ|QD|TT|NĐ|ND|NQ|CT|CV|TB|KH|HD|HĐ|BC|TTr|QC|QH|PL|LUAT|LUẬT|CTr|Nghi\\s*dinh)';
+  const name = base.match(new RegExp(`${kind}[\\s._-]*(\\d{1,6})(?:\\s*[._/\\-]\\s*((?:19|20)\\d{2}))?(?!\\d)`, 'i'))
+    || base.match(/(?:^|[^\d])(\d{1,6})\s*[._/\-]\s*((?:19|20)\d{2})(?!\d)/);
+  if (!code || !name) return null;
+  const sameNumber = Number(code[1]) === Number(name[1]);
+  const sameYear = !code[2] || !name[2] || code[2] === name[2];
+  if (sameNumber && sameYear) return null;
+  const fileNumber = name[2] ? `${name[1]}/${name[2]}` : name[1];
+  const codeNumber = code[2] ? `${code[1]}/${code[2]}` : code[1];
+  return {
+    file_number: fileNumber,
+    code_number: codeNumber,
+    message: `Tên tệp ghi số ${fileNumber} nhưng số hiệu đọc được là ${codeNumber}. Đồng chí đối chiếu lại với bản giấy.`,
+  };
+}
+
+module.exports = { scanForForm, buildReview, buildTimeNotice, titleMayBeCut, codeNameMismatch };

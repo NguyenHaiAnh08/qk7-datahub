@@ -318,7 +318,7 @@ Hỏi kèm số hiệu ở câu đầu, các câu sau hỏi nối tiếp.
 - **Chữ nhoè do OCR**: ngày hiệu lực, số hiệu có thể sai ký tự. Chat trích nguyên văn, không sửa. Muốn hiển thị đúng thì xem ảnh gốc.
 - **Điều lặp số trong văn bản hợp nhất và mẫu biểu**: chat ưu tiên phần chính (dãy Điều tăng dần từ Điều 1) và báo "còn xuất hiện ở trang…".
 - **Cấp mật**: mọi câu trả lời kiểm cấp mật ở backend; văn bản cấp 3 trở lên cần vân tay.
-- **Thêm cách hỏi mới**: thêm câu vào nhóm đúng trong `backend/src/ai-intents.json`, khởi động lại backend. Câu chat chưa hiểu tự được ghi vào `backend/logs/cau-hoi-chua-hieu.md`.
+- **Thêm cách hỏi mới**: thêm câu vào nhóm đúng trong `backend/src/ai-intents.json`, khởi động lại backend. Câu chat không trả lời được xem bằng `node scripts/xem-nhat-ky-chat.js --loc khong-tra-loi` (nhật ký chat ghi mọi câu hỏi và câu trả lời).
 
 ## Bộ đo chat AI (đọc cây điều khoản và năm ranh giới)
 

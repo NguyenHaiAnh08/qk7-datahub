@@ -25,6 +25,7 @@ const { tachHang } = require('./ocr-tach-hang');
 const soLoi = require('./ocr-so-loi');
 const { aiHeaders } = require('./ai-internal-key');
 const vungHinh = require('./ocr-vung-hinh');
+const pageQuality = require('./page-quality');
 
 const intEnv = (name, fallback) => {
   const n = parseInt(process.env[name] || '', 10);
@@ -95,6 +96,7 @@ function holdForeground() {
 }
 
 let hasLayout = false;
+let hasQuality = false; // có cột nhãn chất lượng trang (quality, quality_note): thiếu thì bỏ qua, không lỗi
 let hasEdit = false; // có cột sửa tay: trang người đã sửa thì đọc lại không được ghi đè
 
 async function init(options) {
@@ -124,6 +126,8 @@ async function init(options) {
     hasLayout = Boolean(column.recordset[0]?.n);
     const edit = await pool.request().query(`/*OCRQ:editcol*/ SELECT COL_LENGTH(N'dbo.DOCUMENT_PAGE', N'edited_at') AS n`);
     hasEdit = Boolean(edit.recordset[0]?.n);
+    const qual = await pool.request().query(`/*OCRQ:qualcol*/ SELECT COL_LENGTH(N'dbo.DOCUMENT_PAGE', N'quality') AS n`);
+    hasQuality = Boolean(qual.recordset[0]?.n);
     // Máy tắt giữa chừng: việc đang chạy của chính máy này, hoặc quá 15 phút không cập nhật, trả về hàng đợi
     await pool.request()
       .input('worker', sql.VarChar(100), `${os.hostname()}:%`)
@@ -612,6 +616,7 @@ async function ocrPages(buffer, pages, budgetSeconds) {
 async function savePage(job, total, item) {
   const { sql, getPool } = deps;
   const pool = await getPool();
+  const grade = pageQuality.gradePage(item);
   const confidence = item.source === 'ocr' && Number.isFinite(item.confidence)
     ? Math.min(1, Math.max(0, item.confidence)) : null;
   // Chỗ máy không đọc được (ảnh, chữ cách điệu): đánh dấu để hiện bằng ảnh gốc, không đưa chữ rác vào content
@@ -656,6 +661,8 @@ async function savePage(job, total, item) {
     .input('sec', sql.Decimal(7, 2), Number.isFinite(item.seconds) ? Math.min(99999, item.seconds) : null)
     .input('l', sql.NVarChar(sql.MAX), item.layout ? JSON.stringify(item.layout) : null)
     .input('raw', sql.NVarChar(sql.MAX), hidden ? machineText : null)
+    .input('q', sql.VarChar(12), grade.quality)
+    .input('qn', sql.NVarChar(300), grade.note)
     .query(`/*OCRQ:savepage*/ DECLARE @st VARCHAR(12) = (SELECT status FROM OCR_JOB WHERE job_id = @j);
             IF @st = 'running'
             BEGIN
@@ -666,6 +673,7 @@ async function savePage(job, total, item) {
                 INSERT INTO DOCUMENT_PAGE (file_id, page_no, content, source, confidence, seconds)
                 VALUES (@f, @p, @c, @s, @cf, @sec);
               ${hasLayout ? 'UPDATE DOCUMENT_PAGE SET layout = @l WHERE file_id = @f AND page_no = @p;' : ''}
+              ${hasQuality ? 'UPDATE DOCUMENT_PAGE SET quality = @q, quality_note = @qn WHERE file_id = @f AND page_no = @p;' : ''}
               ${hasEdit ? 'UPDATE DOCUMENT_PAGE SET ocr_content = @raw WHERE file_id = @f AND page_no = @p; END' : ''}
               UPDATE OCR_JOB SET done_pages = @p, total_pages = @t, attempts = 0, last_error = NULL,
                      locked_at = SYSDATETIME(), updated_at = SYSDATETIME()

@@ -4,20 +4,21 @@
 > Đây là tra cứu nhanh "tệp nào, endpoint nào, quyền gì, đụng bảng nào", không thay cho việc đọc mã.
 > Cột "Quyền/lớp gác" lấy từ các hàm `require…`/`…Limiter` ghi cạnh route. Route không có lớp gác riêng vẫn có thể được bảo vệ bởi lớp chung ở `server.js` (xem mục 3).
 
-Số tệp: 88 · Số route trích được: 239 · Dòng có route nhưng viết dạng lạ, không trích được: 2
+Số tệp: 90 · Số route trích được: 239 · Dòng có route nhưng viết dạng lạ, không trích được: 2
 
 ## 1. Danh sách tệp
 
 | Tệp | Dòng | Route | Mô tả (từ chú thích đầu tệp) |
 |---|---:|---:|---|
-| `server.js` | 5018 | 51 | QK7 DataHub Gateway v4.1 Permission-Based RBAC + Session Management + Soft Delete |
+| `server.js` | 5024 | 51 | QK7 DataHub Gateway v4.1 Permission-Based RBAC + Session Management + Soft Delete |
 | `pdf-parser.js` | 1422 |  | _(chưa có mô tả)_ |
 | `src/admin-2fa-ticket.js` | 214 |  | Opaque server-side ticket cho Admin 2FA Login (chống forge JWT) Thiết kế: |
 | `src/admin-routes.js` | 3041 | 82 | _(chưa có mô tả)_ |
 | `src/agent-crypto.js` | 58 |  | Bảo mật tầng ứng dụng cho kênh Backend <-> Fingerprint Agent. Mục tiêu: kênh vẫn an toàn dù TLS bị diệt virus/proxy ký lại hoặc không xác minh được chứng chỉ. |
 | `src/ai-article.js` | 491 |  | Trả lời thẳng từ CSDL, không cần model: - "Điều 2 của QD6984BQP", "khoản 1 Điều 3 quyết định 6984": lấy đúng đoạn trong toàn văn, kèm số trang |
 | `src/ai-boundary.js` | 49 |  | Ranh giới thẩm quyền của chat AI: AI chỉ tra cứu và giải thích, không thực hiện thao tác. Chat AI vốn không có đường gọi phê duyệt/ký/xoá (route chỉ đọc). Lớp này bảo... |
-| `src/ai-chat-helpers.js` | 273 |  | Phần xử lý câu hỏi của trợ lý AI không cần đến model - Câu hỏi đếm / liệt kê tài liệu: trả lời thẳng từ SQL Server |
+| `src/ai-chat-helpers.js` | 303 |  | Phần xử lý câu hỏi của trợ lý AI không cần đến model - Câu hỏi đếm / liệt kê tài liệu: trả lời thẳng từ SQL Server |
+| `src/ai-chat-log.js` | 125 |  | Nhật ký MỌI câu hỏi và câu trả lời của chat AI (mỗi ngày một tệp .jsonl). Mục đích: xem người dùng thật hỏi gì, câu nào không trả lời được hoặc báo sai quyền, rồi đưa... |
 | `src/ai-clause.js` | 521 |  | Chat đọc cây điều khoản (DOCUMENT_CLAUSE) và từng câu (DOCUMENT_SENTENCE) đã lưu trong SQL. Bước 1  articleFromTree : "Điều 7 khoản 2", "điểm a khoản 3 Điều 5" -> trả... |
 | `src/ai-doc-tools.js` | 154 |  | Việc chắc chắn thì làm bằng mã, không để model nhỏ đoán: so khớp không dấu, lọc hàng trong bảng, tách câu hỏi hai vế, chọn đoạn cho văn bản dài, kiểm lại số trong câu... |
 | `src/ai-fact-check.js` | 127 |  | Kiểm "sự việc" trong câu trả lời do model viết, so với đúng các câu nguồn đã trích. Hàm thuần (không gọi model, không đọc CSDL). Mỗi luật trả về một mã lỗi; verifyAnsw... |
@@ -25,15 +26,15 @@ Số tệp: 88 · Số route trích được: 239 · Dòng có route nhưng vi�
 | `src/ai-followup.js` | 152 |  | Giữ mạch hội thoại và liệt kê tài liệu theo người ký, trả thẳng từ CSDL (không cần model): - "vậy tài liệu xyz?"            : hỏi lại câu trước cho văn bản xyz |
 | `src/ai-guard.js` | 59 |  | Hậu kiểm câu trả lời của AI theo cấp mật trong CSDL Kho AI là bản sao, có thể lệch CSDL (nạp sai cấp, đổi cấp hoặc xóa khi AI đang tắt). |
 | `src/ai-internal-key.js` | 12 |  | Khoá nội bộ giữa backend và kho AI (boxchat, cổng 8001). Tuỳ chọn: chỉ bật khi đặt biến môi trường AI_INTERNAL_KEY (cùng giá trị ở cả hai phía). |
+| `src/ai-messages.js` | 65 |  | Thông báo "không có" và "chưa mở khoá" của chat AI, nói đúng nguyên nhân. Quy tắc (người dùng chốt 21/12): |
 | `src/ai-reranker.js` | 33 |  | Xếp hạng lại câu ứng viên bằng dịch vụ reranker (reranker-service, cổng 8004). Tắt mặc định. Bật: AI_RERANKER_ENABLED=1. Dịch vụ chết hoặc quá giờ thì trả null để ai-c... |
-| `src/ai-routes.js` | 1178 | 18 | AI Gateway Proxy + Smart SQL Fallback Permission checks + Clearance Enforcement + Audit Trail |
+| `src/ai-routes.js` | 1177 | 18 | AI Gateway Proxy + Smart SQL Fallback Permission checks + Clearance Enforcement + Audit Trail |
 | `src/ai-sections.js` | 105 |  | Tìm các mục lớn đánh số La Mã (I., II., III. …) trong chữ OCR của một văn bản. Dùng cho câu "mục II là gì", "tài liệu có bao nhiêu mục lớn". Chạy trên chữ đã lưu ở DOC... |
 | `src/ai-semantic.js` | 138 |  | Hiểu câu hỏi theo nghĩa bằng model nhúng (bge-m3 qua Ollama), không cần model sinh chữ: - Nhận ý hỏi (ngày ký, người ký, nội dung, các điều) theo câu mẫu trong ai-inte... |
 | `src/ai-sentence-vec.js` | 201 |  | Vectơ (bge-m3) cho từng câu của văn bản, lưu SQL, dùng để tìm câu theo nghĩa. Bảng DOCUMENT_SENTENCE_VEC(file_id, sent_hash, model, vec) — khoá theo BĂM NỘI DUNG câu,... |
 | `src/ai-settings.js` | 105 |  | Thông số model của chat AI, chỉnh từ màn hình "Cài đặt AI" (quản trị viên). Lưu ở backend/config/ai-settings.json (riêng từng máy, không đưa lên git) và gửi kèm mỗi câ... |
 | `src/ai-tier2-log.js` | 25 |  | Nhật ký các câu hỏi mà đường đọc câu (tầng 1) không trả lời được, phải rơi xuống đọc cả văn bản / tìm ngữ nghĩa. Dùng để chấm tay mỗi tuần: thiếu nguồn (sửa cách chọn... |
 | `src/ai-timing.js` | 33 |  | Ghi thời gian trả lời của chat AI để biết câu loại nào chậm. Không ghi nội dung câu hỏi hay câu trả lời (có thể thuộc tài liệu mật); câu hỏi đã có trong nhật ký kiểm t... |
-| `src/ai-unanswered.js` | 115 |  | Ghi lại câu hỏi mà chat không trả lời được, để người quản trị gom lại, thiết kế câu mẫu và bổ sung dần. Thiết kế để dùng ở bất kỳ đâu: đổi nhánh git, chạy bản sao, máy... |
 | `src/ai-whole-doc.js` | 189 |  | Trả lời về một văn bản: mã làm được thì trả thẳng; còn lại cho model đọc. Văn bản ngắn đưa trọn một lượt; văn bản dài chọn đoạn theo từ khoá và vectơ. |
 | `src/app-mode.js` | 18 |  | backend/src/app-mode.js — Một công tắc cho cả hệ thống: APP_MODE trong backend/.env APP_MODE=dev      phát triển / thử nghiệm |
 | `src/approval-authority.js` | 115 |  | Thẩm quyền duyệt dựa trên BẢNG QUYỀN (không khóa cứng theo vai trò) level 'FINAL'    — Admin (ROL-01) hoặc Chỉ huy (ROL-02) có quyền duyệt: duyệt là CHÍNH THỨC ngay. |
@@ -46,12 +47,12 @@ Số tệp: 88 · Số route trích được: 239 · Dòng có route nhưng vi�
 | `src/command-library.js` | 86 |  | Số liệu Thư viện số cho trang giám sát (GET /api/command/overview), CHỈ ĐỌC. Phạm vi: |
 | `src/command-routes.js` | 353 | 2 | KHÔNG GIAN CHỈ HUY — số liệu giám sát tổng hợp, CHỈ ĐỌC. Nguyên tắc: |
 | `src/db.js` | 75 |  | _(chưa có mô tả)_ |
-| `src/doc-code.js` | 28 |  | Nhận diện số hiệu văn bản trong câu hỏi AI (khớp với boxchat/core/agent_tutor.py) Bỏ dấu tiếng Việt (Đ thành D) và chữ hoa/thường: "ND" và "NĐ" coi như nhau. |
+| `src/doc-code.js` | 38 |  | Nhận diện số hiệu văn bản trong câu hỏi AI (khớp với boxchat/core/agent_tutor.py) Bỏ dấu tiếng Việt (Đ thành D) và chữ hoa/thường: "ND" và "NĐ" coi như nhau. |
 | `src/document-lifecycle.js` | 65 |  | Quy tắc vòng đời của một dòng DOCUMENT — dùng chung cho Văn bản số và Thư viện số. "Chờ duyệt" và "đã xóa" cùng đặt deleted_at; chỉ phân biệt bằng deleted_reason: |
 | `src/duplicate-docs.js` | 207 |  | Báo cáo "Tài liệu trùng" (CHỈ ĐỌC — không xóa, không sửa tệp hay dữ liệu). Gom theo NỘI DUNG tệp (SHA-256 của tệp thật trên đĩa; tệp đã mất thì dùng SHA-256 lưu trong... |
 | `src/error-mask.js` | 59 |  | Che thông tin lỗi nội bộ trước khi trả cho người dùng Vấn đề: nhiều route viết res.status(500).json({ error: e.message }). Thông báo gốc của lỗi hệ thống |
 | `src/fingerprint-ws.js` | 324 |  | _(chưa có mô tả)_ |
-| `src/form-scan.js` | 181 |  | Điền form đăng tải từ bản quét theo vùng. Dịch vụ OCR đọc phần đầu trang 1 rồi từng trang cần dò chữ ký (POST /api/ocr/form). |
+| `src/form-scan.js` | 206 |  | Điền form đăng tải từ bản quét theo vùng. Dịch vụ OCR đọc phần đầu trang 1 rồi từng trang cần dò chữ ký (POST /api/ocr/form). |
 | `src/giam-sat-routes.js` | 60 | 2 | Tình trạng dịch vụ do scripts/giam-sat.js ghi ra tệp; backend chỉ đọc, và ghi lệnh "Thử lại". |
 | `src/lecture-bridge.js` | 62 |  | Cầu nối giữa gói bài giảng (cổng riêng) và trang chính. Backend chèn vào đầu mỗi trang HTML của gói. Chỉ GỬI vài loại tin: chế độ/slide đang xem, tiến độ SCORM, yêu cầ... |
 | `src/lecture-code.js` | 150 |  | Mã bài giảng tự sinh và kiểm tra bài giảng trùng. Mã = <mã đơn vị người đăng>-<chữ đầu mỗi từ trong tiêu đề>-<số thứ tự> |
@@ -67,13 +68,14 @@ Số tệp: 88 · Số route trích được: 239 · Dòng có route nhưng vi�
 | `src/library-routes.js` | 1497 | 27 | PHÂN HỆ THƯ VIỆN SỐ — /api/library Tài liệu thư viện là một dòng DOCUMENT (file_id 'LIB-…') kèm một dòng LIBRARY_ITEM. |
 | `src/memo.js` | 43 |  | Bộ nhớ đệm TTL ngắn + gộp request đang chạy (single-flight). Mục đích: các truy vấn "tra cứu" lặp lại ở MỌI request (vai trò, đơn vị, cây đơn vị...) chỉ chạy |
 | `src/migrate-radar.js` | 141 |  | _(chưa có mô tả)_ |
-| `src/ocr-edit.js` | 45 |  | Sửa tay chữ OCR: thay đúng đoạn tương ứng trong chữ của trang (DOCUMENT_PAGE.content). Chữ của trang và chữ từng dòng được sửa dấu riêng nên có thể lệch nhau vài từ, v... |
+| `src/ocr-edit.js` | 47 |  | Sửa tay chữ OCR: thay đúng đoạn tương ứng trong chữ của trang (DOCUMENT_PAGE.content). Chữ của trang và chữ từng dòng được sửa dấu riêng nên có thể lệch nhau vài từ, v... |
 | `src/ocr-paragraphs.js` | 113 |  | Gom các dòng quét thành đoạn để lưu vào SQL theo đoạn. Luật gom theo bộ OCR2DOCX (giống hàm paragraphs() trong OcrCompareModal.tsx, giữ hai nơi khớp nhau): |
-| `src/ocr-queue.js` | 1059 |  | Đọc toàn văn chạy ngầm, lưu chữ từng trang vào SQL Server rồi mới chuyển sang kho AI. Luồng: đăng tải -> (điền form bằng quét nhanh, xử lý ở form-scan.js) -> việc đọc... |
+| `src/ocr-queue.js` | 1067 |  | Đọc toàn văn chạy ngầm, lưu chữ từng trang vào SQL Server rồi mới chuyển sang kho AI. Luồng: đăng tải -> (điền form bằng quét nhanh, xử lý ở form-scan.js) -> việc đọc... |
 | `src/ocr-settings.js` | 111 |  | Cài đặt OCR (quản trị viên chỉnh ở trang Tiến độ đọc toàn văn), cùng kiểu với Cài đặt AI. Lưu ở backend/config/ocr-settings.json (riêng từng máy, không đưa lên git). |
 | `src/ocr-so-loi.js` | 135 |  | Sổ lỗi sửa tay: nhớ chỗ người dùng đã sửa chữ OCR để lần đọc sau tự sửa đúng chỗ đó. Học từ mỗi lần sửa tay: dòng sửa có cùng số từ thì từng từ bị đổi (chỉ chữ, không... |
 | `src/ocr-tach-hang.js` | 41 |  | Tách "hàng" gồm vài ô nằm ngang (CHÍNH PHỦ \| CỘNG HÒA XÃ HỘI…, Số: … \| Hà Nội, ngày …) thành từng khối riêng. OCR đọc các ô cùng hàng thành một dòng; layout giữ từng ô... |
 | `src/ocr-vung-hinh.js` | 102 |  | Nhận ra chỗ máy không đọc được (ảnh minh họa, chữ cách điệu, bảng không có thật). Dòng rác được đánh dấu `img: true` trong layout: màn So sánh hiện đúng vùng đó bằng ả... |
+| `src/page-quality.js` | 90 |  | Nhãn chất lượng một trang đã đọc: clean \| needs_review \| failed. Chỉ gắn nhãn, KHÔNG chặn nạp: trang needs_review/failed vẫn lưu, vẫn tìm được; chat dùng nhãn để báo m... |
 | `src/password-routes.js` | 67 | 2 | backend/src/password-routes.js — Nhắc đổi mật khẩu mặc định (người dùng được bỏ qua) Đặt dưới /api/auth/ nên không đi qua bộ chặn duyệt; mỗi người chỉ đổi được mật khẩ... |
 | `src/pdf-router.js` | 466 |  | QK7 DataHub - PDF Router & Security Module Version: 2026.11 |
 | `src/pdfWatermarkServer.js` | 136 |  | _(chưa có mô tả)_ |
@@ -136,26 +138,26 @@ Số tệp: 88 · Số route trích được: 239 · Dòng có route nhưng vi�
 | GET | `/api/documents/duplicates` | 2547 | 2 | `requireAuth` |  |
 | GET | `/api/documents/trash` | 2549 | 23 | `requireAuth` `requirePermission('DOC_TRASH_VIEW')` | DOCUMENT, SECURITY_LEVEL, UNIT, USER |
 | GET | `/api/documents/:fileId` | 2572 | 39 |  | DOCUMENT, DOCUMENT_TYPE, SECURITY_LEVEL, UNIT |
-| POST | `/api/documents/parse` | 2611 | 291 | `parseLimiter` `requireAuth` `requirePermission('DOC_PARSE')` `upload` `validateUploadedPdf` | DOCUMENT, SECURITY_LEVEL, USER |
-| POST | `/api/documents/upload` | 2902 | 314 | `upload` `requireAuth` `requirePermission('DOC_UPLOAD')` `validateUploadedPdf` | DOCUMENT, DOCUMENT_REVISION_PROPOSAL |
-| PUT | `/api/documents/:fileId` | 3216 | 350 | `requireAuth` `requirePermission('DOC_EDIT')` `upload` `validateUploadedPdf` | DOCUMENT, DOCUMENT_REVISION_PROPOSAL, UNIT, USER |
-| GET | `/api/documents/proposals/awaiting-owner` | 3566 | 32 | `requireAuth` | DOCUMENT, DOCUMENT_REVISION_PROPOSAL, UNIT, USER |
-| POST | `/api/documents/proposals/:proposalId/withdraw` | 3598 | 53 | `requireAuth` | DOCUMENT_REVISION_PROPOSAL |
-| POST | `/api/documents/proposals/:proposalId/owner-forward` | 3651 | 24 | `requireAuth` | DOCUMENT_REVISION_PROPOSAL |
-| POST | `/api/documents/proposals/:proposalId/owner-reject` | 3675 | 26 | `requireAuth` | DOCUMENT_REVISION_PROPOSAL |
-| GET | `/api/documents/proposals/pending` | 3701 | 310 | `requireAuth` `requirePermission('DOC_VIEW')` | DOCUMENT, DOCUMENT_REVISION_PROPOSAL, SECURITY_LEVEL, UNIT, USER |
-| POST | `/api/documents/proposals/:proposalId/approve` | 4011 | 16 | `requireAuth` `requireProposalApprover` |  |
-| POST | `/api/documents/proposals/:proposalId/reject` | 4027 | 16 | `requireAuth` `requireProposalApprover` |  |
-| DELETE | `/api/documents/:fileId` | 4043 | 31 | `requireAuth` `requirePermission('DOC_DELETE')` | DOCUMENT |
-| POST | `/api/documents/:fileId/restore` | 4074 | 47 | `requireAuth` `requirePermission('DOC_RESTORE')` | DOCUMENT |
-| DELETE | `/api/documents/:fileId/purge` | 4121 | 53 | `requireAuth` `requirePermission('DOC_PURGE')` | DOCUMENT, DOCUMENT_REVISION_PROPOSAL |
-| GET | `/api/files/:fileId/view` | 4174 | 255 |  | DOCUMENT, USER |
-| GET | `/api/access-logs` | 4429 | 96 | `requireAuth` `requirePermission('AUDIT_VIEW')` | ACCESS_LOG, ACCESS_LOG_ARCHIVE, DOCUMENT, SECURITY_LEVEL, UNIT, USER |
-| GET | `/api/access-logs/stats` | 4525 | 9 | `requireAuth` `requirePermission('AUDIT_VIEW')` |  |
-| POST | `/api/access-logs/archive-run` | 4534 | 15 | `requireAuth` `requirePermission('AUDIT_VIEW')` |  |
-| POST | `/api/security/screenshot-alert` | 4549 | 139 |  | ACCESS_LOG, DOCUMENT, SECURITY_LEVEL, UNIT, USER |
-| GET | `/api/security/violation-status` | 4688 | 43 |  | ACCESS_LOG, USER |
-| GET | `/api/security/alerts/recent` | 4731 | 288 | `requireAuth` `requirePermission('AUDIT_VIEW')` | ACCESS_LOG, DOCUMENT, USER |
+| POST | `/api/documents/parse` | 2611 | 297 | `parseLimiter` `requireAuth` `requirePermission('DOC_PARSE')` `upload` `validateUploadedPdf` | DOCUMENT, SECURITY_LEVEL, USER |
+| POST | `/api/documents/upload` | 2908 | 314 | `upload` `requireAuth` `requirePermission('DOC_UPLOAD')` `validateUploadedPdf` | DOCUMENT, DOCUMENT_REVISION_PROPOSAL |
+| PUT | `/api/documents/:fileId` | 3222 | 350 | `requireAuth` `requirePermission('DOC_EDIT')` `upload` `validateUploadedPdf` | DOCUMENT, DOCUMENT_REVISION_PROPOSAL, UNIT, USER |
+| GET | `/api/documents/proposals/awaiting-owner` | 3572 | 32 | `requireAuth` | DOCUMENT, DOCUMENT_REVISION_PROPOSAL, UNIT, USER |
+| POST | `/api/documents/proposals/:proposalId/withdraw` | 3604 | 53 | `requireAuth` | DOCUMENT_REVISION_PROPOSAL |
+| POST | `/api/documents/proposals/:proposalId/owner-forward` | 3657 | 24 | `requireAuth` | DOCUMENT_REVISION_PROPOSAL |
+| POST | `/api/documents/proposals/:proposalId/owner-reject` | 3681 | 26 | `requireAuth` | DOCUMENT_REVISION_PROPOSAL |
+| GET | `/api/documents/proposals/pending` | 3707 | 310 | `requireAuth` `requirePermission('DOC_VIEW')` | DOCUMENT, DOCUMENT_REVISION_PROPOSAL, SECURITY_LEVEL, UNIT, USER |
+| POST | `/api/documents/proposals/:proposalId/approve` | 4017 | 16 | `requireAuth` `requireProposalApprover` |  |
+| POST | `/api/documents/proposals/:proposalId/reject` | 4033 | 16 | `requireAuth` `requireProposalApprover` |  |
+| DELETE | `/api/documents/:fileId` | 4049 | 31 | `requireAuth` `requirePermission('DOC_DELETE')` | DOCUMENT |
+| POST | `/api/documents/:fileId/restore` | 4080 | 47 | `requireAuth` `requirePermission('DOC_RESTORE')` | DOCUMENT |
+| DELETE | `/api/documents/:fileId/purge` | 4127 | 53 | `requireAuth` `requirePermission('DOC_PURGE')` | DOCUMENT, DOCUMENT_REVISION_PROPOSAL |
+| GET | `/api/files/:fileId/view` | 4180 | 255 |  | DOCUMENT, USER |
+| GET | `/api/access-logs` | 4435 | 96 | `requireAuth` `requirePermission('AUDIT_VIEW')` | ACCESS_LOG, ACCESS_LOG_ARCHIVE, DOCUMENT, SECURITY_LEVEL, UNIT, USER |
+| GET | `/api/access-logs/stats` | 4531 | 9 | `requireAuth` `requirePermission('AUDIT_VIEW')` |  |
+| POST | `/api/access-logs/archive-run` | 4540 | 15 | `requireAuth` `requirePermission('AUDIT_VIEW')` |  |
+| POST | `/api/security/screenshot-alert` | 4555 | 139 |  | ACCESS_LOG, DOCUMENT, SECURITY_LEVEL, UNIT, USER |
+| GET | `/api/security/violation-status` | 4694 | 43 |  | ACCESS_LOG, USER |
+| GET | `/api/security/alerts/recent` | 4737 | 288 | `requireAuth` `requirePermission('AUDIT_VIEW')` | ACCESS_LOG, DOCUMENT, USER |
 
 ### `src/admin-routes.js`
 
@@ -248,24 +250,24 @@ Số tệp: 88 · Số route trích được: 239 · Dòng có route nhưng vi�
 
 | Method | Đường dẫn | Dòng | Dài | Quyền/lớp gác | Bảng đụng tới |
 |---|---|---:|---:|---|---|
-| GET | `/api/ai/health` | 174 | 45 |  |  |
-| GET | `/api/ai/settings` | 219 | 4 | `requirePermission('AI_QUERY')` |  |
-| PUT | `/api/ai/settings` | 223 | 34 | `requirePermission('AI_QUERY')` |  |
-| GET | `/api/ai/ocr-settings` | 257 | 4 | `requirePermission('AI_SYNC')` |  |
-| PUT | `/api/ai/ocr-settings` | 261 | 27 | `requirePermission('AI_SYNC')` |  |
-| POST | `/api/ai/chat` | 288 | 521 | `requirePermission('AI_QUERY')` | DOCUMENT, DOCUMENT_PAGE, USER |
-| GET | `/api/ai/study-book/:fileId` | 809 | 45 | `requirePermission('AI_STUDY_BOOK')` | DOCUMENT |
-| POST | `/api/ai/sync-all` | 854 | 41 | `requirePermission('AI_SYNC')` | DOCUMENT |
-| GET | `/api/ai/ocr-progress` | 895 | 82 | `requirePermission('AI_SYNC')` | DOCUMENT, DOCUMENT_PAGE, OCR_JOB |
-| GET | `/api/ai/ocr-progress/:fileId/file` | 977 | 19 | `requirePermission('AI_SYNC')` |  |
-| GET | `/api/ai/ocr-progress/:fileId/pages` | 996 | 21 | `requirePermission('AI_SYNC')` | DOCUMENT_PAGE |
-| PUT | `/api/ai/ocr-progress/:fileId/pages/:page` | 1017 | 74 | `requirePermission('AI_SYNC')` | DOCUMENT_PAGE |
-| POST | `/api/ai/ocr-progress/recheck-all` | 1091 | 16 | `requirePermission('AI_SYNC')` |  |
-| POST | `/api/ai/ocr-progress/cancel-all` | 1107 | 12 | `requirePermission('AI_SYNC')` |  |
-| POST | `/api/ai/ocr-progress/:fileId/cancel` | 1119 | 15 | `requirePermission('AI_SYNC')` |  |
-| POST | `/api/ai/ocr-progress/:fileId/recheck` | 1134 | 16 | `requirePermission('AI_SYNC')` |  |
-| POST | `/api/ai/ocr-progress/:fileId/reread` | 1150 | 17 | `requirePermission('AI_SYNC')` |  |
-| GET | `/api/ai/media/search` | 1167 | 12 | `requirePermission('AI_QUERY')` |  |
+| GET | `/api/ai/health` | 171 | 45 |  |  |
+| GET | `/api/ai/settings` | 216 | 4 | `requirePermission('AI_QUERY')` |  |
+| PUT | `/api/ai/settings` | 220 | 34 | `requirePermission('AI_QUERY')` |  |
+| GET | `/api/ai/ocr-settings` | 254 | 4 | `requirePermission('AI_SYNC')` |  |
+| PUT | `/api/ai/ocr-settings` | 258 | 27 | `requirePermission('AI_SYNC')` |  |
+| POST | `/api/ai/chat` | 285 | 523 | `requirePermission('AI_QUERY')` | DOCUMENT, DOCUMENT_PAGE, USER |
+| GET | `/api/ai/study-book/:fileId` | 808 | 45 | `requirePermission('AI_STUDY_BOOK')` | DOCUMENT |
+| POST | `/api/ai/sync-all` | 853 | 41 | `requirePermission('AI_SYNC')` | DOCUMENT |
+| GET | `/api/ai/ocr-progress` | 894 | 82 | `requirePermission('AI_SYNC')` | DOCUMENT, DOCUMENT_PAGE, OCR_JOB |
+| GET | `/api/ai/ocr-progress/:fileId/file` | 976 | 19 | `requirePermission('AI_SYNC')` |  |
+| GET | `/api/ai/ocr-progress/:fileId/pages` | 995 | 21 | `requirePermission('AI_SYNC')` | DOCUMENT_PAGE |
+| PUT | `/api/ai/ocr-progress/:fileId/pages/:page` | 1016 | 74 | `requirePermission('AI_SYNC')` | DOCUMENT_PAGE |
+| POST | `/api/ai/ocr-progress/recheck-all` | 1090 | 16 | `requirePermission('AI_SYNC')` |  |
+| POST | `/api/ai/ocr-progress/cancel-all` | 1106 | 12 | `requirePermission('AI_SYNC')` |  |
+| POST | `/api/ai/ocr-progress/:fileId/cancel` | 1118 | 15 | `requirePermission('AI_SYNC')` |  |
+| POST | `/api/ai/ocr-progress/:fileId/recheck` | 1133 | 16 | `requirePermission('AI_SYNC')` |  |
+| POST | `/api/ai/ocr-progress/:fileId/reread` | 1149 | 17 | `requirePermission('AI_SYNC')` |  |
+| GET | `/api/ai/media/search` | 1166 | 12 | `requirePermission('AI_QUERY')` |  |
 
 ### `src/command-routes.js` (gắn dưới `/api/command`)
 
@@ -422,8 +424,8 @@ Số tệp: 88 · Số route trích được: 239 · Dòng có route nhưng vi�
 - `server.js:728` · `/api` · async function xacThucPhien(req, res, next
 - `server.js:917` · `/api` · approvalInterceptor
 - `server.js:1885` · `/api/admin/perf` · requireAuth, perfTiming.monitorRouter(getPool
-- `server.js:4766` · `/api/ai` · requireAuth, aiLimiter, require('./src/ai-routes'
-- `server.js:4807` · `/api/command` · requireAuth, require('./src/command-routes'
+- `server.js:4772` · `/api/ai` · requireAuth, aiLimiter, require('./src/ai-routes'
+- `server.js:4813` · `/api/command` · requireAuth, require('./src/command-routes'
 
 ## 4. Cách đọc nhanh
 

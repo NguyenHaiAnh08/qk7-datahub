@@ -103,7 +103,8 @@ test('phân quyền: văn bản cấp 3 chưa vân tay không lộ nội dung; v
   const opened = await ask('khoản 1 Điều 3 quyết định 12', { level: 3, open: true });
   assert.match(opened.answer, /BÍ MẬT/);
   const above = await ask('Điều 3 quyết định 12', { level: 4, clearance: 2, open: true });
-  assert.match(above.answer, /Không tìm thấy văn bản/);
+  assert.match(above.answer, /Không đủ dữ liệu: không tìm thấy văn bản/);
+  assert.doesNotMatch(above.answer, /vượt|mở khoá|cấp quyền/i); // cao hơn cấp tài khoản: giống hệt "không có", không nói vượt quyền
   assert.equal(above.citations.length, 0);
   assert.doesNotMatch(above.answer, /BÍ MẬT|Quy định chung/);
   const lockedSummary = await A.answerDocQuestion({ pool: poolOf(3, 5), sql, parsed: { kind: 'summary', ref: { number: '12', mark: 'qd' } }, clearance: 5, salutation: 'S.', isUnlocked: () => false });

@@ -29,8 +29,10 @@ def remove_red(rgb):
     share = float(red.mean())
     if not 0.0005 < share < 0.06:
         return gray, 0.0
-    mask = cv2.dilate(red.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)
-    gray[mask & (rgb[:, :, 0] > 120)] = 255
+    mask = cv2.dilate(red.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool)
+    # Trong vùng mộc lấy kênh đỏ làm độ xám: mực đỏ sáng ở kênh này nên biến mất, còn chữ đen và đường kẻ bảng
+    # (kể cả chỗ nằm dưới mộc) vẫn tối. Không tô trắng, nên không làm cụt nét chữ hay đứt đường kẻ.
+    gray[mask] = np.maximum(gray[mask], rgb[:, :, 0][mask])
     return gray, share
 
 
@@ -53,7 +55,7 @@ def despeckle(gray, dpi):
     small[0] = False
     count = int(small.sum())
     if count:
-        mask = cv2.dilate(small[labels].astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)
+        mask = cv2.dilate(small[labels].astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool)
         gray = gray.copy()
         gray[mask] = 255
     return gray, count

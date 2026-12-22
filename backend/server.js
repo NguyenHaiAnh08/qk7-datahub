@@ -16,7 +16,7 @@ const helmet = require('helmet');
 const swaggerUi = require('swagger-ui-express');
 const swaggerSpec = require('./swagger');
 const { parseDocumentPdf, extractTextFromDigitalPdf, extractMetadata } = require('./pdf-parser');
-const { scanForForm, buildReview, buildTimeNotice } = require('./src/form-scan');
+const { scanForForm, buildReview, buildTimeNotice, codeNameMismatch } = require('./src/form-scan');
 const ocrQueue = require('./src/ocr-queue');
 // pdf-router.js và pdfWatermarkServer.js là module tiện ích độc lập
 const { getAuthoritativeServerTime, detectOsClockTamper, syncFromDatabase } = require('./src/clock-authority');
@@ -2836,13 +2836,19 @@ async function parsePdfRequest(req, res) {
       pendingMatches = await findPendingDuplicates({ sha256, documentCode, clearance: req.user.clearance_level_id });
     } catch (e) { console.warn('[parse] pending dup check:', e.message); }
 
+    const nameWarning = codeNameMismatch(result?.parsed?.document_code, req.file.originalname);
     const shaDuplicate = shaMatches.length > 0;
     const codeDuplicate = codeMatches.length > 0;
 
     res.json({
       ...result,
       // Trường cần người đăng nhập tay ('missing') hoặc đối chiếu lại ('check')
-      review: buildReview(result?.parsed, { fromOcr: source !== 'digital', confidence: formScan.confidence }),
+      review: (() => {
+        const r = buildReview(result?.parsed, { fromOcr: source !== 'digital', confidence: formScan.confidence });
+        if (nameWarning && r.document_code !== 'missing') r.document_code = 'check';
+        return r;
+      })(),
+      name_warning: nameWarning ? nameWarning.message : null, // chỉ cảnh báo, không chặn đăng
       notice: buildTimeNotice(result?.parsed, formScan, Date.now() >= deadline),
       original_name: req.file.originalname,
       file_size: req.file.size,

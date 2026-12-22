@@ -18,9 +18,11 @@ const { answerWholeDoc, askModel } = require('./ai-whole-doc');
 const { answerByClauses, answerMoneyMissing } = require('./ai-clause');
 const tier2Log = require('./ai-tier2-log');
 const semantic = require('./ai-semantic');
-const { createUnansweredLog } = require('./ai-unanswered');
 const { parseSwitchQuestion, answerSignerList } = require('./ai-followup');
 const { logChatTime } = require('./ai-timing');
+const chatLog = require('./ai-chat-log');
+const msg = require('./ai-messages');
+const pageQuality = require('./page-quality');
 const aiSettings = require('./ai-settings');
 const ocrSettings = require('./ocr-settings');
 const { parseStatsQuestion, queryStats, formatStats, extractKeywords, isNoAnswer,
@@ -43,11 +45,6 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
   const effectiveJwtSecret = passedSecret;
   const router = express.Router();
 
-  // Ghi câu hỏi chat không trả lời được (mọi bản chạy ghi về cùng một thư mục) để gom lại và bổ sung câu mẫu
-  const unanswered = createUnansweredLog();
-  if (unanswered.file) console.log(`[AI chat] Nhật ký câu hỏi chưa trả lời được: ${unanswered.file}`);
-  const noteUnanswered = (reason, question, extra) => unanswered.note(reason, question, extra);
-  const noteUnderstoodNot = (question) => noteUnanswered('khong-khop-y', question, { ctx: true });
   semantic.warmUp().catch(() => {}); // nạp sẵn model nhúng; Ollama tắt thì thôi
 
   const AI_BASE = process.env.AI_SERVICE_URL || 'http://127.0.0.1:8001';
@@ -298,6 +295,7 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
       // Giữ mạch văn bản đang hỏi cần nhiều lượt hơn; model chỉ nhận 6 lượt gần nhất
       const history = Array.isArray(req.body.history) ? req.body.history.slice(-20) : [];
       logChatTime(res, user_clearance);
+      chatLog.attach(req, res, { effectiveClearance: user_clearance, fileId: file_id });
 
       let user_name = req.user.full_name || '';
       let user_position = req.user.position || '';
@@ -361,6 +359,17 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
           synthesis_mode: 'boundary_authority',
           reasoning: { mem: `[Ranh giới thẩm quyền] Cấp quyền ${user_clearance}`, think: 'Câu hỏi nhờ AI tự thực hiện một thao tác; AI chỉ tra cứu và giải thích.', tool_call: 'Không gọi công cụ nào.' },
         });
+      }
+
+      // Hỏi đích danh số hiệu của văn bản ĐỦ quyền hạn nhưng chưa mở khoá: nói rõ cần mở khoá (không lẫn với "không có")
+      {
+        const lockedNotice = await msg.lockedDocNotice({ pool: await getPool(), sql, query, salutation, realClearance: real_clearance, effective: user_clearance, fileId: file_id }).catch(() => null);
+        if (lockedNotice) {
+          return res.json({
+            answer: lockedNotice.answer, citations: [], requires_biometric: false,
+            retrieval_mode: 'sql_locked', synthesis_mode: 'needs_unlock',
+          });
+        }
       }
 
       // Tài liệu theo người ký, "xem thêm", "tiêu đề của từng tài liệu"
@@ -461,7 +470,7 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
       const trySemantic = async (intentOnly) => {
         try {
           return await answerBySemantic({ ...asker, pool: await getPool(), query, history, semantic, intentOnly,
-            onMiss: intentOnly ? null : noteUnderstoodNot });
+            onMiss: null });
         } catch (semErr) {
           console.warn('[AI chat] Tìm theo nghĩa lỗi:', semErr.message);
           return null;
@@ -517,6 +526,9 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
         if (byClause) {
           const { found, how, ...clauseBody } = byClause;
           if (clauseBody.citations.length && docViewGate && !(await docViewGate(req, res, 'DOC_VIEW'))) return;
+          // Nhãn mức chắc chắn lấy từ chất lượng trang đã lưu: thiếu trang khác với đủ trang nhưng vài trang cần kiểm
+          const coverage = await pageQuality.noticeFor({ pool: await getPool(), sql }, clauseBody.citations.map((c) => c.file_id));
+          if (coverage) clauseBody.answer = `${clauseBody.answer}\n\n${coverage}`;
           return res.json({
             ...clauseBody,
             retrieval_mode: 'sql_clause',
@@ -569,18 +581,15 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
         } catch (chatErr) {
           if (chatErr.name === 'AbortError') {
             console.error(`[AI chat] Quá thời gian chờ phản hồi LLM (${chatTimeoutMs / 1000}s), từ chối fallback do chậm.`);
-            noteUnanswered('ai-qua-han', query, { ctx: Boolean(file_id), ms: chatTimeoutMs });
             return res.status(504).json({
               error: 'AI_TIMEOUT',
               message: `Trợ lý AI đang xử lý câu hỏi phức tạp vượt quá thời gian quy định (${chatTimeoutMs / 1000}s). Vui lòng thử lại với câu hỏi ngắn gọn hoặc cụ thể hơn.`,
             });
           }
           console.warn('[AI chat] Microservice :8001 lỗi thực thi hoặc ngắt kết nối:', chatErr.message);
-          noteUnanswered('ai-tat-hoac-loi', query, { ctx: Boolean(file_id) });
         }
       } else {
         console.warn('[AI chat] Microservice :8001 offline/5xx, kích hoạt Smart SQL Fallback an toàn.');
-        noteUnanswered('ai-tat-hoac-loi', query, { ctx: Boolean(file_id) });
       }
 
       if (aiRes) {
@@ -612,14 +621,12 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
         if (blocked.length === 0) {
           // Trả lời "không có" thì không kèm trích dẫn (trừ khi đang chờ quét vân tay)
           if (!aiRes.requires_biometric && isNoAnswer(aiRes.answer)) {
-            noteUnanswered('ai-khong-co-cau-tra-loi', query, { ctx: Boolean(file_id), mode: aiRes.retrieval_mode });
-            return res.json({ ...aiRes, citations: [] });
+            return res.json({ ...aiRes, answer: msg.noData(salutation), citations: [] });
           }
           return res.json(aiRes);
         }
         const detail = blocked.map((b) => `${b.file_id}:${b.reason}`).join(', ');
         console.warn('[AI chat] Bỏ câu trả lời AI vì trích dẫn không khớp CSDL:', detail);
-        noteUnanswered('ai-bi-bo-trich-dan', query, { ctx: Boolean(file_id), mode: aiRes.retrieval_mode });
         await logAudit(req, 'AI_ANSWER_BLOCKED', `Bỏ câu trả lời AI: ${detail}`, file_id || null);
       }
 
@@ -692,22 +699,16 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
           } else {
             // Chống Oracle (Information Disclosure): hợp nhất "vượt cấp mật" và "không tồn tại"
             // thành 1 thông điệp trung tính duy nhất, tuyệt đối không tiết lộ sự tồn tại hay cấp mật thật.
-            const clrNames = {
-              1: 'Cấp 1 - Công khai',
-              2: 'Cấp 2 - Nội bộ',
-              3: 'Cấp 3 - Mật',
-              4: 'Cấp 4 - Tối mật',
-              5: 'Cấp 5 - Tuyệt mật',
-            };
-            const clrName = clrNames[user_clearance] || `Cấp ${user_clearance}`;
-            const neutralAnswer = `Báo cáo đồng chí, không tìm thấy văn bản có số hiệu "${docCodeMatches[0]}" trong phạm vi cấp quyền bảo mật hiện tại của đồng chí (${clrName}). Xin đồng chí vui lòng kiểm tra lại số hiệu văn bản hoặc tra cứu tài liệu khác thuộc thẩm quyền.`;
+            // (đủ quyền hạn nhưng chưa mở khoá đã được báo riêng ở trên; ở đây chỉ còn "không có" hoặc cao hơn cấp thật)
+            const visibleForHint = (checkDocRes.recordset || []).filter((d) => d.security_level_id <= user_clearance);
+            const neutralAnswer = msg.docNotFound(salutation, docCodeMatches[0], msg.suggestCodes(docCodeMatches[0], visibleForHint));
             return res.json({
               answer: neutralAnswer,
               citations: [],
               reasoning: {
-                mem: `[Smart SQL Fallback] Cấp bảo mật: ${clrName}`,
-                think: `[Access Guard] Không tìm thấy tài liệu số hiệu ${docCodeMatches[0]} trong phạm vi cấp quyền ${clrName}. Áp dụng chính sách Anti-Oracle / Fail Closed.`,
-                tool_call: `[Access Guard] Dừng trích dẫn: tài liệu ${docCodeMatches[0]} không khả dụng trong phạm vi cấp quyền hiện tại.`,
+                mem: `[Smart SQL Fallback] Cấp hiệu lực: ${user_clearance}`,
+                think: `[Access Guard] Không tìm thấy tài liệu số hiệu ${docCodeMatches[0]} trong các văn bản người hỏi được xem. Áp dụng chính sách Anti-Oracle / Fail Closed.`,
+                tool_call: `[Access Guard] Dừng trích dẫn: tài liệu ${docCodeMatches[0]} không có hoặc không khả dụng.`,
               },
               retrieval_mode: 'sql_fallback',
               synthesis_mode: 'not_accessible',
@@ -756,9 +757,7 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
       const requiresBiometric = lockedSecretItems.length > 0;
 
       if (items.length === 0) {
-        noteUnanswered('khong-tim-thay', query, { ctx: Boolean(file_id) });
-        const about = keywords.phrase ? ` với từ khoá "${keywords.phrase}"` : '';
-        answer = `${salutation}\nKhông tìm thấy văn bản phù hợp${about} trong phạm vi cấp quyền hiện tại.`;
+        answer = msg.noData(salutation, keywords.phrase ? `"${keywords.phrase}"` : '');
       } else if (lockedSecretItems.length > 0) {
         if (visibleItems.length === 0) {
           answer = `${salutation}\nTài liệu liên quan thuộc danh mục văn bản bảo mật (Cấp 3 trở lên).\nYêu cầu cán bộ xác thực vân tay trên máy quét ZKTeco ZK9500 (hoặc bấm vào thẻ trích dẫn văn bản bên dưới để quét vân tay) trước khi Trợ lý AI trích xuất nội dung mật.`;

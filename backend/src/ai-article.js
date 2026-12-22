@@ -318,10 +318,10 @@ async function answerDocQuestion({ pool, sql, parsed, clearance, fileId, salutat
   const reply = (body, citations = [], found = false) => ({
     answer: `${salutation}\n${body}`, citations, requires_biometric: citations.some((c) => c.requires_biometric), found,
   });
-  // Không có và vượt cấp quyền trả lời giống nhau, không để lộ văn bản có tồn tại hay không
+  // Không có và cao hơn cấp tài khoản trả lời giống nhau, không để lộ văn bản có tồn tại hay không
   if (!docs.length) {
     const said = parsed.ref?.code || parsed.ref?.name?.toUpperCase() || parsed.ref?.number || 'được hỏi';
-    return reply(`Không tìm thấy văn bản "${said}" trong phạm vi cấp quyền hiện tại.`);
+    return reply(`Không đủ dữ liệu: không tìm thấy văn bản "${said}" trong các văn bản đồng chí đang tra cứu được. Đồng chí vui lòng kiểm tra lại số hiệu hoặc tên văn bản.`);
   }
 
   const locked = (d) => d.security_level_id >= 3 && !isUnlocked(d);

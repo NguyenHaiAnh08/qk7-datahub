@@ -111,7 +111,7 @@ async function answerSignerList({ pool, sql, query, history, clearance, salutati
     if (!header) return null;
     const signer = header[2];
     const docs = bySigner(await signedDocuments({ pool, sql, clearance }), signer.split(' / '));
-    if (!docs.length) return reply('Không còn tài liệu nào thuộc danh sách này trong phạm vi cấp quyền hiện tại.');
+    if (!docs.length) return reply('Không đủ dữ liệu: không còn tài liệu nào thuộc danh sách này.');
     const head = `Có ${docs.length} tài liệu do ${signer} ký (trong phạm vi cấp quyền):`;
     if (wantsMore) {
       const lines = docs.slice(0, MAX_CODES).map((d) => `- ${codeOf(d)}`);
@@ -139,7 +139,7 @@ async function answerSignerList({ pool, sql, query, history, clearance, salutati
   const docs = bySigner(await signedDocuments({ pool, sql, clearance }), [name]);
   if (!docs.length) {
     // "do Bộ Quốc phòng ban hành" là hỏi cơ quan, không phải người ký: để đường khác trả lời
-    return asked.verb === 'ban hành' ? null : reply(`Không tìm thấy tài liệu nào do "${name}" ký trong phạm vi cấp quyền hiện tại.`);
+    return asked.verb === 'ban hành' ? null : reply(`Không đủ dữ liệu: không có tài liệu nào do "${name}" ký trong các văn bản đồng chí đang tra cứu được.`);
   }
   const signers = [...new Set(docs.map((d) => String(d.signer).trim()))];
   const lines = docs.slice(0, FIRST_PAGE).map((d) => `- ${codeOf(d)}${d.issued ? ` (ngày ${d.issued})` : ''}`);

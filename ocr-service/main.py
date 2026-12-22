@@ -935,6 +935,9 @@ class OcrPagesItem(BaseModel):
     confidence: float = 0.0
     seconds: float = 0.0
     layout: Optional[Dict[str, Any]] = None  # vị trí từng dòng; chỉ động cơ mới trả về
+    grade: Optional[str] = None        # "tốt" | "cần kiểm" | "kém"; chỉ động cơ mới trả về
+    issues: List[str] = []             # ghi chú chất lượng của động cơ (ảnh mờ, lớp chữ hỏng…)
+    review_count: int = 0              # số chỗ máy tự đánh dấu cần người kiểm
 
 
 class OcrPagesResponse(BaseModel):

@@ -97,13 +97,38 @@ def ratio(text):
     return good / total if total else 1.0
 
 
+def broken_layer(text):
+    """Lớp chữ của PDF có hỏng mã không (mất ToUnicode, font nhúng lệch): chữ nhìn như rác khi đọc ra.
+    Trả về lý do (chuỗi) hoặc None. Chặn cứng: chỉ khi có dấu hiệu rõ; trang bảng nhiều số thì không bị chặn."""
+    body = re.sub(r"\s", "", text)
+    if not body:
+        return None
+    bad = len(re.findall(r"\(cid:\d+\)", text))
+    if bad >= 3:
+        return "lớp chữ PDF hỏng mã (cid)"
+    odd = sum(1 for c in body if c == "\ufffd" or "\ue000" <= c <= "\uf8ff" or (ord(c) < 32) or "\u0080" <= c <= "\u009f")
+    if odd / len(body) > 0.05:
+        return "lớp chữ PDF hỏng mã (ký tự lạ)"
+    letters = sum(c.isalpha() for c in body)
+    # nhiều chữ nhưng gần như không có chữ cái hợp lệ và không phải trang số liệu: mã hỏng
+    if len(body) >= 200 and (letters + sum(c.isdigit() for c in body)) / len(body) < 0.3:
+        return "lớp chữ PDF gần như không có chữ cái"
+    good, total = validity(text)
+    if total == 0 and len(body) >= 200 and letters / len(body) < 0.3 and sum(c.isdigit() for c in body) / len(body) < 0.3:
+        return "lớp chữ PDF không đọc được thành từ"
+    return None
+
+
 def inspect(page):
     area = page.rect.get_area()
     images = page.get_image_info()
     cover = sum((pymupdf.Rect(i["bbox"]) & page.rect).get_area() for i in images) / area
     layer = page.get_text("text").strip()
-    digital = cover < 0.5 and len(layer) >= 50 and ratio(layer) >= 0.9
+    broken = broken_layer(layer)
+    digital = cover < 0.5 and len(layer) >= 50 and ratio(layer) >= 0.9 and not broken
     issues = []
+    if broken:
+        issues.append(broken + ", đã đọc lại bằng OCR")
     if not digital:
         large = [i for i in images if pymupdf.Rect(i["bbox"]).get_area() > 0.5 * area]
         if large:
@@ -111,6 +136,46 @@ def inspect(page):
             if dpi < 140:
                 issues.append(f"ảnh quét độ phân giải thấp (~{dpi:.0f} DPI)")
     return digital, issues
+
+
+def distribution_drop(entries, width):
+    """Mục thuộc khối "Nơi nhận" và mảnh vụn của con dấu dưới tiêu đề chữ ký (cần bỏ khỏi chữ lưu).
+
+    entries: [{"b": [x0, y0, x1, y1], "t": chữ}] theo điểm của trang rộng `width`. Trả về tập id() cần bỏ.
+    Chỉ làm khi thấy dòng "Nơi nhận" ở nửa trái trang. Khối gồm các dòng gạch đầu dòng và dòng nối tiếp
+    (thụt vào) nằm dưới nó, trong cột trái. Dưới hàng "Nơi nhận", cột phải chỉ giữ dòng chữ thật
+    (từ 2 âm tiết hợp lệ trở lên, ví dụ họ tên người ký); mảnh 1-2 ký tự là vết con dấu, nét ký.
+    """
+    clean = lambda e: " ".join(e["t"].replace("\u00ad", "-").split())  # \xa0 và dấu gạch mềm hay gặp trong lớp chữ
+    anchor = next((e for e in sorted(entries, key=lambda e: e["b"][1])
+                   if plain(clean(e)).startswith("noi nhan") and e["b"][0] < 0.5 * width), None)
+    if anchor is None:
+        return set()
+    ax, ay = anchor["b"][0], anchor["b"][1]
+    gone = {id(anchor)}
+    below = sorted((e for e in entries if e is not anchor and e["b"][1] >= ay - 2), key=lambda e: (e["b"][1], e["b"][0]))
+    in_block = True
+    for e in below:
+        left = e["b"][0] < 0.45 * width
+        text = clean(e)
+        if left and in_block:
+            if (text.startswith(("-", "–", "—", "•", "+", "(")) or text[:1].islower() or e["b"][0] > ax + 8
+                    or abs(e["b"][1] - ay) < 4):
+                gone.add(id(e))
+            elif e["b"][1] - ay > 6:
+                in_block = False  # gặp dòng không phải danh sách (thường không có): khối đã hết
+        elif not left:
+            if e["b"][1] > ay + 4 and sum(c.isalnum() for c in text) <= 2:
+                gone.add(id(e))  # vết con dấu, nét chữ ký bị đọc thành ký tự lẻ
+    # mảnh cuối của dòng danh sách bị tách khỏi dòng ("tải);" ở xa hơn cột trái): cùng hàng với mục đã bỏ, nằm bên phải nó
+    dropped = [e for e in below if id(e) in gone]
+    for e in below:
+        if id(e) in gone or e["b"][0] >= 0.6 * width:
+            continue
+        mid = (e["b"][1] + e["b"][3]) / 2
+        if any(d["b"][1] <= mid <= d["b"][3] and e["b"][0] >= d["b"][0] for d in dropped):
+            gone.add(id(e))
+    return gone
 
 
 def red_marks(rgb):
@@ -420,7 +485,14 @@ def run(page, dpi=300, beams=4, min_left=0.0):
     """
     digital, issues = inspect(page)
     if digital:
-        return {"text": page.get_text("text", sort=True).strip(), "source": "text", "grade": "tốt", "valid": 100,
+        text = page.get_text("text", sort=True).strip()
+        lines = [{"b": ln["bbox"], "t": "".join(sp["text"] for sp in ln["spans"])}
+                 for blk in page.get_text("dict", sort=True)["blocks"] if blk.get("type") == 0 for ln in blk["lines"]]
+        gone = distribution_drop(lines, page.rect.width) if lines else set()
+        if gone:  # lớp chữ cũng bỏ khối Nơi nhận; trang không có khối này thì giữ nguyên
+            text = "\n".join(e["t"] for e in lines if id(e) not in gone).strip()
+            log.info("đã bỏ khối Nơi nhận (%d dòng) khỏi lớp chữ", len(gone))
+        return {"text": text, "source": "text", "grade": "tốt", "valid": 100,
                 "marks": [], "issues": issues, "review": [], "items": [], "size": [page.rect.width, page.rect.height]}
 
     rgb = tien_xu_ly.render(page, dpi)
@@ -452,6 +524,16 @@ def run(page, dpi=300, beams=4, min_left=0.0):
                   else (kind, tuple(map(list, zip(*[p for p in zip(*value) if id(p[1]) in wanted]))) or ([], []))
                   for kind, value in blocks]
         blocks = [b for b in blocks if b[0] == "lines" or b[1][0]]
+    # Bỏ khối "Nơi nhận" và vết con dấu: chữ lưu chỉ gồm nội dung văn bản và khối ký
+    gone = distribution_drop(items, target.rect.width)
+    if gone:
+        items = [e for e in items if id(e) not in gone]
+        wanted = {id(e) for e in items}
+        blocks = [(kind, [e for e in value if id(e) in wanted]) if kind == "lines"
+                  else (kind, tuple(map(list, zip(*[p for p in zip(*value) if id(p[1]) in wanted]))) or ([], []))
+                  for kind, value in blocks]
+        blocks = [b for b in blocks if b[0] == "lines" or b[1][0]]
+        log.info("đã bỏ khối Nơi nhận và vết con dấu (%d mục)", len(gone))
     reread(bang.render(target, dpi), items, dpi)
     if check_numbers(bang.render(target, dpi), items, words, blue, dpi) >= MAX_CHECKS:
         issues.append(f"trang nhiều số: chỉ đối chiếu {MAX_CHECKS} chỗ đầu")

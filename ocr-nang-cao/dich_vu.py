@@ -171,7 +171,9 @@ def read_one(doc, number):
         log.info("trang %d: %s, %d chỗ cần kiểm, %.1fs", number, result["grade"], len(result["review"]), seconds)
     # confidence: tỷ lệ âm tiết tiếng Việt hợp lệ, KHÔNG phải độ chính xác đã đo
     return {"page": number, "text": text, "source": result["source"], "confidence": round(result["valid"] / 100, 3),
-            "seconds": seconds, "layout": layout_of(doc[number - 1], result)}
+            "seconds": seconds, "layout": layout_of(doc[number - 1], result),
+            "grade": result.get("grade"), "issues": list(result.get("issues") or []),
+            "review_count": len(result.get("review") or [])}
 
 
 def read_pages(content, wanted, budget):

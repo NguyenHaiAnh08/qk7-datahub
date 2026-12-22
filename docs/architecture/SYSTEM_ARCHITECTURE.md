@@ -192,7 +192,7 @@ qk7-datahub/
 │   │   ├── ai-followup.js                  # Hỏi tiếp: liệt kê tài liệu theo người ký, "xem thêm", giữ mạch 20 lượt
 │   │   ├── ai-facts.js                     # Lấy thẳng từ chữ đã đọc: số hiệu, loại văn bản, cơ quan ban hành, địa danh, số trang...
 │   │   ├── ai-semantic.js                  # Hiểu ý câu hỏi bằng model nhúng bge-m3 theo câu mẫu trong ai-intents.json
-│   │   ├── ai-unanswered.js                # Ghi câu chat chưa trả lời được (cau-hoi-chua-tra-loi.jsonl) để bổ sung câu mẫu
+│   │   ├── ai-chat-log.js                  # Ghi mọi câu hỏi và câu trả lời của chat (chat-YYYY-MM-DD.jsonl)
 │   │   ├── ai-settings.js                  # Cài đặt AI (tự động theo máy / tự chỉnh), lưu backend/config/ai-settings.json
 │   │   ├── ai-timing.js                    # Ghi thời gian trả lời chat vào backend/logs/thoi-gian-chat.log
 │   │   ├── ocr-queue.js                    # Hàng đợi đọc toàn văn ngầm (xếp, chạy, hủy việc đang chờ)
@@ -622,13 +622,15 @@ Trước khi gọi model, Gateway thử trả lời thẳng từ SQL Server, lu�
 - **Kho AI** (`boxchat/core/pdf_processor.py`, `vector_store.py`): chữ từng trang được làm sạch (NFC, bỏ ký tự lạ, bỏ số trang đứng riêng, nối dòng ngắt giữa câu) và vector tính trên "tên văn bản + mục + nội dung". Sau khi đổi cần khởi động lại chat AI và đồng bộ lại kho (`sync-all`).
 - **Hiểu ý câu hỏi** (`ai-semantic.js` + `ai-facts.js`): nhận ý hỏi (ngày ký, người ký, nội dung, các điều...) bằng model nhúng `bge-m3` so với câu mẫu trong `backend/src/ai-intents.json`, rồi lấy thông tin có sẵn trong bố cục văn bản. Thêm cách hỏi mới thì thêm câu mẫu vào `ai-intents.json`, không sửa mã (xem [BO_CAU_HOI_CHAT.md](../guides/BO_CAU_HOI_CHAT.md)).
 - **Đo thời gian** (`ai-timing.js`): mỗi câu ghi thời điểm, mili-giây, mã HTTP, chế độ, cấp quyền vào `backend/logs/thoi-gian-chat.log`, **không ghi nội dung câu hỏi**.
-- **Câu chưa trả lời được** (`ai-unanswered.js`): ghi vào `cau-hoi-chua-tra-loi.jsonl` để quản trị viên gom và bổ sung câu mẫu. Không ghi người hỏi và tên văn bản. Thư mục ghi, theo thứ tự ưu tiên: biến `QK7_QUESTION_LOG_DIR`, thư mục `qk7-nhat-ky-chat` **nằm cạnh thư mục dự án** (để đổi nhánh Git không làm mất), cuối cùng là `backend/logs`.
+- **Nhật ký chat** (`ai-chat-log.js`, đã thay nhật ký câu chưa trả lời cũ `ai-unanswered.js`): chỉ còn một nhật ký, ghi mọi câu hỏi và câu trả lời vào thư mục con `chat` (xem đoạn về nhật ký chat ở trên). Thư mục gốc, theo thứ tự ưu tiên: biến `QK7_QUESTION_LOG_DIR`, thư mục `qk7-nhat-ky-chat` **nằm cạnh thư mục dự án** (để đổi nhánh Git không làm mất), cuối cùng là `backend/logs`.
 
 ### 7.3b. Đường Đọc Câu Theo Cây Điều Khoản (backend, `ai-clause.js`)
 
 Với câu hỏi về một văn bản đã có `DOCUMENT_CLAUSE`/`DOCUMENT_SENTENCE`: chọn ứng viên bằng **hybrid** (xếp hạng từ khoá + xếp hạng vectơ bge-m3, hợp bằng RRF, chỉ khi câu hỏi có dấu và văn bản đã có vectơ ≥ 90% số câu trong bảng `DOCUMENT_SENTENCE_VEC`; không thì chỉ từ khoá) → 24 ứng viên → xếp lại → 6 câu → kéo thêm câu con và câu liệt kê sau câu dẫn ":" (tối đa 12) → kèm khoản được dẫn chiếu trong cùng văn bản, trần 4.600 ký tự → model qwen2.5:3b viết lại kèm thẻ `[S<số>]` → `verifyAnswer` kiểm thẻ, số, từ trùng, ngày theo bộ, số kèm đơn vị, chữ mới, dấu rác và vai trò (chi tiết ở 7.3c); không đạt thì trả nguyên văn. Có chặn "thuộc tính không có trong văn bản" (`ai-thuoc-tinh.json`) và mở rộng viết tắt hẹp (GP, QS…) chỉ khi tìm. Vectơ câu nhúng nền sau khi dựng cây (`ai-sentence-vec.js`), khoá theo băm nội dung câu. Trả null thì ghi `logs/tang2.jsonl` (chấm tay bằng `scripts/xuat-tang2.js`) rồi rơi xuống đọc cả văn bản rồi tới tìm ngữ nghĩa/boxchat. Quyền và cấp mật vẫn lọc ở backend trước khi vào đường này.
 
 Bước "xếp lại" mặc định dùng cosine; khi bật `AI_RERANKER_ENABLED=1` thì gọi `reranker-service/` (bge-reranker-v2-m3 int8 ONNX, chỉ nghe 127.0.0.1:8004) qua `ai-reranker.js`, lỗi hoặc quá giờ thì tự quay về cosine. Đường SQL dự phòng (khi AI tắt) chạy lại `findBlockedCitations` trước khi liệt kê văn bản. Backend gửi header `X-Internal-Key` tới kho AI khi đặt `AI_INTERNAL_KEY`; mọi phản hồi JSON đi qua `redact-paths.js` (không lộ đường dẫn tệp máy chủ).
+
+Mọi lượt hỏi/đáp được ghi vào nhật ký `chat-YYYY-MM-DD.jsonl` (`ai-chat-log.js`); câu trả lời có thể chứa nội dung cấp 3+ bị ẩn khi ghi. Xem bằng `scripts/xem-nhat-ky-chat.js`, thử lại từng câu bằng `scripts/hoi-thu.js`.
 
 ### 7.3c. Năm Ranh Giới Của Chat AI
 

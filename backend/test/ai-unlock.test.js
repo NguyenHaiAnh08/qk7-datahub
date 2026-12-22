@@ -61,3 +61,14 @@ test('trích dẫn cấp 3 chỉ qua khi cấp đã mở khoá bao trùm nó', a
   assert.deepEqual((await run(4, 4)).map((b) => b.file_id), []);
   assert.deepEqual((await run(4, 0)).map((b) => `${b.file_id}:${b.reason}`), ['B:chua_quet_van_tay', 'C:chua_quet_van_tay']);
 });
+
+test('token gắn phiên đăng nhập: đúng phiên thì dùng được, không cần hạn giờ ngắn', () => {
+  const tok = sign({ user_id: 'U1', level: 3, purpose: 'level_unlock', sid: 'PHIEN-A' }, { expiresIn: '8h' });
+  assert.equal(unlockedLevelFromToken({ jwt, secret, token: tok, userId: 'U1', realClearance: 5, sessionId: 'PHIEN-A' }), 3);
+});
+
+test('token gắn phiên đăng nhập: đăng xuất rồi đăng nhập lại (phiên khác) thì mất', () => {
+  const tok = sign({ user_id: 'U1', level: 5, purpose: 'level_unlock', pin_verified: true, sid: 'PHIEN-A' }, { expiresIn: '8h' });
+  assert.equal(unlockedLevelFromToken({ jwt, secret, token: tok, userId: 'U1', realClearance: 5, sessionId: 'PHIEN-B' }), 0);
+  assert.equal(unlockedLevelFromToken({ jwt, secret, token: tok, userId: 'U1', realClearance: 5, sessionId: undefined }), 0);
+});

@@ -60,28 +60,19 @@ export const AIChatDrawer: React.FC = () => {
   const lastUserQueryRef = useRef<string>('');
 
   // Mở khoá tài liệu cấp cao cho chat chung: mặc định chỉ tìm cấp 1-2. Quét vân tay (cấp 3) hoặc vân tay + PIN (cấp 4-5)
-  // thì token có hạn mở thêm các cấp tới cấp của tài khoản. Token chỉ nằm trong bộ nhớ, đóng khung chat là mất.
-  const [unlock, setUnlock] = useState<{ token: string; level: number; expiresAt: number } | null>(null);
+  // thì token mở thêm các cấp tới cấp của tài khoản. Token chỉ nằm trong bộ nhớ, không hết hạn theo giờ, mất khi đăng xuất
+  // (máy chủ gắn token với phiên đăng nhập nên đăng nhập lại cũng không dùng được token cũ). Đóng khung chat không làm mất; có nút "Khoá lại".
+  const [unlock, setUnlock] = useState<{ token: string; level: number } | null>(null);
   const [unlockScanOpen, setUnlockScanOpen] = useState<boolean>(false);
   const [unlockPinOpen, setUnlockPinOpen] = useState<boolean>(false);
-  const [unlockTick, setUnlockTick] = useState<number>(0);
   const accountLevel = Math.min(5, Math.max(1, user?.clearance_level_id || 1));
   const getActiveUnlockToken = (): string | undefined => {
-    if (!unlock || Date.now() >= unlock.expiresAt) return undefined;
-    return unlock.token;
+    return unlock?.token;
   };
+  // Đăng xuất (hoặc đổi tài khoản) thì bỏ mở khoá
   useEffect(() => {
-    if (!unlock) return;
-    const timer = setInterval(() => {
-      if (Date.now() >= unlock.expiresAt) {
-        setUnlock(null);
-        toast.info('Phiên mở khoá tài liệu cấp cao đã hết hạn. Chat quay về tìm tài liệu cấp 1-2.', { duration: 4000 });
-      } else {
-        setUnlockTick((n) => n + 1);
-      }
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [unlock]);
+    setUnlock(null);
+  }, [user?.user_id]);
 
   // Lấy token vân tay còn hiệu lực nội bộ trong Chatbox (hạn 5 phút từ khi quét và đúng file)
   const getActiveFpToken = (forFileId?: string): string | null => {
@@ -102,7 +93,6 @@ export const AIChatDrawer: React.FC = () => {
     setIsChatOpen(false);
     setFpToken(null);
     setFpTokenExpiresAt(null);
-    setUnlock(null);
     setUnlockScanOpen(false);
     setUnlockPinOpen(false);
     setTargetScanFileId('');
@@ -200,7 +190,6 @@ export const AIChatDrawer: React.FC = () => {
   // Dọn dẹp phiên sinh trắc học khi Chatbox bị đóng qua bất kỳ luồng nào
   useEffect(() => {
     if (!isChatOpen) {
-      setUnlock(null);
       setUnlockScanOpen(false);
       setUnlockPinOpen(false);
       setFpToken(null);
@@ -371,13 +360,13 @@ export const AIChatDrawer: React.FC = () => {
   };
 
   // Bậc 1: quét vân tay mở thêm cấp 3. Bậc 2: nhập PIN mở thêm cấp 4-5 (tới cấp của tài khoản), không quét lại vân tay.
-  // Máy chủ cấp token theo từng bậc, hạn mặc định 5 phút, và kiểm lại ở mọi câu hỏi.
+  // Máy chủ cấp token theo từng bậc, không hết hạn theo giờ (mất khi đăng xuất), và kiểm lại ở mọi câu hỏi.
   const handleUnlockSuccess = (token: string, level: number) => {
     setUnlockScanOpen(false);
     setUnlockPinOpen(false);
     if (!token) return;
-    setUnlock({ token, level, expiresAt: Date.now() + 5 * 60 * 1000 });
-    toast.success(`Đã mở khoá tài liệu đến cấp ${level} trong 5 phút. Đồng chí hỏi lại để tìm cả tài liệu vừa mở.`, {
+    setUnlock({ token, level });
+    toast.success(`Đã mở khoá tài liệu đến cấp ${level}, giữ đến khi đăng xuất. Đồng chí hỏi lại để tìm cả tài liệu vừa mở.`, {
       title: 'MỞ KHOÁ TÀI LIỆU CẤP CAO',
       duration: 4000,
     });
@@ -725,12 +714,8 @@ export const AIChatDrawer: React.FC = () => {
                       {unlock &&
                         [3, 4, 5].filter((l) => l <= unlock.level).map((l) => <SecurityLevelBadge key={l} level={l} />)}
                       {unlock && (
-                        <span className="font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400">
-                          {(() => {
-                            void unlockTick;
-                            const left = Math.max(0, Math.ceil((unlock.expiresAt - Date.now()) / 1000));
-                            return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
-                          })()}
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                          giữ đến khi đăng xuất
                         </span>
                       )}
                     </div>

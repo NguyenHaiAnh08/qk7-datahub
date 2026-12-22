@@ -36,12 +36,14 @@ async function findBlockedCitations({ pool, sql, citations, clearance, isBiometr
 
 // Cấp đã mở khoá trong token (0 = không hợp lệ). Token do server cấp: vân tay → cấp 3, vân tay + PIN → cấp 4-5.
 // Không bao giờ vượt cấp thật của tài khoản; token của người khác hoặc sai mục đích đều bị bỏ.
-function unlockedLevelFromToken({ jwt, secret, token, userId, realClearance }) {
+function unlockedLevelFromToken({ jwt, secret, token, userId, realClearance, sessionId }) {
   if (!userId || !token || typeof token !== 'string') return 0;
   try {
     const decoded = jwt.verify(token, secret);
     const level = Number(decoded?.level);
     if (decoded?.purpose !== 'level_unlock' || decoded.user_id !== userId || ![3, 4, 5].includes(level)) return 0;
+    // Token gắn với phiên đăng nhập (sid) chỉ có giá trị trong đúng phiên đó
+    if (decoded.sid && decoded.sid !== sessionId) return 0;
     const allowed = decoded.pin_verified === true ? level : Math.min(level, 3);
     return Math.min(allowed, realClearance);
   } catch (e) {

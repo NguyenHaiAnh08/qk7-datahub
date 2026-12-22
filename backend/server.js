@@ -832,6 +832,7 @@ app.use('/api', async function xacThucPhien(req, res, next) {
       permissions: permsList,
       is_authenticated: true,
       raw_token: rawToken,
+      jti: decoded.jti, // mã phiên đăng nhập, gắn vào token mở khoá chat để đăng xuất là mất
       portal: decoded.portal || PORTAL_DATAHUB, // token cũ (trước khi có cổng) coi là cổng Dữ liệu số
     };
 
@@ -1801,7 +1802,7 @@ app.post('/api/auth/pin/verify', requireAuth, pinVerifyLimiter, async (req, res)
 // Bậc mở khoá thứ hai của chat AI: có token vân tay cấp 3 rồi, nhập PIN để thêm cấp 4-5 (không quét lại vân tay)
 app.post('/api/auth/unlock/pin', requireAuth, pinVerifyLimiter, require('./src/unlock-pin').createUnlockPinHandler({
   jwt, secret: JWT_SECRET, getPool, sql, bcrypt, writeAccessLog, getClientIp, pinVault,
-  expiresIn: FINGERPRINT_TOKEN_EXPIRES_IN,
+  expiresIn: FINGERPRINT_TOKEN_EXPIRES_IN, sessionExpiresIn: JWT_EXPIRES_IN,
 }));
 
 // ═══════════════════════════════════════════════════════════════
@@ -2162,11 +2163,15 @@ app.post('/api/auth/fingerprint/verify', requireAuth, requirePermission('FP_VERI
 
 // ─── Level 3 (hoặc thấp hơn): cấp token ngay như cũ ───
 // Mở khoá cấp 3 cho chat AI: token riêng (purpose khác nên không dùng được để mở tệp nào)
+// Token mở khoá chat AI không hết hạn theo giờ: gắn với phiên đăng nhập (sid), đăng xuất hoặc đăng nhập lại là mất.
+// Phiên cũ không có mã phiên thì giữ hạn ngắn như trước. Token mở một tệp (file_access) vẫn hạn ngắn.
+const unlockBySession = !!(unlockLevel && req.user.jti);
+const fpTokenTtl = unlockBySession ? JWT_EXPIRES_IN : FINGERPRINT_TOKEN_EXPIRES_IN;
 const fpToken = jwt.sign(
   unlockLevel
-    ? { user_id: req.user.user_id, level: unlockLevel, purpose: 'level_unlock' }
+    ? { user_id: req.user.user_id, level: unlockLevel, purpose: 'level_unlock', ...(unlockBySession ? { sid: req.user.jti } : {}) }
     : { user_id: req.user.user_id, file_id, purpose: 'file_access' },
-  JWT_SECRET, { expiresIn: FINGERPRINT_TOKEN_EXPIRES_IN }
+  JWT_SECRET, { expiresIn: fpTokenTtl }
 );
 
 await writeAccessLog({
@@ -2177,7 +2182,7 @@ await writeAccessLog({
 
 res.json({
   success: true, required: true,
-  fingerprint_token: fpToken, expires_in: FINGERPRINT_TOKEN_EXPIRES_IN,
+  fingerprint_token: fpToken, expires_in: unlockBySession ? null : FINGERPRINT_TOKEN_EXPIRES_IN,
   score: scanResult.score,
 });
   } catch (err) {

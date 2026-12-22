@@ -13,7 +13,7 @@ const { authorityRequest, authorityReply } = require('./ai-boundary');
 const { aiHeaders } = require('./ai-internal-key');
 const { rerankCandidates } = require('./ai-reranker');
 const { foldText, findDocCodes } = require('./doc-code');
-const { parseDocQuestion, answerDocQuestion, answerBySemantic, refFromHistory, findRef } = require('./ai-article');
+const { parseDocQuestion, answerDocQuestion, answerBySemantic, refFromHistory, findRef, findDocuments } = require('./ai-article');
 const { answerWholeDoc, askModel } = require('./ai-whole-doc');
 const { answerByClauses, answerMoneyMissing } = require('./ai-clause');
 const tier2Log = require('./ai-tier2-log');
@@ -123,10 +123,10 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
   }
 
   // Cấp đã mở khoá cho chat chung (0 = chưa mở). Token do server cấp sau vân tay (cấp 3) hoặc vân tay + PIN (cấp 4-5),
-  // hết hạn theo FINGERPRINT_TOKEN_EXPIRES_IN. Không bao giờ vượt cấp thật của tài khoản đang đăng nhập.
+  // không hết hạn theo giờ mà gắn với phiên đăng nhập (đăng xuất là mất; phiên cũ không có mã phiên thì hạn FINGERPRINT_TOKEN_EXPIRES_IN). Không bao giờ vượt cấp thật của tài khoản đang đăng nhập.
   function readUnlockedLevel(req, realClearance) {
     return unlockedLevelFromToken({ jwt, secret: effectiveJwtSecret, token: req.body?.unlock_token,
-      userId: req.user?.user_id, realClearance });
+      userId: req.user?.user_id, realClearance, sessionId: req.user?.jti });
   }
 
   async function callAI(path, method = 'GET', body = null, timeoutMs = 3000, extraHeaders = {}) {
@@ -637,10 +637,29 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
       const codeInQuery = findDocCodes(query)[0];
       const keywords = extractKeywords(query);
       const likeText = (v) => `%${String(v).replace(/[\\%_[]/g, '\\$&')}%`;
+      // Câu không nêu số hiệu mà lượt trước đang nói về một văn bản: chỉ tìm trong văn bản đó, không lục cả kho
+      // (trừ khi người hỏi nói rõ "tất cả/các văn bản"). Sách thư viện và bài giảng chỉ tính khi câu hỏi nhắc tới chúng.
+      let scopedDocs = [];
+      if (!file_id && !codeInQuery && !/(tất cả|toàn bộ|mọi|các) (văn bản|tài liệu)/iu.test(query)) {
+        const histRef = refFromHistory(history);
+        if (histRef) {
+          try { scopedDocs = (await findDocuments({ pool, sql, ref: histRef, clearance: user_clearance })).slice(0, 5); }
+          catch (scopeErr) { console.warn('[AI chat] SQL dự phòng: tìm văn bản đang nói tới lỗi:', scopeErr.message); }
+        }
+      }
+      const asksBooks = /sách|thư viện|bài giảng|giáo trình/iu.test(query.replace(/(ngân|chính) sách/giu, ' '));  // "ngân sách", "chính sách" không phải hỏi về sách
       const searchDocs = async (terms) => {
         const request = pool.request().input('clr', sql.Int, user_clearance);
         let where = 'd.deleted_at IS NULL AND d.security_level_id <= @clr';
         let pageColumn = '1';
+        if (!asksBooks) {
+          where += ` AND d.file_id NOT LIKE 'DOC-LEC-%' AND d.file_id NOT LIKE 'LIB-%'
+            AND NOT EXISTS (SELECT 1 FROM LIBRARY_ITEM li WHERE li.file_id = d.file_id)`;
+        }
+        if (scopedDocs.length) {
+          where += ` AND d.file_id IN (${scopedDocs.map((_, i) => `@sc${i}`).join(',')})`;
+          scopedDocs.forEach((d, i) => request.input(`sc${i}`, sql.VarChar(50), d.file_id));
+        }
         if (file_id) {
           where += ' AND d.file_id = @fid';
           request.input('fid', sql.VarChar(50), file_id);
@@ -670,6 +689,17 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
         const first = codeInQuery || keywords.phrase;
         if (first) items = await searchDocs([first]);
         if (!items.length && !codeInQuery && keywords.words.length > 1) items = await searchDocs(keywords.words);
+      }
+
+      // Đang nói về một văn bản mà trong đó không có từ khoá: nói thẳng, không đưa văn bản khác vào
+      if (scopedDocs.length && !items.length) {
+        const label = scopedDocs.map((d) => d.document_code || d.file_id).slice(0, 2).join(', ');
+        const what = keywords.phrase || keywords.words.join(' ');
+        return res.json({
+          answer: `${salutation}\nTrong ${label}: không tìm thấy nội dung nào về ${what ? `"${what}"` : 'câu hỏi này'}. Nếu đồng chí muốn tìm ở các văn bản khác, hãy nêu rõ số hiệu hoặc hỏi "trong tất cả văn bản".`,
+          citations: [], requires_biometric: false,
+          retrieval_mode: 'sql_fallback', synthesis_mode: 'scoped_not_found',
+        });
       }
 
       // Nhận diện số hiệu văn bản trong câu hỏi (Regex)

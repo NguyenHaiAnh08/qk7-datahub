@@ -717,6 +717,8 @@ $SrcProject    = Join-Path $MigrateDir 'qk7-datahub'
 $SrcPython     = Join-Path $MigrateDir 'Python313'
 $SrcOllama     = Join-Path $MigrateDir 'ollama_models'
 $SrcBak        = Join-Path $MigrateDir 'QK7_ThuVienSo.bak'
+$RerankerRel   = 'models\bge-reranker-v2-m3-int8'
+$SrcReranker   = Join-Path $MigrateDir $RerankerRel
 $InstallersDir = Join-Path $MigrateDir 'Installers'
 $migrateRoot   = ([System.IO.Path]::GetPathRoot($MigrateDir)).TrimEnd('\')
 
@@ -1174,9 +1176,9 @@ if ($ocrRes.ExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($ocrCheck)) {
 Write-Enough "Xac minh ocr-service venv chay tot ($ocrCheck)"
 
 # ==============================================================================
-# BUOC 4: KHOI PHUC OLLAMA MODELS (%USERPROFILE%\.ollama\models)
+# BUOC 4: KHOI PHUC OLLAMA MODELS (%USERPROFILE%\.ollama\models) + MODEL RERANKER
 # ==============================================================================
-Write-Step 70 "[4/7] Kiem tra & khoi phuc Model AI Ollama"
+Write-Step 70 "[4/7] Kiem tra & khoi phuc Model AI Ollama & Reranker"
 
 $OllamaTarget = Join-Path $env:USERPROFILE '.ollama\models'
 $manifestDir  = Join-Path $OllamaTarget 'manifests'
@@ -1197,6 +1199,60 @@ if ($hasManifests) {
         Exit-Setup 5
     }
     Write-Done "Da khoi phuc model Ollama vao $OllamaTarget"
+}
+
+# Reranker nam o thu muc models CANH du an (reranker-service\server.py mac dinh doc ..\models\bge-reranker-v2-m3-int8).
+# switch-ip.ps1 (buoc 6) tu bat AI_RERANKER_ENABLED=1, s.bat tu chay dich vu. Day la tinh nang tuy chon: thieu hoac chep loi thi chi canh bao, khong dung cai dat.
+$RerankerTarget = Join-Path (Split-Path -Parent $TargetDir) $RerankerRel
+$rerankerFiles  = @('model.onnx', 'tokenizer.json')
+
+function Test-RerankerFiles([string]$Dir) {
+    foreach ($f in $rerankerFiles) {
+        if (-not (Test-Path -LiteralPath (Join-Path $Dir $f))) { return $false }
+    }
+    return $true
+}
+
+$rerankerOk = $false
+if (-not (Test-RerankerFiles $SrcReranker)) {
+    $rerankerOk = Test-RerankerFiles $RerankerTarget
+    if ($rerankerOk) {
+        Write-Enough "Model reranker da co san tai $RerankerTarget"
+    } else {
+        Write-WarnMsg "Goi Migrate khong co model reranker ($RerankerRel) -> Bo qua (chat AI van chay binh thuong)."
+    }
+} elseif ($SrcReranker.TrimEnd('\') -ieq $RerankerTarget.TrimEnd('\')) {
+    $rerankerOk = $true
+    Write-Enough "Model reranker da nam dung cho tai $RerankerTarget"
+} else {
+    try {
+        $rrSrcFiles = @(Get-ChildItem -LiteralPath $SrcReranker -File -Force)
+        $rrNeed = [double]($rrSrcFiles | Measure-Object -Property Length -Sum).Sum
+        $rrFree = Get-DriveFreeBytes $RerankerTarget
+        if (-not (Test-RerankerFiles $RerankerTarget) -and $rrFree -ge 0 -and $rrFree -lt ($rrNeed + 200MB)) {
+            throw "o dia dich chi con $(Format-Bytes $rrFree), can $(Format-Bytes $rrNeed)"
+        }
+        Run-Robocopy $SrcReranker $RerankerTarget @() "Chep Model Reranker"
+        # Doi chieu dung luong tung file de khong nhan nham ban chep do dang
+        $rrBad = @($rrSrcFiles | Where-Object {
+            $df = Join-Path $RerankerTarget $_.Name
+            -not (Test-Path -LiteralPath $df) -or (Get-Item -LiteralPath $df -Force).Length -ne $_.Length
+        })
+        if ($rrBad.Count -gt 0) { throw "file thieu hoac sai dung luong: $(($rrBad | ForEach-Object { $_.Name }) -join ', ')" }
+        $rerankerOk = $true
+        Write-Enough "Model reranker da du tai $RerankerTarget"
+    } catch {
+        Write-WarnMsg "Chua chep duoc model reranker: $($_.Exception.Message)"
+        Write-WarnMsg "Cai dat van tiep tuc. Chep tay sau: '$SrcReranker' -> '$RerankerTarget'"
+    }
+}
+
+if ($rerankerOk) {
+    $rrLib = Invoke-QuietNative $PyExe @('-W', 'ignore', '-c', "import numpy, onnxruntime, tokenizers; print('OK')")
+    if ($rrLib.ExitCode -ne 0) {
+        $rerankerOk = $false
+        Write-WarnMsg "Python tai $PyTarget thieu thu vien onnxruntime/tokenizers -> Reranker chua chay duoc. Chep de '$SrcPython' len '$PyTarget' de bo sung."
+    }
 }
 
 # ==============================================================================
@@ -1629,6 +1685,12 @@ foreach ($chk in $finalChecks) {
         Write-Host "  [THIEU] $($chk.Label)" -ForegroundColor Red
         $allOk = $false
     }
+}
+
+if ($rerankerOk) {
+    Write-Host "  [DAT]   Model reranker (AI_RERANKER_ENABLED=$((Read-DotEnv $BackendEnvPath)['AI_RERANKER_ENABLED']))" -ForegroundColor Green
+} else {
+    Write-WarnMsg "Model reranker (tuy chon) chua san sang - khong anh huong cac phan khac."
 }
 
 if (-not $allOk) {

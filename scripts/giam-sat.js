@@ -6,7 +6,7 @@
  *   Đang bận (không trả lời, CPU vẫn chạy) -> để yên, quá 30 phút mới coi là đứng (backend: 5 phút)
  *
  * Tối đa 5 lần khởi động lại LIÊN TIẾP (không tính theo ngày), giãn dần; dịch vụ chạy lại được 5 phút là đếm lại từ 0.
- * Theo dõi: backend, OCR, OCR nâng cao, Chat AI, SQL Server (SQL cần cấp quyền một lần: scripts\cai-quyen-sql.bat).
+ * Theo dõi: backend, OCR, OCR nâng cao, Chat AI, reranker, SQL Server (SQL cần cấp quyền một lần: scripts\cai-quyen-sql.bat).
  * Chạy: scripts\giam-sat.bat (s.bat tự mở). Tạm ngưng can thiệp: tạo tệp backend\logs\giam-sat\tam-dung.
  */
 require('./khong-dau');
@@ -48,6 +48,10 @@ const DB_HOST = String(ENV.DB_SERVER || 'localhost').split('\\')[0].toLowerCase(
 const DB_PORT = Number(ENV.DB_PORT) || 1433;
 const DB_IS_LOCAL = ['localhost', '127.0.0.1', '.', '(local)', os.hostname().toLowerCase()].includes(DB_HOST);
 
+// Reranker: tuỳ chọn. Không có model, hoặc đặt AI_RERANKER_ENABLED=0 thì không theo dõi (cùng luật với s.bat).
+const RERANKER_DIR = process.env.RERANKER_MODEL_DIR || ENV.RERANKER_MODEL_DIR || path.join(ROOT, '..', 'models', 'bge-reranker-v2-m3-int8');
+const RERANKER_OFF = /^(0|false|off)$/i.test(ENV.AI_RERANKER_ENABLED || '');
+
 const SERVICES = [
   {
     name: 'backend', label: 'Backend', window: 'QK7 Backend', port: 8000, script: 'npm start',
@@ -72,6 +76,11 @@ const SERVICES = [
     name: 'boxchat', label: 'Chat AI (8001)', window: 'QK7 AI', port: 8001, script: 's.bat', probe: ['http://127.0.0.1:8001/ai/health'],
     dir: 'boxchat', command: 'call .\\s.bat', match: null, killTree: false, busyWith: /^(ollama|llama)/i,
     optional: path.join(ROOT, 'boxchat', 's.bat'),
+  },
+  {
+    name: 'reranker', label: 'Reranker (8004)', window: 'QK7 Reranker', port: 8004, script: 'start.bat', probe: ['http://127.0.0.1:8004/health'],
+    dir: 'reranker-service', command: 'call .\\start.bat', match: /reranker-service[\\/]+server\.py/i,
+    env: { RERANKER_MODEL_DIR: RERANKER_DIR }, off: RERANKER_OFF, optional: path.join(RERANKER_DIR, 'model.onnx'),
   },
   {
     // CSDL là dịch vụ Windows: bật/khởi động lại bằng lệnh dịch vụ, không bao giờ ép đóng tiến trình
@@ -120,7 +129,7 @@ function saveState() {
 
 let sqlName = null;   // tên dịch vụ SQL của máy này, tự nhận ra (hoặc đặt SQL_SERVICE)
 let sqlSaid = '';
-const installed = (s) => (s.winService ? Boolean(sqlName) : !s.optional || fs.existsSync(s.optional));
+const installed = (s) => (s.winService ? Boolean(sqlName) : !s.off && (!s.optional || fs.existsSync(s.optional)));
 
 function probeOne(url) {
   return new Promise((resolve) => {

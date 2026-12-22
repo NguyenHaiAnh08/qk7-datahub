@@ -161,7 +161,7 @@ New-NetFirewallRule -DisplayName "QK7 Internal DNS 53" -Direction Inbound -Local
 
 ## PHẦN B — CHẠY SERVER (HÀNG NGÀY)
 
-1. **Khởi động hệ thống máy chủ (Backend `:8000`/`:443`, AI boxchat `:8001`, OCR Service `:8002`, OCR nâng cao `:8003`, DNS nội bộ `:53`):**
+1. **Khởi động hệ thống máy chủ (Backend `:8000`/`:443`, AI boxchat `:8001`, OCR Service `:8002`, OCR nâng cao `:8003`, reranker `:8004`, DNS nội bộ `:53`):**
    - Click đúp vào tệp `s.bat` ở thư mục gốc (hoặc chạy `scripts\s.bat`).
    - `ocr-nang-cao` chỉ được bật khi đã có `ocr-nang-cao\venv\Scripts\python.exe` (cài bằng `ocr-nang-cao\setup.bat`); chưa cài thì `s.bat` báo cảnh báo và OCR dùng PaddleOCR + VietOCR.
 2. **Khởi động trạm quét vân tay trên máy chủ (nếu server có cắm máy quét ZK9500):**
@@ -201,6 +201,16 @@ Xem số liệu: đăng nhập tài khoản ROL-01, nhấn `Ctrl+Shift+M`. Sau k
 | `OCR_DEFAULT_DPI` / `OCR_MAX_DPI` | `150` / `300` | Độ phân giải render trang |
 | `OCR_NC_URL` | `http://127.0.0.1:8003` | Địa chỉ ocr-nang-cao |
 | `OCR_NC_HEALTH_TIMEOUT` | `5` | Giây chờ `/health` của ocr-nang-cao; quá hạn lúc đang bận thì giữ trạng thái lần trước |
+
+**Reranker (`reranker-service/`, cổng `8004`, chỉ nghe `127.0.0.1`, tùy chọn):** xếp lại câu nguồn cho chat AI. `scripts\s.bat` tự chạy khi có model ở `models\bge-reranker-v2-m3-int8` cạnh thư mục dự án; bộ giám sát tự bật lại khi sập. Dịch vụ dùng khoảng 1 GB RAM.
+
+| Biến | Mặc định | Ý nghĩa |
+| :--- | :--- | :--- |
+| `AI_RERANKER_ENABLED` (`backend\.env`) | trống | `1`: chat AI dùng reranker. Trống: dịch vụ vẫn chạy nhưng chat không dùng. `0`: tắt hẳn, `s.bat` không chạy dịch vụ. `scripts\doi-ip.bat` (và trình cài máy mới khi đổi IP) tự đặt `1` nếu biến còn trống và máy có model |
+| `AI_RERANKER_TIMEOUT_MS` (`backend\.env`) | `8000` | Quá hạn thì chat quay về cách xếp hạng cũ |
+| `RERANKER_MODEL_DIR` (`.env` gốc) | `..\models\bge-reranker-v2-m3-int8` | Đặt khi model ở chỗ khác |
+
+Sửa `.env` xong phải khởi động lại bằng `s.bat`.
 
 Các biến `OCR_ENGINE`, `MONKEY_*` của MonkeyOCRv2 **không còn dùng**, có thể xóa khỏi `.env` cũ.
 
@@ -335,7 +345,7 @@ Quy trình chuẩn khi cần chuyển toàn bộ hệ thống (mã nguồn, `nod
 > **Lưu ý quan trọng:** Không nén trực tiếp thư mục dự án bằng trình nén mặc định của Windows Explorer hoặc WinRAR vì `backend\node_modules\qk7-datahub` có thể chứa Junction trỏ vòng về thư mục gốc gây lỗi `Path too long` hoặc treo nén. Luôn dùng **`robocopy /XJ`** (bỏ qua Junction) để sao chép sạch sẽ.
 
 ### Cách nhanh — `scripts\dongbocode.bat`
-Chạy trên máy nguồn: chép dự án (có hoặc không kèm skill), `ocr-nang-cao\venv`, Python, model Ollama và bản sao lưu CSDL sang `F:\QK7_Migrate`, rồi tự kiểm tra gói. Script chép kiểu **mirror**: tệp thừa trong các thư mục đích bị xoá.
+Chạy trên máy nguồn: chép dự án (có hoặc không kèm skill), `ocr-nang-cao\venv`, model OCR, model reranker (nếu có), Python, model Ollama và bản sao lưu CSDL sang `F:\QK7_Migrate`, rồi tự kiểm tra gói. Script chép kiểu **mirror**: tệp thừa trong các thư mục đích bị xoá.
 
 > ⚠️ **Gói trên ổ di động chứa `.env` (mật khẩu, khoá bí mật), toàn bộ `uploads` (kể cả văn bản mật) và bản sao lưu CSDL, không được mã hoá.** Bảo quản ổ như tài liệu mật.
 
@@ -348,6 +358,12 @@ Các bước thủ công dưới đây dùng khi không chạy script.
 1. **Copy toàn bộ thư mục dự án (bỏ qua Junction vòng lặp, cache biên dịch & file `.lock` tạm của Qdrant):**
    ```cmd
    robocopy "D:\QK7_DataHub\qk7-datahub" "F:\QK7_Migrate\qk7-datahub" /E /XJ /MT:8 /R:1 /W:1 /XD __pycache__ .mypy_cache /XF *.lock
+   ```
+   Nếu model OCR trong dự án là Junction trỏ sang `D:\QK7_DataHub\models`, lệnh trên bỏ qua chúng, phải chép thêm (cùng model reranker):
+   ```cmd
+   robocopy "D:\QK7_DataHub\models\ocr-service" "F:\QK7_Migrate\qk7-datahub\ocr-service\model_weight" /E /MT:8
+   robocopy "D:\QK7_DataHub\models\ocr-nang-cao" "F:\QK7_Migrate\qk7-datahub\ocr-nang-cao" /E /MT:8
+   robocopy "D:\QK7_DataHub\models\bge-reranker-v2-m3-int8" "F:\QK7_Migrate\models\bge-reranker-v2-m3-int8" /E /MT:8
    ```
 2. **Copy môi trường Python 3.13 (chứa sẵn thư viện cho `boxchat` và `fingerprint`):**
    ```cmd
@@ -370,7 +386,7 @@ Các bước thủ công dưới đây dùng khi không chạy script.
 
 ### Giai đoạn 2 — Các bước bung ra trên MÁY MỚI (Offline)
 
-> **Cách nhanh nhất (1-Click Tự động hoàn toàn có thanh `%` tiến trình trực quan):** Chạy trực tiếp tệp **`F:\QK7_Migrate\qk7-datahub\scripts\cai-dat-may-moi-offline.bat`** (hoặc copy tệp `scripts\cai-dat-may-moi-offline.bat` ra `F:\QK7_Migrate\` rồi click đúp). Script tự xin quyền Administrator, **tắt QuickEdit chống treo console**, **hỏi chọn ổ đĩa đích (`E`, `D`, `C`...) và tùy chọn tên thư mục dự án (ví dụ nhập `trungtamdulieuso` $\rightarrow$ `E:\trungtamdulieuso\qk7-datahub`, hoặc nhấn `Enter` $\rightarrow$ `E:\qk7-datahub`)**, hiển thị thanh `%` tiến trình tổng và `%` sao chép thực (`GB`, `MB/s`, tên file) cho từng bước: phần mềm nền → chép dự án → `Python313` (kiểm tra đủ thư viện `boxchat`) + `PATH` + tự sửa `pyvenv.cfg` → `ollama_models` → cấu hình SQL Server Mixed Mode/TCP `1433` & kiểm tra `QK7_ThuVienSo` (**3 tùy chọn nếu đã có DB cũ: `[1]` Cài đè, `[2]` Xóa sạch cài lại từ `.bak`, `[3]` Giữ DB hiện tại**) → **tự nhận IP LAN mới và gọi `scripts\switch-ip.ps1` đồng bộ `SERVER_IP` trong `.env` gốc (cho DNS `:53`), `ADMIN_ALLOWED_IP`, SSL, `hosts` & mở Firewall `8000`/`443`/`80`/`53`** → báo `[ĐỦ RỒI]` / tự bổ sung phần thiếu → tự chạy `scripts\s.bat`.
+> **Cách nhanh nhất (1-Click Tự động hoàn toàn có thanh `%` tiến trình trực quan):** Chạy trực tiếp tệp **`F:\QK7_Migrate\qk7-datahub\scripts\cai-dat-may-moi-offline.bat`** (hoặc copy tệp `scripts\cai-dat-may-moi-offline.bat` ra `F:\QK7_Migrate\` rồi click đúp). Script tự xin quyền Administrator, **tắt QuickEdit chống treo console**, **hỏi chọn ổ đĩa đích (`E`, `D`, `C`...) và tùy chọn tên thư mục dự án (ví dụ nhập `trungtamdulieuso` $\rightarrow$ `E:\trungtamdulieuso\qk7-datahub`, hoặc nhấn `Enter` $\rightarrow$ `E:\qk7-datahub`)**, hiển thị thanh `%` tiến trình tổng và `%` sao chép thực (`GB`, `MB/s`, tên file) cho từng bước: phần mềm nền → chép dự án → `Python313` (kiểm tra đủ thư viện `boxchat`) + `PATH` + tự sửa `pyvenv.cfg` → `ollama_models` → model reranker vào thư mục `models` cạnh dự án (tùy chọn, thiếu thì chỉ cảnh báo) → cấu hình SQL Server Mixed Mode/TCP `1433` & kiểm tra `QK7_ThuVienSo` (**3 tùy chọn nếu đã có DB cũ: `[1]` Cài đè, `[2]` Xóa sạch cài lại từ `.bak`, `[3]` Giữ DB hiện tại**) → **tự nhận IP LAN mới và gọi `scripts\switch-ip.ps1` đồng bộ `SERVER_IP` trong `.env` gốc (cho DNS `:53`), `ADMIN_ALLOWED_IP`, SSL, `hosts` & mở Firewall `8000`/`443`/`80`/`53`** → báo `[ĐỦ RỒI]` / tự bổ sung phần thiếu → tự chạy `scripts\s.bat`.
 >
 > **Gỡ cài đặt sạch 100% (khi cần xóa bỏ toàn bộ dự án trên máy vừa cài):** Click đúp tệp **`scripts\go-cai-dat-toan-bo.bat`** (trực tiếp từ thư mục dự án đã cài hoặc copy ra Desktop / USB `F:\QK7_Migrate\`). Script tự xin quyền Administrator, **tự tách bản sao chạy từ `%TEMP%` và tự xóa bản tạm khi kết thúc** (tránh khóa thư mục dự án), tự bảo vệ nguồn `QK7_Migrate` (không bao giờ xóa nhầm ổ USB gốc), hỗ trợ 2 chế độ: `[1]` Gỡ sạch 100% dự án (mã nguồn + mọi file ẩn/hệ thống/read-only/Junction/đường dẫn >260 ký tự, thư mục cha rỗng, `Python313` + `PATH`, `.ollama`, DB `[QK7_ThuVienSo]` + file `.bak`, chứng chỉ RootCA + `mkcert`, `hosts`, Firewall `QK7 *`, Fingerprint Agent, cache AI ẩn & `%TEMP%`) hoặc `[2]` Gỡ sạch 100% cả phần mềm nền (`Ollama`, `Node.js`, driver `ZK9500`, tùy chọn riêng `SQL Server Express`), kèm bảng kiểm tra xác minh `[SACH 100%]` cuối quy trình.
 >
@@ -380,6 +396,7 @@ Các bước thủ công dưới đây dùng khi không chạy script.
    - Cài **Node.js `>= 22.13`**, **SQL Server Express**, **Ollama** (và **driver ZK9500** nếu dùng máy quét vân tay).
 2. **Chép mã nguồn & dữ liệu dự án:**
    - Chép `F:\QK7_Migrate\qk7-datahub` vào **`D:\QK7_DataHub\qk7-datahub`**.
+   - Nếu dùng reranker: chép `F:\QK7_Migrate\models` vào **`D:\QK7_DataHub\models`** (thư mục `models` nằm cạnh thư mục dự án; trình cài 1-Click tự làm bước này).
 3. **Khôi phục Python 3.13 & cấu hình `PATH`:**
    - Chép `F:\QK7_Migrate\Python313` vào **`%LOCALAPPDATA%\Programs\Python\Python313`** trên máy mới (và thêm `%LOCALAPPDATA%\Programs\Python\Python313` cùng `%LOCALAPPDATA%\Programs\Python\Python313\Scripts` vào biến môi trường `PATH` của Windows).
    - **Lưu ý quan trọng:** Nếu tên User Windows trên máy mới **khác `PC`** (ví dụ `Admin`), hãy mở file `D:\QK7_DataHub\qk7-datahub\ocr-service\venv\pyvenv.cfg` và sửa `PC` thành tên User mới ở 2 dòng `home =` và `executable =`, nếu không `ocr-service` sẽ báo không tìm thấy Python. *(Khi chạy `setup.bat`, script cũng tự động kiểm tra và cập nhật 2 dòng này nếu phát hiện đường dẫn cũ không còn tồn tại).*

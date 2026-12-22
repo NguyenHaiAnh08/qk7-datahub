@@ -20,6 +20,7 @@ const SERVICES = [
   ['Chat AI', 8001],
   ['OCR', 8002],
   ['OCR nâng cao', 8003],
+  ['Reranker', 8004],
   ['SQL Server', 1433],
   ['Ollama', 11434],
 ];
@@ -82,9 +83,9 @@ Get-NetTCPConnection -LocalPort 8099 -State Listen -ErrorAction SilentlyContinue
 # Chụp lại sau khi bộ giám sát đã tắt, để thấy cả dịch vụ nó vừa kịp bật
 Start-Sleep -Seconds 2
 $all = @(Get-CimInstance Win32_Process)
-$all | Where-Object { $_.Name -eq 'cmd.exe' -and $_.CommandLine -match "(title QK7 |cd /d \`"?$root\\\\(backend|boxchat|ocr-service|ocr-nang-cao))" } |
+$all | Where-Object { $_.Name -eq 'cmd.exe' -and $_.CommandLine -match "(title QK7 |cd /d \`"?$root\\\\(backend|boxchat|ocr-service|ocr-nang-cao|reranker-service))" } |
   ForEach-Object { Stop-Family $_.ProcessId }
-Get-NetTCPConnection -LocalPort 8000, 8001, 8002, 8003 -State Listen -ErrorAction SilentlyContinue |
+Get-NetTCPConnection -LocalPort 8000, 8001, 8002, 8003, 8004 -State Listen -ErrorAction SilentlyContinue |
   ForEach-Object { Stop-Family $_.OwningProcess }
 `;
   spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script],

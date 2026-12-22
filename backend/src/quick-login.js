@@ -5,7 +5,7 @@
 'use strict';
 
 const { quickLogin: ENABLED } = require('./app-mode');
-const PASSWORD = process.env.QUICK_LOGIN_PASSWORD || '12345678';
+const PASSWORD = process.env.QUICK_LOGIN_PASSWORD || 'Tqs@2026';
 
 // Tên đăng nhập và họ tên lấy từ CSDL theo user_id, không viết cứng ở đây
 const ACCOUNTS = [

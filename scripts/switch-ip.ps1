@@ -161,7 +161,27 @@ $envUpdates = @{
     "SSL_CERT_PATH"      = "./certs/cert.pem"
 }
 Update-EnvFile -FilePath (Join-Path $RootDir ".env") -Updates $envUpdates
-Update-EnvFile -FilePath (Join-Path $RootDir "backend\.env") -Updates $envUpdates -AppendToAdminIp $NewIP
+
+# May moi co san model reranker thi bat cho chat AI. Da dat AI_RERANKER_ENABLED (0 hoac 1) thi giu nguyen.
+$backendUpdates = $envUpdates.Clone()
+$rerankerDir = if ($env:RERANKER_MODEL_DIR) { $env:RERANKER_MODEL_DIR } else { Join-Path (Split-Path -Parent $RootDir) "models\bge-reranker-v2-m3-int8" }
+$rerankerSet = $null
+foreach ($envPath in @((Join-Path $RootDir ".env"), (Join-Path $RootDir "backend\.env"))) {
+    if ($null -eq $rerankerSet -and (Test-Path $envPath)) {
+        $rerankerSet = Get-Content -Path $envPath -Encoding UTF8 | Where-Object { $_ -match '^\s*AI_RERANKER_ENABLED\s*=\s*\S' } | Select-Object -First 1
+    }
+}
+if ($rerankerSet) {
+    Write-Host "   [Giu nguyen] $($rerankerSet.Trim())" -ForegroundColor DarkGray
+}
+elseif (Test-Path (Join-Path $rerankerDir "model.onnx")) {
+    $backendUpdates["AI_RERANKER_ENABLED"] = "1"
+    Write-Host "   $(if ($DryRun) { '[DRY-RUN] Se bat' } else { '[OK] Bat' }) reranker cho chat AI (AI_RERANKER_ENABLED=1 trong backend\.env)" -ForegroundColor $(if ($DryRun) { 'Magenta' } else { 'Green' })
+}
+else {
+    Write-Host "   [Bo qua] Khong co model reranker tai $rerankerDir" -ForegroundColor DarkGray
+}
+Update-EnvFile -FilePath (Join-Path $RootDir "backend\.env") -Updates $backendUpdates -AppendToAdminIp $NewIP
 
 #  BUOC 3: Cap lai chung chi SSL/TLS cho IP moi + Ten mien 
 Write-Host "[2/7] Cap lai chung chi SSL/TLS (SAN: $Hostname + $NewIP)..." -ForegroundColor White

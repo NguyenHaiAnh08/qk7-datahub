@@ -10,11 +10,13 @@ REM Muc tieu:
 REM   Menu 3 lua chon dong bo toan dien tu may goc (D:\QK7_DataHub\qk7-datahub)
 REM   sang goi di chuyen tren o di dong (F:\QK7_Migrate):
 REM     [1] Copy TOAN BO 100% du an sang F:\QK7_Migrate (BAO GOM CA SKILL)
-REM         + ocr-nang-cao\venv + Python313 + ollama_models + Backup SQL .bak moi nhat.
+REM         + ocr-nang-cao\venv + Python313 + ollama_models + Backup SQL .bak moi nhat
+REM         + model OCR + model reranker (lay tu thu muc models canh du an).
 REM     [2] Copy TOAN BO du an sang F:\QK7_Migrate NHUNG KHONG LAY SKILL
 REM         (xoa sach & loai tru .agents, .agent, .claude, .design-references,
 REM          ANTIGRAVITY_MASTER_BRAIN.md, skills-lock.json, CLAUDE.md)
-REM         + ocr-nang-cao\venv + Python313 + ollama_models + Backup SQL .bak moi nhat.
+REM         + ocr-nang-cao\venv + Python313 + ollama_models + Backup SQL .bak moi nhat
+REM         + model OCR + model reranker (lay tu thu muc models canh du an).
 REM     [3] Exit (Thoat).
 REM
 REM   Hien thi thanh % tien trinh truc quan va BAO CAO CHI TIET cac file them moi,
@@ -587,6 +589,14 @@ $DestPython  = Join-Path $MigrateRoot 'Python313'
 $DestOllama  = Join-Path $MigrateRoot 'ollama_models'
 $DestBak     = Join-Path $MigrateRoot 'QK7_ThuVienSo.bak'
 
+# Reranker nam o thu muc models CANH du an (reranker-service\server.py mac dinh doc ..\models\bge-reranker-v2-m3-int8)
+$RerankerRel  = 'models\bge-reranker-v2-m3-int8'
+$SrcReranker  = Join-Path (Split-Path -Parent $SourceProject) $RerankerRel
+$DestReranker = Join-Path $MigrateRoot $RerankerRel
+
+# Cac thu muc model OCR trong du an co the la Junction tro sang ..\models (robocopy /XJ se bo qua Junction)
+$OcrModelDirs = @('ocr-service\model_weight', 'ocr-nang-cao\model', 'ocr-nang-cao\ppocr', 'ocr-nang-cao\tessdata')
+
 # Khi tu nang quyen bang tai khoan Admin khac, dung lai thu muc cua user goc da truyen sang
 $userLocalApp = if ($env:QK7_SRC_LOCALAPPDATA -and (Test-Path -LiteralPath $env:QK7_SRC_LOCALAPPDATA)) { $env:QK7_SRC_LOCALAPPDATA } else { $env:LOCALAPPDATA }
 $userProfile  = if ($env:QK7_SRC_USERPROFILE -and (Test-Path -LiteralPath $env:QK7_SRC_USERPROFILE)) { $env:QK7_SRC_USERPROFILE } else { $env:USERPROFILE }
@@ -615,12 +625,12 @@ if ($ArgChoice -in @('1', '2', '3')) {
     Write-Host "  CHON CHE DO DONG BO:" -ForegroundColor Yellow
     Write-Host "    [1] Copy TOAN BO 100% du an tu D: sang F: (BAO GOM CA TOAN BO SKILL)" -ForegroundColor Green
     Write-Host "        -> Chep du qk7-datahub (co skill) + ocr-nang-cao\venv + Python313" -ForegroundColor Gray
-    Write-Host "           + ollama_models + Backup moi nhat QK7_ThuVienSo.bak hom nay." -ForegroundColor Gray
+    Write-Host "           + model OCR + reranker + ollama_models + Backup moi nhat QK7_ThuVienSo.bak hom nay." -ForegroundColor Gray
     Write-Host ""
     Write-Host "    [2] Copy TOAN BO du an tu D: sang F: NHUNG KHONG LAY SKILL (Gon nhe cho Server)" -ForegroundColor Cyan
     Write-Host "        -> Don sach & loai bo (.agents, .agent, .claude, .design-references," -ForegroundColor Gray
     Write-Host "           ANTIGRAVITY_MASTER_BRAIN.md, skills-lock.json, CLAUDE.md)" -ForegroundColor Gray
-    Write-Host "           + van chep du 100% ocr-nang-cao\venv + Python313 + ollama_models + SQL .bak." -ForegroundColor Gray
+    Write-Host "           + van chep du 100% ocr-nang-cao\venv + Python313 + model OCR + reranker + ollama_models + SQL .bak." -ForegroundColor Gray
     Write-Host ""
     Write-Host "    [3] Exit (Thoat)" -ForegroundColor White
     Write-Host ""
@@ -681,7 +691,7 @@ if (-not $includeSkills -and (Test-Path -LiteralPath $DestProject)) {
 $modeLabel = if ($includeSkills) { "CO SKILL (Full 100%)" } else { "KHONG SKILL (Sach gon cho Server)" }
 Write-Step 15 "[1/6] Dong bo du an qk7-datahub [$modeLabel]"
 
-# Bao ve cac thu muc dich ma ben nguon la Junction (ocr-nang-cao\venv, uiverse-galaxy\library) khoi bi /MIR xoa nham
+# Bao ve cac thu muc dich ma ben nguon la Junction (ocr-nang-cao\venv, model OCR, uiverse-galaxy\library) khoi bi /MIR xoa nham
 $srcOcrAdvVenv = Join-Path $SourceProject 'ocr-nang-cao\venv'
 $dstOcrAdvVenv = Join-Path $DestProject   'ocr-nang-cao\venv'
 $srcGalaxyLib  = Join-Path $SourceProject '.claude\skills\uiverse-galaxy\library'
@@ -694,6 +704,10 @@ $xdProject.Add((Join-Path $SourceProject 'backend\node_modules\qk7-datahub'))
 $xdProject.Add((Join-Path $DestProject   'backend\node_modules\qk7-datahub'))
 $xdProject.Add($srcOcrAdvVenv)
 $xdProject.Add($dstOcrAdvVenv)
+foreach ($md in $OcrModelDirs) {
+    $xdProject.Add((Join-Path $SourceProject $md))
+    $xdProject.Add((Join-Path $DestProject   $md))
+}
 
 $xfProject = New-Object System.Collections.Generic.List[string]
 $xfProject.Add('*.lock')
@@ -715,6 +729,17 @@ if ($includeSkills) {
     if ($realGalaxyLib) {
         $repGal = Sync-FolderWithReport -Label 'Skill uiverse-galaxy\library (giai Junction)' -Src $realGalaxyLib -Dst $dstGalaxyLib -ExcludeDirs @('__pycache__') -Mirror $true
         $reports.Add($repGal)
+    }
+}
+
+# Chep model OCR tu thu muc that vao dung vi tri cu trong goi (may moi khong can Junction)
+foreach ($md in $OcrModelDirs) {
+    $realModel = Resolve-RealFolder (Join-Path $SourceProject $md)
+    if ($realModel) {
+        $repModel = Sync-FolderWithReport -Label "Model $md" -Src $realModel -Dst (Join-Path $DestProject $md) -ExcludeDirs @('__pycache__') -Mirror $true
+        $reports.Add($repModel)
+    } else {
+        Write-WarnMsg "Khong tim thay $md tren may goc -> Bo qua (giu nguyen ban cu trong goi neu co)."
     }
 }
 
@@ -741,9 +766,18 @@ $reports.Add($repPy)
 # ==============================================================================
 # BUOC 4/6: DONG BO MODEL AI OLLAMA (%USERPROFILE%\.ollama\models -> F:\QK7_Migrate\ollama_models)
 # ==============================================================================
-Write-Step 78 "[4/6] Dong bo Model AI Ollama (qwen2.5 / bge-m3)"
+Write-Step 78 "[4/6] Dong bo Model AI Ollama (qwen2.5 / bge-m3) & Reranker"
 $repOl = Sync-FolderWithReport -Label 'ollama_models' -Src $SrcOllama -Dst $DestOllama -Mirror $true
 $reports.Add($repOl)
+
+# Reranker la tinh nang tuy chon (mac dinh tat): may goc khong co thi chi canh bao, khong tinh la loi
+$hasReranker = Test-Path -LiteralPath (Join-Path $SrcReranker 'model.onnx')
+if ($hasReranker) {
+    $repRr = Sync-FolderWithReport -Label $RerankerRel -Src $SrcReranker -Dst $DestReranker -Mirror $true
+    $reports.Add($repRr)
+} else {
+    Write-WarnMsg "Khong tim thay model reranker tai $SrcReranker -> Bo qua."
+}
 
 # ==============================================================================
 # BUOC 5/6: BACKUP MOI NHAT DATABASE SQL SERVER (QK7_ThuVienSo -> F:\QK7_Migrate\QK7_ThuVienSo.bak)
@@ -840,13 +874,20 @@ $auditItems = @(
     @{ Name = 'qk7-datahub\backend\uploads';            Ok = (Test-Path -LiteralPath (Join-Path $DestProject 'backend\uploads')) },
     @{ Name = 'qk7-datahub\frontend\node_modules';      Ok = (Test-Path -LiteralPath (Join-Path $DestProject 'frontend\node_modules')) },
     @{ Name = 'qk7-datahub\boxchat + qdrant_data';      Ok = ((Test-Path -LiteralPath (Join-Path $DestProject 'boxchat\.env')) -and (Test-Path -LiteralPath (Join-Path $DestProject 'boxchat\local_storage\qdrant_data'))) },
-    @{ Name = 'qk7-datahub\ocr-service (venv + model)'; Ok = ((Test-Path -LiteralPath (Join-Path $DestProject 'ocr-service\venv\Scripts\python.exe')) -and (Test-Path -LiteralPath (Join-Path $DestProject 'ocr-service\model_weight\vietocr\vgg_seq2seq.pth'))) },
-    @{ Name = 'qk7-datahub\ocr-nang-cao (venv + model)';Ok = ((Test-Path -LiteralPath (Join-Path $DestProject 'ocr-nang-cao\venv\Scripts\python.exe')) -and (Test-Path -LiteralPath (Join-Path $DestProject 'ocr-nang-cao\model\model.safetensors'))) },
+    @{ Name = 'qk7-datahub\ocr-service (venv + model)'; Ok = ((Test-Path -LiteralPath (Join-Path $DestProject 'ocr-service\venv\Scripts\python.exe')) -and (Test-Path -LiteralPath (Join-Path $DestProject 'ocr-service\model_weight\vietocr\vgg_seq2seq.pth')) -and (Test-Path -LiteralPath (Join-Path $DestProject 'ocr-service\model_weight\paddleocr\paddlex_cache\official_models\PP-OCRv5_mobile_det'))) },
+    @{ Name = 'qk7-datahub\ocr-nang-cao (venv + model)';Ok = ((Test-Path -LiteralPath (Join-Path $DestProject 'ocr-nang-cao\venv\Scripts\python.exe')) -and (Test-Path -LiteralPath (Join-Path $DestProject 'ocr-nang-cao\model\model.safetensors')) -and (Test-Path -LiteralPath (Join-Path $DestProject 'ocr-nang-cao\ppocr\PP-OCRv6_rec_medium.onnx')) -and (Test-Path -LiteralPath (Join-Path $DestProject 'ocr-nang-cao\tessdata\vie.traineddata'))) },
     @{ Name = 'cai-dat-may-moi-offline.bat (1-Click)';  Ok = ((Test-Path -LiteralPath (Join-Path $DestProject 'scripts\cai-dat-may-moi-offline.bat')) -and (Test-Path -LiteralPath $topInstallerBat)) },
     @{ Name = 'Python313\python.exe';                   Ok = (Test-Path -LiteralPath (Join-Path $DestPython 'python.exe')) },
     @{ Name = 'ollama_models\manifests';                Ok = (Test-Path -LiteralPath (Join-Path $DestOllama 'manifests')) },
     @{ Name = "QK7_ThuVienSo.bak (hom nay)";            Ok = ((Test-Path -LiteralPath $DestBak) -and ((Get-Item -LiteralPath $DestBak).LastWriteTime -gt (Get-Date).AddMinutes(-10))) }
 )
+
+if ($hasReranker) {
+    $auditItems += @{
+        Name = "$RerankerRel (reranker)";
+        Ok   = ((Test-Path -LiteralPath (Join-Path $DestReranker 'model.onnx')) -and (Test-Path -LiteralPath (Join-Path $DestReranker 'tokenizer.json')))
+    }
+}
 
 if ($includeSkills) {
     $auditItems += @{
@@ -883,7 +924,7 @@ Write-Host ("     => TONG CONG FILE THAY DOI               : +{0:N0} moi | ~{1:N
 Write-Host ("     => DATABASE SQL [$dbName]              : $newBakDesc ($tableCount bang)" ) -ForegroundColor Green
 
 Write-Host ""
-Write-Host "  2. KIEM DINH 15/15 THANH PHAN TRONG $MigrateRoot`:" -ForegroundColor White
+Write-Host "  2. KIEM DINH $($auditItems.Count) THANH PHAN TRONG $MigrateRoot`:" -ForegroundColor White
 $allAuditOk = $true
 foreach ($ai in $auditItems) {
     if ($ai.Ok) {

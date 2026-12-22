@@ -4,6 +4,26 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.111-nen-dang-nhap-gif] — 2026-12-21
+
+- **Nền trang đăng nhập đổi từ MP4 sang GIF** (`TechVideoBackground.tsx`): dùng `videos/tech-matrix-bg-nhe.gif` (1600×900, 12,5 khung/giây, 64 màu, 46 MB), tạo từ `tech-matrix-bg.mp4` và cắt còn một vòng lặp 10 giây (bản gốc 30 giây là 3 vòng giống nhau).
+- Đã xoá `tech-matrix-bg.gif` và `tech-matrix-bg.mp4` ở `frontend/public/videos` và `backend/public/videos` (MP4 lấy lại được từ git).
+- Không dùng GIF gốc (1920×1080, 309 MB): đo trên Chrome chỉ đạt 0,2 khung/giây, khựng tới 3 giây, RAM 1,4 GB.
+
+## [v1.8.110-tu-chay-reranker] — 2026-12-21
+
+- **`scripts/s.bat`** tự chạy reranker (`reranker-service/start.bat`, cổng 8004) khi có model ở `models\bge-reranker-v2-m3-int8` cạnh dự án; không có model thì chỉ cảnh báo. `AI_RERANKER_ENABLED=0` là tắt hẳn.
+- **`scripts/switch-ip.ps1`** (`doi-ip.bat`, trình cài máy mới) đặt `AI_RERANKER_ENABLED=1` trong `backend\.env` nếu biến còn trống và máy có model; giá trị đã đặt thì giữ nguyên.
+- **`scripts/giam-sat.js`** theo dõi và tự bật lại reranker; **`scripts/menu.js`** hiện tình trạng và dừng cả cổng 8004.
+- Đo trên máy phát triển (12 luồng CPU): xếp lại 24 câu mất 1,6 giây (câu 160 ký tự), 2,8 giây (300), 5,6–7,6 giây (600); RAM khoảng 1 GB. Máy yếu có thể vượt hạn 8 giây, khi đó chat quay về cách cũ sau khi đã chờ.
+
+## [v1.8.109-gom-model-ve-thu-muc-models] — 2026-12-21
+
+- **Gom model về `models/` cạnh dự án** (thay đổi trên máy phát triển, không sửa mã): `models\ollama`, `models\ocr-service`, `models\ocr-nang-cao`. Các đường dẫn cũ (`ocr-service\model_weight`, `ocr-nang-cao\model`, `ppocr`, `tessdata`, `%USERPROFILE%\.ollama\models`) là junction trỏ sang; `OLLAMA_MODELS` trỏ vào `models\ollama`.
+- **Model reranker** đặt tại `models\bge-reranker-v2-m3-int8` (đường dẫn mặc định của `reranker-service/server.py`); chạy thử qua `ai-reranker.js` đạt. Vẫn mặc định tắt.
+- **`scripts/dongbocode.bat`** chép đủ model khi chúng là junction: 4 thư mục model OCR được giải junction và chép vào đúng vị trí cũ trong gói; reranker chép vào `QK7_Migrate\models\bge-reranker-v2-m3-int8` (không có thì chỉ cảnh báo). Bước kiểm định kiểm thêm PP-OCRv5, PP-OCRv6, Tesseract, reranker.
+- **`scripts/cai-dat-may-moi-offline.bat`** (bước 4/7) tự chép `QK7_Migrate\models\bge-reranker-v2-m3-int8` vào `models\` cạnh thư mục dự án trên máy mới, đối chiếu dung lượng từng tệp và kiểm tra Python có `onnxruntime`/`tokenizers`. Gói không có, ổ đầy hoặc chép lỗi thì chỉ cảnh báo, cài đặt vẫn tiếp tục.
+
 ## [v1.8.108-kiem-sql-du-phong-reranker-cham-trich-dan] — 2026-12-21
 
 - **2A — SQL dự phòng có kiểm lần cuối** (`ai-routes.js`): trước khi liệt kê văn bản, chạy lại `findBlockedCitations` (cùng bộ kiểm với đường AI) cho các văn bản tìm được; văn bản vượt cấp, không còn trong CSDL hoặc cấp 3+ chưa quét vân tay mà không gắn cờ vân tay bị bỏ và ghi nhật ký `AI_ANSWER_BLOCKED`; không kiểm được (CSDL bận) thì không trả danh sách. Bộ đo HTTP (`do-chat-http.js --ky`): 400 yêu cầu, 228 ca vượt quyền → 0 rò rỉ, 172 ca được phép đều có trích dẫn.

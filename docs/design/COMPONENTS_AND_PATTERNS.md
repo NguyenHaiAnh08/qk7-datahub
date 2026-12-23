@@ -122,3 +122,18 @@ Nhân sự `uiverse-galaxy` quản lý **3,802 thành phần UI thủ công** t�
   - **Tổng Quan Bài Giảng Số:** Xanh Dương Học Viện (`blue`).
   - **Tổng Quan Thư Viện Số:** Vàng Kim / Hổ Phách (`amber`).
 - Trạng thái thu gọn của cả 3 khung thống nhất dùng nút mở rộng **`Bấm để xem chi tiết`** màu xanh lá (`text-emerald-600 dark:text-emerald-400`).
+
+### 7.5. Trang Đăng nhập: Một Khung, Hai Cổng
+- [`DualGatewayPortal.tsx`](../../frontend/src/components/auth/DualGatewayPortal.tsx) giữ khung, logo và hai biểu mẫu. Dưới logo là thanh viên thuốc [`PortalPillTabs.tsx`](../../frontend/src/components/auth/PortalPillTabs.tsx) (Lucian UX/UI #039, MIT): *Trung Tâm Dữ Liệu Số* bên trái, mặc định; *Hệ Thống Quản Lý Đào Tạo* bên phải. Phím mũi tên trái/phải chuyển được.
+- Hai biểu mẫu trượt như hai trang liền nhau, cách nhau đúng một bề rộng khung nên không đè lên nhau. Bấm dồn thì đi tiếp từ chỗ đang đứng. Bật "giảm chuyển động" thì đổi ngay, không trượt.
+- Hai biểu mẫu luôn nằm sẵn trong trang nên chữ đã gõ được giữ khi chuyển cổng.
+- **Bài học về phần tử thừa:** ẩn một khối bằng `visibility: hidden` chưa đủ khi bên trong có nút dùng `transition-all`, vì nút giữ hình thêm đúng thời gian chuyển của nó. Phải kèm `opacity: 0` ở khối ngoài.
+
+### 7.6. Nút Gạt `SpringSwitch` & Cài đặt Nền Đăng nhập
+- [`SpringSwitch.tsx`](../../frontend/src/components/common/SpringSwitch.tsx) (Lucian UX/UI #433, MIT) là nút gạt bật/tắt dùng chung: núm giãn khi nhấn giữ rồi trượt sang, bấm được cả hàng, dùng được `Tab` và `Space`.
+- [`LoginSettings.tsx`](../../frontend/src/components/auth/LoginSettings.tsx): nút bánh răng cạnh nút Máy tính/iPad, mở khung hai nút gạt *Video chạy nền đăng nhập* và *Trống đồng xoay*. Cả hai luôn bật khi mở trang, **không lưu** lựa chọn.
+- Tắt video thì GIF mờ dần về ảnh tĩnh `videos/tech-matrix-bg-poster.webp` rồi được gỡ khỏi trang. Tắt trống đồng thì dừng tại góc đang xoay.
+
+### 7.7. Báo Thao tác Sai bằng Rung (`useShake`)
+- Hook [`useShake.ts`](../../frontend/src/hooks/useShake.ts) rung ngang phần tử 450ms; bật "giảm chuyển động" thì nhấp nháy tại chỗ.
+- Đang dùng cho hình vân tay khi quét không khớp, luôn đi kèm chữ *"Vân tay không khớp"*. Không dùng rung làm dấu hiệu duy nhất.

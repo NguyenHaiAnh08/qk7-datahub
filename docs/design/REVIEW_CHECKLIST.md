@@ -17,6 +17,7 @@ Mọi thay đổi liên quan đến giao diện trong `frontend/src/` phải vư
 - [ ] **Thống nhất bo góc (`6px` / `8px` / `12px`)** theo `App.tsx ConfigProvider`, không trộn lẫn các bán kính ngẫu nhiên.
 - [ ] **Kỷ luật chuyển động (`150–250ms` cho thao tác thường):** Không có hiệu ứng tự chạy cản trở thao tác vào trang hoặc `transition: linear`.
 - [ ] **Phân trang chuẩn cố định (Lucian #449 + #043):** Mọi bảng/lưới/danh sách có phân trang bắt buộc sử dụng `PaginationBar.tsx` (7 khe trượt `1 2 3 4 5 ... N`) kèm `usePageTransition` (`PageTransitionStage.tsx`); không dùng `<Pagination>` AntD hoặc nút `Trước / Sau` tự chế.
+- [ ] **Chuyển trạng thái không để lại phần tử thừa:** Chuyển qua lại và bấm dồn nhiều lần, khối cũ không hiện lại, không đè lên khối mới, không nhảy vị trí.
 
 ---
 

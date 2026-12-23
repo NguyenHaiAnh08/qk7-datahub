@@ -2,7 +2,7 @@
 
 > **Bảo mật:** Cấp Trường Quân sự Quân khu 7  
 > **Phiên bản kiến trúc:** v3.8-ENTERPRISE (Dual-Platform Desktop & iPadOS, React 18 + TS SPA, Express 5 Gateway, AI RAG & ZKTeco Biometric Engine)  
-> **Ngày cập nhật:** 29/11/2026  
+> **Ngày cập nhật:** 23/12/2026  
 
 ---
 
@@ -174,13 +174,12 @@ graph TB
 qk7-datahub/
 ├── package.json                            # Điều phối kịch bản khởi chạy toàn hệ thống
 ├── README.md                               # Sổ tay hướng dẫn khởi động nhanh
-├── SETUP_SERVER.md                         # Sổ tay hướng dẫn cài đặt Server & Client chi tiết
-├── SYSTEM_ARCHITECTURE.md                  # Tài liệu kiến trúc toàn diện hệ thống
+├── docs/                                   # Tài liệu: architecture/, guides/, security/, design/, CHANGELOG.md
+├── setup/                                  # Mọi tệp cài đặt (xem setup/README.md)
 │
 ├── backend/                                # 🟢 MÁY CHỦ BACKEND EXPRESS 5 & WEBSOCKET GATEWAY
 │   ├── server.js                           # Entry point Express Gateway (:8000), SPA Fallback, Biometric APIs
 │   ├── swagger.js                          # Đặc tả OpenAPI 3.0 / Swagger UI (/api-docs)
-│   ├── setup-passwords.js                  # Tiện ích băm mật khẩu bcrypt tài khoản quân nhân
 │   ├── package.json                        # Cấu hình dependencies backend
 │   │
 │   ├── src/                                # LOGIC NGHIỆP VỤ BACKEND
@@ -196,7 +195,15 @@ qk7-datahub/
 │   │   ├── ai-settings.js                  # Cài đặt AI (tự động theo máy / tự chỉnh), lưu backend/config/ai-settings.json
 │   │   ├── ai-timing.js                    # Ghi thời gian trả lời chat vào backend/logs/thoi-gian-chat.log
 │   │   ├── ocr-queue.js                    # Hàng đợi đọc toàn văn ngầm (xếp, chạy, hủy việc đang chờ)
+│   │   ├── ai-clause.js                    # Trả lời theo điều khoản, ép model viết theo JSON có mã nguồn
+│   │   ├── ai-messages.js                  # Câu báo "không đủ dữ liệu", "chưa được mở khoá", gợi ý số hiệu gần giống
+│   │   ├── ai-reranker.js                  # Gọi reranker-service (:8004), mặc định tắt
+│   │   ├── ai-internal-key.js              # Khoá nội bộ X-Internal-Key giữa backend và boxchat (tùy chọn)
+│   │   ├── page-quality.js                 # Nhãn chất lượng trang OCR: clean | needs_review | failed
+│   │   ├── redact-paths.js                 # Gỡ đường dẫn tệp máy chủ khỏi mọi phản hồi JSON
+│   │   ├── quick-login.js                  # Chọn nhanh tài khoản thử nghiệm (chỉ khi APP_MODE=dev)
 │   │   └── fingerprint-ws.js               # WebSocket Server (/ws/fingerprint) điều phối máy quét ZK9500
+│   │                                       # (danh sách đủ tệp và route: docs/guides/BE_CODE_MAP.md)
 │   │
 │   ├── config/ai-settings.json             # Cài đặt AI riêng từng máy (Git ignored, tự tạo khi lưu)
 │   ├── logs/                               # Log hiệu năng & thoi-gian-chat.log (Git ignored)
@@ -230,6 +237,9 @@ qk7-datahub/
 │   ├── zk_service.py                       # CTypes wrapper kết nối trực tiếp SDK ZKTeco ZK9500 (libzkfp.dll)
 │   ├── libzkfp.dll                         # Thư viện liên kết động C++ điều khiển cảm biến quang học ZKTeco
 │   ├── device_id.txt                       # Mã định danh thiết bị máy quét gắn với trạm làm việc
+│   ├── brand.py                            # Tên, logo dùng chung cho agent và bộ cài
+│   ├── build_exe.py / build_setup.py       # Đóng gói agent và bộ cài TQSQK7AgentSetup.exe
+│   ├── installer_setup.py                  # Mã của bộ cài (cài, /silent, /uninstall)
 │   └── requirements.txt                    # Dependencies: websockets, aiohttp...
 │
 ├── ocr-service/                            # 🟡 MICROSERVICE OCR AIR-GAPPED OFFLINE (:8002 - FastAPI)
@@ -241,6 +251,9 @@ qk7-datahub/
 │
 ├── ocr-nang-cao/                           # 🟠 OCR NÂNG CAO (:8003, chỉ nghe 127.0.0.1, tùy chọn)
 │   └── ...                                 # Tesseract + PP-OCRv6 đối chiếu số + ProtonX sửa dấu (xem ocr-nang-cao/README.md)
+│
+├── reranker-service/                       # ⚪ XẾP HẠNG LẠI CÂU NGUỒN (:8004, chỉ nghe 127.0.0.1, mặc định tắt)
+│   └── server.py                           # bge-reranker-v2-m3 int8 ONNX
 │
 ├── frontend/                               # 🔵 GIAO DIỆN CLIENT REACT 18 + TYPESCRIPT + ANT DESIGN
 │   ├── index.html                          # DUY NHẤT 1 file HTML vỏ bọc cho toàn ứng dụng
@@ -261,7 +274,7 @@ qk7-datahub/
 │       │   └── modules/                    # Định nghĩa tuyến đường theo từng module nghiệp vụ
 │       │
 │       ├── pages/                          # CÁC MÀN HÌNH CHỨC NĂNG CHÍNH
-│       │   ├── LoginPage.tsx               # Màn hình đăng nhập quân nhân
+│       │   ├── LoginPage.tsx               # Đăng nhập: một khung, hai cổng, nút bánh răng cài đặt nền
 │       │   ├── PortalPage.tsx              # Trung tâm thư viện số (Cổng tra cứu tài liệu)
 │       │   ├── MyUnitPage.tsx              # Đơn vị của tôi (Quản lý tài liệu theo đơn vị trực thuộc)
 │       │   ├── DocumentDeskPage.tsx        # Bàn làm việc số hóa văn thư
@@ -275,7 +288,8 @@ qk7-datahub/
 │       │   ├── ai-chat/                    # AIChatWidget (Cửa sổ trợ lý AI nổi, Markdown, LaTeX, Citations)
 │       │   ├── document-desk/              # FingerprintScanModal (Hộp thoại quét vân tay xác thực xem PDF)
 │       │   ├── users/                      # UserTable, UserFormModal, FingerprintEnrollModal
-│       │   ├── auth/                       # LoginForm
+│       │   ├── auth/                       # DualGatewayPortal (khung chung), PortalPillTabs (viên thuốc chuyển cổng), LoginForm,
+│       │   │                               # TrainingLoginForm, LoginSettings, QuickAccounts, nền video và trống đồng
 │       │   ├── portal/                     # SecurityBanner, DocumentCard, PortalDocumentList
 │       │   ├── lectures/                   # Quản lý bài giảng, duyệt 2 tầng, xem SCORM/PDF
 │       │   └── dashboard/                  # PHÂN HỆ QUẢN TRỊ & TRUNG TÂM KIỂM TOÁN SOC
@@ -284,7 +298,7 @@ qk7-datahub/
 │       │       ├── StatCard.tsx            # Thẻ thống kê chỉ số nghiệp vụ
 │       │       └── DistributionChart.tsx   # Biểu đồ phân bổ loại văn bản & an ninh
 │       │
-│       ├── hooks/                          # REACT CUSTOM HOOKS (useDeviceMode, useAuth...)
+│       ├── hooks/                          # REACT CUSTOM HOOKS (useDeviceMode, useAuth, useShake...)
 │       ├── utils/                          # TIỆN ÍCH HỆ THỐNG (exportAuditReportExcel...)
 │       ├── services/                       # TẦNG DỊCH VỤ MẠNG & INTEGRATION (http, auth, document, ai, fingerprint...)
 │       ├── contexts/                       # Quản lý trạng thái toàn cục (Auth, Theme, DeviceMode, NetworkStatus)
@@ -326,7 +340,7 @@ qk7-datahub/
    > `X-Fingerprint-Token: <token_jwt>`
 2. **Cơ Chế Cấp Biometric Token:**
    - Trình duyệt yêu cầu trạm quét `agent.py` trên máy người dùng đặt ngón tay lên máy quét ZKTeco ZK9500.
-   - Khi dấu vân tay quét được khớp với mẫu lưu trữ của quân nhân (thuật toán zkfinger10 với điểm tương đồng ≥ 60%), Gateway sinh ra một JWT `fingerprint_token` ký bằng mật mã quân sự, có thời hạn hiệu lực **5 phút**, gắn chặt với cặp `(user_id, file_id)`.
+   - Khi dấu vân tay quét được khớp với mẫu lưu trữ của quân nhân (thuật toán zkfinger10 với điểm khớp từ `MATCH_SCORE_THRESHOLD`, mặc định 45), Gateway sinh ra một JWT `fingerprint_token` ký bằng mật mã quân sự, có thời hạn hiệu lực **5 phút**, gắn chặt với cặp `(user_id, file_id)`.
    - Nếu không có hoặc token hết hạn/sai lệch, Gateway từ chối phục vụ ngay lập tức với mã lỗi `403 Forbidden`.
 
 ### 4.3. Kiểm Soát Độ Mật Trong Luồng RAG Của Trợ Lý AI
@@ -335,6 +349,7 @@ qk7-datahub/
    > `doc.security_level_id <= user_clearance`
 
    Ngăn chặn hoàn toàn việc AI trích dẫn hoặc tổng hợp thông tin từ văn bản vượt quá cấp mật của người hỏi.
+3. **Mở khoá cấp cao trong chat:** mặc định chat chỉ dùng tài liệu cấp 1–2. Quét vân tay mở cấp 3, thêm mã PIN mở cấp 4–5 (không vượt cấp mật của người hỏi). Mở khoá là token `level_unlock`, giữ đến khi đăng xuất (tối đa `JWT_EXPIRES_IN`) và chỉ dùng được trong đúng phiên đăng nhập đã cấp. Token này không mở được tệp PDF; xem tệp vẫn cần `X-Fingerprint-Token` riêng, hiệu lực 5 phút.
 
 ---
 
@@ -366,7 +381,12 @@ sequenceDiagram
     Officer->>Scanner: Đặt ngón tay lên mặt kính ZK9500
     Scanner-->>LocalAgent: Thu nhận ảnh 500 DPI & trích xuất đặc trưng
     LocalAgent->>LocalAgent: zk_service.verify_match (So sánh 1:1)
-    alt Khớp vân tay (Match Score >= 60%)
+    loop Mỗi lần không khớp mà còn thử lại (tối đa 3 lần)
+        LocalAgent-->>Gateway: scan_mismatch
+        UI->>Gateway: GET /api/fingerprint/scan-progress (Header: X-Scan-Id)
+        Gateway-->>UI: { misses } rồi hình vân tay rung
+    end
+    alt Khớp vân tay (điểm từ 45 trở lên)
         LocalAgent-->>Gateway: WebSocket Send: scan_result { success: true, score: 85 }
         Gateway->>Gateway: Ký tạo JWT fingerprint_token (Hiệu lực 5 phút)
         Gateway->>DB: INSERT INTO ACCESS_LOG (action='FINGERPRINT_OK')
@@ -376,7 +396,7 @@ sequenceDiagram
         Gateway->>Disk: Đọc luồng PDF an toàn
         Disk-->>Gateway: Stream tệp tin PDF
         Gateway-->>UI: Hiển thị PDF trực quan trong DocumentPreviewModal
-    else Không khớp hoặc hết thời gian (Timeout 15s)
+    else Không khớp cả 3 lần hoặc hết thời gian (45 giây)
         LocalAgent-->>Gateway: WebSocket Send: scan_result { success: false, reason: "Mismatch" }
         Gateway->>DB: INSERT INTO ACCESS_LOG (action='FINGERPRINT_FAIL')
         Gateway-->>UI: { success: false, error: "Vân tay không trùng khớp" }
@@ -662,10 +682,10 @@ Ghi nhận: backend tin cờ `requires_biometric` do boxchat gắn (thiết kế
 - **Thư viện lõi:** Tích hợp trực tiếp file nhị phân `libzkfp.dll` qua module `ctypes` trong Python, thuật toán đối sánh mẫu đặc trưng vân tay quân sự **ZKFinger 10.0**.
 
 ### 8.2. Mô Hình Phân Phối Hardware Agent (:9001)
-- Trên mỗi máy trạm làm việc của quân nhân được cài đặt **Fingerprint Local Agent** (`fingerprint/agent.py`).
+- Trên mỗi máy trạm làm việc của quân nhân được cài đặt **Fingerprint Local Agent** (`fingerprint/agent.py`), thường qua bộ cài `TQSQK7AgentSetup.exe` (mục 10.3).
 - Agent chạy nền với 2 vai trò:
-  1. **HTTP Micro-Server nội bộ (`http://127.0.0.1:9001`):** Cung cấp `GET /device-id` để trình duyệt nhận diện máy quét và `GET /enroll-status` để lấy tiến trình quét 3 lần theo thời gian thực.
-  2. **WebSocket Client (`ws://localhost:8000/ws/fingerprint`):** Duy trì kênh kết nối an toàn 2 chiều với Backend Gateway, chờ nhận các lệnh `scan_request` hoặc `enroll_request`.
+  1. **HTTP Micro-Server nội bộ (`https://127.0.0.1:9001`, tự lùi về `http` khi thiếu chứng chỉ):** Cung cấp `GET /device-id` để trình duyệt nhận diện máy quét và `GET /enroll-status` để lấy tiến trình quét 3 lần theo thời gian thực.
+  2. **WebSocket Client (`/ws/fingerprint` trên cổng 8000):** Duy trì kênh kết nối 2 chiều với Backend Gateway, chờ nhận các lệnh `scan_request` hoặc `enroll_request`. Agent bản mới và máy chủ xác thực nhau bằng HMAC-SHA256 từ `BRIDGE_TOKEN`, token không đi qua mạng (agent bản cũ còn gửi thẳng token). Khi mọi máy con đã cập nhật, đặt `AGENT_ALLOW_LEGACY=false` để từ chối agent bản cũ.
 
 ### 8.3. Quy Trình Bảo Mật & Mã Hóa Mẫu Vân Tay
 - Mẫu vân tay sau khi đăng ký (enrollment) được hợp nhất từ 3 lần đặt ngón tay liên tiếp, tạo ra chuỗi byte đặc trưng (template) độ dài ~1024 bytes.
@@ -683,6 +703,9 @@ Ghi nhận: backend tin cờ `requires_biometric` do boxchat gắn (thiết kế
 - **Xác Thực 1 Lần Chạm Mở Tài Liệu Mật (`FingerprintScanModal`):**
   - Tự động nhận diện `device_id` trạm cục bộ qua cổng `127.0.0.1:9001`.
   - Khi quân nhân chạm ngón tay, modal chuyển trạng thái quét và cấp quyền truy cập tài liệu Cấp 3 (Mật), Cấp 4 (Tối Mật) và Cấp 5 (Tuyệt Mật) chỉ trong < 1.2 giây.
+- **Báo sai ngay ở từng lần quét:**
+  - Agent cho thử tối đa 3 lần mỗi lượt quét và gửi `scan_mismatch` sau mỗi lần không khớp. Giao diện đọc số lần sai qua `GET /api/fingerprint/scan-progress` rồi rung hình vân tay (hook `useShake`). Bật "giảm chuyển động" thì nhấp nháy thay cho rung.
+  - Áp dụng cho mở tài liệu, đăng nhập Admin, xem lại PIN và lúc đăng ký vân tay lệch ngón. Agent bản cũ vẫn chạy nhưng chỉ rung ở lần sai cuối.
 
 ---
 
@@ -709,6 +732,7 @@ Boxchat (:8001, chỉ Gateway gọi) có thêm `GET /ai/hardware` (dò CPU/RAM/G
 | Phương Thức | Đường Dẫn API | Phân Quyền | Tham Số / Body | Mô Tả Chức Năng |
 | :---: | :--- | :---: | :--- | :--- |
 | `POST` | `/api/auth/fingerprint/verify` | Mọi cấp (≥ 1) | `{ file_id, device_id }` | Xác thực vân tay trực tiếp khi mở tài liệu độ mật cao (Cấp 3 - Mật, Cấp 4 - Tối Mật, Cấp 5 - Tuyệt Mật). Trả về `fingerprint_token` (JWT hiệu lực 5 phút) gửi kèm header `X-Fingerprint-Token`. |
+| `GET` | `/api/fingerprint/scan-progress` | Công khai | Header: `X-Scan-Id` (mã ngẫu nhiên 128 bit của lượt quét) | Trả `{ misses }`: số lần quét sai của lượt đang chờ. Mã lạ trả 0. Công khai vì bước vân tay khi Admin đăng nhập chưa có phiên. |
 | `POST` | `/api/admin/fingerprint/enroll/{userId}` | QTV (Cấp ≥ 4) | Path: `userId`<br/>Body: `{ device_id }` | Bắt đầu quy trình thu thập vân tay 3 bước trên thiết bị ZK9500 và lưu mẫu mã hóa AES-256-GCM vào bảng `USER_FINGERPRINT`. |
 | `DELETE`| `/api/admin/fingerprint/users/{userId}` | QTV (Cấp ≥ 4) | Path: `userId` | Hủy kích hoạt hoặc xóa dữ liệu vân tay đã đăng ký của quân nhân. |
 | `GET` | `/api/admin/fingerprint/agents` | QTV (Cấp ≥ 4) | — | Giám sát danh sách các máy quét vân tay vật lý (Agents) đang trực tuyến trong toàn mạng quân khu. |
@@ -807,7 +831,7 @@ JWT_EXPIRES_IN=8h
 
 # ─── Fingerprint ───
 FP_ENC_KEY=REDACTED_SECRET
-FINGERPRINT_BRIDGE_TOKEN=qk7_bridge_2026_secret_xyz9876543210abcdef
+BRIDGE_TOKEN=CHANGE_ME_BRIDGE_TOKEN_32_CHARS_MIN
 ```
 
 * **Sinh `JWT_SECRET` mới:** Chạy lệnh PowerShell và dán chuỗi sinh được vào `JWT_SECRET`:
@@ -847,13 +871,8 @@ Kiểm tra file build đã tự động xuất sang `backend/public/`:
 dir D:\QK7_DataHub\qk7-datahub\backend\public\index.html
 ```
 
-#### 7. Khởi tạo tài khoản quản trị viên
-Tại thư mục `backend`, chạy:
-```cmd
-cd /d D:\QK7_DataHub\qk7-datahub\backend
-node setup-passwords.js
-```
-*(Thiết lập tài khoản: Mã `USR-001`, Mật khẩu `123456789`, Vai trò `ADMIN`)*
+#### 7. Đăng nhập quản trị viên lần đầu
+Tài khoản có sẵn trong bản sao lưu CSDL (`QK7_ThuVienSo.bak`). `USR-001` chưa có vân tay thì đặt tạm `ADMIN_BOOTSTRAP_NO_FP=true`, đăng nhập, đăng ký vân tay, rồi bỏ cờ. Chi tiết: [SETUP_SERVER.md mục A.7](../guides/SETUP_SERVER.md).
 
 #### 8. Mở cổng tường lửa Windows Firewall (Server)
 Chạy lệnh PowerShell (Run as Administrator) mở port 8000:
@@ -877,77 +896,20 @@ New-NetFirewallRule -DisplayName "QK7 Backend 8000" -Direction Inbound -LocalPor
 
 ### 10.3. Thiết Lập Máy Trạm Client Quét Vân Tay (192.168.1.X)
 
-#### 1. Cài đặt driver ZK9500 & Python
-- Cài driver ZK9500 trên máy client và kiểm tra:
-  ```cmd
-  dir C:\Windows\System32\libzkfp.dll
-  ```
-- Kiểm tra Python (yêu cầu >= 3.10):
-  ```cmd
-  python --version
-  ```
+1. Trên máy chủ, trong thư mục `fingerprint`, tạo bộ cài: `python build_setup.py --server <IP_MÁY_CHỦ>`. Kết quả: `fingerprint\dist\TQSQK7AgentSetup.exe`.
+2. Trên máy con, cài driver ZKTeco ZK9500 bằng tay rồi cắm đầu đọc.
+3. Chạy `TQSQK7AgentSetup.exe`. Bộ cài không cần Python hay quyền quản trị, cài vào `%LOCALAPPDATA%\QK7Agent` và tự chạy cùng Windows.
+4. Kiểm tra: mở `https://127.0.0.1:9001/device-id` trên máy con, thấy mã thiết bị là được.
 
-#### 2. Cài chứng chỉ rootCA vào Windows Root Store
-Mở PowerShell (Run as Administrator) trên máy Client:
-```powershell
-# Copy rootCA.pem từ thư mục chia sẻ LAN về client
-Copy-Item "\\192.168.1.229\QK7Share\rootCA.pem" "C:\QK7Agent\rootCA.pem" -Force
-
-# Cài chứng chỉ vào Windows Root Store
-Import-Certificate -FilePath "C:\QK7Agent\rootCA.pem" -CertStoreLocation Cert:\LocalMachine\Root
-```
-
-#### 3. Tạo thư mục trạm máy quét `C:\QK7Agent\`
-```text
-C:\QK7Agent\
-├── agent.py
-├── libzkfp.dll
-├── requirements.txt
-├── s-agent.bat
-├── .env                    ← sửa ở bước 4
-└── (chưa có device_id.txt — sẽ tự sinh khi chạy lần đầu)
-```
-
-#### 4. Cấu hình file `C:\QK7Agent\.env`
-Tạo/sửa file `.env` trên máy Client (thay IP bằng IP máy server thực tế):
-```env
-# Cấu hình cho MÁY CLIENT — KHÔNG dùng localhost
-BACKEND_WS_URL=ws://192.168.1.229:8000/ws/fingerprint
-BRIDGE_TOKEN=qk7_bridge_2026_secret_xyz9876543210abcdef
-DEVICE_SERVER_HOST=127.0.0.1
-DEVICE_SERVER_PORT=9001
-MATCH_SCORE_THRESHOLD=45
-```
-
-#### 5. Cài đặt Python dependencies
-```cmd
-cd /d C:\QK7Agent
-pip install -r requirements.txt
-```
-
-#### 6. Chạy thử nghiệm Fingerprint Agent
-```cmd
-cd /d C:\QK7Agent
-python agent.py
-```
-*(Hoặc click đúp file `s-agent.bat`)*
-
-#### 7. Đăng ký tự động chạy khi Login (Startup)
-1. Nhấn **Win + R**, nhập `shell:startup`, bấm **Enter**.
-2. Trong thư mục vừa mở, click chuột phải → **New** → **Shortcut**.
-3. Trong ô *"Type the location of the item"*, nhập:
-   ```text
-   C:\QK7Agent\s-agent.bat
-   ```
-4. Bấm **Next** → đặt tên `QK7 Fingerprint Agent` → bấm **Finish**.
+Tệp cài chứa `BRIDGE_TOKEN`, chỉ chia sẻ trong mạng nội bộ. Cách cài thủ công bằng Python và các lỗi thường gặp: [SETUP_SERVER.md Phần C](../guides/SETUP_SERVER.md).
 
 ---
 
 ### 10.4. Kiểm Tra & Giám Sát Truy Cập Toàn Mạng
-* **Cổng giao diện người dùng:** `http://192.168.1.229:8000` *(hoặc IP máy server)*
-* **Tài liệu Swagger API:** `http://192.168.1.229:8000/api-docs`
-* **API Trợ lý AI boxchat:** `http://192.168.1.229:8001/docs`
-* **Trạm kiểm soát vân tay nội bộ:** `http://127.0.0.1:9001/device-id`
+* **Cổng giao diện người dùng:** `https://192.168.1.229:8000` *(hoặc IP máy server; `http://` khi `USE_HTTPS=false`)*
+* **Tài liệu Swagger API:** `https://192.168.1.229:8000/api-docs` *(khi `APP_MODE=dev`)*
+* **API Trợ lý AI boxchat:** `http://127.0.0.1:8001/docs` *(chỉ mở trên máy chủ, chặn cổng 8001 từ mạng ngoài)*
+* **Trạm kiểm soát vân tay nội bộ:** `https://127.0.0.1:9001/device-id`
 
 ---
 
@@ -1458,12 +1420,10 @@ sequenceDiagram
   * Vé tạm này chỉ có một quyền duy nhất: gọi endpoint `/api/auth/login/admin-fp-verify` kèm mã định danh máy quét `device_id`.
   * Sau khi ngón tay đặt lên cảm biến ZK9500 và đối sánh đạt điểm số tin cậy (Score $\ge 45$), Gateway mới phát hành JWT chính thức với đầy đủ quyền hạn.
 
-### 23.2. Cơ Chế Khởi Tạo An Toàn Dự Phòng (Fail-Safe Initialization)
-* **Vấn Đề Kỹ Thuật (Chicken-and-Egg Dilemma):** Khi triển khai hệ thống mới tại đơn vị hoặc sau khi quản trị viên reset mẫu vân tay qua CLI, tài khoản Admin chưa có mẫu vân tay trong bảng `USER_FINGERPRINT` (`active = 0`). Nếu cưỡng chế 2FA ngay lập tức, Admin sẽ bị kẹt vĩnh viễn ở màn hình đăng nhập.
-* **Giải Pháp Fail-Safe:**
-  * Tại `backend/server.js`: Nếu kiểm tra thấy Admin chưa có mẫu vân tay `active = 1`, hệ thống tạm thời cho phép hoàn tất đăng nhập bằng mật khẩu lớp 1.
-  * Đồng thời ghi nhật ký cảnh báo an ninh: `LOGIN_NO_FP_WARNING: Admin đăng nhập không qua 2FA vân tay (chưa enroll) — Yêu cầu enroll ngay`.
-  * Trên giao diện Admin: Hiển thị thanh cảnh báo màu hổ phách nhắc nhở quản trị viên di chuyển ngay đến trang **Quản lý người dùng** để thực hiện thu thập mẫu vân tay 3 bước.
+### 23.2. Đăng Nhập Lần Đầu Khi Chưa Có Vân Tay
+* **Mặc định:** mọi tài khoản có vai trò Quản trị viên mà chưa đăng ký vân tay đều bị từ chối (`403 ADMIN_FINGERPRINT_REQUIRED`) và ghi nhật ký `LOGIN_ADMIN_NO_FP_BLOCKED`.
+* **Ngoại lệ duy nhất cho CSDL mới:** `USR-001`, khi chưa có vân tay và `backend/.env` đặt `ADMIN_BOOTSTRAP_NO_FP=true`. Lần đăng nhập đó ghi nhật ký `LOGIN_ADMIN_BOOTSTRAP`.
+* Đăng ký vân tay xong thì 2FA bắt buộc trở lại, kể cả khi cờ còn bật. Vẫn nên xoá cờ khỏi `.env`.
 
 ---
 
@@ -1505,14 +1465,14 @@ sequenceDiagram
 ## 26. Quy Chuẩn Vận Hành AI Agent & Sổ Tay Khắc Phục Sự Cố (Agent Guidelines & Troubleshooting Engine)
 
 ### 26.1. Quy Trình Phối Hợp Bắt Buộc Với AI Agent (Agent Workflow Guidelines)
-Toàn bộ đội ngũ kỹ sư và công cụ AI hỗ trợ lập trình (Antigravity Agent) bắt buộc phải tuân thủ nghiêm ngặt quy trình 3 bước đã được đặc tả tại [AGENT_WORKFLOW.md](./AGENT_WORKFLOW.md):
+Toàn bộ đội ngũ kỹ sư và công cụ AI hỗ trợ lập trình (Antigravity Agent) bắt buộc phải tuân thủ nghiêm ngặt quy trình 3 bước đã được đặc tả tại [AGENT_WORKFLOW.md](../guides/AGENT_WORKFLOW.md):
 1. **Bước 1 — Khởi động & Đọc tài liệu (Pre-task Context Loading):** Rà soát toàn bộ file Markdown, hiểu rõ kiến trúc 5 tầng và quy chuẩn an ninh 3 lớp trước khi gõ lệnh.
 2. **Bước 2 — Thực hiện tác vụ (Execution):** Triển khai thay đổi nhỏ, bảo toàn hợp đồng API Swagger, kiểm thử TypeScript và build sạch sẽ.
 3. **Bước 3 — Cập nhật tài liệu sau hoàn thành (Post-task Documentation Update):** Cập nhật đồng bộ các file tài liệu kiến trúc, nhật ký sự cố và changelog để đảm bảo tài liệu luôn là nguồn chân lý duy nhất.
 
 ### 26.2. Sổ Tay Tổng Hợp Sự Cố & Giải Pháp (Troubleshooting Catalog)
-Toàn bộ danh mục 13 sự cố kỹ thuật điển hình đã từng gặp (từ lỗi DLL ZKTeco 32/64-bit, lỗi giải mã GCM Auth Tag, lỗi Stacking Context Modal, Stale lock Qdrant, xung đột cổng mạng đến lỗi Check Constraint SQL Server) được ghi chép đầy đủ kèm mã lỗi và hướng dẫn khắc phục chi tiết tại:
-👉 **[TROUBLESHOOTING_HISTORY.md](./TROUBLESHOOTING_HISTORY.md)**
+Toàn bộ danh mục sự cố kỹ thuật điển hình đã từng gặp (từ lỗi DLL ZKTeco 32/64-bit, lỗi giải mã GCM Auth Tag, lỗi Stacking Context Modal, Stale lock Qdrant, xung đột cổng mạng đến lỗi Check Constraint SQL Server) được ghi chép đầy đủ kèm mã lỗi và hướng dẫn khắc phục chi tiết tại:
+👉 **[TROUBLESHOOTING_HISTORY.md](../guides/TROUBLESHOOTING_HISTORY.md)**
 
 ---
 *Tài liệu kiến trúc hệ thống TRƯỜNG QUÂN SỰ QUÂN KHU 7 DATAHUB được cập nhật và phê duyệt chính thức bởi Trường Quân sự Quân khu 7.*

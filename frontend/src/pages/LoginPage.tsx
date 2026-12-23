@@ -14,6 +14,7 @@ import { getDestinationByRole, isUserAdmin } from '../contexts/AuthContext';
 import { useDeviceMode } from '../contexts/DeviceModeContext';
 import { TechVideoBackground } from '../components/auth/TechVideoBackground';
 import { DongSonDrumBackground } from '../components/auth/DongSonDrumBackground';
+import { LoginSettings } from '../components/auth/LoginSettings';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -28,6 +29,9 @@ export const LoginPage: React.FC = () => {
     portalQuery === 'training' ? 'training' : 'datahub'
   );
   const [showSupportModal, setShowSupportModal] = useState(false);
+  // Chuyển động nền: cố ý không lưu lại, mỗi lần mở trang đều tự chạy
+  const [videoOn, setVideoOn] = useState(true);
+  const [drumOn, setDrumOn] = useState(true);
   const [showTrainingSupportModal, setShowTrainingSupportModal] = useState(false);
 
   // Đồng bộ state khi URL param thay đổi (ví dụ ?portal=training)
@@ -129,12 +133,12 @@ export const LoginPage: React.FC = () => {
       {/* ══════════════════════════════════════════════════════════════════
           LỚP z-0 (ĐÁY): ẢNH ĐỘNG GIF NỀN CÔNG NGHỆ CHẠY VÒNG LẶP
           ══════════════════════════════════════════════════════════════════ */}
-      <TechVideoBackground />
+      <TechVideoBackground playing={videoOn} />
 
       {/* ══════════════════════════════════════════════════════════════════
           LỚP z-10 (GIỮA): TRỐNG ĐỒNG ĐÔNG SƠN & BẢN ĐỒ CHỮ S VIỆT NAM
           ══════════════════════════════════════════════════════════════════ */}
-      <DongSonDrumBackground />
+      <DongSonDrumBackground spinning={drumOn} />
 
       {/* ══════════════════════════════════════════════════════════════════
           LỚP z-15: AMBIENT GRADIENT CỐ ĐỊNH (GIỮ NGUYÊN MÀU TRUNG TÂM DỮ LIỆU SỐ)
@@ -146,15 +150,15 @@ export const LoginPage: React.FC = () => {
           ══════════════════════════════════════════════════════════════════ */}
       {/* Top Bar — Cố định 100% ở đỉnh màn hình (Fixed Top Bar) */}
       <header className="fixed top-0 left-0 right-0 z-30 px-4 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-950/80 backdrop-blur-md shadow-xs pt-[max(env(safe-area-inset-top),0.625rem)] transition-colors duration-200">
-        <div className="flex items-center space-x-2.5 select-none">
+        <div className="flex items-center space-x-2.5 min-w-0 mr-2 select-none">
           <img
             src="/Logo_QSQK7.png"
             alt="Logo Trường Quân Sự Quân Khu 7"
             style={{ aspectRatio: '1074 / 1465' }}
             className="h-8 sm:h-9 w-auto object-contain shrink-0 drop-shadow-sm"
           />
-          <div>
-            <span className="block font-extrabold text-sm tracking-wider text-slate-900 dark:text-white whitespace-nowrap">
+          <div className="min-w-0">
+            <span className="block font-extrabold text-sm tracking-wider text-slate-900 dark:text-white truncate">
               Trường Quân Sự Quân Khu 7
             </span>
             <AnimatePresence mode="wait">
@@ -164,7 +168,7 @@ export const LoginPage: React.FC = () => {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 4 }}
                 transition={{ duration: 0.2 }}
-                className={`block text-[10px] font-bold tracking-wider uppercase transition-colors ${
+                className={`block truncate text-[10px] font-bold tracking-wider uppercase transition-colors ${
                   activePortal === 'training'
                     ? 'text-blue-600 dark:text-blue-400'
                     : 'text-emerald-700 dark:text-emerald-400'
@@ -176,7 +180,13 @@ export const LoginPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex items-center space-x-2 sm:space-x-3">
+        <div className="flex items-center shrink-0 space-x-2 sm:space-x-3">
+          <LoginSettings
+            videoOn={videoOn}
+            drumOn={drumOn}
+            onVideoChange={setVideoOn}
+            onDrumChange={setDrumOn}
+          />
           <DeviceModeSwitch compact={deviceMode === 'ipad'} />
           <ThemeToggle size="sm" />
           <button
@@ -190,8 +200,8 @@ export const LoginPage: React.FC = () => {
         </div>
       </header>
 
-      {/* Center Dual-Gateway Portal Container */}
-      <div className="relative z-20 flex-1 w-full overflow-y-auto overflow-x-hidden no-scrollbar flex items-center justify-center px-4 pt-[calc(3.75rem+env(safe-area-inset-top,0px))] pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))] min-h-0">
+      {/* Khung đăng nhập: tự canh giữa (my-auto), màn hình thấp thì cuộn được từ đỉnh */}
+      <div className="relative z-20 flex-1 w-full overflow-y-auto overflow-x-hidden no-scrollbar flex items-start justify-center px-4 pt-[calc(3.75rem+env(safe-area-inset-top,0px))] pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))] min-h-0">
         <DualGatewayPortal
           activePortal={activePortal}
           onPortalChange={handlePortalChange}

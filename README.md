@@ -95,7 +95,8 @@ graph TD
   * **Bước 1:** Xác thực tên đăng nhập và mật khẩu băm bcrypt.
   * **Bước 2:** Hệ thống cấp Vé tạm (`temp_ticket` JWT có hiệu lực 2 phút) và kích hoạt hộp thoại quét vân tay quang học ZKTeco ZK9500.
 * **Giao diện Frosted Glass chuẩn mực:** Render modal bằng React Portal trực tiếp vào `document.body`, loại bỏ hoàn toàn lỗi Stacking Context trong Framer Motion, sử dụng lớp phủ kính mờ nhẹ nhàng, không làm đen kịt giao diện đăng nhập.
-* **Cơ chế dự phòng an toàn (Fail-Safe Initialization):** Trong trường hợp hệ thống mới khởi tạo hoặc mẫu vân tay vừa bị reset (`active = 0`), backend tạm thời cho phép Admin đăng nhập bằng mật khẩu kèm cảnh báo an ninh `LOGIN_NO_FP_WARNING`, hướng dẫn quản trị viên vào ngay trang Quản lý người dùng để thu thập mẫu vân tay mới.
+* **Khởi tạo lần đầu:** Quản trị viên chưa có mẫu vân tay thì bị chặn đăng nhập (`ADMIN_FINGERPRINT_REQUIRED`). Ngoại lệ duy nhất là `USR-001` khi đặt `ADMIN_BOOTSTRAP_NO_FP=true` trong `backend/.env`: đăng nhập một lần bằng mật khẩu để đăng ký vân tay, xong thì tắt cờ.
+* **Rung khi quét sai:** hình vân tay rung ngay ở mỗi lần quét không khớp (tối đa 3 lần cho một lượt quét), không đợi đến lần cuối.
 
 ### 4. Chặn địa chỉ IP ngoài Whitelist cho Quản trị viên (Admin IP Whitelist)
 * Cưỡng chế chính sách an ninh mạng: Tài khoản quyền Quản trị tối cao chỉ được phép truy cập từ các dải địa chỉ IP nội bộ đã được phê chuẩn trong Whitelist (Localhost `127.0.0.1`, IP máy chủ trạm kiểm soát).
@@ -129,12 +130,11 @@ graph TD
 * Đối chiếu tức thì với kho lưu trữ CSDL SQL Server: nếu phát hiện tài liệu trùng mã băm SHA-256, hệ thống cảnh báo văn bản đã tồn tại, ngăn ngừa lãng phí dung lượng ổ đĩa và sai lệch phiên bản.
 * Tự động kích hoạt luồng bóc tách nội dung PDF (`pdf_processor.py`), phân mảnh ngữ nghĩa thông minh và nạp vào cơ sở dữ liệu vector Qdrant.
 
-### 11. Bộ công cụ cứu hộ & Khởi tạo tài khoản Quản trị mặc định
-* `backend/setup-passwords.js`: Script khởi tạo tài khoản quản trị mặc định, đồng bộ mật khẩu băm bcrypt an toàn.
-* `tools/admin-fingerprint-tool.js`: Công cụ chuyên dụng dòng lệnh dành cho Quản trị viên:
-  * `node tools/admin-fingerprint-tool.js status`: Chẩn đoán tính toàn vẹn của tất cả mẫu vân tay trong CSDL.
-  * `node tools/admin-fingerprint-tool.js reset <userId>`: Tạm hủy kích hoạt mẫu vân tay hỏng để cứu hộ đăng nhập.
-  * `node tools/admin-fingerprint-tool.js delete <userId>`: Xóa triệt để mẫu vân tay cũ để tiến hành đăng ký mới.
+### 11. Trang đăng nhập & Bộ cài trạm vân tay
+* **Một khung đăng nhập, hai cổng:** thanh viên thuốc dưới logo chuyển giữa *Trung Tâm Dữ Liệu Số* (mặc định) và *Hệ Thống Quản Lý Đào Tạo*. Dùng chung cho máy tính, iPad, điện thoại; chữ đã gõ được giữ khi chuyển.
+* **Nút bánh răng** trên thanh đầu trang: bật/tắt video nền và trống đồng xoay. Cả hai luôn bật khi mở trang, lựa chọn không được lưu.
+* **Chọn nhanh tài khoản** chỉ hiện khi `APP_MODE=dev`. Chạy thật phải đặt `APP_MODE=deploy`.
+* **Bộ cài cho máy con có đầu đọc ZK9500:** `TQSQK7AgentSetup.exe`, máy con không cần Python hay quyền quản trị. Cách tạo và cài: [SETUP_SERVER.md, Phần C](./docs/guides/SETUP_SERVER.md).
 
 ---
 
@@ -180,6 +180,13 @@ graph TD
   * Có sẵn cơ chế phòng vệ theo chiều sâu (Defense-in-depth): Nếu cổng 8002 offline, Gateway tự động fallback về Tesseract với trần giới hạn trang chặt chẽ, không bao giờ đọc tràn lan toàn bộ file.
 
 ### 16. Quy Trình Số Hóa Tài Liệu Chia Đôi Màn Hình & Xem Trước Tức Thì (Split-Pane Digitization & Local Preview)
+* **Giao diện Split-Pane Side-by-Side:** Nâng cấp toàn diện hộp thoại *"Tiếp Nhận & Lưu Trữ Văn Bản Mới"* và *"Hiệu Chỉnh Văn Bản"* từ dạng popup nhỏ giữa màn hình sang Modal toàn màn hình chia 2 khung làm việc song song độc lập:
+  * **Khung trái (35% - 40%):** Biểu mẫu nhập liệu (Số hiệu, trích yếu, người ký, độ mật, đơn vị...) có thanh cuộn dọc riêng biệt (`overflow-y-auto`).
+  * **Khung phải (60% - 65%):** Trình xem trước PDF toàn màn hình phục vụ đối chiếu dữ liệu văn bản theo thời gian thực.
+* **Xem trước cục bộ tức thì (Real-time Local Preview 0ms):** Sử dụng `URL.createObjectURL(file)` hiển thị ngay lập tức văn bản khi người dùng kéo/thả tệp PDF mà không cần đợi nạp lên máy chủ; tự động giải phóng URL (`URL.revokeObjectURL`) khi đóng form để ngăn ngừa rò rỉ bộ nhớ.
+* **Tự động đối chiếu văn bản máy chủ khi hiệu chỉnh:** Khung bên phải tự động nạp tệp PDF gốc của văn bản thông qua luồng bảo mật `/api/files/:id/view` khi mở chế độ hiệu chỉnh.
+* **Công nghệ chống nhấp nháy PDF Canvas (Flicker-Free Canvas Rendering):** Áp dụng kiến trúc memoization (`React.memo`, `useMemo`) phân tách độc lập vòng đời render của biểu mẫu nhập liệu và canvas PDF; cô lập layer vẽ điểm nhấn (highlight canvas) khỏi render pipeline của PDF, đảm bảo gõ phím mượt mà và không giật nháy hình ảnh tài liệu.
+* **Đồng bộ cơ chế an ninh Watermark & Công thái học:** Khung xem tài liệu luôn tự động phủ lớp Sparse Dynamic Watermark (Họ tên cán bộ, IP, Timestamp) bảo vệ dữ liệu kể cả trong quá trình nhập liệu; nút đóng được bố trí tinh tế ở góc trên bên phải khung tài liệu, tối ưu theo bản sắc quân đội.
 
 ### 17. Phân Cấp Phê Duyệt Chỉ Huy & Giám Sát Tiến Độ Phòng Ban Nhà Trường (Hierarchical Approval & School Radar)
 * **Phân cấp phê duyệt thực tế (Hierarchical Approval):**
@@ -192,18 +199,7 @@ graph TD
   * **4 Thẻ KPI Vĩ Mô:** Tổng kho dữ liệu toàn trường, Tiến độ số hóa phòng ban, Quyền khai thác của bạn (theo cấp độ mật cá nhân + cảnh báo 2FA vân tay), Tình trạng chuẩn hóa phân bổ.
   * **Bảng Tiến Độ Số Hóa Các Phòng Ban Nhà Trường:** Lọc sạch chỉ lấy 5 phòng ban trực thuộc Trường Quân sự Quân khu 7 (Ban Giám hiệu, Phòng Chính trị, Phòng Đào tạo, Phòng Tham mưu - Hành chính, Phòng Hậu cần - Kỹ thuật); tự động gộp văn bản cấp trường về Ban Giám hiệu; thiết kế 2 tầng phân cấp chuẩn Command Center chống rớt dòng; chuẩn hóa chú thích SLA (`Tối đa 3 Văn bản`, `Cần bổ sung`, `Chậm tiến độ`).
 
----
-
-
-* **Giao diện Split-Pane Side-by-Side:** Nâng cấp toàn diện hộp thoại *"Tiếp Nhận & Lưu Trữ Văn Bản Mới"* và *"Hiệu Chỉnh Văn Bản"* từ dạng popup nhỏ giữa màn hình sang Modal toàn màn hình chia 2 khung làm việc song song độc lập:
-  * **Khung trái (35% - 40%):** Biểu mẫu nhập liệu (Số hiệu, trích yếu, người ký, độ mật, đơn vị...) có thanh cuộn dọc riêng biệt (`overflow-y-auto`).
-  * **Khung phải (60% - 65%):** Trình xem trước PDF toàn màn hình phục vụ đối chiếu dữ liệu văn bản theo thời gian thực.
-* **Xem trước cục bộ tức thì (Real-time Local Preview 0ms):** Sử dụng `URL.createObjectURL(file)` hiển thị ngay lập tức văn bản khi người dùng kéo/thả tệp PDF mà không cần đợi nạp lên máy chủ; tự động giải phóng URL (`URL.revokeObjectURL`) khi đóng form để ngăn ngừa rò rỉ bộ nhớ.
-* **Tự động đối chiếu văn bản máy chủ khi hiệu chỉnh:** Khung bên phải tự động nạp tệp PDF gốc của văn bản thông qua luồng bảo mật `/api/files/:id/view` khi mở chế độ hiệu chỉnh.
-* **Công nghệ chống nhấp nháy PDF Canvas (Flicker-Free Canvas Rendering):** Áp dụng kiến trúc memoization (`React.memo`, `useMemo`) phân tách độc lập vòng đời render của biểu mẫu nhập liệu và canvas PDF; cô lập layer vẽ điểm nhấn (highlight canvas) khỏi render pipeline của PDF, đảm bảo gõ phím mượt mà và không giật nháy hình ảnh tài liệu.
-* **Đồng bộ cơ chế an ninh Watermark & Công thái học:** Khung xem tài liệu luôn tự động phủ lớp Sparse Dynamic Watermark (Họ tên cán bộ, IP, Timestamp) bảo vệ dữ liệu kể cả trong quá trình nhập liệu; nút đóng được bố trí tinh tế ở góc trên bên phải khung tài liệu, tối ưu theo bản sắc quân đội.
-
-### 17. DevSecOps Security Pipeline (4 Chốt Chặn Kiểm Tra Tự Động Trên GitHub Actions)
+### 18. DevSecOps Security Pipeline (4 Chốt Chặn Kiểm Tra Tự Động Trên GitHub Actions)
 Hệ thống tích hợp quy trình kiểm toán tự động hóa hoàn toàn thông qua `.github/workflows/security.yml` bảo vệ nhánh `main`:
 * 🔒 **Secret Scanning (Gitleaks):** Tự động rà soát toàn bộ lịch sử commit xem có ai vô tình để lộ mật khẩu, Private Key (`*.pem`), `JWT_SECRET`, `FP_ENC_KEY` hay chuỗi kết nối Database hay không. Nếu có ai lỡ quên commit file `.env`, nó sẽ báo động ngay để kịp thời thu hồi trước khi bị khai thác.
 * 🛡️ **SAST Scan (Semgrep):** Quét tĩnh toàn bộ mã nguồn theo chuẩn OWASP Top 10 và CIS Benchmark để phát hiện sớm các lỗ hổng: SQL Injection, XSS, phân quyền lỏng lẻo, cấu hình sai header bảo mật.
@@ -211,19 +207,21 @@ Hệ thống tích hợp quy trình kiểm toán tự động hóa hoàn toàn t
 * 🏗️ **Build Verification:** Đảm bảo code trên `main` chắc chắn build được thành công (không bị lỗi TypeScript hay thiếu file), tránh tình trạng kéo code về máy chủ triển khai thì bị vỡ giao diện.
 
 
-### 18. Bảng Đo Hiệu Năng Từng Bước (Quản Trị Viên)
+### 19. Bảng Đo Hiệu Năng Từng Bước (Quản Trị Viên)
 Đăng nhập bằng tài khoản Quản trị viên (ROL-01), bấm **Đo hiệu năng** ở góc dưới trái hoặc nhấn `Ctrl+Shift+M`:
 * **Tác vụ trên máy này:** mỗi lần bấm, chuyển trang, tải trang được tách thành từng bước, kèm các bước tương ứng trên máy chủ.
 * **Máy chủ:** mọi yêu cầu gần nhất và tác vụ nền, gồm thời gian, CPU, bộ nhớ, SQL, tệp, dịch vụ ngoài.
 * **Tổng hợp bước / Tài nguyên:** thống kê theo từng loại bước; CPU, RAM, ổ đĩa, CSDL, dịch vụ, tiến trình.
 * Số liệu giữ trong bộ nhớ (mất khi khởi động lại). Trình duyệt không cho đo % CPU, % RAM, % GPU của máy con.
 
-### 19. Cài Đặt AI Theo Máy & Hỏi Đáp Văn Bản Nhiều Lượt
+### 20. Cài Đặt AI Theo Máy & Hỏi Đáp Văn Bản Nhiều Lượt
 * **Cài đặt AI (chỉ ROL-01):** menu tài khoản → **Cài đặt AI**. "Tự động theo máy" chọn model và thông số theo CPU/RAM/GPU của máy chạy AI; "Tự chỉnh" cho nhập model đã cài, số đoạn, ngữ cảnh, độ dài trả lời, thời gian chờ. Backend chặn lại bằng quyền `AI_QUERY` + vai trò `ROL-01` và ghi nhật ký kiểm toán. Lưu ở `backend/config/ai-settings.json` (không đưa lên Git). Chi tiết: mục 39 trong [SYSTEM_ARCHITECTURE.md](./docs/architecture/SYSTEM_ARCHITECTURE.md).
 * **Trả thẳng từ SQL:** "Điều 5 là gì", "mục II là gì", "có bao nhiêu mục lớn" trích nguyên văn kèm số trang, vẫn qua kiểm tra cấp mật và vân tay.
 * **Đọc cả tài liệu:** hỏi tự do về một văn bản (cấp 1–2), model đọc toàn văn hoặc các đoạn liên quan; lọc người trong bảng và câu hỏi hai vế do mã xử lý. Xem mục 39.4.
 * **Hỏi tiếp:** nhớ 20 lượt; "tài liệu nào do ông A ký" liệt kê theo người ký (lọc cấp mật, ẩn tiêu đề cấp 3+ khi chưa xác thực vân tay); "vậy văn bản xyz?" hỏi lại câu trước cho văn bản khác.
 * **Hủy việc đọc toàn văn đang chờ** ở trang Tiến độ đọc toàn văn (quyền `AI_SYNC`).
+* **Mở khoá tài liệu cấp cao trong chat** (vân tay cho cấp 3, thêm PIN cho cấp 4–5) giữ đến khi đăng xuất, gắn với đúng phiên đăng nhập. Mở tệp PDF vẫn phải quét riêng cho từng tệp, hiệu lực 5 phút.
+* **Báo mức chắc chắn:** câu trả lời theo điều khoản ghi rõ khi văn bản chưa đọc đủ trang hoặc có trang cần người kiểm.
 * **Đo thời gian trả lời** vào `backend/logs/thoi-gian-chat.log` (không ghi nội dung câu hỏi). Chấm bộ câu hỏi mẫu bằng `scripts/cham-cau-hoi.js` (đường trả lời trực tiếp) và `scripts/cham-cau-hoi-http.js` (qua chat thật), xem [BO_CAU_HOI_CHAT.md](./docs/guides/BO_CAU_HOI_CHAT.md).
 
 ---
@@ -250,7 +248,9 @@ qk7-datahub/
 ├── fingerprint/                                # 🔴 DỊCH VỤ PHẦN CỨNG MÁY QUÉT VÂN TAY (:9001 - Python)
 │   ├── agent.py                                # WebSocket Client kết nối Gateway & HTTP Server :9001
 │   ├── zk_service.py                           # CTypes wrapper giao tiếp máy quét quang học ZK9500
-│   └── libzkfp.dll                             # Thư viện liên kết động C++ ZKTeco
+│   ├── libzkfp.dll                             # Thư viện liên kết động C++ ZKTeco
+│   ├── brand.py                                # Tên và logo dùng chung cho agent và bộ cài
+│   └── build_exe.py / build_setup.py           # Đóng gói agent và bộ cài TQSQK7AgentSetup.exe cho máy con
 │
 ├── frontend/                                   # 🔵 GIAO DIỆN CLIENT REACT 18 + TYPESCRIPT + ANT DESIGN
 │   ├── src/                                    # Mã nguồn React, Auto-Discovery Routing, Dual-Platform
@@ -262,6 +262,8 @@ qk7-datahub/
 │   └── start-ocr.bat                           # Khởi động dịch vụ OCR
 │
 ├── ocr-nang-cao/                               # 🟠 OCR NÂNG CAO (:8003, chỉ nghe nội bộ, tùy chọn)
+│
+├── reranker-service/                           # ⚪ XẾP HẠNG LẠI CÂU NGUỒN CHO CHAT (:8004, chỉ nghe nội bộ, mặc định tắt)
 │
 ├── deploy/                                     # 🛡️ CẤU HÌNH TRIỂN KHAI MẠNG QUÂN SỰ BẢO MẬT (HTTPS, RootCA)
 │
@@ -289,86 +291,34 @@ qk7-datahub/
     ├── reports/                                # 📊 Báo cáo kiểm toán bảo mật & rà soát (lưu trên máy trạm)
     └── .agents/ & .agent/ & .claude/           # 🤖 Kỹ năng Agent, workflows & cấu hình AI (lưu trên máy trạm)
 ```
-│   ├── uploads/                                # Kho lưu trữ tệp PDF thật (theo hash SHA-256)
-│   ├── public/                                 # Sản phẩm build tĩnh từ Frontend xuất sang
-│   └── server.js                               # Entry point Express API Gateway & Biometrics
-│
-├── .agents/                                    # 🤖 HỆ THỐNG SKILLS & WORKFLOWS ĐIỀU PHỐI AI AGENT
-│   ├── skills/                                 # 7 skills: qk7-design-orchestrator, daub-ui, design-md, unslop...
-│   └── workflows/                              # thiet-ke-ux-ui.md điều phối tự động thiết kế UI/UX
-│
-├── ocr-service/                                # 🟡 MICROSERVICE OCR NHẬN DẠNG KÝ TỰ QUANG HỌC (:8002 - FastAPI)
-│   ├── main.py                                 # Entry point FastAPI: /health, /api/ocr/extract
-│   ├── requirements.txt                        # Dependencies: paddleocr, paddlepaddle, pymupdf...
-│   ├── start-ocr.bat                           # Script khởi động tự giải phóng cổng 8002
-│   └── README.md                               # Sổ tay kỹ thuật chi tiết phân hệ OCR
-│
-├── boxchat/                                    # 🟣 MICROSERVICE TRỢ LÝ AI TÁC CHIẾN (:8001 - FastAPI)
-│   ├── main.py                                 # Entry point FastAPI: /api/ai/query, /api/ai/study-book...
-│   ├── core/
-│   │   ├── pdf_processor.py                    # Bóc tách văn kiện PDF quân sự theo từng trang
-│   │   ├── vector_store.py                     # Hybrid Vector Store (Qdrant Local Engine)
-│   │   ├── agent_tutor.py                      # Agent RAG trả lời câu hỏi kèm trích dẫn số trang
-│   │   ├── study_book_gen.py                   # Biên soạn giáo trình tác chiến & trắc nghiệm nhận thức
-│   │   └── media_timeline.py                   # Quản lý dòng thời gian sự kiện quân sự
-│   └── local_storage/                          # Kho lưu trữ vector embedding nội bộ bảo mật
-│
-├── fingerprint/                                # 🔴 DỊCH VỤ PHẦN CỨNG MÁY QUÉT VÂN TAY (:9001)
-│   ├── agent.py                                # Local HTTP Server (:9001) & WebSocket Client
-│   ├── zk_service.py                           # CTypes wrapper SDK ZKTeco ZK9500 (libzkfp.dll)
-│   ├── libzkfp.dll                             # Thư viện DLL 64-bit điều khiển cảm biến quang học
-│   └── s-agent.bat                             # Script khởi động tự động kill cổng & copy DLL
-│
-└── frontend/                                   # 🔵 GIAO DIỆN CLIENT REACT 18 + TS (DUAL-PLATFORM)
-    ├── src/
-    │   ├── components/                         # common, users, dashboard, portal, document-desk, lectures, ai-chat
-    │   ├── pages/                              # PortalPage, LecturesPage, MyUnitPage, AdminDashboardPage...
-    │   ├── routes/                             # Auto-Discovery Routing & ProtectedRoute theo Cấp mật
-    │   ├── contexts/                           # AuthContext, ThemeContext, DeviceModeContext
-    │   └── services/                           # http.ts, lectureService, authService, documentService...
-```
 
 ---
 
 ## 🚀 HƯỚNG DẪN KHỞI CHẠY HỆ THỐNG TOÀN DIỆN
 
-Hệ thống bao gồm 4 dịch vụ độc lập cần khởi động theo đúng trình tự:
+Cách thường dùng: chạy **`s.bat`** ở thư mục gốc (bảng chọn), hoặc gọi thẳng:
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor Admin as Quản Trị Viên / Kỹ Sư
-    participant DB as SQL Server (1433)
-    participant FP as Fingerprint Agent (9001)
-    participant AI as Microservice Boxchat (8001)
-    participant GW as Express Gateway & SPA (8000)
-
-    Admin->>DB: 1. Khởi động CSDL SQL Server QK7_ThuVienSo
-    Admin->>FP: 2. Chạy fingerprint/s-agent.bat (Khởi động ZK9500 SDK)
-    Admin->>AI: 3. Chạy boxchat/start-ai.bat (Khởi động FastAPI & Qdrant)
-    Admin->>GW: 4. Chạy npm start (Khởi động Express Gateway :8000)
-    GW-->>Admin: Hệ thống sẵn sàng tại http://127.0.0.1:8000
+```cmd
+s.bat start
+s.bat status
+s.bat stop
 ```
 
-### 1. Khởi động Cổng phần cứng máy quét vân tay ZK9500 (:9001)
-* Nhấp đúp chuột vào tệp `fingerprint/s-agent.bat` (chạy với quyền Administrator).
-* Kịch bản sẽ tự động kiểm tra giải phóng cổng 9001, nạp DLL 64-bit và lắng nghe tại `http://127.0.0.1:9001/device-id`.
+| Dịch vụ | Cổng | Khi nào chạy |
+| :--- | :---: | :--- |
+| SQL Server (`QK7_ThuVienSo`) | 1433 | Phải chạy trước |
+| Backend và giao diện | 8000 | Luôn chạy |
+| Chat AI (`boxchat`) | 8001 | Luôn chạy; tắt thì chat dùng tra cứu SQL |
+| OCR (`ocr-service`) | 8002 | Luôn chạy |
+| OCR nâng cao (`ocr-nang-cao`) | 8003 | Khi đã cài `ocr-nang-cao\venv` |
+| Reranker (`reranker-service`) | 8004 | Khi `AI_RERANKER_ENABLED=1` và có model |
+| Đầu đọc vân tay (`fingerprint`) | 9001 | Trên từng máy có cắm ZK9500, chạy riêng |
 
-### 2. Khởi động Microservice Trợ lý AI Boxchat (:8001)
-* Mở cửa sổ dòng lệnh tại thư mục `boxchat/` và chạy:
-  ```cmd
-  cd boxchat
-  start-ai.bat
-  ```
-* Microservice FastAPI sẽ khởi động trên cổng 8001, nạp model `qwen2.5:3b` và engine vector Qdrant.
+* **Vân tay trên máy chủ:** chạy `fingerprint\s-agent.bat`. Máy con dùng bộ cài `TQSQK7AgentSetup.exe`.
+* **Chạy riêng chat AI khi cần:** `scripts\start-ai.bat` (tự giải phóng cổng 8001).
+* **Truy cập:** `https://127.0.0.1:8000`, hoặc `http://` khi `USE_HTTPS=false`.
 
-### 3. Khởi động Máy chủ Gateway Express 5 (:8000)
-* Mở cửa sổ dòng lệnh tại thư mục gốc dự án:
-  ```cmd
-  cd backend
-  node server.js
-  ```
-* Truy cập hệ thống tại trình duyệt: **`http://127.0.0.1:8000`**
+Cài máy mới, biến môi trường và máy con: [SETUP_SERVER.md](./docs/guides/SETUP_SERVER.md).
 
 ---
 
@@ -385,7 +335,7 @@ sequenceDiagram
 | **`USR-012`** | **Lê Minh Tiến** | Thượng tá / Trưởng khoa Binh Chủng | **Cấp 4 (Tối Mật)** | Chỉ huy Khoa & Giáo viên giảng dạy bài giảng số |
 | **`USR-013`** | **Đoàn Quang Linh** | Đại úy / Trưởng khoa Binh Chủng | **Cấp 2 (Nội bộ)** | Giáo viên giảng dạy, biên soạn học liệu & bài giảng số |
 
-*Mật khẩu mặc định cho toàn bộ tài khoản thử nghiệm:* **`123456789`**
+*Mật khẩu mặc định cho toàn bộ tài khoản thử nghiệm:* **`123456789`**. Tài khoản còn dùng mật khẩu mặc định được nhắc đổi sau khi đăng nhập. Chạy thật phải đổi hết và đặt `APP_MODE=deploy`.
 
 ---
 *Bản quyền tài liệu thuộc TRƯỜNG QUÂN SỰ QUÂN KHU 7 DATAHUB — 2026.*

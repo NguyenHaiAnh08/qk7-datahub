@@ -58,7 +58,7 @@ Thứ tự:
 Làm khi máy con cần mở trang qua tên miền HTTPS:
 
 1. Trên máy con, mở trình duyệt vào `http://<IP_MÁY_CHỦ>/ca`, bấm tải "Bộ cài 1-Click Windows", rồi chạy tệp tải về. Hoặc chép `setup\cai-dat-may-con.bat` sang rồi chạy `cai-dat-may-con.bat <IP_MÁY_CHỦ>`.
-2. Máy con có đầu đọc vân tay: dùng gói trong `fingerprint\` (`setup-client.bat`, xem `fingerprint\HUONG-DAN-CAI-DAT-MAY-CON.txt`).
+2. Máy con có đầu đọc vân tay: chạy `TQSQK7AgentSetup.exe` (tạo trên máy chủ bằng `python build_setup.py --server <IP>` trong `fingerprint\`, kết quả ở `fingerprint\dist\`). Xem `fingerprint\HUONG-DAN-CAI-DAT-MAY-CON.txt`. Cách cũ `setup-client.bat` cần Python, chỉ để dự phòng.
 3. Gói USB riêng cho máy con: `deploy\https\may-con\cai-rootca-may-con.bat` đi kèm `rootCA.crt`.
 
 ## 4. Mô tả từng tệp trong `setup/`
@@ -78,7 +78,7 @@ Làm khi máy con cần mở trang qua tên miền HTTPS:
 
 Tệp **không** nằm ở đây, vì chúng đi theo gói riêng:
 - `requirements.txt` của từng dịch vụ (nằm cạnh mã dịch vụ).
-- `fingerprint\setup-client.bat`, đi cùng `agent.py`.
+- `fingerprint\build_setup.py` (tạo `TQSQK7AgentSetup.exe`) và `fingerprint\setup-client.bat` (cách cũ), đi cùng `agent.py`.
 - `deploy\https\may-con\cai-rootca-may-con.bat`, đi cùng `rootCA.crt` trên USB.
 
 ## 5. Lỗi hay gặp

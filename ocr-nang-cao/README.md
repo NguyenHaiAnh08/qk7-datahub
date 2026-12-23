@@ -42,5 +42,8 @@ kể cả khi nó đọc ít chữ số hơn (mặc định chỉ thay khi khôn
 
 - Giấy phép ProtonX v1.4-NC (`model/LICENSE.md`): dùng và triển khai nội bộ **phi thương mại**; không bán, không cung cấp dịch vụ trả phí.
 - `confidence` trả về là tỷ lệ âm tiết tiếng Việt hợp lệ, không phải độ chính xác đã đo.
-- Chỗ "cần kiểm" mới chỉ ghi vào log, chưa lưu CSDL.
-- Mực đỏ bị bỏ khỏi ảnh; dấu độ mật, độ khẩn đọc được ghi thành dòng `[Dấu đỏ: ...]`.
+- Mỗi trang trả thêm `grade`, `issues`, `review_count`. Backend lưu thành nhãn `quality`, `quality_note` trong bảng `DOCUMENT_PAGE` (chỉ báo, không chặn nạp).
+- Mộc đỏ được khử bằng kênh màu đỏ nên chữ đen dưới mộc vẫn đọc được; dấu độ mật, độ khẩn đọc được ghi thành dòng `[Dấu đỏ: ...]`.
+- Khối "Nơi nhận" và mảnh vụn của con dấu bị bỏ khỏi chữ lưu; chức danh và họ tên người ký vẫn giữ.
+- Trang có lớp chữ hỏng mã (`broken_layer()`) được đọc bằng OCR thay vì lấy lớp chữ.
+- Máy có card NVIDIA mà chưa dùng được GPU: xem lý do ở màn hình **Cài đặt OCR**, sửa bằng `setup\cai-gpu.bat`.

@@ -4,6 +4,42 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.122-dong-bo-tai-lieu] — 2026-12-23
+
+Chỉ sửa tài liệu, không sửa mã. Đối chiếu các commit đến `22acf542` và phần trang đăng nhập chưa commit (v1.8.119–121).
+
+- **Sửa chỗ ghi sai:**
+  - `SETUP_SERVER.md`, `SYSTEM_ARCHITECTURE.md`: biến trong `backend/.env` là `BRIDGE_TOKEN`; `FINGERPRINT_BRIDGE_TOKEN` chỉ dùng ở `.env` gốc. Bỏ mã ví dụ, thay bằng chỗ trống.
+  - Bỏ hướng dẫn chạy `setup-passwords.js`, `free-port.ps1`, `eval_ragas_quality.py` và thư mục `backend/migrations` (không còn trong dự án).
+  - Quản trị viên chưa có vân tay **bị chặn** đăng nhập, không phải được vào kèm cảnh báo như tài liệu cũ. Ngoại lệ: `ADMIN_BOOTSTRAP_NO_FP`.
+  - Ngưỡng khớp vân tay là 45 điểm (tài liệu cũ ghi 60%), thời gian chờ 45 giây (cũ ghi 15 giây).
+- **Bổ sung:** trang đăng nhập mới, rung khi quét sai, bộ cài `TQSQK7AgentSetup.exe`, mở khoá chat đến khi đăng xuất, nhãn chất lượng trang, `AI_INTERNAL_KEY`, reranker, sự cố 35–42, mục 6 của `SECURITY.md`, các ca kiểm thử A.8–A.10 và DN.1–DN.5.
+- **README:** gỡ đoạn cây thư mục bị lặp, đưa nội dung mục 16 về đúng chỗ, đánh lại số mục 17–20, phần khởi động theo `s.bat`.
+
+## [v1.8.121-chuyen-cong-dang-nhap-muot-hon] — 2026-12-23
+
+- **Sửa lỗi hiện thừa nút khi chuyển cổng:** hai nút đăng nhập có lớp `transition-all`, nên lúc biểu mẫu cũ bị ẩn bằng `visibility`, nút của nó hiện lại nguyên chỗ thêm 200ms, đè lên biểu mẫu mới. Phần đang ẩn giờ có thêm `opacity: 0`.
+- **Hai biểu mẫu trượt như hai trang liền nhau** (`DualGatewayPortal.tsx`, Web Animations API): cách nhau đúng một bề rộng khung nên không đè lên nhau; từng ô nhập và từng thẻ tài khoản trượt riêng, hàng thấp đi sau. Bấm nhanh qua lại thì đi tiếp từ chỗ đang đứng.
+- **Khung** đợi các hàng thừa trượt ra rồi mới co đáy; vạch màu trên đỉnh khung chuyển dần.
+- **Viên thuốc** (`PortalPillTabs.tsx/.css`): chữ đổi màu đúng theo mép viên thuốc, giảm độ nảy để không lòi khỏi thanh.
+- **Logo to hơn:** 64 → 84 px trên máy tính và iPad, 56 → 80 px trên điện thoại, 44 → 58–68 px trên màn hình thấp.
+
+## [v1.8.120-vien-thuoc-chuyen-cong-dang-nhap] — 2026-12-23
+
+- **Trang đăng nhập còn một khung**: bỏ tấm trượt "Cổng 01 / Cổng 02" và hai nút chuyển cổng. Dưới logo là thanh viên thuốc trượt: Trung Tâm Dữ Liệu Số (trái, mặc định) và Hệ Thống Quản Lý Đào Tạo (phải). Dùng chung cho máy tính, iPad và điện thoại.
+- **Hiệu ứng** theo Lucian UX/UI #039 (MIT), tệp mới `PortalPillTabs.tsx/.css`: viên thuốc co giãn khi trượt, từng hàng biểu mẫu trượt vào từ phía cổng vừa chọn. Phím mũi tên trái/phải để chuyển.
+- **Không đổi logic đăng nhập**: hàm xử lý, nội dung gửi, vân tay Admin, chọn nhanh tài khoản và tham số `?portal=` giữ nguyên. `TrainingLoginForm.tsx` chỉ dời logo và tiêu đề ra khung chung.
+- Trên điện thoại và iPad dọc, chữ đã gõ giờ được giữ khi chuyển cổng (trước đây chỉ máy tính mới giữ).
+- Xoá `DualGatewayPortal.css` (chỉ phục vụ tấm trượt cũ).
+
+## [v1.8.119-banh-rang-cai-dat-dang-nhap] — 2026-12-23
+
+- **Trang đăng nhập**: thêm nút bánh răng bên trái nút Máy tính/iPad (`LoginSettings.tsx`). Bấm vào thì bánh răng xoay nửa vòng và mở khung có hai nút gạt: "Video chạy nền đăng nhập" và "Trống đồng xoay". Cả hai luôn bật khi mở trang; lựa chọn không được lưu lại.
+- **Tắt video**: ảnh GIF mờ dần về ảnh tĩnh khung đầu (`videos/tech-matrix-bg-poster.webp`, 148 KB, tạo từ GIF) rồi được gỡ khỏi trang. Thay GIF khác thì phải tạo lại ảnh này.
+- **Tắt trống đồng**: dừng tại góc đang xoay, bật lại thì xoay tiếp từ góc đó.
+- **Nút gạt dùng chung** `SpringSwitch.tsx`: lấy từ Lucian UX/UI #433 (MIT), đổi sang màu xanh QK7.
+- Màn hình hẹp: tên trường trên thanh đầu trang tự rút gọn để đủ chỗ cho các nút.
+
 ## [v1.8.118-doi-ten-va-logo-bo-cai-van-tay] — 2026-12-23
 
 - **Tên và logo:** `QK7AgentSetup.exe` → `TQSQK7AgentSetup.exe`; `QK7FingerprintAgent.exe` → `Bộ Quét Vân Tay - Trung Tâm Dữ Liệu Số.exe`. Cả hai dùng logo Trường Quân sự QK7 (`frontend/public/favicon.ico`). Tên khai báo một chỗ ở `fingerprint/brand.py`.

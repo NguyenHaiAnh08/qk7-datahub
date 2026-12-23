@@ -19,7 +19,7 @@ Số tệp: 90 · Số route trích được: 239 · Dòng có route nhưng vi�
 | `src/ai-boundary.js` | 49 |  | Ranh giới thẩm quyền của chat AI: AI chỉ tra cứu và giải thích, không thực hiện thao tác. Chat AI vốn không có đường gọi phê duyệt/ký/xoá (route chỉ đọc). Lớp này bảo... |
 | `src/ai-chat-helpers.js` | 303 |  | Phần xử lý câu hỏi của trợ lý AI không cần đến model - Câu hỏi đếm / liệt kê tài liệu: trả lời thẳng từ SQL Server |
 | `src/ai-chat-log.js` | 125 |  | Nhật ký MỌI câu hỏi và câu trả lời của chat AI (mỗi ngày một tệp .jsonl). Mục đích: xem người dùng thật hỏi gì, câu nào không trả lời được hoặc báo sai quyền, rồi đưa... |
-| `src/ai-clause.js` | 521 |  | Chat đọc cây điều khoản (DOCUMENT_CLAUSE) và từng câu (DOCUMENT_SENTENCE) đã lưu trong SQL. Bước 1  articleFromTree : "Điều 7 khoản 2", "điểm a khoản 3 Điều 5" -> trả... |
+| `src/ai-clause.js` | 564 |  | Chat đọc cây điều khoản (DOCUMENT_CLAUSE) và từng câu (DOCUMENT_SENTENCE) đã lưu trong SQL. Bước 1  articleFromTree : "Điều 7 khoản 2", "điểm a khoản 3 Điều 5" -> trả... |
 | `src/ai-doc-tools.js` | 154 |  | Việc chắc chắn thì làm bằng mã, không để model nhỏ đoán: so khớp không dấu, lọc hàng trong bảng, tách câu hỏi hai vế, chọn đoạn cho văn bản dài, kiểm lại số trong câu... |
 | `src/ai-fact-check.js` | 127 |  | Kiểm "sự việc" trong câu trả lời do model viết, so với đúng các câu nguồn đã trích. Hàm thuần (không gọi model, không đọc CSDL). Mỗi luật trả về một mã lỗi; verifyAnsw... |
 | `src/ai-facts.js` | 144 |  | Các thông tin có sẵn trong bố cục văn bản, lấy thẳng từ chữ đã đọc, không cần model: số hiệu, loại văn bản, cơ quan ban hành, địa danh, giờ ký số, quốc hiệu, số trang,... |
@@ -27,15 +27,15 @@ Số tệp: 90 · Số route trích được: 239 · Dòng có route nhưng vi�
 | `src/ai-guard.js` | 61 |  | Hậu kiểm câu trả lời của AI theo cấp mật trong CSDL Kho AI là bản sao, có thể lệch CSDL (nạp sai cấp, đổi cấp hoặc xóa khi AI đang tắt). |
 | `src/ai-internal-key.js` | 12 |  | Khoá nội bộ giữa backend và kho AI (boxchat, cổng 8001). Tuỳ chọn: chỉ bật khi đặt biến môi trường AI_INTERNAL_KEY (cùng giá trị ở cả hai phía). |
 | `src/ai-messages.js` | 65 |  | Thông báo "không có" và "chưa mở khoá" của chat AI, nói đúng nguyên nhân. Quy tắc (người dùng chốt 21/12): |
-| `src/ai-reranker.js` | 33 |  | Xếp hạng lại câu ứng viên bằng dịch vụ reranker (reranker-service, cổng 8004). Tắt mặc định. Bật: AI_RERANKER_ENABLED=1. Dịch vụ chết hoặc quá giờ thì trả null để ai-c... |
-| `src/ai-routes.js` | 1207 | 18 | AI Gateway Proxy + Smart SQL Fallback Permission checks + Clearance Enforcement + Audit Trail |
+| `src/ai-reranker.js` | 48 |  | Xếp hạng lại câu ứng viên bằng dịch vụ reranker (reranker-service, cổng 8004). Tắt mặc định. Bật: AI_RERANKER_ENABLED=1. Dịch vụ chết hoặc quá giờ thì trả null để ai-c... |
+| `src/ai-routes.js` | 1208 | 18 | AI Gateway Proxy + Smart SQL Fallback Permission checks + Clearance Enforcement + Audit Trail |
 | `src/ai-sections.js` | 105 |  | Tìm các mục lớn đánh số La Mã (I., II., III. …) trong chữ OCR của một văn bản. Dùng cho câu "mục II là gì", "tài liệu có bao nhiêu mục lớn". Chạy trên chữ đã lưu ở DOC... |
 | `src/ai-semantic.js` | 146 |  | Hiểu câu hỏi theo nghĩa bằng model nhúng (bge-m3 qua Ollama), không cần model sinh chữ: - Nhận ý hỏi (ngày ký, người ký, nội dung, các điều) theo câu mẫu trong ai-inte... |
 | `src/ai-sentence-vec.js` | 201 |  | Vectơ (bge-m3) cho từng câu của văn bản, lưu SQL, dùng để tìm câu theo nghĩa. Bảng DOCUMENT_SENTENCE_VEC(file_id, sent_hash, model, vec) — khoá theo BĂM NỘI DUNG câu,... |
 | `src/ai-settings.js` | 105 |  | Thông số model của chat AI, chỉnh từ màn hình "Cài đặt AI" (quản trị viên). Lưu ở backend/config/ai-settings.json (riêng từng máy, không đưa lên git) và gửi kèm mỗi câ... |
 | `src/ai-tier2-log.js` | 25 |  | Nhật ký các câu hỏi mà đường đọc câu (tầng 1) không trả lời được, phải rơi xuống đọc cả văn bản / tìm ngữ nghĩa. Dùng để chấm tay mỗi tuần: thiếu nguồn (sửa cách chọn... |
 | `src/ai-timing.js` | 33 |  | Ghi thời gian trả lời của chat AI để biết câu loại nào chậm. Không ghi nội dung câu hỏi hay câu trả lời (có thể thuộc tài liệu mật); câu hỏi đã có trong nhật ký kiểm t... |
-| `src/ai-whole-doc.js` | 189 |  | Trả lời về một văn bản: mã làm được thì trả thẳng; còn lại cho model đọc. Văn bản ngắn đưa trọn một lượt; văn bản dài chọn đoạn theo từ khoá và vectơ. |
+| `src/ai-whole-doc.js` | 190 |  | Trả lời về một văn bản: mã làm được thì trả thẳng; còn lại cho model đọc. Văn bản ngắn đưa trọn một lượt; văn bản dài chọn đoạn theo từ khoá và vectơ. |
 | `src/app-mode.js` | 18 |  | backend/src/app-mode.js — Một công tắc cho cả hệ thống: APP_MODE trong backend/.env APP_MODE=dev      phát triển / thử nghiệm |
 | `src/approval-authority.js` | 115 |  | Thẩm quyền duyệt dựa trên BẢNG QUYỀN (không khóa cứng theo vai trò) level 'FINAL'    — Admin (ROL-01) hoặc Chỉ huy (ROL-02) có quyền duyệt: duyệt là CHÍNH THỨC ngay. |
 | `src/approval-workflow.js` | 643 |  | Nguyên tắc 4 mắt cho hành động nguy hiểm. Hỗ trợ STRICT_APPROVAL để chặn fail-open cho route write chưa khai báo quyền. |
@@ -250,24 +250,24 @@ Số tệp: 90 · Số route trích được: 239 · Dòng có route nhưng vi�
 
 | Method | Đường dẫn | Dòng | Dài | Quyền/lớp gác | Bảng đụng tới |
 |---|---|---:|---:|---|---|
-| GET | `/api/ai/health` | 171 | 45 |  |  |
-| GET | `/api/ai/settings` | 216 | 4 | `requirePermission('AI_QUERY')` |  |
-| PUT | `/api/ai/settings` | 220 | 34 | `requirePermission('AI_QUERY')` |  |
-| GET | `/api/ai/ocr-settings` | 254 | 4 | `requirePermission('AI_SYNC')` |  |
-| PUT | `/api/ai/ocr-settings` | 258 | 27 | `requirePermission('AI_SYNC')` |  |
-| POST | `/api/ai/chat` | 285 | 553 | `requirePermission('AI_QUERY')` | DOCUMENT, DOCUMENT_PAGE, LIBRARY_ITEM, USER |
-| GET | `/api/ai/study-book/:fileId` | 838 | 45 | `requirePermission('AI_STUDY_BOOK')` | DOCUMENT |
-| POST | `/api/ai/sync-all` | 883 | 41 | `requirePermission('AI_SYNC')` | DOCUMENT |
-| GET | `/api/ai/ocr-progress` | 924 | 82 | `requirePermission('AI_SYNC')` | DOCUMENT, DOCUMENT_PAGE, OCR_JOB |
-| GET | `/api/ai/ocr-progress/:fileId/file` | 1006 | 19 | `requirePermission('AI_SYNC')` |  |
-| GET | `/api/ai/ocr-progress/:fileId/pages` | 1025 | 21 | `requirePermission('AI_SYNC')` | DOCUMENT_PAGE |
-| PUT | `/api/ai/ocr-progress/:fileId/pages/:page` | 1046 | 74 | `requirePermission('AI_SYNC')` | DOCUMENT_PAGE |
-| POST | `/api/ai/ocr-progress/recheck-all` | 1120 | 16 | `requirePermission('AI_SYNC')` |  |
-| POST | `/api/ai/ocr-progress/cancel-all` | 1136 | 12 | `requirePermission('AI_SYNC')` |  |
-| POST | `/api/ai/ocr-progress/:fileId/cancel` | 1148 | 15 | `requirePermission('AI_SYNC')` |  |
-| POST | `/api/ai/ocr-progress/:fileId/recheck` | 1163 | 16 | `requirePermission('AI_SYNC')` |  |
-| POST | `/api/ai/ocr-progress/:fileId/reread` | 1179 | 17 | `requirePermission('AI_SYNC')` |  |
-| GET | `/api/ai/media/search` | 1196 | 12 | `requirePermission('AI_QUERY')` |  |
+| GET | `/api/ai/health` | 172 | 45 |  |  |
+| GET | `/api/ai/settings` | 217 | 4 | `requirePermission('AI_QUERY')` |  |
+| PUT | `/api/ai/settings` | 221 | 34 | `requirePermission('AI_QUERY')` |  |
+| GET | `/api/ai/ocr-settings` | 255 | 4 | `requirePermission('AI_SYNC')` |  |
+| PUT | `/api/ai/ocr-settings` | 259 | 27 | `requirePermission('AI_SYNC')` |  |
+| POST | `/api/ai/chat` | 286 | 553 | `requirePermission('AI_QUERY')` | DOCUMENT, DOCUMENT_PAGE, LIBRARY_ITEM, USER |
+| GET | `/api/ai/study-book/:fileId` | 839 | 45 | `requirePermission('AI_STUDY_BOOK')` | DOCUMENT |
+| POST | `/api/ai/sync-all` | 884 | 41 | `requirePermission('AI_SYNC')` | DOCUMENT |
+| GET | `/api/ai/ocr-progress` | 925 | 82 | `requirePermission('AI_SYNC')` | DOCUMENT, DOCUMENT_PAGE, OCR_JOB |
+| GET | `/api/ai/ocr-progress/:fileId/file` | 1007 | 19 | `requirePermission('AI_SYNC')` |  |
+| GET | `/api/ai/ocr-progress/:fileId/pages` | 1026 | 21 | `requirePermission('AI_SYNC')` | DOCUMENT_PAGE |
+| PUT | `/api/ai/ocr-progress/:fileId/pages/:page` | 1047 | 74 | `requirePermission('AI_SYNC')` | DOCUMENT_PAGE |
+| POST | `/api/ai/ocr-progress/recheck-all` | 1121 | 16 | `requirePermission('AI_SYNC')` |  |
+| POST | `/api/ai/ocr-progress/cancel-all` | 1137 | 12 | `requirePermission('AI_SYNC')` |  |
+| POST | `/api/ai/ocr-progress/:fileId/cancel` | 1149 | 15 | `requirePermission('AI_SYNC')` |  |
+| POST | `/api/ai/ocr-progress/:fileId/recheck` | 1164 | 16 | `requirePermission('AI_SYNC')` |  |
+| POST | `/api/ai/ocr-progress/:fileId/reread` | 1180 | 17 | `requirePermission('AI_SYNC')` |  |
+| GET | `/api/ai/media/search` | 1197 | 12 | `requirePermission('AI_QUERY')` |  |
 
 ### `src/command-routes.js` (gắn dưới `/api/command`)
 

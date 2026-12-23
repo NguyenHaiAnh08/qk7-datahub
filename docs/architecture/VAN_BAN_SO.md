@@ -321,7 +321,7 @@ Thùng rác → **Tài liệu trùng** (Admin). Gom theo SHA-256 của tệp th�
 | `OCR_SERVICE_TIMEOUT_MS` | 60000 | Hạn chờ OCR |
 | `AI_SERVICE_URL` | `http://127.0.0.1:8001` | Dịch vụ AI |
 | `AI_INTERNAL_KEY` | (tắt) | Khoá nội bộ backend ↔ kho AI/reranker; đặt cùng giá trị hai phía thì lời gọi thiếu header `X-Internal-Key` bị 401 (trừ `/ai/health`) |
-| `AI_RERANKER_ENABLED`, `AI_RERANKER_URL`, `AI_RERANKER_TIMEOUT_MS` | tắt (`doi-ip.bat` tự đặt `1` khi máy có model), `http://127.0.0.1:8004`, 8000 | Xếp hạng lại 24 câu ứng viên bằng `reranker-service/` (int8 ONNX); lỗi thì quay về cosine |
+| `AI_RERANKER_ENABLED`, `AI_RERANKER_URL`, `AI_RERANKER_TIMEOUT_MS` | tắt, và khi tắt `s.bat` không chạy dịch vụ 8004 (`doi-ip.bat` tự đặt `1` khi máy có model), `http://127.0.0.1:8004`, 8000 | Xếp hạng lại 24 câu ứng viên bằng `reranker-service/` (int8 ONNX); lỗi thì quay về cosine |
 | `RATE_LIMIT_MAX` | 300 | Giới hạn yêu cầu mỗi phút |
 | `PERF_LOG`, `PERF_SLOW_MS`, `PERF_SQL_SLOW_MS` | bật, 1000, 100 | Log hiệu năng |
 

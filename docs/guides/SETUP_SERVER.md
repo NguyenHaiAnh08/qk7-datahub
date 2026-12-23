@@ -206,8 +206,9 @@ Xem số liệu: đăng nhập tài khoản ROL-01, nhấn `Ctrl+Shift+M`. Sau k
 
 | Biến | Mặc định | Ý nghĩa |
 | :--- | :--- | :--- |
-| `AI_RERANKER_ENABLED` (`backend\.env`) | trống | `1`: chat AI dùng reranker. Trống: dịch vụ vẫn chạy nhưng chat không dùng. `0`: tắt hẳn, `s.bat` không chạy dịch vụ. `scripts\doi-ip.bat` (và trình cài máy mới khi đổi IP) tự đặt `1` nếu biến còn trống và máy có model |
+| `AI_RERANKER_ENABLED` (`backend\.env`) | trống | `1`: chat AI dùng reranker và `s.bat` chạy dịch vụ cổng 8004 (nếu có model). Trống hoặc `0`: chat dùng cosine, `s.bat` và bộ giám sát không chạy dịch vụ. Backend ghi một dòng trạng thái reranker lúc khởi động, cờ bật mà cổng 8004 chưa trả lời thì cảnh báo. `scripts\doi-ip.bat` (và trình cài máy mới khi đổi IP) tự đặt `1` nếu biến còn trống và máy có model |
 | `AI_RERANKER_TIMEOUT_MS` (`backend\.env`) | `8000` | Quá hạn thì chat quay về cách xếp hạng cũ |
+| `AI_STRUCTURED_FORMAT` (`backend\.env`) | bật | Model viết câu trả lời theo JSON ép định dạng (mã nguồn chỉ chọn được trong các câu đã đưa, tránh gắn nhãn bịa). `0`, `false` hoặc `off`: tắt, hỏi model dạng chữ thường. JSON hỏng thì tự lùi về cách thường |
 | `RERANKER_MODEL_DIR` (`.env` gốc) | `..\models\bge-reranker-v2-m3-int8` | Đặt khi model ở chỗ khác |
 
 Sửa `.env` xong phải khởi động lại bằng `s.bat`.

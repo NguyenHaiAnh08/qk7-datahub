@@ -48,9 +48,9 @@ const DB_HOST = String(ENV.DB_SERVER || 'localhost').split('\\')[0].toLowerCase(
 const DB_PORT = Number(ENV.DB_PORT) || 1433;
 const DB_IS_LOCAL = ['localhost', '127.0.0.1', '.', '(local)', os.hostname().toLowerCase()].includes(DB_HOST);
 
-// Reranker: tuỳ chọn. Không có model, hoặc đặt AI_RERANKER_ENABLED=0 thì không theo dõi (cùng luật với s.bat).
+// Reranker: tuỳ chọn. Chỉ theo dõi khi AI_RERANKER_ENABLED=1 và có model (cùng luật với s.bat): backend không gọi nó khi cờ tắt.
 const RERANKER_DIR = process.env.RERANKER_MODEL_DIR || ENV.RERANKER_MODEL_DIR || path.join(ROOT, '..', 'models', 'bge-reranker-v2-m3-int8');
-const RERANKER_OFF = /^(0|false|off)$/i.test(ENV.AI_RERANKER_ENABLED || '');
+const RERANKER_OFF = !/^(1|true|on)$/i.test(process.env.AI_RERANKER_ENABLED || ENV.AI_RERANKER_ENABLED || '');
 
 const SERVICES = [
   {

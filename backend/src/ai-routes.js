@@ -11,7 +11,7 @@ const { sql, getPool } = require('./db');
 const { findBlockedCitations, unlockedLevelFromToken, effectiveClearance } = require('./ai-guard');
 const { authorityRequest, authorityReply } = require('./ai-boundary');
 const { aiHeaders } = require('./ai-internal-key');
-const { rerankCandidates } = require('./ai-reranker');
+const { rerankCandidates, logStartup: logRerankerStartup } = require('./ai-reranker');
 const { foldText, findDocCodes } = require('./doc-code');
 const { parseDocQuestion, answerDocQuestion, answerBySemantic, refFromHistory, findRef, findDocuments } = require('./ai-article');
 const { answerWholeDoc, askModel } = require('./ai-whole-doc');
@@ -46,6 +46,7 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
   const router = express.Router();
 
   semantic.warmUp().catch(() => {}); // nạp sẵn model nhúng; Ollama tắt thì thôi
+  setTimeout(() => { logRerankerStartup().catch(() => {}); }, 4000).unref(); // báo trạng thái reranker sau khi các dịch vụ kịp lên
 
   const AI_BASE = process.env.AI_SERVICE_URL || 'http://127.0.0.1:8001';
   const AI_HEALTH_TIMEOUT_MS = 2000;

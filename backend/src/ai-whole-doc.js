@@ -71,7 +71,7 @@ function pageOf(answer, pages) {
   return best;
 }
 
-async function askModel({ system, question, llm }) {
+async function askModel({ system, question, llm, format }) {
   const resp = await fetch(`${OLLAMA()}/api/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -79,6 +79,7 @@ async function askModel({ system, question, llm }) {
     body: JSON.stringify({
       model: llm?.model || process.env.OLLAMA_MODEL || DEFAULT_MODEL,
       stream: false,
+      ...(format ? { format } : {}), // JSON schema: ép model trả đúng cấu trúc (Ollama structured outputs)
       think: false, // model có chế độ "suy nghĩ" (qwen3.5…) sẽ tiêu hết số token cho phần nghĩ và trả nội dung trống
       options: { num_ctx: llm?.num_ctx || 4096, num_predict: llm?.num_predict || 600, temperature: llm?.temperature ?? 0 },
       messages: [{ role: 'system', content: system }, { role: 'user', content: question }],

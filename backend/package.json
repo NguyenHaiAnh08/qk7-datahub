@@ -10,7 +10,7 @@
     "dev": "node server.js",
     "setup:passwords": "node setup-passwords.js",
     "test:y-hoi": "node --test test/ai-intent.test.js",
-    "test": "node -c server.js && node -c pdf-parser.js && node --test test/ai-article.test.js test/ai-unlock.test.js test/unlock-pin.test.js test/clause-tree.test.js test/ai-clause.test.js test/ai-sentence-vec.test.js test/ai-fact-check.test.js test/ai-boundary.test.js test/redact-paths.test.js test/ai-reranker.test.js test/ai-chat-log.test.js test/ai-messages.test.js test/ai-nhan-cau.test.js test/page-quality.test.js test/form-scan-ten-tep.test.js test/ocr-edit.test.js"
+    "test": "node -c server.js && node -c pdf-parser.js && node --test test/ai-article.test.js test/ai-unlock.test.js test/unlock-pin.test.js test/clause-tree.test.js test/ai-clause.test.js test/ai-sentence-vec.test.js test/ai-fact-check.test.js test/ai-structured.test.js test/ai-boundary.test.js test/redact-paths.test.js test/ai-reranker.test.js test/ai-chat-log.test.js test/ai-messages.test.js test/ai-nhan-cau.test.js test/page-quality.test.js test/form-scan-ten-tep.test.js test/ocr-edit.test.js"
   },
   "keywords": [],
   "author": "",

@@ -29,4 +29,19 @@ async function rerankCandidates(cands, question) {
   }
 }
 
-module.exports = { rerankCandidates, enabled };
+/** Ghi một dòng trạng thái lúc khởi động; cờ bật mà dịch vụ 8004 không trả lời thì cảnh báo (chat vẫn chạy bằng cosine). */
+async function logStartup() {
+  if (!enabled()) {
+    console.log('[AI reranker] Tắt (AI_RERANKER_ENABLED chưa bằng 1): chat xếp hạng câu bằng cosine, không gọi dịch vụ 8004.');
+    return;
+  }
+  try {
+    const res = await fetch(`${baseUrl()}/health`, { signal: AbortSignal.timeout(2000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    console.log(`[AI reranker] Bật, dịch vụ ${baseUrl()} đang chạy.`);
+  } catch (e) {
+    console.warn(`[AI reranker] Cờ đang bật nhưng ${baseUrl()} chưa trả lời (${e.message}): chat tạm xếp hạng bằng cosine cho đến khi dịch vụ chạy.`);
+  }
+}
+
+module.exports = { rerankCandidates, enabled, logStartup };

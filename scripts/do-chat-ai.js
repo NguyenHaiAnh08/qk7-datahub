@@ -3,7 +3,7 @@
 //
 //   node ../scripts/do-chat-ai.js quyen                       phân quyền, KHÔNG gọi model (nhanh, nên chạy trước mỗi lần sửa)
 //   node ../scripts/do-chat-ai.js ranhgioi                    thẩm quyền + chỉ dẫn cài trong tài liệu, KHÔNG gọi model
-//   node ../scripts/do-chat-ai.js dung  [--moi 4] [--kieu goc] độ đúng câu trả lời (203 câu dương, gọi model, ~18 giây/câu)
+//   node ../scripts/do-chat-ai.js dung  [--moi 4] [--kieu goc] [--bank ../scripts/bo-cau-hoi/dev-6984-6820] độ đúng câu trả lời (203 câu dương, gọi model, ~18 giây/câu)
 //                                [--rrfile kq.json]          dùng thứ tự reranker đã chấm sẵn (do-reranker-onnx.py --out) thay cho cosine
 //   node ../scripts/do-chat-ai.js am    [--xa]                 câu âm tính: phải từ chối (36 câu gần chủ đề, --xa thêm câu ngoài chủ đề)
 //   node ../scripts/do-chat-ai.js ghep  [--n 6]                câu ghép hai văn bản (cho thấy khoảng trống nhiều văn bản)
@@ -16,8 +16,9 @@ const path = require('path');
 const fs = require('fs');
 
 const B = process.cwd();
-const BANK = path.join(B, '..', 'scripts', 'bo-cau-hoi');
 const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? def : (process.argv[i + 1] && !process.argv[i + 1].startsWith('--') ? process.argv[i + 1] : true); };
+// --bank <thư mục>: bộ câu hỏi khác (mặc định bo-cau-hoi/; bo-cau-hoi/dev-6984-6820/ là bộ nhỏ cho máy dev chỉ có hai văn bản này)
+const BANK = typeof arg('bank') === 'string' ? path.resolve(B, arg('bank')) : path.join(B, '..', 'scripts', 'bo-cau-hoi');
 const mode = process.argv[2];
 
 const fold = (s) => String(s || '').normalize('NFD').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();

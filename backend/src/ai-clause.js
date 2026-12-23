@@ -348,6 +348,32 @@ const SYSTEM = (docName) => `Bạn trả lời câu hỏi về ${docName} CHỈ 
   + 'Ví dụ một dòng đúng: "Thời hạn giấy phép là 5 năm. [S12]". '
   + `Nguồn không có thông tin thì chỉ nói "${NOT_FOUND}".`;
 
+// Ép định dạng (mặc định BẬT; AI_STRUCTURED_FORMAT=0 để tắt): model trả JSON {lines:[{text, ids}]} với ids chỉ được chọn trong mã nguồn đã đưa,
+// nên không thể bịa nhãn như [TOTAL]. ids rỗng là hợp lệ (dòng "không có thông tin"). Hỏng thì quay về cách hỏi thường.
+const structuredOn = () => !/^(0|false|off)$/i.test(String(process.env.AI_STRUCTURED_FORMAT || '').trim());
+const SYSTEM_JSON = (docName) => `Bạn trả lời câu hỏi về ${docName} CHỈ dựa vào các câu nguồn được đánh mã dưới đây. `
+  + SOURCE_IS_DATA
+  + 'Trả lời thẳng vào câu hỏi, ngắn gọn, bằng tiếng Việt, mỗi ý một phần tử trong "lines". '
+  + 'Với mỗi phần tử: "text" là câu trả lời (không ghi mã trong text), "ids" là danh sách số mã của câu nguồn đã dùng (ví dụ 12 cho [S12]). '
+  + 'Không thêm ý ngoài nguồn. '
+  + `Nguồn không có thông tin thì trả một phần tử có text "${NOT_FOUND}" và ids rỗng.`;
+const answerSchema = (ids) => ({
+  type: 'object',
+  properties: { lines: { type: 'array', minItems: 1, maxItems: 4, items: { type: 'object', properties: {
+    text: { type: 'string', maxLength: 400 },
+    ids: { type: 'array', maxItems: 3, items: { type: 'integer', enum: ids } },
+  }, required: ['text', 'ids'] } } },
+  required: ['lines'],
+});
+/** JSON của model -> các dòng "nội dung [S12]" để verifyAnswer kiểm như cũ. Trả null nếu không đọc được. */
+function linesFromJson(raw) {
+  let obj;
+  try { obj = JSON.parse(raw); } catch { return null; }
+  if (!Array.isArray(obj?.lines) || !obj.lines.length) return null; // mảng rỗng = không trả lời được, coi như hỏng
+  return obj.lines.map((l) => `${String(l?.text || '').trim()} ${(Array.isArray(l?.ids) ? l.ids : []).map((i) => `[S${i}]`).join(' ')}`.trim())
+    .filter(Boolean).join('\n');
+}
+
 /** "5" hoặc "5–6" khi câu vắt sang trang sau. */
 const pageLabel = (s) => (s.page_end && s.page_end !== s.page_no ? `${s.page_no}–${s.page_end}` : `${s.page_no}`);
 
@@ -446,8 +472,25 @@ async function answerByClauses({ pool, sql, query, history, clearance, fileId, s
 
   const source = chosen.map((s) => `[S${s.sent_no}] (${s.path.split(' > ').slice(-3).join(' > ')}${s.title ? ` – ${s.title.slice(0, 40)}` : ''}) ${s.text.slice(0, 380)}`).join('\n');
   let said = '';
+  const askPlain = () => ask({ system: `${SYSTEM(name)}\n\n${source}`, question, llm: { ...llm, num_predict: Math.min(llm?.num_predict || 600, 220), num_ctx: Math.min(llm?.num_ctx || 4096, 3072) } });
   try {
-    said = await ask({ system: `${SYSTEM(name)}\n\n${source}`, question, llm: { ...llm, num_predict: Math.min(llm?.num_predict || 600, 220), num_ctx: Math.min(llm?.num_ctx || 4096, 3072) } });
+    if (structuredOn()) {
+      // Ép định dạng: ids chỉ chọn được trong mã nguồn của lượt này. JSON hỏng/cụt thì quay về cách hỏi thường, không báo lỗi ra người dùng
+      try {
+        const raw = await ask({
+          system: `${SYSTEM_JSON(name)}\n\n${source}`, question,
+          llm: { ...llm, num_predict: Math.min(Math.max(llm?.num_predict || 600, 300), 300), num_ctx: Math.min(llm?.num_ctx || 4096, 3072) },
+          format: answerSchema(chosen.map((x) => x.sent_no)),
+        });
+        said = linesFromJson(raw);
+        if (said === null) { console.warn('[AI chat] Ép định dạng: JSON không đọc được (có thể bị cụt), hỏi lại cách thường:', String(raw).slice(0, 80)); said = await askPlain(); }
+      } catch (fmtErr) {
+        console.warn('[AI chat] Ép định dạng lỗi, hỏi lại cách thường:', fmtErr.message);
+        said = await askPlain();
+      }
+    } else {
+      said = await askPlain();
+    }
   } catch (err) {
     console.warn('[AI chat] Hỏi model theo câu có mã lỗi:', err.message);
     return miss('model-loi', chosen);
@@ -517,4 +560,4 @@ async function answerMoneyMissing({ pool, sql, query, history, clearance, fileId
   };
 }
 
-module.exports = { contentWords, answerMoneyMissing, articleFromTree, answerByClauses, verifyAnswer, rankSentences, selectCandidates, rerank, coverage, missingAttribute, followersOf, expandLeads, crossRefs, capSources, idsOf, stripTags, NOT_FOUND };
+module.exports = { structuredOn, answerSchema, linesFromJson, contentWords, answerMoneyMissing, articleFromTree, answerByClauses, verifyAnswer, rankSentences, selectCandidates, rerank, coverage, missingAttribute, followersOf, expandLeads, crossRefs, capSources, idsOf, stripTags, NOT_FOUND };

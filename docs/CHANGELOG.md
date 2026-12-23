@@ -4,6 +4,21 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.118-doi-ten-va-logo-bo-cai-van-tay] — 2026-12-23
+
+- **Tên và logo:** `QK7AgentSetup.exe` → `TQSQK7AgentSetup.exe`; `QK7FingerprintAgent.exe` → `Bộ Quét Vân Tay - Trung Tâm Dữ Liệu Số.exe`. Cả hai dùng logo Trường Quân sự QK7 (`frontend/public/favicon.ico`). Tên khai báo một chỗ ở `fingerprint/brand.py`.
+- **Sửa lỗi tiếng Việt trong bộ cài:** tạo shortcut bằng `Shell.Application` thay `WScript.Shell` (không ghi được chữ như "ộ", "ữ"); lấy thư mục Desktop thật từ Windows (có thể nằm trong OneDrive, tên có dấu) thay vì `~\Desktop`; không giải mã kết quả lệnh Windows theo bảng mã máy.
+- **Nâng cấp:** bộ cài mới tắt agent tên cũ, xoá tệp và shortcut tên cũ. Thư mục `%LOCALAPPDATA%\QK7Agent` và khoá registry giữ nguyên nên không mất `device_id`.
+- `build_setup.py` tự xoá thư mục tạm chứa khoá sau khi build. `kiem-tra-ket-noi.bat` và `setup/go-cai-dat-toan-bo.bat` nhận cả hai tên.
+
+## [v1.8.117-rung-khi-quet-sai-van-tay] — 2026-12-23
+
+- **Lỗi:** quét sai vân tay mà giao diện đứng yên. Agent tự cho thử 3 lần trong một lượt quét nhưng chỉ in ra cửa sổ console, nên đến lần sai thứ 3 giao diện mới biết và rung.
+- **`fingerprint/agent.py`**: gửi tin `scan_mismatch` ngay khi một lần quét không khớp mà còn được thử lại. Số lần thử và ngưỡng khớp giữ nguyên.
+- **Backend** (`fingerprint-ws.js`, `server.js`, `pin-routes.js`): đếm số lần sai theo lượt quét; thêm `GET /api/fingerprint/scan-progress` (công khai vì bước vân tay Admin chưa có phiên). Tra bằng header `X-Scan-Id`, mã ngẫu nhiên 128 bit của từng lượt quét; chỉ trả `{ misses }`, mã lạ trả 0.
+- **Giao diện**: hình vân tay rung và hiện "Vân tay không khớp" ở mỗi lần quét sai (`FingerprintScanModal`, `TouchIDFingerprint`, hook mới `useShake`); áp dụng cả cho nút quét xem mã PIN (`UserViewPinModal`, `PasskeyScanButton`) và lúc đăng ký vân tay không khớp ngón (`FingerprintEnrollModal`). Bật "giảm chuyển động" thì nhấp nháy thay cho rung.
+- **Triển khai:** khởi động lại backend và cập nhật agent trên các máy có đầu đọc (máy dùng `.exe` phải thay bằng `fingerprint/dist/QK7FingerprintAgent.exe` build ngày 2026-12-23). Agent bản cũ vẫn chạy, nhưng chỉ rung ở lần sai thứ 3 như trước.
+
 ## [v1.8.116-sua-canh-bao-escape-check-environment] — 2026-12-22
 
 - **`ocr-service/check_environment.py` dòng 58**: viết `setup\\ocr-service-setup.bat` thay cho `setup\ocr-service-setup.bat` để hết `SyntaxWarning: invalid escape sequence '\o'`. Chuỗi in ra không đổi.

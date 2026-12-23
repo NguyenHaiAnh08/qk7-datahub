@@ -51,6 +51,7 @@ export const FingerprintScanModal: React.FC<FingerprintScanModalProps> = ({
   const [needsEnroll, setNeedsEnroll] = useState(false);
   const [progress, setProgress] = useState(0);
   const [attempt, setAttempt] = useState(0);
+  const [misses, setMisses] = useState(0); // số lần quét sai trong lượt quét đang chờ
   const [retryExhausted, setRetryExhausted] = useState(false);
   const [pinChallenge, setPinChallenge] = useState<{ token: string; level: number } | null>(null);
   const [pinNotSet, setPinNotSet] = useState(false);
@@ -124,6 +125,8 @@ export const FingerprintScanModal: React.FC<FingerprintScanModalProps> = ({
     const controller = new AbortController();
     abortRef.current = controller;
     const signal = controller.signal;
+    let stopWatching = () => {};
+    setMisses(0);
 
     try {
       let deviceId: string;
@@ -139,6 +142,12 @@ export const FingerprintScanModal: React.FC<FingerprintScanModalProps> = ({
 
       if (signal.aborted || !mountedRef.current) return;
 
+      const scanId = fingerprintService.newScanId();
+      stopWatching = fingerprintService.watchMisses(scanId, () => {
+        if (mountedRef.current && !signal.aborted) setMisses((n) => n + 1);
+      });
+      signal.addEventListener('abort', () => stopWatching());
+
       // ── Nhánh 1: 2FA admin login ──
       if (purpose === 'admin_login') {
         if (!tempTicket) {
@@ -148,7 +157,7 @@ export const FingerprintScanModal: React.FC<FingerprintScanModalProps> = ({
         }
         const res: any = await http('/api/auth/login/admin-fp-verify', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'X-Scan-Id': scanId },
           body: JSON.stringify({ temp_ticket: tempTicket, device_id: deviceId, portal: portal || 'datahub' }),
           skipErrorNotification: true,
           signal,
@@ -166,7 +175,7 @@ export const FingerprintScanModal: React.FC<FingerprintScanModalProps> = ({
 
       // ── Nhánh 2: Xác thực xem file / bài giảng ──
       // BẮT BUỘC PHẢI CÓ DÒNG NÀY ĐỂ GỬI REQUEST
-      const res = await fingerprintService.verify(fileId, deviceId, signal);
+      const res = await fingerprintService.verify(fileId, deviceId, signal, scanId);
       
       if (signal.aborted || !mountedRef.current) return;
 
@@ -287,6 +296,7 @@ export const FingerprintScanModal: React.FC<FingerprintScanModalProps> = ({
         }
       }
     } finally {
+      stopWatching();
       inFlightRef.current = false;
     }
   };
@@ -374,17 +384,23 @@ export const FingerprintScanModal: React.FC<FingerprintScanModalProps> = ({
             <TouchIDFingerprint
               phase={phase}
               progress={progress}
+              shakeKey={misses}
               size="md"
               className="mb-4"
             />
 
             {phase === 'scanning' && (
               <>
-                <h4 className="font-bold text-base text-slate-900 dark:text-white mb-1">
-                  Đặt ngón tay lên máy quét
+                <h4
+                  role="status"
+                  className={`font-bold text-base mb-1 ${misses > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}`}
+                >
+                  {misses > 0 ? 'Vân tay không khớp' : 'Đặt ngón tay lên máy quét'}
                 </h4>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mb-3 max-w-xs">
-                  {purpose === 'admin_login'
+                  {misses > 0
+                    ? 'Nhấc tay ra rồi đặt lại đúng ngón đã đăng ký, ấn chắc và phẳng'
+                    : purpose === 'admin_login'
                     ? 'Vui lòng đặt ngón tay của Quản trị viên tối cao lên đầu đọc ZK9500'
                     : 'Vui lòng đặt ngón tay đã đăng ký lên đầu đọc ZK9500'}
                 </p>

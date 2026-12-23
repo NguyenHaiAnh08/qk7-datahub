@@ -1,13 +1,15 @@
-"""Đóng gói QK7 Fingerprint Agent thành 1 file exe chạy 'click là chạy' trên máy con.
+"""Đóng gói agent vân tay thành 1 file exe chạy 'click là chạy' trên máy con.
 
 Dùng:  python build_exe.py --server trungtamdulieuso.tqsqk7.edu --ip 192.168.1.229
-Kết quả: dist/QK7FingerprintAgent.exe
+Kết quả: dist/Bộ Quét Vân Tay - Trung Tâm Dữ Liệu Số.exe (tên và logo ở brand.py)
 
 Nhúng sẵn vào exe: địa chỉ Server + BRIDGE_TOKEN (.env), rootCA.pem (công khai),
 cert.pem/private-key.pem RIÊNG của agent (chỉ cho 127.0.0.1). KHÔNG nhúng rootCA-key.pem.
 Chỉ chia sẻ exe trong mạng nội bộ tin cậy vì BRIDGE_TOKEN nằm trong exe.
 """
 import argparse, os, re, shutil, subprocess, sys
+
+import brand
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STAGE = os.path.join(HERE, "build_cfg")
@@ -55,9 +57,12 @@ def main():
     shutil.copy(os.path.join(HERE, "cert.pem"), os.path.join(STAGE, "cert.pem"))
     shutil.copy(os.path.join(HERE, "private-key.pem"), os.path.join(STAGE, "private-key.pem"))
 
+    version_file = os.path.join(STAGE, "version.txt")
+    brand.write_version_file(version_file, brand.APP, brand.EXE)
+
     sep = ";"
     cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--onefile",
-           "--name", "QK7FingerprintAgent",
+           "--name", brand.APP, "--icon", brand.ICON, "--version-file", version_file,
            "--distpath", os.path.join(HERE, "dist"),
            "--workpath", os.path.join(HERE, "build_tmp"),
            "--specpath", os.path.join(HERE, "build_tmp"),
@@ -72,7 +77,8 @@ def main():
            os.path.join(HERE, "agent.py")]
     print(">>", " ".join(cmd))
     subprocess.check_call(cmd, cwd=HERE)
-    print("\n[OK] Xong: " + os.path.join(HERE, "dist", "QK7FingerprintAgent.exe"))
+    print("\n[OK] Xong: " + os.path.join(HERE, "dist", brand.EXE))
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")  # console Windows mặc định không in được tiếng Việt
     main()

@@ -38,7 +38,7 @@ require('dotenv').config({
 
 const {
   setupFingerprintWS, requestScan, requestEnroll,
-  getEnrollProgress, isAgentOnline, listAgents,
+  getScanMisses, getEnrollProgress, isAgentOnline, listAgents,
 } = require('./src/fingerprint-ws');
 
 const {
@@ -736,6 +736,7 @@ app.use('/api', async function xacThucPhien(req, res, next) {
     req.path === '/meta' ||
     req.path === '/fingerprint/agents-online' || // công khai: token cũ/hết hạn không được làm 401
     req.path === '/fingerprint/device-id' ||
+    req.path === '/fingerprint/scan-progress' || // công khai: bước vân tay khi đăng nhập Admin chưa có phiên; chỉ trả số lần quét sai
     req.path.startsWith('/test-http-error');
   if (isPublic) return next();
 
@@ -1519,6 +1520,7 @@ app.post('/api/auth/login/admin-fp-verify',
       scanResult = await requestScan(activeDeviceId, {
         template_b64: templateB64,
         file_id: 'ADMIN_LOGIN',
+        scan_id: req.headers['x-scan-id'],
       });
 
       // Nếu agent báo DEVICE_OFFLINE và có agent khác đang online có sensor -> tự động chuyển sang agent kia
@@ -1530,6 +1532,7 @@ app.post('/api/auth/login/admin-fp-verify',
           scanResult = await requestScan(activeDeviceId, {
             template_b64: templateB64,
             file_id: 'ADMIN_LOGIN',
+            scan_id: req.headers['x-scan-id'],
           });
         }
       }
@@ -2039,13 +2042,13 @@ app.post('/api/auth/fingerprint/verify', requireAuth, requirePermission('FP_VERI
 
     let scanResult;
     try {
-      scanResult = await requestScan(activeDeviceId, { template_b64: templateB64, file_id: 'VERIFY' });
+      scanResult = await requestScan(activeDeviceId, { template_b64: templateB64, file_id: 'VERIFY', scan_id: req.headers['x-scan-id'] });
       if (scanResult && scanResult.error === 'DEVICE_OFFLINE') {
         const fallbacks = listAgents().filter((a) => a.device_id !== activeDeviceId && a.sensor_ready);
         if (fallbacks.length > 0) {
           console.warn(`[fingerprint/verify] 🔄 Agent ${activeDeviceId} báo DEVICE_OFFLINE, tự động chuyển sang ${fallbacks[0].device_id}...`);
           activeDeviceId = fallbacks[0].device_id;
-          scanResult = await requestScan(activeDeviceId, { template_b64: templateB64, file_id: 'VERIFY' });
+          scanResult = await requestScan(activeDeviceId, { template_b64: templateB64, file_id: 'VERIFY', scan_id: req.headers['x-scan-id'] });
         }
       }
     } catch (err) {
@@ -2207,6 +2210,11 @@ app.get('/api/fingerprint/device-id', (req, res) => {
     return res.json({ device_id: readyAgent.device_id, service: 'qk7-fingerprint-gateway' });
   }
   return res.status(503).json({ error: 'Chưa kết nối máy quét vân tay.', code: 'AGENT_OFFLINE' });
+});
+
+// Số lần quét sai của lượt quét đang chờ, để giao diện rung hình vân tay ngay khi quét sai
+app.get('/api/fingerprint/scan-progress', (req, res) => {
+  res.json({ misses: getScanMisses(req.headers['x-scan-id']) });
 });
 
 // ═══════════════════════════════════════════════════════════════

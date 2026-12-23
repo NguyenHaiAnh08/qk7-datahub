@@ -190,7 +190,7 @@ def get_or_create_device_id() -> str:
 def free_port(port: int):
     try:
         import subprocess
-        res = subprocess.run(["netstat", "-ano"], capture_output=True, text=True)
+        res = subprocess.run(["netstat", "-ano"], capture_output=True, text=True, errors="replace")
         my_pid = str(os.getpid())
         killed_any = False
         for line in res.stdout.splitlines():
@@ -639,6 +639,11 @@ class FingerprintAgent:
                 if attempt < MAX_TRIES and deadline - time.time() > 3:
                     print(f"[Agent] ⚠️ Lần {attempt}/{MAX_TRIES} không khớp (score={score}). "
                           f"Nhấc tay ra, đặt lại NGÓN ĐÃ ĐĂNG KÝ, ấn chắc và đặt phẳng...")
+                    # Báo ngay để giao diện rung hình vân tay; gửi lỗi thì vẫn cho quét tiếp
+                    try:
+                        await ws.send(json.dumps({"type": "scan_mismatch", "job_id": job_id}))
+                    except Exception:
+                        pass
                     await asyncio.sleep(1.0)  # chờ người dùng nhấc tay
 
             if not captured_any:
@@ -858,7 +863,7 @@ def ensure_ca_trusted():
     try:
         import subprocess
         r = subprocess.run(["certutil", "-user", "-addstore", "Root", ca],
-                           capture_output=True, text=True, timeout=60)
+                           capture_output=True, timeout=60)
         if r.returncode == 0:
             print("[Agent] 🔐 Đã cài rootCA vào kho tin cậy của người dùng.")
             try:
@@ -871,6 +876,10 @@ def ensure_ca_trusted():
         print(f"[Agent] ⚠️ Lỗi cài rootCA: {e}")
 
 def main():
+    if _FROZEN and sys.platform == "win32":
+        import ctypes
+        # Tiêu đề cửa sổ = tên tệp exe (mặc định Windows hiện cả đường dẫn)
+        ctypes.windll.kernel32.SetConsoleTitleW(os.path.splitext(os.path.basename(sys.executable))[0])
     ensure_ca_trusted()
     device_id = get_or_create_device_id()
     ssl_ctx = build_ssl_context()

@@ -769,7 +769,7 @@ foreach ($pr in $allProcs) {
     $cmd  = [string]$pr.CommandLine
     $shouldKill = $false
 
-    if ($name -imatch '^(ollama\.exe|ollama app\.exe|ollama_llama_server\.exe|QK7FingerprintAgent\.exe)$') {
+    if ($name -imatch '^(ollama\.exe|ollama app\.exe|ollama_llama_server\.exe|QK7FingerprintAgent\.exe|B. Qu.t V.n Tay - Trung T.m D. Li.u S.\.exe)$') {
         $shouldKill = $true
     }
     if (-not $shouldKill -and ($exe -imatch $escapedPyDir -or $cmd -imatch $escapedPyDir)) {
@@ -814,7 +814,7 @@ foreach ($port in @(8000, 8001, 8002, 9001, 11434)) {
         $owPid = [int]$c.OwningProcess
         if ($owPid -le 4 -or $myAncestors.Contains($owPid)) { continue }
         $pObj = Get-Process -Id $owPid -ErrorAction SilentlyContinue
-        if ($pObj -and $pObj.ProcessName -imatch '^(node|python|pythonw|ollama|ollama_llama_server|QK7FingerprintAgent)$') {
+        if ($pObj -and $pObj.ProcessName -imatch '^(node|python|pythonw|ollama|ollama_llama_server|QK7FingerprintAgent|B. Qu.t V.n Tay - Trung T.m D. Li.u S.)$') {
             Write-Info "Giai phong cong $port (PID=$owPid, $($pObj.ProcessName))"
             & taskkill.exe /F /T /PID $owPid 2>&1 | Out-Null
             $killedCount++
@@ -1154,6 +1154,9 @@ $agentShortcuts = @(
     (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Startup\QK7 Fingerprint Agent.lnk'),
     (Join-Path $env:USERPROFILE 'Desktop\QK7 Fingerprint Agent.lnk')
 )
+# Shortcut ten co dau tieng Viet (dau cham thay cho chu co dau, giu tep nay thuan ASCII); Desktop co the nam trong OneDrive
+$agentShortcuts += @(Get-ChildItem -Path (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'), ([Environment]::GetFolderPath('Desktop')) -Filter *.lnk -ErrorAction SilentlyContinue |
+    Where-Object { $_.BaseName -match '^(QK7 Fingerprint Agent|B. Qu.t V.n Tay - Trung T.m D. Li.u S.)$' } | Select-Object -ExpandProperty FullName)
 foreach ($lnk in $agentShortcuts) {
     if (Test-PathExistsSafe $lnk) {
         [void](Remove-Path100Percent $lnk "Shortcut Fingerprint Agent")

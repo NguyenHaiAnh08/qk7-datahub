@@ -387,6 +387,15 @@ const swaggerSpec = {
       },
     },
 
+    '/api/fingerprint/scan-progress': {
+      get: {
+        tags: ['Auth'],
+        summary: 'Số lần quét sai của lượt quét đang chờ (header X-Scan-Id)',
+        security: [],
+        parameters: [{ name: 'X-Scan-Id', in: 'header', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: '{ misses: number }' } },
+      },
+    },
     '/api/fingerprint/agents-online': {
       get: {
         tags: ['Auth'],

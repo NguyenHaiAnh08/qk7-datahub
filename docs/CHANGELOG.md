@@ -4,6 +4,10 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.116-sua-canh-bao-escape-check-environment] — 2026-12-22
+
+- **`ocr-service/check_environment.py` dòng 58**: viết `setup\\ocr-service-setup.bat` thay cho `setup\ocr-service-setup.bat` để hết `SyntaxWarning: invalid escape sequence '\o'`. Chuỗi in ra không đổi.
+
 ## [v1.8.115-highlighter-smooth-and-quick-login-pw] — 2026-12-22
 
 ### 1. Làm mượt nét Bút đánh dấu PDF (`DocumentHighlighter.tsx`, `PdfPagesViewer.tsx`)

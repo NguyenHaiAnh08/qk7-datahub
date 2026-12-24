@@ -31,11 +31,15 @@ def test_output_follows_the_amount_of_answer_material_not_the_question_kind():
 
     words = lambda text: len(text.split())  # noqa: E731
     fact = [dict(text="Luật có hiệu lực từ ngày 01/8/2024.", focus=True), dict(text="Đoạn phụ " * 200)]
+    # A short answer still gets room for one sentence and three whole quotes; the model stops by itself.
+    # Câu trả lời ngắn vẫn đủ chỗ cho một câu và ba trích dẫn trọn vẹn; model tự dừng khi xong.
     short = adapt_budget(Policy(420, 4096), fact, 1, words)
-    assert (short.output, short.context) == (200, 4096)
-    section = [dict(text="ý " * 20, focus=True) for _ in range(9)]
+    assert (short.output, short.context) == (900, 6144)
+    section = [dict(text="ý " * 25, focus=True) for _ in range(9)]
     middle = adapt_budget(Policy(420, 4096), section, 1, words)
-    assert middle.output == 120 + 2 * 180 and middle.context == 4096
+    assert middle.output == 900 and middle.context == 6144
+    larger = adapt_budget(Policy(420, 4096), section * 2, 1, words)
+    assert larger.output == 120 + 2 * 450 and larger.context == 6144
     long = adapt_budget(Policy(420, 4096), section * 3, 2, words)
     assert (long.output, long.context) == (1200, 6144)
     unmarked = adapt_budget(Policy(420, 4096), [dict(text="ý " * 100)] * 6, 1, words)

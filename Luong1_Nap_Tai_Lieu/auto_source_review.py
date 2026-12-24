@@ -1,13 +1,5 @@
 """Select source readings with provenance / Chọn bản đọc có tham chiếu nguồn và kiểm tra dữ kiện."""
-from .source_layout.selection import apply_perfect, apply_consensus, apply_reading
-
-from .source_layout.selection import auto_choice as _auto_choice
-
-THRESHOLD = .99
-
-def auto_choice(review):
-    """Reuse the source selection policy / Dùng chung chính sách tự chọn nguồn."""
-    return _auto_choice(review, threshold=THRESHOLD)
+from .source_layout.selection import apply_perfect, apply_consensus, apply_reading, auto_choice
 
 
 def accept_page_choices(regions,reviews,page,*,optional=True):
@@ -26,18 +18,9 @@ def accept_page_choices(regions,reviews,page,*,optional=True):
         if apply_consensus(regions,review,page):
             accepted+=1
             continue
-        choice=auto_choice(review)
-        if choice is None:
-            continue
-        members=[r for r in regions if r.get('owner_id')==review.get('owner_id')]
-        if len(members)!=1 or any(r.get('kind')=='table' for r in members):
-            continue
-        reading=next((r for r in review['readings'] if r['text']==choice['text'] and r['engine']==choice['auto_engine'] and r['score']==choice['auto_score']),None)
-        if apply_reading(regions,review,page,reading,policy='guarded_rank_v4'):
-            accepted+=1
     if accepted:
         from ingestion_services.flow_metrics import report
-        report('Automatic source review',{'page':page,'accepted':accepted,'threshold':THRESHOLD})
+        report('Automatic source review',{'page':page,'accepted':accepted})
     return accepted
 
 

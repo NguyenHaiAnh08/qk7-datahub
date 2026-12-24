@@ -13,69 +13,81 @@ dùng câu model viết riêng cho ý đó, nếu không có thì dùng nguyên 
 import json
 import re
 
-from claim_support import STATEMENTS
-from query_helpers import document_words
-from list_markers import heading_like, marker
-from section_evidence import noise
+from claim_support import STATEMENTS, canonical, continues
+from query_helpers import SOURCE_CODE, content_terms, document_words
+from list_items import joins, leads as _leads, points as _points
+from list_markers import split_marker
 
-POINT_LIMIT = 40   # Chunks read after a lead-in. / Số đoạn đọc sau câu dẫn.
 # A count the question or lead-in announces, e.g. "5 nhóm". / Số lượng câu hỏi hoặc câu dẫn nêu, ví dụ "5 nhóm".
+SHARED = 0.6   # Share of a point's words a sentence must hold to tell it. / Tỷ lệ từ của ý mà câu phải chứa để coi là đã nêu ý.
 COUNT = re.compile(r"\b(\d{1,2}) (?:nhom|quan diem|nhiem vu|giai phap|noi dung|muc tieu|y|diem|van de)\b")
-
-
-def _following(kho, lead, lead_raw):
-    """Content lines after a lead-in: its own section, else the next one without its heading.
-    Các dòng nội dung sau câu dẫn: trong mục của nó, nếu không thì mục kế tiếp bỏ dòng tiêu đề."""
-    rows = kho.db.execute(
-        "SELECT id, raw, json_extract(evidence, '$.section_path') FROM chunks WHERE version="
-        "(SELECT version FROM chunks WHERE id=?) AND id>? ORDER BY id LIMIT ?", (lead, lead, POINT_LIMIT)).fetchall()
-    path = kho.db.execute("SELECT json_extract(evidence, '$.section_path') FROM chunks WHERE id=?", (lead,)).fetchone()[0]
-    own = [row for row in rows[:next((i for i, row in enumerate(rows) if row[2] != path), len(rows))] if not noise(row[1])]
-    if own or not rows or not lead_raw.rstrip().endswith(":"):
-        # A heading's points lie in its own section only. / Các ý của tiêu đề chỉ nằm trong mục của nó.
-        return [(cid, raw) for cid, raw, _ in own]
-    run = rows[:next((i for i, row in enumerate(rows) if row[2] != rows[0][2]), len(rows))]
-    if heading_like(run[0][1]):
-        run = run[1:]   # The new section's heading line. / Dòng tiêu đề của mục mới.
-    return [(cid, raw) for cid, raw, _ in run if not noise(raw)]
-
-
-def _points(kho, lead, lead_raw, prompt):
-    """Top-level points after a lead-in, each a list of (id, raw); only those whose opening reached the prompt.
-    Các ý cấp trên cùng sau câu dẫn, mỗi ý là danh sách (id, raw); chỉ giữ ý có dòng mở đầu trong prompt."""
-    lines = _following(kho, lead, lead_raw)
-    top = next((marker(raw) for _, raw in lines if marker(raw)), None)
-    groups = []
-    for cid, raw in lines:
-        style = marker(raw)
-        if style == top:
-            groups.append([(cid, raw)])
-        elif groups and style and raw.rstrip().endswith(":"):
-            break   # Another list starts. / Một danh sách khác bắt đầu.
-        elif groups:
-            groups[-1].append((cid, raw))
-    return [group for group in groups if group[0][0] in prompt]
 
 
 def _quoted(cid, text):
     """A claim line whose text is its own verbatim quote. / Dòng ý có chữ chính là trích nguyên văn."""
-    return json.dumps({"text": text, "sources": [{"id": cid, "quote": text}]}, ensure_ascii=False)
+    return _quoted_all([cid], [text])
 
 
-def _leads(kho, prompt):
-    """Prompt lines that announce a list: ending with ':' or a section's heading line.
-    Các dòng trong prompt báo trước một danh sách: kết thúc bằng ':' hoặc là dòng tiêu đề của mục."""
-    rows = kho.db.execute(
-        "SELECT c.id, c.raw, json_extract(c.evidence, '$.section_path'), (SELECT json_extract(p.evidence, '$.section_path') "
-        "FROM chunks p WHERE p.version=c.version AND p.id<c.id ORDER BY p.id DESC LIMIT 1) FROM chunks c "
-        f"WHERE c.id IN ({','.join('?' * len(prompt))}) ORDER BY c.id", list(prompt)).fetchall()
-    return [(cid, raw) for cid, raw, path, before in rows
-            if raw.rstrip().endswith(":") or (path not in (None, "[]") and path != before and heading_like(raw))]
+def _quoted_all(ids, quotes):
+    """A claim line whose text is its quotes, one per cited line. / Dòng ý có chữ là các trích dẫn, mỗi dòng được dẫn một câu."""
+    return json.dumps({"text": " ".join(quotes), "sources": [{"id": cid, "quote": quote} for cid, quote in zip(ids, quotes)]},
+                      ensure_ascii=False)
 
 
-def cover_points(kho, prompt_ids, lines, claims, make, question=""):
+def _opening(group):
+    """(ids, quotes) of a point's opening statement; a sentence a line break cut ("…đạt" | "10%; …") runs on into the
+    next line, so a figure is never shown cut from its sentence.
+    (mã, trích dẫn) câu mở đầu của ý; câu bị ngắt dòng ("…đạt" | "10%; …") được nối với dòng sau, để số liệu không bao
+    giờ bị tách khỏi câu của nó."""
+    first = " ".join(group[0][1].split())
+    head = STATEMENTS.split(first)[0]
+    if head != first or len(group) < 2 or not joins(group[0][1], group[1][1]):
+        return [group[0][0]], [head]
+    return [group[0][0], group[1][0]], [first, STATEMENTS.split(" ".join(group[1][1].split()))[0]]
+
+
+def _tells(text, opening):
+    """Whether a sentence holds the content of a point's opening, citation or not; its list marker does not count.
+    Câu có chứa nội dung câu mở đầu của ý không, bất kể đã dẫn hay chưa; dấu thứ tự của ý không được tính."""
+    terms = content_terms(split_marker(opening)[1])
+    return len(terms) >= 2 and len(terms & content_terms(text)) >= max(2, SHARED * len(terms))
+
+
+def _widened(lines, claims, inside, current, cid, opening, make, own_words):
+    """(old, new) claim when a model-written sentence already tells the point opening at `cid` and still verifies with
+    that opening cited too; None otherwise. The sentence keeps its own words.
+    Trả (ý cũ, ý mới) khi câu model tự viết đã nêu ý mở đầu tại `cid` và vẫn qua kiểm chứng khi dẫn thêm câu đó; ngược
+    lại trả None. Câu giữ nguyên lời văn của model."""
+    for index in inside:
+        line, claim = current.get(index, (lines[index], claims[index]))
+        # Citing a point is not telling it: the words must be there too. / Dẫn một ý chưa phải là nêu ý: phải có nội dung.
+        if not own_words(lines[index], claims[index]) or not _tells(claim[0], opening):
+            continue
+        if cid in claim[2]:
+            return claim, claim   # Told and cited there. / Đã nêu và đã dẫn ở đó.
+        try:
+            parsed = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(parsed, dict) or not isinstance(parsed.get("sources"), list):
+            continue
+        wider = json.dumps(dict(parsed, sources=[*parsed["sources"], {"id": cid, "quote": opening}]), ensure_ascii=False)
+        made = make(wider)
+        # Kept only when the model's words survive verification unchanged. / Chỉ giữ khi lời model qua kiểm chứng không đổi.
+        if made and cid in made[2] and canonical(SOURCE_CODE.sub("", made[0])) == canonical(SOURCE_CODE.sub("", claim[0])):
+            current[index] = (wider, made)
+            return claim, made
+    return None
+
+
+def cover_points(kho, prompt_ids, lines, claims, make, question="", own_words=lambda line, claim: False,
+                 usable=lambda cid: True):
     """Lines and claims with every listed point answered once, in document order; make(line) verifies a claim line.
-    Các dòng và ý sau khi mỗi ý liệt kê được trả lời đúng một lần theo thứ tự tài liệu; make(line) xác minh một dòng ý."""
+    A sentence the model wrote itself (own_words) may answer several points and is kept as one. Only lines `usable`
+    allows open a list or are brought in as points.
+    Các dòng và ý sau khi mỗi ý liệt kê được trả lời đúng một lần theo thứ tự tài liệu; make(line) xác minh một dòng ý.
+    Câu model tự viết (own_words) có thể trả lời nhiều ý và được giữ nguyên một câu. Chỉ dòng `usable` cho phép mới mở
+    danh sách hoặc được đưa vào làm ý."""
     prompt, done = set(prompt_ids), set()
     for lead, raw in _leads(kho, prompt) if prompt else []:
         cited = {cid for claim in claims if claim for cid in claim[2]}
@@ -86,6 +98,11 @@ def cover_points(kho, prompt_ids, lines, claims, make, question=""):
         # Chỉ danh sách câu trả lời đang nói đến, và không nhiều ý hơn số đã nêu.
         count = COUNT.search(document_words(question)) or COUNT.search(document_words(raw))
         points = points[:int(count[1])] if count else points
+        # A list from a source the answer may not use is not opened, and a point the checks dropped is not brought back.
+        # Danh sách từ nguồn câu trả lời không được dùng thì không mở, và ý đã bị các cổng loại thì không đưa trở lại.
+        if not usable(lead):
+            continue
+        points = [group for group in points if all(usable(cid) for cid in _opening(group)[0])]
         block = {lead} | {cid for group in points for cid, _ in group}
         openings = {group[0][0] for group in points}
         # The answer is about the list when it cites the lead-in or two points' openings, not one detail inside a point.
@@ -102,15 +119,38 @@ def cover_points(kho, prompt_ids, lines, claims, make, question=""):
         # Dòng dẫn của model: dòng chỉ trích câu dẫn, nếu không thì dòng còn mang dữ kiện ngoài danh sách.
         own_lead = (next((claims[index] for index in inside if claims[index][2] == [lead]), None)
                     or next((claims[index] for index in inside
-                             if lead in claims[index][2] and set(claims[index][2]) - block), None))
+                             if lead in claims[index][2] and set(claims[index][2]) - block), None)
+                    # A model-written sentence citing the lead-in opens the list itself. / Câu model viết có dẫn câu dẫn tự mở danh sách.
+                    or next((claims[index] for index in inside
+                             if lead in claims[index][2] and own_words(lines[index], claims[index])), None))
         rebuilt = [own_lead or make(_quoted(lead, " ".join(raw.split())))]
+        current = {}   # Model sentences whose citations were widened. / Câu model đã được bổ sung nguồn.
         for group in points:
             ids = {cid for cid, _ in group}
             # The model's line for a point may cite its body, e.g. the detail asked about. / Dòng của model cho một ý có thể trích phần thân, ví dụ chi tiết được hỏi.
             own = next((claims[index] for index in inside
                         if set(claims[index][2]) & ids and set(claims[index][2]) <= ids), None)
-            rebuilt.append(own or make(_quoted(group[0][0], STATEMENTS.split(" ".join(group[0][1].split()))[0])))
+            told = next((claims[index] for index in inside if group[0][0] in claims[index][2]
+                         and len(set(claims[index][2]) & openings) >= 2 and own_words(lines[index], claims[index])
+                         and _tells(claims[index][0], group[0][1])), None)
+            if not own and told:
+                if told not in rebuilt:
+                    rebuilt.append(told)
+                continue
+            opening = STATEMENTS.split(" ".join(group[0][1].split()))[0]
+            if not own:
+                # The model's own sentence may already tell this point without citing it: cite it there, do not repeat it.
+                # Câu model tự viết có thể đã nêu ý này mà chưa dẫn: bổ sung nguồn cho câu đó thay vì lặp lại ý.
+                widened = _widened(lines, claims, inside, current, group[0][0], opening, make, own_words)
+                if widened:
+                    rebuilt = [widened[1] if claim is widened[0] else claim for claim in rebuilt]
+                    if widened[1] not in rebuilt:
+                        rebuilt.append(widened[1])
+                    continue
+            rebuilt.append(own or make(_quoted_all(*_opening(group))))
         rebuilt = [claim for claim in rebuilt if claim]
+        if len(rebuilt) == 2 and rebuilt[0] is not own_lead and own_words("", rebuilt[1]):
+            rebuilt.pop(0)   # One sentence tells the whole list; no lead-in needed. / Một câu đã kể hết danh sách, không cần câu dẫn.
         if rebuilt == [claims[index] for index in inside]:
             continue   # Already one clean line per point. / Đã đủ mỗi ý một dòng gọn.
         # Claims replace the block where it began; a verified claim's text is its own line.

@@ -1,9 +1,7 @@
 """Local query entry point / Điểm chạy truy vấn kho tài liệu cục bộ."""
 import argparse
-import json
 import os
 import re
-import sqlite3
 import sys
 from dataclasses import replace
 from time import perf_counter
@@ -14,44 +12,56 @@ BASE = Path(__file__).resolve().parent
 if __package__ in (None, ""):
     sys.path.insert(0, str(BASE.parent))
 
-from ingestion_services.flow_metrics import event, ranked, report, retrieved, stage
+from ingestion_services.flow_metrics import event, report, retrieved, stage
 from evidence import PURPOSE_QUERY, check_evidence, gather
 from facts import direct_facts
 from source_facts import cited_sources, source_facts
 from kiem import verify
 from kho import Kho, open_source
 from question_locate import locate_answer, locate_intent
-from dev_mode.question_reader import form_rules, kinds_for, search_text as intent_search, understand
+from dev_mode.question_reader import form_rules, kinds_for, understand
 from models_local import Models
 from runtime_support.rag_policy import budget as rag_budget, complex_question
 from model_services import llama_runtime
 from storage.rag_cache import Cache, key as cache_key
-from claim_support import CLAIM_FORMAT, parse_claim, split_claims
+from claim_support import CLAIM_FORMAT, parse_claim
 from corpus_snapshot import CorpusSnapshot
-from query_plan import QueryPlan, unanswered_parts, claim_relevant
-from session_context import recall, remember, session_question
+from query_plan import QueryPlan, unanswered_parts, unnamed_articles
+from session_context import open_history, recall, save_turn, session_question
+from claim_verification import verify_lines
+from cut_sentences import unfinished
+from answer_review import review as review_answer
+from part_retrieval import retrieve_parts
 from query_prompt import build_prompt, pack_prompt
 from question_types import LISTING, adapt_budget, classify
-from fact_check import anchored, anchored_facts
-from evidence_plan import document_named, plan_evidence, section_lead
-from point_cover import cover_points
+from fact_check import anchored_facts
+from evidence_plan import plan_evidence
+from evidence_gaps import fill_gaps
 from ask_split import multi_ask
 from section_evidence import attach_signers
-from answer_composer import claim_item, compose, soften
-from presenter_fact import presenter_fact
-from numeric_answer import numeric_answer
+from answer_composer import claim_item, compose
+from answer_address import address
 from semantic_review import identity as verifier_identity
-from storage.vector_store import embedding_fingerprint
+from meaning_check import Editor
+from missing_retry import cell_owners, open_parts, second_look, shared_cells
+from runaway_guard import cut_short
+from answer_code import fingerprint as answer_code
+from role_binding import missing_asks
+from answer_stream import collect, live_preview
+from list_items import lists
 
 from runtime_support.resource_paths import MODELS_DIR
-from page_marks_answer import marks_question, marks_answer
+from page_marks_answer import marks_question, marks_answer; from block_regions import block_answer, block_question
 
 from query_helpers import (
     SOURCE_CODE, CLOCK, DATE, GUIDANCE, arguments, digest, Citations, citation_snapshot,
-    temporal_facts, numeric_facts, verified_prose, prompt_evidence, agenda_links, grounded_purpose,
-    rebased, named_document, document_words, content_terms, strong_lexical, asks_about_named_file, presentation_heading,
+    temporal_facts, numeric_facts, verified_prose, prompt_evidence, agenda_links,
+    named_document, document_words, content_terms, asks_about_named_file,
     STATUS_NAMES, NOT_READY, NOT_READY_PATTERN, STATUS_PATTERNS, DOCUMENT_QUERY, inventory_answer,
 )
+
+# Shown once, last, when the generation answering the question was cut short. / Hiện một lần, ở cuối, khi lượt sinh trả lời bị cắt.
+TRUNCATED_NOTE = "Câu trả lời có thể chưa đầy đủ."
 
 def execute(a):
     """Retrieve, verify and save answers / Truy xuất, xác minh và lưu câu trả lời."""
@@ -71,14 +81,7 @@ def execute(a):
     # Sơ đồ 02 · Bước 11 · Mở lại nguồn. Tra ID đoạn trong phạm vi hiện hành rồi mở đúng trang của bản gốc.
     if a.open is not None:
         return open_source(kho, scope, a.open)
-    history_path = os.getenv("RAG_FLOW_HISTORY")
-    if not history_path:
-        data = Path(json.loads(a.config.read_text(encoding="utf-8"))["data"])
-        folder = (a.config.resolve().parent / data).resolve()
-        folder.mkdir(parents=True, exist_ok=True)
-        history_path = folder / "phien.sqlite3"
-    history = sqlite3.connect(history_path)
-    history.execute("CREATE TABLE IF NOT EXISTS turns(owner,question,answer,sources)")
+    history = open_history(a)
     # Scope history by user, session and ACL; follow-ups reuse only turns in that scope. / Khóa lịch sử kết hợp người dùng, phiên và ACL. Câu hỏi nối tiếp chỉ lấy lượt trước trong cùng phạm vi này.
     owner = digest([a.user, a.session, sorted(a.acl)])
     last = recall(history, owner)
@@ -106,18 +109,14 @@ def execute(a):
     corpus = CorpusSnapshot.capture(scope)
     publication_rows = {}
     ids = []
-    spoken = False
+    spoken, lead = False, None  # lead: the model's lead-in line / câu dẫn của model
 
     def with_address(value):
         nonlocal spoken
         if spoken:
             return value
         spoken = True
-        if re.match(r"^\s*(?:thưa\s+)?đồng chí\b", value, re.IGNORECASE):
-            return value
-        if re.match(r"^\s*(?:#{1,6}\s|[-*+]\s|\d+[.)]\s|[a-z][.)]\s)", value):
-            return "Thưa đồng chí,\n\n" + value
-        return "Thưa đồng chí, " + soften(value)
+        return address(value, q, lead)
 
     # Sơ đồ 02 · Bước 4 · Đếm và lọc theo trạng thái phiên bản mới nhất có quyền xem.
     if mode == "count":
@@ -125,8 +124,8 @@ def execute(a):
             answer = inventory_answer(q, kho.inventory())
     elif unresolved:
         answer = "Chưa xác định được tài liệu được hỏi. Đồng chí có thể cung cấp tên tệp đầy đủ hoặc số hiệu văn bản."
-    elif kho and scope and mode == "search" and marks_question(q):
-        answer = marks_answer(kho.db, scope, q)  # Seals and digital signatures from image layers / Dấu, chữ ký số từ lớp ảnh
+    elif kho and scope and mode == "search" and (block_question(q) or marks_question(q)):  # Signer/recipient page region, then seals / Vùng ký, nơi nhận rồi dấu
+        answer = block_answer(kho.db, scope, q) or (marks_answer(kho.db, scope, q) if marks_question(q) else "Chưa tìm thấy khối chữ ký hoặc nơi nhận trong tài liệu được hỏi.")
     elif (located := locate_answer(kho, scope, intent)):
         answer, publication_rows = located
         ids = list(publication_rows)
@@ -150,7 +149,9 @@ def execute(a):
         cache = Cache(getattr(kho, "root", None) if mode == "search" and not llama_runtime.external_host() else None)
         model = llama_runtime.model_path(a.models.resolve(), name)
         identity = (str(model), model.stat().st_mtime_ns, model.stat().st_size) if model else (name,)
-        prefix = cache_key("rag-field-search-v11-items-fields", verifier_identity(), policy.profile, overview, sorted(a.acl),
+        # The answer path's own code is in the key, so changed checks never replay an older answer.
+        # Mã của luồng trả lời nằm trong khóa, nên luật kiểm đã đổi không bao giờ phát lại câu trả lời cũ.
+        prefix = cache_key("rag-field-search-v19", answer_code(), verifier_identity(), policy.profile, overview, sorted(a.acl),
                            corpus.revision, mode, a.doc,
                            a.date, a.number, identity, llama_runtime.external_host(), reranking, rules,
                            str(a.config.resolve()))
@@ -160,18 +161,22 @@ def execute(a):
             hit = cache.get(1, key)
         output, accepted, missing = [], [], []
         emitted = set()
+        truncated = False   # Also on a cache hit, which is never a cut answer. / Cả khi trúng cache, vốn không phải câu bị cắt.
         citations = Citations()
         if hit:
             record = cache.get(5, hit) or {}
             # Replay cached answers only when every line still passes source, permission and numeric checks. / Nhánh cache hợp lệ yêu cầu mọi dòng còn qua được kiểm tra nguồn, quyền và số liệu trước khi phát lại.
             snapshot = citation_snapshot(kho, record.get("ids", []))
-            values = [verified_prose(line, kho, None, snapshot=snapshot, question=q) for line in record.get("lines", [])]
+            # A meaning verdict is replayed only for the sentence and sources it was given on. / Kết luận nghĩa chỉ dùng lại cho đúng câu và nguồn đã xét.
+            approved = {(text, tuple(cids)) for text, cids in record.get("approved", ()) if isinstance(cids, list)}
+            values = [verified_prose(line, kho, None, snapshot=snapshot, question=q, approved=approved) for line in record.get("lines", [])]
             if values and all(values):
                 items = [claim_item(value, citations.prose(*value), snapshot[1]) for value in values]
                 output.extend(with_address(text) for text in compose(items, classify(q)))
                 ids = record["ids"]
                 publication_rows = snapshot[1]
         report("Cache RAG", {"Tầng": "L1/L5", "Kết quả": "Trúng" if output else "Tra cứu mới"})
+        answer_level = "L0" if output else "L2"   # Cache replay is L0; anything else is generated. / Phát lại cache là L0; còn lại là sinh câu.
         clean = True
         retrieval_complete = True
         if not output:
@@ -196,72 +201,12 @@ def execute(a):
                 else:
                     evidence_by_part = {part: dict.fromkeys(ids_) for part, ids_ in packed["parts"].items()}
                     report("Cache RAG", {"Tầng": "L4", "Kết quả": "Trúng"})
-            for part in ([] if packed or facts else parts):
-                if not scope or part in evidence_by_part:
-                    continue
-                # Conversational references help retrieval without adding required subquestions. / Tham chiếu hội thoại giúp truy xuất, không thêm vế hỏi bắt buộc.
-                search_text = intent_search(q, intent) if len(parts) == 1 else part
-                pool_key = cache_key(prefix, "retrieval", search_text)
-                cached_ids = cache.get(3, pool_key)
-                cached_rows = kho.chunks(cached_ids, scope) if cached_ids else {}
-                pool = [cached_rows[cid] for cid in cached_ids] if cached_ids and len(cached_rows) == len(cached_ids) else None
-                if pool:
-                    report("Cache RAG", {"Tầng": "L3", "Kết quả": "Trúng"})
-                part_doc = named_document(part, scope) if plan.comparison else None
-                part_scope = {vid: doc for vid, doc in scope.items() if not part_doc or doc["doc"] == part_doc}
-                lexical = kho.lexical(search_text, part_scope, policy.candidates) if pool is None and hasattr(kho, "lexical") else None
-                if lexical and mode == "search" and len(parts) == 1 and not overview and not a.rules and not multi_ask(q):
-                    facts = presenter_fact(kho,scope,lexical,part) or numeric_answer(kho,scope,lexical,part)
-                    if not facts and len(scope)==1:
-                        facts = direct_facts(kho, scope, lexical, part, allow_focused=False)
-                if facts:
-                    evidence_by_part[part] = {}
-                    ranked(part, [(scope[row["version"]]["doc"], row["page"]) for row in lexical],
-                           [doc["doc"] for doc in scope.values()])
-                    report("Tuyến RAG", {"Cấu hình": policy.profile, "Truy xuất": "FTS · dữ kiện rõ"})
-                    break
-                vec, hints = None, []
-                fingerprint = None
-                dense_needed = complex_query or len(scope) != 1 or not strong_lexical(search_text, lexical or [])
-                if pool is None and dense_needed:
-                    try:
-                        fingerprint = embedding_fingerprint(getattr(kho, "revision", kho.embedding),
-                                                            getattr(models, "encoder_identity", None))
-                        vector_key = cache_key("embedding-query-v2", fingerprint, search_text)
-                        cached_vector = cache.get(2, vector_key) if fingerprint else None
-                        if cached_vector:
-                            import numpy as np
-
-                            vec = np.asarray(cached_vector, dtype="float32")
-                            report("Cache RAG", {"Tầng": "L2", "Kết quả": "Trúng"})
-                        else:
-                            vec = models.vector(search_text)
-                            if fingerprint:
-                                cache.put(2, vector_key, vec.tolist())
-                    except Exception as exc:
-                        retrieval_complete = False
-                        report("Embedding", {"Kết quả": "Tiếp tục với FTS", "Lỗi": type(exc).__name__})
-                if lexical is None and pool is None:
-                    found, scores = gather(kho, models, part_scope, search_text, hints, 8, policy.evidence, vec,
-                                           overview=overview and len(scope) == 1)
-                else:
-                    if pool is None:
-                        pool = kho.search(search_text, part_scope, vec, hints, lexical=lexical, limit=policy.candidates,
-                                          fingerprint=fingerprint)
-                        if vec is not None and getattr(kho, "dense_incomplete", False):
-                            retrieval_complete = False
-                        if pool and not dense_needed:
-                            cache.put(3, pool_key, [row["id"] for row in pool])
-                    rank_limit = policy.rerank or (6 if dense_needed and len(pool) > 4 else 0)
-                    found, scores = gather(kho, models, part_scope, search_text, hints, 8 if complex_query else 6,
-                                           policy.evidence * 2, vec, overview=overview and len(scope) == 1,
-                                           found=pool, rerank=rank_limit)
-                report("Tuyến RAG", {"Cấu hình": policy.profile, "Truy xuất": "Lai FTS/HNSW" if vec is not None else "FTS"})
-                evidence_by_part[part] = {item["id"]:item for item in found}
-                for cid, score in scores.items():
-                    relevance[cid] = max(score, relevance.get(cid, 0))
-                report("Truy xuất", {"Lượt": len(evidence_by_part), "Tài liệu trong phạm vi": len(scope),
-                                     "Đoạn truy xuất": len(found), "ID đoạn": list(evidence_by_part[part])})
+            # Per-part retrieval lives in part_retrieval.py; gather is passed so it stays patchable here.
+            # Truy xuất theo vế nằm ở part_retrieval.py; truyền gather vào để vẫn patch được tại đây.
+            facts, retrieval_complete = retrieve_parts(
+                [] if packed or facts else parts, parts, kho=kho, models=models, a=a, q=q, plan=plan, intent=intent,
+                scope=scope, mode=mode, overview=overview, complex_query=complex_query, policy=policy, prefix=prefix,
+                cache=cache, evidence_by_part=evidence_by_part, relevance=relevance, facts=facts, gather=gather)
 
             # Bước 9 · Xen kẽ ứng viên từ các vế rồi kiểm tra cả tập hợp ngay trước khi tạo prompt.
             candidates = {}
@@ -284,6 +229,8 @@ def execute(a):
                 facts = facts if passage and facts == passage else anchored_facts(q, facts)
                 # Summary, list and figure questions get evidence shaped for them. / Câu tóm tắt, liệt kê, số liệu có bằng chứng theo dạng.
                 checked = plan_evidence(kho, checked, kinds, q) if mode == "search" and not facts else checked
+                if mode == "search" and not facts and not overview:
+                    checked = fill_gaps(kho, models, checked, evidence_by_part, q, policy.evidence)
                 attach_signers(evidence_by_part, checked)
                 if facts:
                     evidence, context = [], []
@@ -316,7 +263,8 @@ def execute(a):
                 missing = []
             observed = set()
             support = []
-            partial = False
+            partial = cut = False
+            left_open = None   # Parts no kept claim answers, when checked. / Vế chưa có ý được giữ trả lời, khi đã kiểm.
             generation_error = False
             generation_reason = ""
             if evidence or a.image or facts:
@@ -324,83 +272,78 @@ def execute(a):
                 source_name = (next(iter(scope.values())).get("name") or a.doc) if a.doc and scope else None
                 prompt = build_prompt(rules, q, parts, context, source_name=source_name,
                                       overview=overview and len(scope) == 1, purpose=bool(purpose_ids))
-                headings = []
                 lines = []
-                composed = []
                 if not facts and not extract_section:
+                    # Claims that already pass every check on them are shown while the model still writes.
+                    # Ý đã qua mọi phép kiểm áp lên nó được hiện ngay khi model còn đang viết.
+                    preview = live_preview(lambda texts: verify_lines(
+                        kho, texts, hints, allowed, a=a, q=q, mode=mode, overview=overview, purpose_ids=purpose_ids,
+                        parts=parts, kinds=kinds, owners=cell_owners(context), cells=shared_cells(context)),
+                        q, kinds) if mode == "search" and not a.image else None
                     try:
                         if models.token_count(prompt)+policy.output+320+(768 if a.image else 0)>policy.context: raise ValueError("PROMPT_BUDGET_EXCEEDED")
                         for line in models.stream(prompt, a.image, hints):
                             lines.append(line)
+                            if preview:
+                                preview.add(line)
                     except Exception as exc:
                         generation_error = True
                         generation_reason = llama_runtime.error_reason(exc)
                         partial = bool(lines)
                         report("Sinh câu", {"Kết quả": "Không có câu sinh đã xác minh", "Lỗi": llama_runtime.error_reason(exc)})
-                    if getattr(models, "last_stop", None) == "length":
+                    # Output cap or a cut loop: the answer may be incomplete. / Chạm trần hoặc bị cắt vì lặp: có thể thiếu.
+                    cut = truncated = cut_short(models)
+                    if cut:
                         partial = True
                         if lines:
                             tail = SOURCE_CODE.sub("", lines[-1]).rstrip(" *_)”\"")
                             if not parse_claim(lines[-1]) and not tail.endswith((".", "!", "?", "…")):
                                 lines.pop()
-                with stage("Đối chiếu trích dẫn đầu ra"):
-                    # Neighbours a prompt quote runs into may be cited too. / Đoạn kề mà trích dẫn trong prompt chạy sang cũng được dẫn.
-                    lines, extra = rebased(kho, lines, allowed)
-                    allowed = allowed | extra
-                    snapshot = citation_snapshot(kho, [*hints, *sorted(extra)])
-                    publication_rows = snapshot[1]
-                    lines = split_claims(lines)
-                    claims = anchored(q, [verified_prose(line, kho, a.image, allowed, snapshot, question=q) for line in lines], snapshot[1],
-                                      lambda ids: section_lead(kho, ids),
-                                      lambda ids, number: document_named(kho, ids, number))
-                    if mode == "search" and not overview and not purpose_ids:
-                        claims = [c if c and any(claim_relevant(part, c, snapshot[1]) for part in parts) else None for c in claims]
-                    if purpose_ids:
-                        claims = [claim if grounded_purpose(claim, purpose_ids, snapshot[1]) else None
-                                  for claim in claims]
-                    if mode == "search" and set(kinds) & LISTING:
-                        # Every point after a lead-in gets an answer. / Mọi ý sau câu dẫn đều có câu trả lời.
-                        lines, claims = cover_points(kho, hints, lines, claims, lambda line: verified_prose(
-                            line, kho, a.image, allowed, snapshot, question=q), q)
-                report("Đối chiếu trích dẫn", {
-                    "Dòng có mã nguồn": sum(bool(parse_claim(line) or SOURCE_CODE.search(line)) for line in lines),
-                    "Dòng có mã ngoài prompt": sum(
-                        any(label != "IMG" and int(label) not in allowed for label in SOURCE_CODE.findall(line))
-                        for line in lines),
-                    "Dòng qua đối chiếu": sum(claim is not None for claim in claims),
-                })
-                for line, claim in zip(lines, claims):
-                    stripped = line.strip()
-                    if not stripped or re.fullmatch(r"(?:Thưa\s+)?đồng chí[,!:.\s]*", stripped, re.I):
-                        continue
-                    if "[THIẾU]" in stripped:
-                        partial = True
-                        continue
-                    if not claim:
-                        level = presentation_heading(line)
-                        if level and not facts:
-                            while headings and headings[-1][0] >= level:
-                                headings.pop()
-                            headings.append((level, SOURCE_CODE.sub("", line).rstrip()))
-                        else:
-                            clean = False
-                            partial = partial or bool(SOURCE_CODE.search(line)) or stripped.startswith("{")
-                        continue
-                    signature = (SOURCE_CODE.sub("", claim[0]).strip().casefold(), tuple(claim[2]))
-                    if signature in emitted:
-                        continue
-                    emitted.add(signature)
-                    if headings:
-                        heading = "\n".join(text for _, text in headings) + "\n"
-                        line = heading + line
-                        claim = (heading + claim[0], *claim[1:])
-                        headings.clear()
-                    observed.update(key[0] for key, _, _ in claim[1].values())
-                    composed.append(claim_item(claim, citations.prose(*claim), publication_rows))
-                    accepted.append(line)
-                    support.append((SOURCE_CODE.sub("", claim[0]), claim[2]))
-                    ids.extend(claim[2])
-                output.extend(with_address(text) for text in compose(composed, kinds))
+                # Source/number checks live in claim_verification.py. / Đối chiếu nguồn và số liệu nằm ở claim_verification.py.
+                editor = Editor(a.models.resolve(), name, policy)
+                check = lambda texts, cited, allowed: verify_lines(
+                    kho, texts, cited, allowed, a=a, q=q, mode=mode, overview=overview,
+                    purpose_ids=purpose_ids, parts=parts, kinds=kinds, editor=editor, owners=cell_owners(context),
+                    cells=shared_cells(context))
+                lines, claims, allowed, snapshot = check(lines, hints, allowed)
+                if mode == "search" and not facts and not extract_section and not generation_error and not a.image:
+                    # [THIẾU] or a part left open, with an answering passage in the prompt, gets one narrowed, verified retry.
+                    # Báo [THIẾU] hoặc còn vế mở trong khi prompt có đoạn trả lời thì được thử lại một lần trên ngữ cảnh thu hẹp,
+                    # có kiểm chứng.
+                    still_open = (lambda asked, found_by, found: unanswered_parts(asked, found_by, found)
+                                  if not overview and not purpose_ids else asked)
+                    retried = []
+                    with stage("Thử lại vế còn thiếu"):
+                        lines, claims, allowed, snapshot = second_look(
+                            lines, claims, allowed, snapshot, parts=parts, evidence=evidence_by_part, context=context,
+                            ask=lambda still, narrow, cited: retried.append(True) or list(models.stream(build_prompt(
+                                rules, q, still, narrow, source_name=source_name, purpose=bool(purpose_ids)), None, cited)),
+                            check=lambda texts, cited: check(texts, cited, set(cited)),
+                            still_open=still_open, lists=lists(kho, hints))
+                    if retried and (cut or cut_short(models)):
+                        # After a retry, a cut pass marks the answer incomplete only while a part is still open:
+                        # a retry that filled every part clears it, one cut with parts open keeps or sets it.
+                        # Sau lượt hỏi lại, lượt bị cắt chỉ đánh dấu thiếu khi còn vế mở: hỏi lại đã bù đủ thì bỏ dấu,
+                        # bị cắt mà còn vế mở thì giữ hoặc đặt dấu.
+                        partial = bool(open_parts(parts, evidence_by_part, claims, still_open))
+                    if retried:
+                        # The answer may be cut short when the last pass was cut, or a cut first pass left a part
+                        # the finished retry did not fill. / Câu trả lời có thể dở khi lượt cuối bị cắt, hoặc lượt
+                        # đầu bị cắt để lại vế mà lượt hỏi lại đã xong vẫn không bù được.
+                        truncated = cut_short(models) or cut and partial
+                # A sentence cut back to its last whole clause leaves the answer unfinished (cut_sentences).
+                # Câu bị lùi về vế trọn cuối khiến câu trả lời chưa đầy đủ (cut_sentences).
+                truncated = truncated or any(claim and unfinished(claim[0]) for claim in claims)
+                publication_rows = snapshot[1]
+                # The same `collect` builds the live preview, so both read alike. / Cùng `collect` dựng bản xem trước nên hai bản đọc giống nhau.
+                got = collect(lines, claims, q=q, facts=facts, rows=publication_rows, citations=citations,
+                              emitted=emitted, opened=bool(accepted), lead=lead)
+                lead, partial, clean = got.lead, partial or got.partial, clean and got.clean
+                observed.update(got.observed)
+                accepted.extend(got.accepted)
+                support.extend(got.support)
+                ids.extend(got.ids)
+                output.extend(with_address(text) for text in compose(got.composed, kinds))
                 if facts:
                     # Recompute deterministic answers on the rows checked for publication. / Tính lại câu trả lời tất định từ các hàng đã kiểm tra để công bố.
                     fresh = source_facts(kho, snapshot[0], q, publication_rows) or direct_facts(kho, snapshot[0], list(publication_rows.values()), q)
@@ -417,8 +360,16 @@ def execute(a):
                             ids.extend(claim[2])
                     partial = len(accepted) != len(facts)
                     report("Trả lời trực tiếp", {"Nguồn": "Dữ kiện có cấu trúc", "ID đoạn": ids})
+                    answer_level = "L0"   # A deterministic fact needs no generation. / Dữ kiện tất định không cần sinh câu.
                 if mode == "search" and not facts and not overview and not purpose_ids:
-                    missing = unanswered_parts(parts, evidence_by_part, support)
+                    missing = left_open = unanswered_parts(parts, evidence_by_part, support)
+                    # An asked article no cited passage holds is reported, not dropped silently; the rest still answers.
+                    # Điều khoản được hỏi mà không đoạn dẫn nào chứa thì được báo, phần đã trả lời vẫn giữ.
+                    gaps = unnamed_articles(q, [(text, {}, cids) for text, cids in support], *snapshot) if accepted else []
+                    if gaps:
+                        clean = False   # Never cached as a whole answer. / Không lưu cache như câu trả lời đủ.
+                        output.append("Chưa xác định được nội dung " + ", ".join(f"Điều {n}" for n in gaps)
+                                      + " trong các nguồn đã dẫn.")
             if not accepted or partial or (mode == "mixed" and observed != {"image", "document"}):
                 missing = missing or parts
             if missing and purpose_ids and ("document" not in observed or partial and mode == "search"):
@@ -450,15 +401,31 @@ def execute(a):
                 msg = ("Chưa thể sinh câu trả lời đã xác minh (" + generation_reason + "). Đồng chí kiểm tra thông số Sinh câu."
                        if generation_error else "Chưa tìm thấy đủ bằng chứng để trả lời câu hỏi này.")
                 output.append(with_address(msg))
-            elif missing and len(parts)>1:
-                output.append("Chưa xác định được: " + " / ".join(re.sub(r"\s*\([^()]*\)\?$", "?", m) for m in missing))
+            elif missing:
+                # An object of "ai trình bày A và B" left without its presenter is named, even in a one-part question.
+                # Đối tượng của "ai trình bày A và B" chưa có người trình bày được nêu, kể cả câu hỏi một vế.
+                told = [text for text, _ in support]
+                # A cut answer names only the parts no kept claim answers; the cut itself gets its own note below.
+                # Câu trả lời bị cắt chỉ nêu các vế chưa có ý trả lời; việc bị cắt có lời báo riêng bên dưới.
+                asks = missing_asks(left_open if truncated and left_open is not None else missing, told, len(parts) > 1)
+                if asks:
+                    output.append("Chưa xác định được: " + " / ".join(re.sub(r"\s*\([^()]*\)\?$", "?", m) for m in asks))
             if (retrieval_complete and clean and accepted and not missing and mode == "search" and not facts
                     and corpus.rows_are_current(kho, ids, publication_rows)):
                 verified_key = cache_key(prefix, accepted, ids)
-                cache.put(5, verified_key, {"lines": accepted, "ids": ids})
+                cache.put(5, verified_key, {"lines": accepted, "ids": ids,
+                                            "approved": [[text.rsplit("\n", 1)[-1].strip(), list(cids)] for text, cids in support]})
                 cache.put(1, key, verified_key)
         report("Kết quả", {"Ý đã xác thực nguồn": len(accepted) if not hit or accepted else len(output),
                             "Tài liệu đã dẫn": len(citations.sources), "Vế còn thiếu": len(missing)})
+        # Confidence gate on cited passages; re-reads doubtful OCR text when RAG_EVIDENCE_GATE=warn. / Cổng tin cậy trên đoạn được dẫn; đọc lại chữ OCR đáng ngờ khi RAG_EVIDENCE_GATE=warn.
+        with stage("Rà soát độ tin cậy nguồn"):
+            output = review_answer(output, ids, publication_rows or (kho.chunks(ids, scope) if kho and ids else {}),
+                                   scope, history, a.config, a.models.resolve(), report, level=answer_level)
+        if truncated and accepted:
+            # Plain text after every check: never a claim, never cited; a cut answer is never cached (`missing`).
+            # Chữ thường sau mọi phép kiểm: không phải ý, không dẫn nguồn; câu trả lời bị cắt không lưu cache (`missing`).
+            output.append(TRUNCATED_NOTE)
         bibliography = citations.bibliography()
         if bibliography:
             output.append("\n" + bibliography)
@@ -472,11 +439,7 @@ def execute(a):
     # Save completed turns with the original question, final answer and source IDs for follow-ups. / Lưu phiên hoàn tất để các lượt tiếp theo có thể tham chiếu câu hỏi cha. Ghi câu hỏi gốc, câu trả lời cuối cùng và các ID đoạn vào cùng một bản ghi lịch sử.
 
     with stage("Lưu lịch sử phiên"):
-        with history:
-            history.execute("INSERT INTO turns VALUES(?,?,?,?)", (owner, a.question, answer, json.dumps(ids)))
-            remember(history, owner, a.question, answer, ids,
-                     versions={cid: row["version"] for cid, row in publication_rows.items() if cid in ids})
-    history.close()
+        save_turn(history, owner, a.question, answer, ids, publication_rows)
     print(answer, flush=True)
     if first_verified is None and ids:
         first_verified = perf_counter() - started

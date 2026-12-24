@@ -133,11 +133,18 @@ def diagrams(data, output):
     """Return all reviewed workflows / Trả toàn bộ workflow đã rà."""
     branches = {
         'ingest': [(6, 'Chờ xác minh nguồn', 'Chỉ khi strict và có PENDING blocking; tiếp tục lưu phần đã kiểm, cuối lượt chuyển NEEDS_REVIEW.'),
-                   (9, 'PAUSED hoặc DELETED', 'check_pause dừng khi trạng thái không còn RUNNING; checkpoint đã hoàn tất được giữ để tiếp tục.')],
+                   (9, 'PAUSED hoặc DELETED', 'check_pause dừng khi trạng thái không còn RUNNING. Chỉ tiếp tục từ checkpoint nếu phiên bản vẫn còn.'),
+                   (11, 'Dọn passage khi xóa', 'Khi phiên bản chuyển sang DELETED hoặc bị xóa khỏi bảng versions lúc đặt lại kho, trigger SQLite dọn passage_members và passages của phiên bản đó. Khi nâng cấp kho cũ, initialize_cleanup cũng dọn dữ liệu mồ côi.')],
         'query': [(3, 'Đếm hoặc báo thiếu', 'count, unresolved hoặc scope rỗng trả sớm theo điều kiện trong execute; không gọi sinh câu.'),
                   (4, 'Phát lại đã kiểm', 'Chỉ nếu values không rỗng và all(values) sau verified_prose; bỏ truy xuất và sinh, vẫn kiểm corpus và lưu lịch sử.'),
                   (7, 'Dữ kiện / đề mục', 'facts hoặc extract_section đi qua đối chiếu và publication; bỏ Models.stream.')],
     }
-    return {f'workflow-{key}': workflow(data, f'workflow-{key}', title, steps, output,
+    specs = {f'workflow-{key}': workflow(data, f'workflow-{key}', title, steps, output,
                                        branches=branches.get(key), models=MODELS.get(key))
             for key, (title, steps) in FLOWS.items()}
+    # Cleanup follows version deletion, independently of publication / Dọn theo thao tác xóa phiên bản.
+    cleanup = next(n for n in specs['workflow-ingest']['nodes'] if n['id'] == 'b11')
+    cleanup['sources'] = [source(data, 'Luong1_Nap_Tai_Lieu/passage_builder.py'),
+                          source(data, 'app_server/app_documents.py', 'delete_document'),
+                          source(data, 'app_server/app_documents.py', 'reset_databases')]
+    return specs

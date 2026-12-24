@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "26d866e1-fff8-43c8-8998-2ac5edb8eaa1",
+  "status": "current",
+  "command": "deliver",
+  "type": "tree",
+  "input": "E:\\Projects\\Local_PDF_RAG\\Local_PDF_RAG_v4\\.archify\\current\\module-tests-ui.json",
+  "output": "E:\\Projects\\Local_PDF_RAG\\Local_PDF_RAG_v4\\diagrams\\module-tests-ui.html",
+  "specification": {
+    "sha256": "5176dc8ed226e6d96475daa704e16c9655411d65e552faeb019bab63000a9c5b",
+    "bytes": 62481
+  },
+  "artifact": {
+    "sha256": "3ebd7c56d1ed4393a3825eb04d4c8e04cbf2405b6f71c29de2325ef3de86edf1",
+    "bytes": 1330378
+  }
+}

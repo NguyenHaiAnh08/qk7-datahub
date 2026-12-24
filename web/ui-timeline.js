@@ -5,7 +5,10 @@ const mainStages=[
  ["cpu","Trích xuất CPU / OCR",["CPU extraction"]],
  ["extract","Phân tích trang / AI bổ trợ",["Phân tích trang"]],
  ["review","Lắp ghép / rà soát",["Sentence assembly and review"]],
+ ["embed-wait","Chờ lượt embedding",["Embedding queue wait"]],
+ ["passage","Ghép passage",["Passage assembly"]],
  ["embed","Embedding",["Tạo embedding"]],
+ ["passage-store","Ghi passage",["Passage checkpoint"]],
  ["index","Ghi checkpoint / chỉ mục",["Extraction checkpoint A","Ghi checkpoint trang"]],
  ["publish","Kiểm tra / công bố",["Kiểm tra chỉ mục và công bố"]]
 ];

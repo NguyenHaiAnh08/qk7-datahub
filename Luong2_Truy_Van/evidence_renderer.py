@@ -13,6 +13,7 @@ def make_record(excerpt, item):
             ("doan_cha", item.get("parent_id")), ("loai", item.get("kind")),
             ("vai_tro_khoi", item.get("block_role")), ("nhan_khoi", item.get("block_label")),
             ("o_bang", item.get("cells")), ("tieu_de_cot", item.get("table_header")),
+            ("hang_dung_chung", item.get("row_links")), ("khoa_hang", item.get("row_key")),
         ):
             if value:
                 record[label] = value
@@ -52,6 +53,11 @@ def labels(excerpt, last):
         if value and value != last.get(key):
             result.append(f"{title}: {' '.join(str(value).split())}")
             last[key] = value
+    # A merged cell printed in another row still belongs to this one; the code says where to quote it from.
+    # Ô gộp in ở hàng khác vẫn thuộc hàng này; mã cho biết phải trích từ đâu.
+    result += [f"Hàng #{excerpt['id']} dùng chung ô với #{link['id']}: {link['text']}" for link in excerpt.get("hang_dung_chung", ())]
+    if excerpt.get("khoa_hang"):
+        result.append(f"Hàng #{excerpt['id']} (trích các ý liên quan): {excerpt['khoa_hang']}")
     return result
 
 

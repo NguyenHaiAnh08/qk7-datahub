@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "ef1a69cf-3202-47b7-a802-c64678b7720b",
+  "status": "current",
+  "command": "deliver",
+  "type": "tree",
+  "input": "E:\\Projects\\Local_PDF_RAG\\Local_PDF_RAG_v4\\.archify\\current\\module-tests-regression.json",
+  "output": "E:\\Projects\\Local_PDF_RAG\\Local_PDF_RAG_v4\\diagrams\\module-tests-regression.html",
+  "specification": {
+    "sha256": "28a75a9a7bd1c27b745f80b49fd9ae288cd68ccb7447f4cc86ffdb5ead471e2b",
+    "bytes": 41063
+  },
+  "artifact": {
+    "sha256": "7fede00878f463881172f03ecf0b2bcbc8d7d06101e502e06f0b2350be494d47",
+    "bytes": 1170526
+  }
+}

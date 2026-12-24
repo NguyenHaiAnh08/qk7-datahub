@@ -22,10 +22,11 @@ def worker_lock(root):
         yield
 
 @contextmanager
-def version_lock(root, version):
+def version_lock(root, version, wait=0):
     """Allow different versions concurrently, never duplicate one version. / Cho chạy đồng thời các phiên bản khác nhau, không chạy trùng một phiên bản."""
+    # wait>0 lets a worker outlast a short review save instead of failing at once. / wait>0 cho worker chờ qua một lần lưu xác minh ngắn thay vì thất bại ngay.
     with _lock(root/'worker.sqlite3', False, 30):
-        with _lock(root/'locks'/f'version-{int(version)}.sqlite3', True, 0):
+        with _lock(root/'locks'/f'version-{int(version)}.sqlite3', True, wait):
             yield
 
 @contextmanager

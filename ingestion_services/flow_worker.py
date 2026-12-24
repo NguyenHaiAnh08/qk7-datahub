@@ -181,6 +181,9 @@ def main():
             emit("retrieval", started=started, finished=finished)
 
         flow_metrics.retrieval_reporter = retrieved
+    # Per-turn metrics are always measured; Dev mode only adds the panel details. / Số đo lượt luôn được đo; Dev mode chỉ thêm chi tiết cho bảng.
+    from ingestion_services import turn_events
+    turn_events.install(emit)
     for module,name,label in [
         (kho.Kho,"scope","Lọc tài liệu READY"),
         (models_local.Models,"vector","Mã hóa câu hỏi"),
@@ -191,7 +194,9 @@ def main():
     measured(models_local.Models,"stream","Sinh câu trả lời",iterator=True)
     sys.argv = ["hoi.py", *arguments]
     # Only CLI answers enter chat; library logs use a separate channel. / Chỉ lời đáp do CLI phát được chuyển vào hội thoại, log thư viện ở kênh riêng.
-    runpy.run_path(str(ROOT / "Luong2_Truy_Van/hoi.py"),run_name="__main__",
+    # Installed builds ship hoi.pyc only. / Bản cài chỉ có hoi.pyc.
+    from runtime_support.code_files import code_file
+    runpy.run_path(str(code_file(ROOT / "Luong2_Truy_Van/hoi.py")),run_name="__main__",
                    init_globals={"print":lambda value, **kw: emit("answer", text=value)})
     return 0
 

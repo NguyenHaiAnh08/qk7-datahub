@@ -1,11 +1,18 @@
 ﻿#define AppDir "Local_PDF_RAG_v4"
 ; Release version, same as packaging\VERSION. / Phiên bản phát hành, trùng packaging\VERSION.
-#define AppVersion "4.0.7"
+#define AppVersion "4.1.0"
 #ifndef PythonRuntime
   #define PythonRuntime AddBackslash(SourcePath) + "runtime"
 #endif
 #if !FileExists(AddBackslash(PythonRuntime) + "python.exe") || !DirExists(AddBackslash(PythonRuntime) + "Lib\site-packages")
   #error Runtime missing. From Local_PDF_RAG_v4 run: .venv\Scripts\python.exe packaging\installer\build.py --prepare-runtime
+#endif
+; App files staged by packaging\app_stage.py: bytecode only, plus the app.py starter. / Tệp app do packaging\app_stage.py dựng: chỉ bytecode, cộng app.py khởi động.
+#ifndef AppStage
+  #define AppStage AddBackslash(SourcePath) + "build-app"
+#endif
+#if !FileExists(AddBackslash(AppStage) + "app_main.pyc") || !FileExists(AddBackslash(AppStage) + "TroLyTriThucSo.exe")
+  #error App stage missing. From Local_PDF_RAG_v4 run: .venv\Scripts\python.exe packaging\installer\build.py --prepare-runtime
 #endif
 
 [Setup]
@@ -48,15 +55,6 @@ Name: "desktopicon"; Description: "Tạo lối tắt trên màn hình chính"; G
 Type: files; Name: "{app}\{#AppDir}\LocalPDFRAG-v*.exe"
 
 [Files]
-Source: "..\..\TroLyTriThucSo.exe"; DestDir: "{app}\{#AppDir}"; Flags: ignoreversion
-; Installed version, read by Settings > Update. / Phiên bản đã cài, dùng cho Cài đặt > Cập nhật.
-Source: "..\VERSION"; DestDir: "{app}\{#AppDir}"; Flags: ignoreversion
-; Every application module, packages included; build tools, tests and data stay out.
-; Mọi module ứng dụng, kể cả các gói con; công cụ build, test và dữ liệu không được chép.
-Source: "..\..\*.py"; DestDir: "{app}\{#AppDir}"; Excludes: "\tests\*,\tools\*,\installer\*,\pyinstaller\*,\packaging\*,\.venv\*,\.claude\*,\.archify\*,\data\*,__pycache__,vision_backup.py"; Flags: recursesubdirs ignoreversion
-Source: "..\..\web\*"; DestDir: "{app}\{#AppDir}\web"; Flags: recursesubdirs ignoreversion
-Source: "..\..\Luong1_Nap_Tai_Lieu\config.json"; DestDir: "{app}\{#AppDir}\Luong1_Nap_Tai_Lieu"; Flags: onlyifdoesntexist ignoreversion
-Source: "..\..\Luong2_Truy_Van\LUAT_TRA_LOI.txt"; DestDir: "{app}\{#AppDir}\Luong2_Truy_Van"; Flags: ignoreversion
 Source: "{#PythonRuntime}\*"; DestDir: "{app}\{#AppDir}\runtime"; Flags: recursesubdirs ignoreversion
 Source: "..\..\..\branding\*"; DestDir: "{app}\branding"; Flags: ignoreversion
 Source: "..\..\..\tools\tesseract\*.dll"; DestDir: "{app}\tools\tesseract"; Flags: ignoreversion
@@ -80,7 +78,13 @@ Source: "..\..\..\models\OXR-1.0\*"; DestDir: "{app}\models\OXR-1.0"; Excludes: 
 ; llama-server chạy qwen3.5:4b (trả lời, rà ngữ pháp) và qwen3-embedding:0.6b; bản CPU cộng CUDA 12 (hỗ trợ nhiều driver nhất).
 Source: "..\..\..\models\gguf\qwen3.5-4b-Q4_K_M.gguf"; DestDir: "{app}\models\gguf"; Flags: ignoreversion
 {#AddModel("Qwen3-Embedding-0.6B-GGUF")}
-Source: "..\..\..\tools\llama.cpp\*"; DestDir: "{app}\tools\llama.cpp"; Excludes: "rocm_v7_1,vulkan,cuda_v13,llama-quantize.exe"; Flags: recursesubdirs ignoreversion
+Source: "..\..\..\tools\llama.cpp\*"; DestDir: "{app}\tools\llama.cpp"; Excludes: "rocm_v7_1,vulkan,cuda_v13,llama-quantize.exe,*.log"; Flags: recursesubdirs ignoreversion
+; App files come last: the runtime and model slices before them stay the same between app builds.
+; Tệp app nằm cuối: các phần .bin chứa runtime và model phía trước không đổi giữa các lần dựng app.
+; Launcher, VERSION (read by Settings > Update), every module as bytecode, web\* and LUAT_TRA_LOI.txt; no source, tests or data.
+; Trình khởi chạy, VERSION (Cài đặt > Cập nhật đọc), mọi module dạng bytecode, web\* và LUAT_TRA_LOI.txt; không mã nguồn, test hay dữ liệu.
+Source: "{#AppStage}\*"; DestDir: "{app}\{#AppDir}"; Flags: recursesubdirs ignoreversion
+Source: "..\..\Luong1_Nap_Tai_Lieu\config.json"; DestDir: "{app}\{#AppDir}\Luong1_Nap_Tai_Lieu"; Flags: onlyifdoesntexist ignoreversion
 
 [Icons]
 Name: "{userprograms}\Trợ lý Tri Thức Số"; Filename: "{app}\{#AppDir}\TroLyTriThucSo.exe"; WorkingDir: "{app}\{#AppDir}"

@@ -104,6 +104,7 @@ def test_apply_route_closes_app_then_hands_package_to_applier(tmp_path, monkeypa
     # Restart only after a verified download; the applier starts as the app exits. / Chỉ khởi động lại khi đã tải xong và kiểm chứng.
     from app_server import app_updates
 
+    monkeypatch.setattr(app_updates, "ROOT", tmp_path)  # An install, not this git checkout. / Bản cài, không phải thư mục git này.
     with pytest.raises(ValueError):
         app_updates.act("apply")
     package = tmp_path / "u.zip"; package.write_bytes(b"x")
@@ -117,3 +118,22 @@ def test_apply_route_closes_app_then_hands_package_to_applier(tmp_path, monkeypa
     app_updates.finish()
     assert spawned == [package]
     monkeypatch.setattr(app_updates, "pending", None)
+
+
+@pytest.mark.parametrize("marker", ["dir", "file"])
+def test_git_checkout_is_never_updated(tmp_path, monkeypatch, marker):
+    # An update package would overwrite source files and app.py there. / Gói cập nhật sẽ ghi đè mã nguồn và app.py ở đó.
+    from app_server import app_updates
+
+    (tmp_path / ".git").mkdir() if marker == "dir" else (tmp_path / ".git").write_text("gitdir: elsewhere")
+    _release(tmp_path, monkeypatch)
+    worker = updater.Updater(tmp_path)
+    assert worker.check()["status"] == "available"
+    with pytest.raises(ValueError, match="mã nguồn"):
+        worker.download()
+    monkeypatch.setattr(app_updates, "ROOT", tmp_path)
+    monkeypatch.setitem(app_updates.updater.state, "status", "ready")
+    with pytest.raises(ValueError, match="mã nguồn"):
+        app_updates.act("apply")
+    updater.spawn_apply(tmp_path, tmp_path / "u.zip")
+    assert not (tmp_path / "updates").exists()

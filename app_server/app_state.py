@@ -24,6 +24,7 @@ from Luong1_Nap_Tai_Lieu.index import clean_deleted_files, connect, enqueue, que
 from Luong1_Nap_Tai_Lieu.pipeline import IMAGE_EXTENSIONS, open_document, worker_lock
 from model_services.llama_embedding import embedding_revision
 from model_services import llama_runtime
+from app_server import turn_metrics
 from dev_mode import stage_models as dev_models
 from runtime_support.resource_paths import APP_ROOT as ROOT
 
@@ -43,14 +44,12 @@ active_ingest = {}
 recent_ingest = deque(maxlen=256)
 overlap_delays = deque(maxlen=256)
 
-
 def configure_ingestion():
     """Configure document admission independently of the CPU pool / Tách điều phối tài liệu khỏi pool CPU."""
     global writers, document_slots
     from ingestion_services.ingestion_scheduler import document_capacity, document_executor
     document_slots = document_capacity(cfg)
     writers = document_executor(cfg)
-
 
 def assessment(job, label, values):
     """Replace or append a diagnostic entry for this job. / Thêm hoặc thay thông tin chẩn đoán của tác vụ."""
@@ -61,7 +60,6 @@ def assessment(job, label, values):
             details[i] = entry
             return
     details.append(entry)
-
 
 def record_retrieval(job, event):
     """Aggregate retrieval latency during ingestion. / Tổng hợp độ trễ truy xuất khi đang nạp tài liệu."""
@@ -77,7 +75,6 @@ def record_retrieval(job, event):
         "p95 khi đang nạp (giây)":sorted(overlap_delays)[ceil(.95*n)-1] if n else None,
         "Số mẫu p95":n})
 
-
 def settings():
     """Read persisted local application preferences. / Đọc tùy chọn ứng dụng đã lưu cục bộ."""
     try:
@@ -85,11 +82,9 @@ def settings():
     except FileNotFoundError:
         return {}
 
-
 def selected_generator():
     """Resolve the selected generator or its default. / Xác định model sinh đã chọn hoặc mặc định."""
     return settings().get("llama_model", llama_runtime.DEFAULT_MODEL)
-
 
 def write_settings(values):
     """Replace the settings file after writing the complete JSON. / Chỉ thay tệp cấu hình sau khi ghi đủ JSON."""
@@ -97,7 +92,6 @@ def write_settings(values):
     temporary = path.with_suffix(".tmp")
     temporary.write_text(json.dumps(values, ensure_ascii=False), encoding="utf-8")
     temporary.replace(path)
-
 
 def save_generator(name):
     """Validate and persist a local generator selection. / Kiểm tra và lưu lựa chọn model sinh cục bộ."""
@@ -107,7 +101,6 @@ def save_generator(name):
     with LOCK:
         write_settings({**settings(), "llama_model": name})
     return name
-
 
 def pipeline_model_settings():
     """Build the settings view for pipeline model choices. / Tạo danh sách lựa chọn model theo công đoạn."""
@@ -160,7 +153,7 @@ def gpu_sampler():
 
 def new_job(key, label, dev=False):
     """Register a job with its initial state. / Đăng ký tác vụ với trạng thái ban đầu."""
-    jobs[key] = dict(id=key,name=label,dev=dev,status="queued",stage="Đang chờ",rows={},runs={},text="",done=0,total=0,error="")
+    jobs[key] = dict(id=key,name=label,dev=dev,status="queued",stage="Đang chờ",rows={},runs={},text="",done=0,total=0,error="",_t0=time.perf_counter())
     return jobs[key]
 
 
@@ -279,8 +272,7 @@ def record(job, event):
     elif kind == "verified_preview":
         job.update(text=event["text"], _verified_preview=True)
     elif kind == "answer":
-        if job.pop("_verified_preview", False):
-            job["text"] = ""
+        if job.pop("_verified_preview", False): job["text"] = ""
         job["text"] += event["text"]+"\n"
     elif kind in {"page","total"}:
         job.update({k:v for k,v in event.items() if k!="kind"})
@@ -312,6 +304,7 @@ def run(key,mode,args,ticket=None):
             job["_prior_worker"] = job.get("worker", {})
             job["worker"] = {**job["_prior_worker"],"sampled_at":time.time()}
         if mode == "index":
+            job.setdefault("timeline", [{}])[-1]["running_at"] = time.time()
             active_ingest[key] = time.perf_counter()
     log = deque(maxlen=10)
     try:
@@ -335,7 +328,7 @@ def run(key,mode,args,ticket=None):
                 for line in proc.stdout:
                     if line.startswith("@flow "):
                         with LOCK:
-                            try: record(job,json.loads(line[6:]))
+                            try: record(job,turn_metrics.observe(job,json.loads(line[6:])))
                             except (ValueError,KeyError,TypeError): log.append("Invalid telemetry frame")
                     elif line.strip():
                         log.append(line.strip())
@@ -357,8 +350,15 @@ def run(key,mode,args,ticket=None):
                 # DB publication is authoritative, never infer READY from exit code alone. / Trạng thái công bố trong DB mới quyết định READY, không chỉ mã thoát.
                 with closing(sqlite3.connect((data_root/'index.sqlite3').as_uri()+'?mode=ro',uri=True)) as db:
                     row=db.execute('SELECT status,error FROM versions WHERE id=?',(int(key[4:]),)).fetchone()
+                    # Choices saved during this run still wait: run again to apply them. / Còn lựa chọn ghi nhận trong lượt này: chạy tiếp để áp dụng.
+                    from Luong1_Nap_Tai_Lieu.review_queue import has_queued
+                    # Pages finished by review during this run also need one more run. / Trang được duyệt xong trong lượt này cũng cần chạy thêm một lượt.
+                    waiting=bool(row) and row[0]=='NEEDS_REVIEW' and (job.get('_rerun') or has_queued(db,int(key[4:])))
                 state,error=row if row else ('FAILED','VERSION_NOT_FOUND')
-                if state=='NEEDS_REVIEW':
+                job["timeline"][-1].update(finished_at=time.time(), status=state)
+                if waiting:
+                    queue_read(job,int(key[4:]))
+                elif state=='NEEDS_REVIEW':
                     job.update(status='needs_review',stage='Chờ xác minh nguồn',error=error or '')
                 elif state=='READY':
                     job.update(status='ready',stage='Đã lập chỉ mục',error='',percent=100)
@@ -370,8 +370,7 @@ def run(key,mode,args,ticket=None):
                 job.update(status='ready',stage='Đã trả lời')
     except Exception as exc:
         with LOCK:
-            if job.pop("_verified_preview", False):
-                job["text"] = ""
+            if job.pop("_verified_preview", False): job["text"] = ""
             finish_metrics(job,False)
             if job.get("_cancelled"):
                 job.update(status="cancelled",stage="Đã hủy")
@@ -396,6 +395,7 @@ def cancel_chat(key, owner):
             job["_cancelled"] = True
             if job["status"] == "queued":
                 job.update(status="cancelled", stage="Đã hủy")
+                turn_metrics.finish(job)
         proc = job.get("_proc")
         result = public_job(job)
     if proc is not None and proc.poll() is None:
@@ -404,7 +404,7 @@ def cancel_chat(key, owner):
     return result
 
 
-def schedule(version,name,status,dev=False):
+def schedule(version,name,status,dev=False,*,image=False):
     """Schedule an ingestion version according to its current state. / Xếp lịch nạp theo trạng thái phiên bản hiện tại."""
     key = "doc-"+str(version)
     with LOCK:
@@ -418,16 +418,21 @@ def schedule(version,name,status,dev=False):
         elif status=="PAUSED":
             job.update(status="paused",stage="Đã tạm dừng")
         else:
-            queue_read(job,version)
+            queue_read(job,version,image=image)
     return key
 
 
-def queue_read(job, version):
+def queue_read(job, version, *, image=False):
     """Submit an ingestion job with a fresh scheduling ticket. / Gửi tác vụ nạp với vé điều phối mới."""
     ticket = uuid4().hex
-    job.update(status="queued",stage="Đang chờ",ticket=ticket,error="",
+    job.setdefault("timeline", []).append(dict(queued_at=time.time()))
+    job.update(status="queued",stage="Đang chờ",ticket=ticket,error="",_rerun=False,
                pipeline_models=settings().get("pipeline_models", {}))
-    writers.submit(run,job["id"],"index",["--config",str(config),"run","--version",str(version)],ticket)
+    args=(run,job["id"],"index",["--config",str(config),"run","--version",str(version)],ticket)
+    if hasattr(writers, "dispatch"):
+        writers.dispatch(*args,image=image)
+    else:
+        writers.submit(*args)
 
 
 def control_read(version, action, dev=False):

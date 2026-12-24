@@ -53,14 +53,18 @@ def main():
         parser.error(f"{prepared} đã tồn tại. Dời thư mục đó trước khi chuẩn bị runtime mới.")
 
     subprocess.run([sys.executable, "-B", str(root / "packaging" / "pyinstaller" / "build.py")], check=True)
+    sys.path.insert(0, str(root / "packaging"))
+    import app_stage
     with TemporaryDirectory(prefix="build-setup-", dir=scripts) as temp:
         runtime = Path(temp) / "runtime"
         stage_runtime(runtime, args.crt)
+        # App as bytecode, compiled by the very Python being shipped. / App dạng bytecode, biên dịch bằng đúng Python được đóng gói.
+        app = app_stage.stage(runtime_python=runtime / "python.exe")
         if args.prepare_runtime:
             runtime.rename(prepared)
             print(f"Runtime ready: {prepared}. Open {scripts / 'TroLyVanThu.iss'} in Inno Setup Compiler.")
             return
-        subprocess.run([str(args.iscc), "/Qp", f"/DPythonRuntime={runtime}",
+        subprocess.run([str(args.iscc), "/Qp", f"/DPythonRuntime={runtime}", f"/DAppStage={app}",
                         str(scripts / "TroLyVanThu.iss")], cwd=scripts, check=True)
 
 

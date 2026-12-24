@@ -35,6 +35,8 @@
 .review-badge{padding:1px 8px;font-size:11px;line-height:18px;font-weight:500;color:#14684f;background:#eff8f4;border:1px solid #bfe1d3;border-radius:999px}
 .review-snippet{font-size:15px;line-height:24px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:120px;overflow:auto;width:100%}
 .review-snippet strong{font-weight:600;color:#5d458d;background:#f1ecf9;border-radius:4px;padding:0 3px}
+/* Changed words in a segment card / Từ khác nhau trong thẻ đoạn */
+.review-snippet mark.review-diff{font-weight:600;color:#5d458d;background:#f1ecf9;border-radius:4px;padding:0 2px}
 .review-field{display:grid;gap:4px;min-width:0}
 .review-field label{font-size:12px;font-weight:500;color:#5b616b}
 .review-field input,.review-field textarea,.review-cell textarea{width:100%;min-width:0;padding:8px 10px;font:inherit;line-height:22px;color:inherit;background:#fff;border:1px solid #d9dadb;border-radius:8px}
@@ -60,12 +62,27 @@
 @keyframes review-push{from{opacity:.4;transform:translateX(6px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.review-stack{animation:none}.review-progress span{transition:none}}
 @media(max-width:480px){#sourceReview{padding:16px;max-height:92vh}.review-field input,.review-field textarea{font-size:16px}#sourceReview .review-actions .primary{flex:1 1 100%;margin-left:0}.review-nav button{flex:1}}
-[data-theme="dark"] #sourceReview .review-notice,[data-theme="dark"] :is(.review-meta,.review-step,.review-code,.review-field label,.review-live,.source-crop small){color:var(--dark-muted)}
+[data-theme="dark"] #sourceReview .review-notice,[data-theme="dark"] :is(.review-meta,.review-step,.review-code,.review-field label,.review-live){color:var(--dark-muted)}
 [data-theme="dark"] :is(.review-choice,.review-field input,.review-field textarea,.review-cell textarea){background:var(--dark-input);border-color:var(--dark-border);color:var(--dark-text)}
 [data-theme="dark"] .review-choice:hover:not(:disabled),[data-theme="dark"] .review-choice[aria-pressed="true"]{background:var(--dark-raised);border-color:#bddc9b;box-shadow:none}
 [data-theme="dark"] .review-snippet strong{color:#dbefca;background:#3c4a36}
+[data-theme="dark"] .review-snippet mark.review-diff{color:#dbefca;background:#3c4a36}
 [data-theme="dark"] :is(.review-panel,.review-nav,.source-crop){border-color:var(--dark-border)}
 [data-theme="dark"] .review-progress{background:var(--dark-raised)}[data-theme="dark"] .review-progress span{background:#bddc9b}
 [data-theme="dark"] .review-toggle{color:var(--dark-text)}[data-theme="dark"] .review-toggle:hover{background:var(--dark-raised)}
 .timeline-row{display:grid;grid-template-columns:minmax(120px,1fr) 2fr;gap:8px;align-items:center;padding:3px 0}.timeline-track{height:12px;position:relative;background:#9992;border-radius:3px;overflow:hidden}.timeline-bar{height:100%;position:absolute;background:#0d9488;border-radius:3px}
 .review-card .review-choice{justify-self:stretch}.review-card :is(.review-toggle,.review-field .outline){justify-self:start}
+/* Cells whose re-read differs: side by side, marked by underline and weight as well as colour. / Ô đọc lại khác: đặt cạnh nhau, đánh dấu bằng gạch chân và chữ đậm chứ không chỉ màu. */
+.review-disputes,.review-dispute-list,.review-dispute,.review-compare{display:grid;gap:8px;min-width:0}
+.review-dispute-list{margin:0;padding:0;list-style:none;max-height:320px;overflow:auto}
+.review-dispute{padding:10px 12px;border:2px solid #b7831f;border-radius:12px}
+.review-dispute .outline{justify-self:start}
+.review-dispute .source-crop canvas{max-height:72px}
+.review-compare-line{display:grid;grid-template-columns:minmax(96px,140px) minmax(0,1fr);gap:8px;align-items:baseline}
+.review-compare-label{font-size:12px;color:#5b616b}
+.review-compare-text{font:15px/24px Consolas,monospace;overflow-wrap:anywhere;white-space:pre-wrap}
+.review-changed{font-weight:700;text-decoration:underline 2px;text-underline-offset:3px;color:#4a2a00;background:#ffe2a8}
+.review-source{padding:1px 8px;font-size:11px;line-height:18px;font-weight:600;color:#43316b;border:1px dashed #5d458d;border-radius:999px}
+[data-theme="dark"] :is(.review-compare-label){color:var(--dark-muted)}
+[data-theme="dark"] .review-changed{color:#fff0cf;background:#6b5016}
+[data-theme="dark"] .review-source{color:var(--dark-text);border-color:var(--dark-muted)}

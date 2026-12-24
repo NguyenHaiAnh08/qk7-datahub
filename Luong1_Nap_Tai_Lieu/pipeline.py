@@ -4,7 +4,7 @@ import json
 import os
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing, nullcontext
+from contextlib import closing, contextmanager, ExitStack
 
 from model_services.llama_embedding import embed, embedding_model, embedding_revision
 
@@ -36,6 +36,7 @@ class Embedder:
 
     def __init__(self, model, config):
         """Load local weights only / Chỉ nạp trọng số cục bộ."""
+        self.compact_context = False
         self.batch = config["embedding_batch"]
         self.cache_scope=""
         self.path = model
@@ -83,6 +84,9 @@ class Embedder:
             return []
         # The second chunk field is normalized embedding input. / Trường thứ hai của mỗi đoạn là văn bản chuẩn hóa dùng để mã hóa.
         texts = [item[1] for item in chunks]
+        if self.compact_context:
+            from .passage_context import dense_text
+            texts = [dense_text(text) for text in texts]
         vectors = []
         for start in range(0,len(texts),self.microbatch):
             group = texts[start:start+self.microbatch]
@@ -147,8 +151,21 @@ def run_version(db, root, version, config, vision, embedder):
     bind_run(db,version,config,dictionary)
     folder=root/'versions'/str(identifier)
     folder.mkdir(parents=True,exist_ok=True)
+    # Choices made while the previous run was busy are applied first. / Áp dụng trước các lựa chọn ghi nhận khi lượt trước đang chạy.
+    from .review_queue import has_queued, take_queued
+    take_queued(db,identifier,config)
     completed={r[0] for r in db.execute('SELECT page FROM pages WHERE version=?',(identifier,))}
-    predecessor = prepare_revision(db, version, embedder.fingerprint(), bool(completed)) if isinstance(embedder, Embedder) else None
+    predecessor = None
+    if isinstance(embedder, Embedder):
+        from storage.vector_store import COMPACT_INPUT
+        fingerprint = embedder.fingerprint()
+        # Resume legacy runs with their original input format. / Tiếp tục phiên cũ theo định dạng ban đầu.
+        prior = db.execute("SELECT fingerprint FROM embedding_runs WHERE version=?", (identifier,)).fetchone()
+        embedder.compact_context = bool(fingerprint and embedder.gguf_model and
+                                        (prior[0].startswith(COMPACT_INPUT) if prior else not completed))
+        if embedder.compact_context:
+            fingerprint = COMPACT_INPUT + fingerprint
+        predecessor = prepare_revision(db, version, fingerprint, bool(completed))
     extracted={r[0] for r in db.execute('SELECT page FROM extraction_pages WHERE version=?',(identifier,))}
     if not completed <= extracted:
         raise ValueError('INCONSISTENT_CHECKPOINT')
@@ -177,6 +194,8 @@ def run_version(db, root, version, config, vision, embedder):
     reviewer=LanguageReview(config,vision.models,dictionary)
     heading=''
     section_stack = []
+    from .source_layout.document_identity import identify
+    identity={}
     approvals=meta.get('language_approvals',[])
     seen_approvals=set()
     prepared=[]
@@ -187,12 +206,50 @@ def run_version(db, root, version, config, vision, embedder):
     progress('review',0,total,version=identifier,unit='page')
     progress('embedding',len(completed),total,version=identifier,unit='page')
 
+    @contextmanager
+    def encoder_turn(finishing=False):
+        # Measure admission separately from inference. / Đo thời gian chờ riêng với suy luận.
+        with ExitStack() as locks:
+            with stage('Embedding queue wait'):
+                if config['embedding_device'] != 'cpu' and not embedding_model(config):
+                    locks.enter_context(gpu_slot(root))
+                if config.get('serial_embedding', True):
+                    locks.enter_context(embedding_slot(root, finishing=finishing))
+            yield
+
+    def encode_turns(items, final=False):
+        """Yield between bounded GGUF calls. / Nhường lượt sau mỗi lô GGUF giới hạn."""
+        if not (isinstance(embedder, Embedder) and embedder.gguf_model and config.get('serial_embedding', True)):
+            with encoder_turn():
+                return embedder.encode(items)
+        import numpy as np
+        from .passage_context import dense_text
+        # Estimate work only, never truncate input. / Chỉ ước lượng tải, không cắt văn bản.
+        budget = max(128, int(config.get('embedding_token_budget', 4096)))
+        groups = []
+        group = []
+        size = 0
+        for item in items:
+            text = dense_text(item[1]) if embedder.compact_context else item[1]
+            cost = max(1, len(text.encode('utf8')) // 3)
+            if group and (len(group) >= min(8, embedder.microbatch) or size + cost > budget):
+                groups.append(group)
+                group, size = [], 0
+            group.append(item)
+            size += cost
+        if group:
+            groups.append(group)
+        vectors = []
+        for index, group in enumerate(groups):
+            check_pause()
+            with encoder_turn(final and index == len(groups)-1):
+                vectors.append(embedder.encode(group))
+        return np.concatenate(vectors) if vectors else []
+
     def encode_batch(batch, chunks, reused):
         # Only this thread invokes the document encoder. DB work stays on the owner thread. / Chỉ luồng này gọi encoder tài liệu; thao tác DB ở luồng sở hữu.
         with position(version=identifier,page=batch[0][0],page_end=batch[-1][0],pages_total=total,base_pages=len(completed),batch_pages=len(batch)):
-            with gpu_slot(root) if config['embedding_device']!='cpu' and not embedding_model(config) else nullcontext():
-                with embedding_slot(root) if config.get('serial_embedding',True) else nullcontext():
-                    return encode_missing(chunks, reused, embedder.encode) if reused else embedder.encode(chunks)
+            return encode_missing(chunks, reused, encode_turns) if reused else encode_turns(chunks)
 
     def commit_batch(batch, future):
         vectors=future.result()
@@ -220,6 +277,11 @@ def run_version(db, root, version, config, vision, embedder):
             check_pause()
             chunks = [chunk for _, _, _, _, items in batch for chunk in items]
             reused = matching_vectors(db, predecessor, chunks)
+            if isinstance(embedder, Embedder) and fingerprint and meta.get('corrections'):
+                inputs = json.dumps([item[1] for item in chunks], ensure_ascii=False)
+                reused.update(db.execute("""SELECT normalized,vec FROM resume_vectors
+                    WHERE version=? AND fingerprint=? AND normalized IN (SELECT value FROM json_each(?))""",
+                    (identifier, fingerprint, inputs)).fetchall())
             pending_batch=(batch,pool.submit(copy_context().run,encode_batch,batch,chunks,reused))
 
         for page,regions,reviews,paragraphs in assembled_pages(source,cross_page=config.get('cross_page',True)):
@@ -235,11 +297,29 @@ def run_version(db, root, version, config, vision, embedder):
                     prepared=[]; byte_count=0
                     continue
                 apply_language_approvals(paragraphs,approvals,seen_approvals)
+                if page==1:
+                    identity=identify(paragraphs)
+                    # A centered document title must not also open a section.
+                    # Tên văn bản căn giữa không đồng thời mở một mục.
+                    title_refs=identity.get('source_refs',{}).get('title')
+                    if title_refs:
+                        for p in paragraphs:
+                            if p['source_refs']==title_refs:
+                                p.update(kind='administrative_block',block_role='document_title',
+                                         block_label='Tên tài liệu',heading=None)
+                                break
+                elif any(p.get('block_role') in ('signature_name','signed_at') for p in paragraphs):
+                    signature_fields=identify(paragraphs)
+                    for field in ('signer','signed_at'):
+                        if field in signature_fields and field not in identity:
+                            identity[field]=signature_fields[field]
+                            identity.setdefault('source_refs',{})[field]=signature_fields['source_refs'][field]
+                if identity.get('title'):
+                    for p in paragraphs:
+                        if not p.get('block_role'): p['document_title']=identity['title']
                 annotate(paragraphs, section_stack)
                 if page in completed:
-                    for p in paragraphs:
-                        if p.get('heading'):
-                            heading=p['heading'][:240]
+                    heading=section_stack[-1][1] if section_stack else ''
                     reviewed+=1
                     progress('review',reviewed,total,unit='page')
                     continue
@@ -268,6 +348,15 @@ def run_version(db, root, version, config, vision, embedder):
         if pending_batch:
             commit_batch(*pending_batch)
     pending=pending_count(db,identifier)
+    if strict and pending and has_queued(db,identifier):
+        # Cards answered during this run: finish here with the loaded models instead of starting a second worker.
+        # Thẻ được trả lời trong lượt này: làm nốt ngay với model đã nạp, không mở worker thứ hai.
+        check_pause()
+        take_queued(db,identifier,config,statuses=('RUNNING',))
+        pending=pending_count(db,identifier)
+        if not pending:
+            version=db.execute('SELECT * FROM versions WHERE id=?',(identifier,)).fetchone()
+            return run_version(db,root,version,config,vision,embedder)
     progress('quality',total,total,version=identifier,pending_reviews=pending,unit='page')
     if strict and pending:
         raise NeedsReview(pending)
@@ -277,11 +366,11 @@ def run_version(db, root, version, config, vision, embedder):
     if isinstance(embedder,Embedder):
         # Passages span pages, so they are built once every page is indexed. / Passage vắt qua trang nên dựng khi mọi trang đã lập chỉ mục.
         from .passage_builder import store_passages
-        with stage('Passage assembly'):
-            with embedding_slot(root) if config.get('serial_embedding',True) else nullcontext():
-                store_passages(db,identifier,embedder.encode)
+        def encode_passages(items):
+            return encode_turns(items, final=True)
+        store_passages(db, identifier, encode_passages)
     with position(version=identifier,pages_total=total):
-        if not publish(db,version,folder,total,block_pending=config.get('block_pending_review',True)):
+        if not publish(db,version,folder,total,block_pending=config.get('block_pending_review',True),identity=identity):
             raise ReadingPaused()
         # Keep the new version in RAM for the first questions. / Giữ phiên bản mới trong RAM cho các câu hỏi đầu.
         from Luong2_Truy_Van.recent_documents import warm_later

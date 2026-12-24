@@ -26,6 +26,10 @@ class CorpusSnapshot:
         else:
             current = kho.scope()
             fresh = kho.chunks(ids, current)
-        return self.revision == revision(current) and all(
+        # Only cited versions must be unchanged; another document finishing ingest meanwhile is fine.
+        # Chỉ các phiên bản được dẫn phải còn nguyên; tài liệu khác nạp xong trong lúc đó không sao.
+        cited = {row.get("version") for cid, row in rows.items() if cid in ids}
+        before = tuple(entry for entry in self.revision if entry[0] in cited)
+        return before == revision({vid: row for vid, row in current.items() if vid in cited}) and all(
             cid in fresh and fresh[cid] == rows.get(cid) for cid in ids
         )

@@ -3,6 +3,7 @@ import atexit
 from contextlib import ExitStack
 from functools import lru_cache
 import hashlib
+import os
 from pathlib import Path
 import socket
 from threading import Lock
@@ -62,6 +63,16 @@ def identity(root, name):
     return _digest(str(path), stat.st_size, stat.st_mtime_ns)
 
 
+def document_layers(profile, free, weights, mode):
+    """Reserve VRAM for OCR and queries. / Chừa VRAM cho OCR và truy vấn."""
+    if profile == "cpu" or mode in ("cpu", "0", "false") or not free:
+        return 0
+    reserve = 1536
+    if mode != "partial" and free >= reserve + weights + 512:
+        return 99
+    return 14 if free >= reserve + weights // 2 + 384 else 0
+
+
 class ResidentEncoder:
     """One llama-server per process; it unloads weights itself when idle. / Một llama-server mỗi tiến trình; tự nhả trọng số khi rảnh."""
 
@@ -71,6 +82,7 @@ class ResidentEncoder:
         self.lane = lane
         self.lock = Lock()
         self.stack = ExitStack()
+        self.cpu_only = False
         self.key = self.url = self.client = None
 
     def endpoint(self, name):
@@ -79,13 +91,17 @@ class ResidentEncoder:
         from model_services.llama_runtime import help_output, launch_process, resource_flags, server_executable, gpu_environment
         from runtime_support.rag_policy import hardware
         from runtime_support.threads import llama_threads
+        from runtime_support.device_tier import tier_budget
         import tempfile
 
+        from model_services.llama_runtime import free_vram_mib
         with self.lock:
             path = model_file(self.root, name)
             if not path:
                 raise RuntimeError("EMBEDDING_GGUF_MISSING")
-            key = (str(path), path.stat().st_mtime_ns)
+            profile = hardware()
+            # A tier change restarts the server once with the new GPU/thread settings. / Đổi mức thì khởi động lại server một lần theo GPU/luồng mới.
+            key = (str(path), path.stat().st_mtime_ns, profile)
             if self.key == key:
                 try:
                     if self.client.get(self.url + "/health", timeout=2).is_success:
@@ -98,26 +114,48 @@ class ResidentEncoder:
             if not executable:
                 raise RuntimeError("EMBEDDING_SERVER_MISSING")
             revision = executable.stat().st_mtime_ns
-            # The small encoder fits beside the answer model only on a dedicated GPU. / Encoder nhỏ chỉ lên GPU khi có GPU rời đủ chỗ.
-            profile = hardware()
-            gpu = gpu_environment(str(executable), profile) if profile == "balanced" else None
+            if self.lane == "document":
+                mode = os.getenv("RAG_DOCUMENT_GPU", "auto").lower()
+                layers = 0 if self.cpu_only or profile == "cpu" else document_layers(
+                    profile, free_vram_mib(), path.stat().st_size // 1048576, mode)
+                gpu = gpu_environment(str(executable), profile, document=True) if layers else None
+            else:
+                layers = 99
+                gpu = gpu_environment(str(executable), profile) if profile == "balanced" else None
             context, slots, batch = LANES[self.lane]
             # One short question needs few threads; leave the cores to the document lane. / Một câu hỏi ngắn cần ít luồng; chừa lõi cho làn tài liệu.
-            threads = str(llama_threads() if self.lane == "document" else min(2, llama_threads()))
+            threads = str(llama_threads() if self.lane == "document" else min(tier_budget().query_threads_max, llama_threads()))
+            if self.lane == "document":
+                override = os.getenv("RAG_DOCUMENT_THREADS", "")
+                if override.isdigit():
+                    threads = str(max(1, min(int(override), os.cpu_count() or 1)))
+                if os.getenv("RAG_DOCUMENT_BATCH") == "1024":
+                    batch = 1024
             token = token_urlsafe(32)
             with socket.socket() as sock:
                 sock.bind(("127.0.0.1", 0))
                 port = sock.getsockname()[1]
             command = [str(executable), "-m", str(path), "--embedding", "--pooling", "last",
                        "-c", str(context), "-np", str(slots), "-b", str(batch), "-ub", str(batch),
-                       "-t", threads, "-tb", threads, "-ngl", "99" if gpu else "0",
+                       "-t", threads, "-tb", threads, "-ngl", str(layers) if gpu else "0",
                        "--host", "127.0.0.1", "--port", str(port), "--api-key", token]
             command += resource_flags(str(executable), revision)
+            if gpu and self.lane == "document" and "--no-warmup" in help_output(str(executable), revision):
+                command.append("--no-warmup")
             with ExitStack() as startup:
                 client = startup.enter_context(httpx.Client(trust_env=False, follow_redirects=False,
                                                             headers={"Authorization": "Bearer " + token}))
                 stderr = startup.enter_context(tempfile.TemporaryFile())
-                url = startup.enter_context(launch_process(command, f"http://127.0.0.1:{port}", client, stderr, gpu))
+                address = f"http://127.0.0.1:{port}"
+                try:
+                    url = startup.enter_context(launch_process(command, address, client, stderr, gpu))
+                except (RuntimeError, OSError):
+                    if not gpu or self.lane != "document":
+                        raise
+                    # Retry the identical weights on CPU. / Thử lại cùng trọng số trên CPU.
+                    self.cpu_only = True
+                    command[command.index("-ngl")+1] = "0"
+                    url = startup.enter_context(launch_process(command, address, client, stderr, None))
                 self.stack = startup.pop_all()
             self.key, self.url, self.client = key, url, client
             return client, url

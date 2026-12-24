@@ -1,5 +1,7 @@
 """Drop scanner OCR text layers that are clearly worse than our own reading. / Bỏ lớp chữ OCR của máy quét khi nó rõ ràng kém hơn bản đọc của chương trình."""
 
+import re
+
 from language_core.vietnamese_syllables import fold, marks, plausibility
 from storage.source_records import area, intersection, physical_order, text_of
 
@@ -57,3 +59,59 @@ def screen_hidden_native(native, readings):
         else:
             kept.append(line)
     return kept, dropped
+
+
+EXACT = .65   # Share of an OCR line covered by exact native lines / Tỷ lệ dòng OCR được dòng native chính xác phủ.
+LOST = .8     # Native keeps under 80% of the letters OCR reads there / Lớp native còn dưới 80% số chữ cái OCR đọc được.
+GAP = .1      # OCR must also read clearly better / OCR cũng phải hợp lý hơn rõ rệt.
+
+
+def _lost_glyphs(native_text, ocr_text):
+    """Letters dropped by a broken font map: surviving syllables can still look plausible. / Chữ bị font hỏng làm rơi: các âm tiết còn lại vẫn có thể trông hợp lý."""
+    letters = lambda t: len(re.findall(r'[^\W\d_]', t))
+    return letters(native_text) < LOST*letters(ocr_text) and plausibility(ocr_text) - plausibility(native_text) >= GAP
+
+
+def _ocr_words(readings):
+    """OCR word boxes, table cells included. / Hộp từ OCR, gồm cả ô bảng."""
+    words = []
+    for r in readings:
+        if r.get('origin', '').startswith('native') or not r.get('text', '').strip():
+            continue
+        if r.get('kind') == 'table':
+            words.extend(w for c in r.get('cells', []) for w in c.get('word_boxes') or [])
+        else:
+            words.extend(r.get('word_boxes') or [{'text': r['text'], 'box': r['box']}])
+    return [w for w in words if w.get('text', '').strip()]
+
+
+def _centre_inside(box, word):
+    x, y = (word['box'][0]+word['box'][2])/2, (word['box'][1]+word['box'][3])/2
+    return box[0] <= x <= box[2] and box[1] <= y <= box[3]
+
+
+def screen_broken_visible(native, readings):
+    """Visible native lines whose font lost its character map (e.g. Word exports dropping Vietnamese letters): OCR under them reads real text. / Dòng native nhìn thấy nhưng font mất bảng mã (ví dụ Word xuất mất chữ tiếng Việt): OCR bên dưới đọc ra chữ thật."""
+    words = _ocr_words(readings)
+    kept, dropped = [], []
+    for line in native:
+        # Hidden lines too: scanner layers over table cells are not screened above. / Cả dòng ẩn: lớp máy quét trên ô bảng chưa được lọc ở bước trên.
+        weak = line.get('native_hidden') or line['score'] < .55
+        under = [w for w in words if _centre_inside(line['box'], w)] if weak else []
+        ocr = text_of(physical_order(under)) if under else ''
+        reason = under and (judge(line['text'], ocr) or _lost_glyphs(line['text'], ocr))
+        if reason:
+            dropped.append(dict(text=line['text'], box=line['box'], reason='BROKEN_FONT_LAYER',
+                                plausibility=round(plausibility(line['text']), 3)))
+        else:
+            kept.append(line)
+    return kept, dropped
+
+
+def trusted_native_wins(native, candidates):
+    """Exact visible native lines own their area; OCR lines that only repeat them are dropped, as on a normal digital page. / Dòng native chính xác sở hữu vùng của nó; dòng OCR chỉ lặp lại chúng bị bỏ, như trang số thông thường."""
+    trusted = [r for r in native if r.get('native_visible') and not r.get('native_hidden') and r['score'] >= .55]
+
+    def covered(item):
+        return sum(intersection(item['box'], t['box']) for t in trusted) >= EXACT*(area(item['box']) or 1e-9)
+    return [c for c in candidates if c.get('kind') == 'table' or c['origin'].startswith('native') or not covered(c)]

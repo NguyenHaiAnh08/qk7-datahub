@@ -171,3 +171,34 @@ def test_multiline_reader_and_detached_marks():
     assert ps[0]['text']==r['text']  # Audit retains the original / Kiểm toán giữ nguyên văn.
     formula=region('***',.4);formula['kind']='formula'
     assert chunk_paragraphs(page_paragraphs([formula]))[0][0][0]=='***'
+
+
+def test_no_content_decision_drops_region():
+    """"Không có nội dung" removes the region's text from the source. / Lựa chọn "Không có nội dung" bỏ chữ của vùng khỏi nguồn."""
+    keep=region('Điều 1. Phạm vi điều chỉnh',.2); stamp=region('VĂN PHÒNG Bộ ọu ó c',.3,pending=True)
+    owner=stamp['owner_id']=keep['owner_id']+'-stamp'
+    review=dict(status='PENDING',code='AMBIGUOUS_OVERLAP',owner_id=owner,box=stamp['box'],readings=[dict(text=stamp['text'],engine='native')])
+    regions=[keep,stamp];reviews=[review]
+    apply_review(regions,reviews,[dict(page=1,owner_id=owner,source_signature=stable_id(review['readings']),no_content=True,box=stamp['box'])],1)
+    assert regions==[keep] and review['status']=='NO_CONTENT'
+
+
+def test_margin_page_number_passes_index_provenance(tmp_path):
+    """Excluded margin text is stored for audit and still passes the coverage check.
+    Chữ ngoài lề bị loại vẫn lưu để kiểm toán và vẫn qua bước kiểm tra độ phủ."""
+    cfg=config();source=tmp_path/'margin.pdf';root=tmp_path/'data'
+    with pymupdf.open() as doc:
+        page=doc.new_page()
+        page.insert_text((290,30),'12',fontsize=11)
+        for y,text in [(120,'Điều 1. Phạm vi điều chỉnh.'),(150,'Nghị định này quy định chi tiết.')]:
+            page.insert_text((60,y),text,fontsize=14,fontname='helv')
+        doc.save(source)
+    with closing(connect(root)) as db:
+        row=enqueue(db,root,source,'margin',['test'],{'embedding':'test-v1'})
+        v=db.execute('SELECT * FROM versions WHERE id=?',(row['id'],)).fetchone()
+        with patch.object(pipeline,'publish',side_effect=verified_publish):
+            pipeline.run_version(db,root,v,cfg,Vision(cfg,tmp_path),FixedEmbedding())
+        raw=[r[0] for r in db.execute('SELECT raw FROM chunks WHERE version=? ORDER BY id',(v['id'],))]
+        assert '12' not in raw and raw
+        kinds=[json.loads(r[0])['kind'] for r in db.execute('SELECT record FROM paragraph_records WHERE version=?',(v['id'],))]
+        assert 'excluded_block' in kinds

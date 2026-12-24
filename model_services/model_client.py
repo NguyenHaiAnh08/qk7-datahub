@@ -24,6 +24,9 @@ def call(operation, values, batch=16, device="cpu", *, timeout=None, scope=""):
         if not link.poll(timeout):
             raise TimeoutError(f"{operation}: chưa phản hồi sau {timeout} giây")
         reply = json.loads(link.recv_bytes(64*1024*1024))
+    if reply.get("model_timing"):
+        from ingestion_services.flow_metrics import report
+        report("Model timing", dict(operation=operation, **reply["model_timing"]))
     if "broker" in reply:
         # Attach server telemetry to the caller's document / Gắn số đo server vào tài liệu gọi.
         from ingestion_services.flow_metrics import report

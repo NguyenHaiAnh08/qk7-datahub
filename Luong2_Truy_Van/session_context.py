@@ -1,6 +1,9 @@
 """Resolve short follow-ups against a recent, still-authorized citation. / Giải đáp câu nối ngắn theo dẫn nguồn gần đây còn quyền đọc."""
 import json
+import os
 import re
+import sqlite3
+from pathlib import Path
 from time import time
 
 from query_helpers import named_document
@@ -67,3 +70,26 @@ def session_question(question, last, kho, scope):
              if any(name in " ".join(row["raw"].split()) for row in rows.values())]
     entity = f" Chủ thể: {names[0]}." if len(set(names)) == 1 else ""
     return f"Tài liệu {source.get('name') or source['doc']}.{entity} Câu trước: {previous}\nCâu tiếp theo: {question}"
+
+
+def open_history(a):
+    """Open the per-data-folder turn history. / Mở lịch sử lượt hỏi theo thư mục dữ liệu."""
+    history_path = os.getenv("RAG_FLOW_HISTORY")
+    if not history_path:
+        data = Path(json.loads(a.config.read_text(encoding="utf-8"))["data"])
+        folder = (a.config.resolve().parent / data).resolve()
+        folder.mkdir(parents=True, exist_ok=True)
+        history_path = folder / "phien.sqlite3"
+    history = sqlite3.connect(history_path)
+    history.execute("CREATE TABLE IF NOT EXISTS turns(owner,question,answer,sources)")
+    return history
+
+
+def save_turn(history, owner, question, answer, ids, publication_rows):
+    """Save the original question, final answer and source IDs for follow-ups, then close.
+    Lưu câu hỏi gốc, câu trả lời cuối và ID đoạn để câu nối tiếp tham chiếu, rồi đóng kết nối."""
+    with history:
+        history.execute("INSERT INTO turns VALUES(?,?,?,?)", (owner, question, answer, json.dumps(ids)))
+        remember(history, owner, question, answer, ids,
+                 versions={cid: row["version"] for cid, row in publication_rows.items() if cid in ids})
+    history.close()

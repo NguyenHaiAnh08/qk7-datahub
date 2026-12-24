@@ -16,21 +16,20 @@ function drawIcon(el,name){
  el.innerHTML='<svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[name]+'"/></svg>';
 }
 document.querySelectorAll('[data-icon]').forEach(el=>drawIcon(el,el.dataset.icon));
-// Header logos flip every 1.25 s, every 0.3 s while answering. / Logo header lật mỗi 1,25 giây, mỗi 0,3 giây khi đang trả lời.
+// Header logos flip every 2.5 s, every 0.6 s while answering (half the former speed). The unit name stays fixed.
+// Logo header lật mỗi 2,5 giây, mỗi 0,6 giây khi đang trả lời (chậm bằng một nửa trước đây). Tên đơn vị đứng yên.
 const brandFlip=(()=>{
- const box=$("brandFlip"), card=box.querySelector(".brandcard"), text=document.querySelector(".brandtext"), still=matchMedia("(prefers-reduced-motion: reduce)");
+ const box=$("brandFlip"), card=box.querySelector(".brandcard"), still=matchMedia("(prefers-reduced-motion: reduce)");
  let fast=false, turns=0, timer;
  function flip(){
   turns++;
   card.style.transform="rotateY("+turns*180+"deg)";
   // Restart the slight zoom on every flip. / Khởi động lại hiệu ứng phóng to nhẹ mỗi lần lật.
   box.classList.toggle("pop-a",turns%2===1);box.classList.toggle("pop-b",turns%2===0);
-  // Unit name slides with the logo on show. / Tên đơn vị trượt theo logo đang hiện.
-  text.classList.toggle("back",turns%2===1);
  }
  function schedule(){
-  clearInterval(timer);box.classList.toggle("fast",fast);text.classList.toggle("fast",fast);
-  if(!still.matches)timer=setInterval(flip,fast?300:1250);
+  clearInterval(timer);box.classList.toggle("fast",fast);
+  if(!still.matches)timer=setInterval(flip,fast?600:2500);
  }
  still.addEventListener("change",schedule);schedule();
  return {fast(on){if(on!==fast){fast=on;schedule();}}};
@@ -89,7 +88,7 @@ answerModel.onchange=async()=>{
 };
 settings.onclose=()=>openSettings.focus();
 const theme=$("themeToggle"),systemTheme=matchMedia("(prefers-color-scheme: dark)");
-let preferredTheme=localStorage.getItem("rag-theme");
+let preferredTheme=uiPrefs.get("theme");
 function applyTheme(dark){
  document.documentElement.dataset.theme=dark?"dark":"light";
  theme.checked=dark;
@@ -98,7 +97,7 @@ applyTheme(preferredTheme?preferredTheme==="dark":systemTheme.matches);
 theme.onchange=()=>{
  preferredTheme=theme.checked?"dark":"light";
  applyTheme(theme.checked);
- localStorage.setItem("rag-theme",preferredTheme);
+ uiPrefs.set("theme",preferredTheme);
 };
 systemTheme.addEventListener("change",event=>{if(!preferredTheme)applyTheme(event.matches);});
 
@@ -130,6 +129,26 @@ function taskMessage(job, intake=false){
   "Tra cache chính xác":"Đang kiểm tra câu trả lời đã có…",
   "Tra cache gần nghĩa":"Đang tìm các nguồn từng dùng cho câu hỏi tương tự…",
   "Mã hóa câu hỏi":"Đang chuẩn bị truy vấn tìm kiếm ngữ nghĩa…",
+  // Display text only; stage ids stay as the pipeline reports them. / Chỉ đổi chữ hiển thị, giữ nguyên mã bước.
+  "FTS · Tìm theo từ khóa":"Đang tìm các đoạn khớp từ khóa…",
+  "Trigram · Tìm gần đúng theo ký tự":"Đang tìm gần đúng theo cách viết…",
+  "Xếp hạng theo cách viết gần":"Đang xếp thứ tự các kết quả gần đúng…",
+  "HNSW · Tìm theo ngữ nghĩa":"Đang tìm các đoạn gần nghĩa với câu hỏi…",
+  "HNSW · Tìm passage":"Đang tìm những câu sát với câu hỏi…",
+  "RRF · Hợp nhất thứ hạng":"Đang gộp kết quả từ các cách tìm…",
+  "BGE · Xếp hạng lại":"Đang sắp xếp các đoạn theo độ liên quan…",
+  "BGE · Xếp hạng passage":"Đang chọn phần sát câu hỏi nhất…",
+  "Chọn đoạn đại diện theo trang":"Đang chọn đoạn tiêu biểu của từng trang…",
+  "Expand source context":"Đang lấy thêm phần liền trước và sau nguồn…",
+  "Lắp ghép bằng chứng theo ngân sách token":"Đang ghép các nguồn để chuẩn bị trả lời…",
+  "Truy xuất bổ sung":"Đang tìm thêm nguồn cho các ý còn thiếu…",
+  "Xem lại câu báo thiếu":"Đang tìm lại cho phần chưa trả lời được…",
+  "Xét nghĩa câu diễn đạt lại":"Đang kiểm tra câu diễn đạt lại có đúng ý nguồn…",
+  "Kiểm người và đối tượng theo nguồn":"Đang kiểm tra đúng người, đúng đối tượng theo nguồn…",
+  "Xem trước ý đã kiểm chứng":"Đang hiện trước các ý đã đối chiếu với nguồn…",
+  "Thử lại vế còn thiếu":"Đang thử trả lời lại phần còn thiếu…",
+  "Rà soát độ tin cậy nguồn":"Đang rà soát độ tin cậy của các nguồn được dẫn…",
+  "Viết lại câu bị loại":"Đang viết lại câu chưa khớp nguồn…",
   "Sinh câu trả lời":"Đang tổng hợp câu trả lời từ các nguồn đã tìm…",
   "Tổng hợp bằng chứng đã kiểm tra":"Đang gom các phần đã xác minh trước khi tạo câu trả lời…",
   "Kiểm tra bằng chứng trước khi sinh":"Đang đối chiếu bằng chứng với kho và quyền đọc…",
@@ -146,15 +165,18 @@ function movable(box, bar){
   const rect=box.getBoundingClientRect(),dx=e.clientX-rect.left,dy=e.clientY-rect.top;
   bar.setPointerCapture(e.pointerId);
   bar.onpointermove=event=>{
-   box.style.left=Math.max(0,Math.min(innerWidth-box.offsetWidth,event.clientX-dx))+"px";
-   box.style.top=Math.max(0,Math.min(innerHeight-36,event.clientY-dy))+"px";
+   // The panel may leave the window on every side; keep 60 px of its title bar reachable so it can be dragged back.
+   // Cho phép kéo bảng ra ngoài cửa sổ ở mọi phía; chừa 60 px thanh tiêu đề để còn kéo về được.
+   const keep=60;
+   box.style.left=Math.max(keep-box.offsetWidth,Math.min(innerWidth-keep,event.clientX-dx))+"px";
+   box.style.top=Math.max(0,Math.min(innerHeight-keep,event.clientY-dy))+"px";
   };
   bar.onlostpointercapture=()=>bar.onpointermove=null;
  };
 }
 const dev=$("devmode"), pendingReads=[];
 const readOnly=document.documentElement.hasAttribute("data-readonly");
-dev.checked=!readOnly&&localStorage.getItem("ragDevMode")==="true";
+dev.checked=!readOnly&&uiPrefs.get("dev")==="true";
 function showDevTools(){
  document.querySelectorAll("[data-dev]").forEach(node=>node.hidden=!dev.checked);
  if(dev.checked)models();
@@ -165,7 +187,7 @@ dev.onchange=()=>{
  if(!dev.checked){
   for(const button of document.querySelectorAll('[data-panel][aria-expanded="true"]'))button.click();
  }
- localStorage.setItem("ragDevMode",String(dev.checked));
+ uiPrefs.set("dev",dev.checked);
  if(!dev.checked)pendingReads.length=0;
  lastDocs="";
  drawPanel("chat");

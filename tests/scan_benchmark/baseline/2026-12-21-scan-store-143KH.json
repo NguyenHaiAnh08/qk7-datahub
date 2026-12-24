@@ -1,0 +1,797 @@
+{
+ "meta": {
+  "date": "2026-12-21",
+  "commit": "6fc72194+dirty",
+  "reference": "ban_chuan_143_KH.json",
+  "note": "Real scan 143-KH (v1 raw OCR, v4 = all 88 pending cards accepted with best-scored machine reading) plus degraded copies of 'Chuyen de ve doi moi' pages 1-2 (v5/v6/v9/v10). Built with prepare_store.py policy. CER/WER of v4 is worse than raw v1: best-scored reading drops text."
+ },
+ "ocr": {
+  "22e0ee8bcee98ac49415b177b863347a2e9c182337cc9fddef818510aa3f1cdd": {
+   "v1": {
+    "version": 1,
+    "status": "NEEDS_REVIEW",
+    "cer": 0.013,
+    "text_source": "extraction_pages",
+    "pages": [
+     {
+      "page": 1,
+      "cer": 0.0483,
+      "wer": 0.0773,
+      "review_cards": 9,
+      "engines": {
+       "ocr2docx": 32,
+       "docling": 1
+      },
+      "fields": {
+       "document_number": [
+        0,
+        1
+       ],
+       "date": [
+        0,
+        1
+       ],
+       "time": [
+        0,
+        0
+       ],
+       "number": [
+        4,
+        6
+       ],
+       "name": [
+        7,
+        7
+       ]
+      }
+     },
+     {
+      "page": 2,
+      "cer": 0.0073,
+      "wer": 0.0319,
+      "review_cards": 10,
+      "engines": {
+       "ocr2docx": 30,
+       "ocr2docx-region-retry": 6
+      },
+      "fields": {
+       "document_number": [
+        1,
+        1
+       ],
+       "date": [
+        2,
+        2
+       ],
+       "time": [
+        12,
+        12
+       ],
+       "number": [
+        25,
+        26
+       ],
+       "name": [
+        15,
+        15
+       ]
+      }
+     },
+     {
+      "page": 3,
+      "cer": 0.0166,
+      "wer": 0.0811,
+      "review_cards": 13,
+      "engines": {
+       "ocr2docx": 29,
+       "ocr2docx-region-retry": 3
+      },
+      "fields": {
+       "document_number": [
+        1,
+        1
+       ],
+       "date": [
+        2,
+        2
+       ],
+       "time": [
+        7,
+        7
+       ],
+       "number": [
+        19,
+        20
+       ],
+       "name": [
+        9,
+        12
+       ]
+      }
+     },
+     {
+      "page": 4,
+      "cer": 0.0029,
+      "wer": 0.0133,
+      "review_cards": 15,
+      "engines": {
+       "ocr2docx": 32
+      },
+      "fields": {
+       "document_number": [
+        0,
+        0
+       ],
+       "date": [
+        0,
+        0
+       ],
+       "time": [
+        0,
+        0
+       ],
+       "number": [
+        14,
+        14
+       ],
+       "name": [
+        10,
+        10
+       ]
+      }
+     },
+     {
+      "page": 5,
+      "cer": 0.0068,
+      "wer": 0.0248,
+      "review_cards": 8,
+      "engines": {
+       "ocr2docx": 30,
+       "ocr2docx-region-retry": 4
+      },
+      "fields": {
+       "document_number": [
+        0,
+        0
+       ],
+       "date": [
+        0,
+        0
+       ],
+       "time": [
+        0,
+        0
+       ],
+       "number": [
+        5,
+        6
+       ],
+       "name": [
+        3,
+        3
+       ]
+      }
+     },
+     {
+      "page": 6,
+      "cer": 0.0047,
+      "wer": 0.0195,
+      "review_cards": 7,
+      "engines": {
+       "ocr2docx": 32,
+       "ocr2docx-region-retry": 2
+      },
+      "fields": {
+       "document_number": [
+        0,
+        0
+       ],
+       "date": [
+        3,
+        3
+       ],
+       "time": [
+        0,
+        0
+       ],
+       "number": [
+        11,
+        11
+       ],
+       "name": [
+        15,
+        16
+       ]
+      }
+     },
+     {
+      "page": 7,
+      "cer": 0.006,
+      "wer": 0.0292,
+      "review_cards": 9,
+      "engines": {
+       "ocr2docx": 34
+      },
+      "fields": {
+       "document_number": [
+        1,
+        1
+       ],
+       "date": [
+        3,
+        3
+       ],
+       "time": [
+        1,
+        1
+       ],
+       "number": [
+        19,
+        21
+       ],
+       "name": [
+        12,
+        13
+       ]
+      }
+     },
+     {
+      "page": 8,
+      "cer": 0.0064,
+      "wer": 0.0297,
+      "review_cards": 8,
+      "engines": {
+       "ocr2docx": 36
+      },
+      "fields": {
+       "document_number": [
+        1,
+        1
+       ],
+       "date": [
+        7,
+        7
+       ],
+       "time": [
+        0,
+        0
+       ],
+       "number": [
+        32,
+        32
+       ],
+       "name": [
+        18,
+        20
+       ]
+      }
+     },
+     {
+      "page": 9,
+      "cer": 0.0052,
+      "wer": 0.02,
+      "review_cards": 7,
+      "engines": {
+       "ocr2docx": 29,
+       "ocr2docx-region-retry": 4
+      },
+      "fields": {
+       "document_number": [
+        0,
+        0
+       ],
+       "date": [
+        3,
+        3
+       ],
+       "time": [
+        1,
+        1
+       ],
+       "number": [
+        16,
+        16
+       ],
+       "name": [
+        19,
+        19
+       ]
+      }
+     },
+     {
+      "page": 10,
+      "cer": 0.0367,
+      "wer": 0.043,
+      "review_cards": 2,
+      "engines": {
+       "ocr2docx": 36
+      },
+      "fields": {
+       "document_number": [
+        0,
+        0
+       ],
+       "date": [
+        1,
+        1
+       ],
+       "time": [
+        1,
+        1
+       ],
+       "number": [
+        8,
+        8
+       ],
+       "name": [
+        14,
+        16
+       ]
+      }
+     }
+    ],
+    "wer": 0.037,
+    "fields": {
+     "document_number": {
+      "found": 4,
+      "total": 5,
+      "recall": 0.8
+     },
+     "date": {
+      "found": 21,
+      "total": 22,
+      "recall": 0.9545
+     },
+     "time": {
+      "found": 22,
+      "total": 22,
+      "recall": 1.0
+     },
+     "number": {
+      "found": 153,
+      "total": 160,
+      "recall": 0.9563
+     },
+     "name": {
+      "found": 122,
+      "total": 131,
+      "recall": 0.9313
+     }
+    },
+    "review_cards": 88,
+    "review_cards_per_page": 8.8
+   },
+   "v4": {
+    "version": 4,
+    "status": "READY",
+    "cer": 0.0403,
+    "text_source": "page_reads",
+    "pages": [
+     {
+      "page": 1,
+      "cer": 0.0347,
+      "wer": 0.0619,
+      "review_cards": 0,
+      "engines": {
+       "ocr2docx-region-retry": 2,
+       "ocr2docx": 24,
+       "paddle_vl": 1,
+       "docling": 4
+      },
+      "fields": {
+       "document_number": [
+        0,
+        1
+       ],
+       "date": [
+        1,
+        1
+       ],
+       "time": [
+        0,
+        0
+       ],
+       "number": [
+        5,
+        6
+       ],
+       "name": [
+        7,
+        7
+       ]
+      }
+     },
+     {
+      "page": 2,
+      "cer": 0.0196,
+      "wer": 0.0681,
+      "review_cards": 0,
+      "engines": {
+       "ocr2docx": 10,
+       "docling": 7,
+       "ocr2docx-region-retry": 9,
+       "paddle_vl": 1
+      },
+      "fields": {
+       "document_number": [
+        1,
+        1
+       ],
+       "date": [
+        2,
+        2
+       ],
+       "time": [
+        12,
+        12
+       ],
+       "number": [
+        24,
+        26
+       ],
+       "name": [
+        15,
+        15
+       ]
+      }
+     },
+     {
+      "page": 3,
+      "cer": 0.0356,
+      "wer": 0.127,
+      "review_cards": 0,
+      "engines": {
+       "ocr2docx": 11,
+       "docling": 8,
+       "ocr2docx-region-retry": 7
+      },
+      "fields": {
+       "document_number": [
+        0,
+        1
+       ],
+       "date": [
+        2,
+        2
+       ],
+       "time": [
+        7,
+        7
+       ],
+       "number": [
+        19,
+        20
+       ],
+       "name": [
+        10,
+        12
+       ]
+      }
+     },
+     {
+      "page": 4,
+      "cer": 0.0087,
+      "wer": 0.0293,
+      "review_cards": 0,
+      "engines": {
+       "ocr2docx": 24,
+       "docling": 4
+      },
+      "fields": {
+       "document_number": [
+        0,
+        0
+       ],
+       "date": [
+        0,
+        0
+       ],
+       "time": [
+        0,
+        0
+       ],
+       "number": [
+        13,
+        14
+       ],
+       "name": [
+        10,
+        10
+       ]
+      }
+     },
+     {
+      "page": 5,
+      "cer": 0.0101,
+      "wer": 0.0324,
+      "review_cards": 0,
+      "engines": {
+       "ocr2docx": 23,
+       "docling": 2,
+       "ocr2docx-region-retry": 5
+      },
+      "fields": {
+       "document_number": [
+        0,
+        0
+       ],
+       "date": [
+        0,
+        0
+       ],
+       "time": [
+        0,
+        0
+       ],
+       "number": [
+        5,
+        6
+       ],
+       "name": [
+        3,
+        3
+       ]
+      }
+     },
+     {
+      "page": 6,
+      "cer": 0.0121,
+      "wer": 0.0476,
+      "review_cards": 0,
+      "engines": {
+       "ocr2docx": 17,
+       "docling": 3,
+       "ocr2docx-region-retry": 2
+      },
+      "fields": {
+       "document_number": [
+        0,
+        0
+       ],
+       "date": [
+        3,
+        3
+       ],
+       "time": [
+        0,
+        0
+       ],
+       "number": [
+        11,
+        11
+       ],
+       "name": [
+        15,
+        16
+       ]
+      }
+     },
+     {
+      "page": 7,
+      "cer": 0.0162,
+      "wer": 0.0603,
+      "review_cards": 0,
+      "engines": {
+       "ocr2docx": 16,
+       "ocr2docx-region-retry": 9,
+       "docling": 2
+      },
+      "fields": {
+       "document_number": [
+        1,
+        1
+       ],
+       "date": [
+        3,
+        3
+       ],
+       "time": [
+        1,
+        1
+       ],
+       "number": [
+        20,
+        21
+       ],
+       "name": [
+        13,
+        13
+       ]
+      }
+     },
+     {
+      "page": 8,
+      "cer": 0.1161,
+      "wer": 0.1653,
+      "review_cards": 0,
+      "engines": {
+       "ocr2docx": 19,
+       "human": 1,
+       "docling": 3
+      },
+      "fields": {
+       "document_number": [
+        0,
+        1
+       ],
+       "date": [
+        6,
+        7
+       ],
+       "time": [
+        0,
+        0
+       ],
+       "number": [
+        28,
+        32
+       ],
+       "name": [
+        15,
+        20
+       ]
+      }
+     },
+     {
+      "page": 9,
+      "cer": 0.1076,
+      "wer": 0.1175,
+      "review_cards": 0,
+      "engines": {
+       "ocr2docx": 16,
+       "human": 1,
+       "ocr2docx-region-retry": 13
+      },
+      "fields": {
+       "document_number": [
+        0,
+        0
+       ],
+       "date": [
+        2,
+        3
+       ],
+       "time": [
+        1,
+        1
+       ],
+       "number": [
+        12,
+        16
+       ],
+       "name": [
+        15,
+        19
+       ]
+      }
+     },
+     {
+      "page": 10,
+      "cer": 0.0398,
+      "wer": 0.0516,
+      "review_cards": 0,
+      "engines": {
+       "ocr2docx": 32,
+       "docling": 1
+      },
+      "fields": {
+       "document_number": [
+        0,
+        0
+       ],
+       "date": [
+        1,
+        1
+       ],
+       "time": [
+        1,
+        1
+       ],
+       "number": [
+        8,
+        8
+       ],
+       "name": [
+        14,
+        16
+       ]
+      }
+     }
+    ],
+    "wer": 0.0761,
+    "fields": {
+     "document_number": {
+      "found": 2,
+      "total": 5,
+      "recall": 0.4
+     },
+     "date": {
+      "found": 20,
+      "total": 22,
+      "recall": 0.9091
+     },
+     "time": {
+      "found": 22,
+      "total": 22,
+      "recall": 1.0
+     },
+     "number": {
+      "found": 145,
+      "total": 160,
+      "recall": 0.9062
+     },
+     "name": {
+      "found": 117,
+      "total": 131,
+      "recall": 0.8931
+     }
+    },
+    "review_cards": 0,
+    "review_cards_per_page": 0.0
+   }
+  }
+ },
+ "retrieval": {
+  "scope_versions": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10
+  ],
+  "channels": [
+   "lexical"
+  ],
+  "labelled": {
+   "lexical": {
+    "queries": 16,
+    "mrr": 0.901,
+    "recall@3": 0.938,
+    "recall@8": 0.938,
+    "recall@20": 1.0,
+    "p50_ms": 4.32,
+    "p95_ms": 18.31
+   }
+  },
+  "noisy_self_retrieval": {
+   "0.0": {
+    "lexical": {
+     "queries": 174,
+     "mrr": 0.798,
+     "recall@3": 0.92,
+     "recall@8": 0.994,
+     "recall@20": 0.994,
+     "p50_ms": 2.2,
+     "p95_ms": 2.68
+    }
+   },
+   "0.3": {
+    "lexical": {
+     "queries": 174,
+     "mrr": 0.712,
+     "recall@3": 0.816,
+     "recall@8": 0.971,
+     "recall@20": 0.994,
+     "p50_ms": 2.08,
+     "p95_ms": 2.55
+    }
+   },
+   "0.6": {
+    "lexical": {
+     "queries": 174,
+     "mrr": 0.548,
+     "recall@3": 0.649,
+     "recall@8": 0.833,
+     "recall@20": 0.874,
+     "p50_ms": 1.7,
+     "p95_ms": 2.29
+    }
+   }
+  }
+ }
+}

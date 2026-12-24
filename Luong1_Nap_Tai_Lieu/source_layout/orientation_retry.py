@@ -3,6 +3,7 @@
 from language_core.vietnamese_syllables import plausibility
 
 LOW = .5         # Below this share of valid syllables, check orientation / Dưới tỷ lệ âm tiết hợp lệ này thì kiểm tra hướng trang.
+GAIN = .15       # A turned page must read clearly better, not a little. / Trang xoay phải đọc tốt hơn rõ rệt, không chỉ nhỉnh hơn.
 CONFIDENT = 2.   # Minimum Tesseract OSD orientation confidence / Độ tin cậy hướng tối thiểu của Tesseract OSD.
 
 
@@ -31,8 +32,9 @@ def upright_retry(vision, page, image, folder, page_no, result, recover):
         retried = recover(vision, page, image, folder, page_no, rotation=rotation)
         after = reading_score(retried[0])
         info['plausibility_after'] = round(after, 3)
-        # Keep the re-read only if it is really better. / Chỉ giữ lần đọc lại khi thật sự tốt hơn.
-        if after > before:
+        # OSD also reports 180° on upright pages, and reversed text can beat a poor reading by chance: demand real words.
+        # OSD cũng báo 180° với trang thẳng, và chữ ngược có thể nhỉnh hơn bản đọc kém do ngẫu nhiên: phải ra từ có nghĩa.
+        if after >= LOW and after >= before+GAIN:
             result, info['applied'] = retried, True
     report('Page orientation', info)
     return result

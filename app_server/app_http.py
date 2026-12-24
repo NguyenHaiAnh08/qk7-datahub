@@ -27,8 +27,11 @@ from model_services.model_status import inventory
 from model_services import llama_runtime
 from dev_mode import stage_models as dev_models
 from app_server import feedback_store
+from app_server import feedback_report
 from app_server import app_updates
+from app_server import ui_prefs
 from runtime_support.resource_paths import APP_ROOT as ROOT
+from runtime_support import device_tier
 
 from app_server import app_state as s
 from app_server.app_documents import document_reads,duplicate_versions,delete_document,reset_databases,preview_source,approve_source
@@ -104,6 +107,8 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get("X-RAG-Dev")!="1":
                 return self.respond({"error":"Cần bật Dev mode."},403)
             return self.respond(s.pipeline_model_settings())
+        if route=="/api/feedback/status":
+            return self.respond(feedback_report.status(s.data_root))
         if route in ("/api/dev/feedback", "/api/dev/feedback-export"):
             # Wrong-answer reports: a count, or the whole file for download. / Báo cáo trả lời sai: số lượng hoặc cả tệp để tải.
             if self.headers.get("X-RAG-Dev")!="1":
@@ -124,6 +129,13 @@ class Handler(BaseHTTPRequestHandler):
                                  "models": [llama_runtime.DEFAULT_MODEL, *([] if external else models)] if external or models else [],
                                  "labels": {} if external else llama_runtime.model_labels(root),
                                  "selected": llama_runtime.DEFAULT_MODEL if external else s.selected_generator()})
+        if route=="/api/settings/device":
+            return self.respond(device_tier.view(s))
+        pages = re.fullmatch(r"/api/reads/(\d+)/pages(?:/(\d+))?", route)
+        if pages:
+            from app_server.page_reads import page_list, page_content
+            data = page_content(s.data_root, int(pages[1]), int(pages[2])) if pages[2] else page_list(s.data_root, int(pages[1]))
+            return self.respond(data or {"error":"Không có trang này."}, 200 if data else 404)
         if route.startswith("/api/reads/") and route.rsplit("/",1)[1].isdigit():
             reads = document_reads(route.rsplit("/",1)[1])
             return self.respond(reads if reads else {"error":"Tài liệu chưa sẵn sàng"},200 if reads else 404)
@@ -147,9 +159,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond({"error":"Không mở được nguồn này."},404)
             return self.send_data(200,data,"image/png") if page else self.respond(data)
         if route=="/api/docs":
+            from app_server.review_visibility import document_items, cached_pending
+            pending = cached_pending(s.data_root)
             with s.LOCK:
-                from app_server.review_visibility import visible_jobs
-                return self.respond([s.public_job(v) for v in visible_jobs(s.data_root,s.jobs)])
+                return self.respond(document_items(s.data_root,s.jobs,s.public_job,pending))
         if route.startswith("/api/task/"):
             with s.LOCK:
                 job=s.jobs.get(route.rsplit("/",1)[1])
@@ -158,23 +171,33 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(s.public_job(job, include_runs=True) if job else {"error":"Không tìm thấy tác vụ"},200 if job else 404)
         assets={"/":("index.html","text/html; charset=utf-8"),"/ui.css":("ui.css","text/css"),
                 "/ui.js":("ui.js","text/javascript; charset=utf-8"),
+                "/ui-prefs.js":("ui-prefs.js","text/javascript; charset=utf-8"),
                 "/ui-review.css":("ui-review.css","text/css"),
                 "/ui-intake.js":("ui-intake.js","text/javascript; charset=utf-8"),
+                "/ui-reads.js":("ui-reads.js","text/javascript; charset=utf-8"),
                 "/ui-chat.js":("ui-chat.js","text/javascript; charset=utf-8"),
                 "/ui-feedback.js":("ui-feedback.js","text/javascript; charset=utf-8"),
                 "/ui-update.js":("ui-update.js","text/javascript; charset=utf-8"),
                 "/ui-progress.js":("ui-progress.js","text/javascript; charset=utf-8"),
                 "/ui-review.js":("ui-review.js","text/javascript; charset=utf-8"),
                 "/ui-timeline.js":("ui-timeline.js","text/javascript; charset=utf-8"),
+                "/ui-device.js":("ui-device.js","text/javascript; charset=utf-8"),
+                "/ui-device.css":("ui-device.css","text/css"),
                 # Dev mode scripts. / Script của Dev mode.
                 "/dev/ui-dev-models.js":("dev/ui-dev-models.js","text/javascript; charset=utf-8"),
                 "/dev/ui-dev-metrics.js":("dev/ui-dev-metrics.js","text/javascript; charset=utf-8")}
         if route in assets:
             file,mime=assets[route]
+            # An asset not shipped yet answers 404 like any unknown path. / Tệp chưa có thì trả 404 như đường dẫn lạ.
+            if not (ROOT/"web"/file).is_file():
+                return self.send_error(404)
             content = (ROOT/"web"/file).read_bytes()
             if remote and route == "/":
                 content = content.replace(b'<html lang="vi">', b'<html lang="vi" data-readonly>')
                 content = content.replace("Máy cục bộ".encode(), "Chỉ đọc qua LAN".encode())
+            elif route == "/":
+                # Put saved preferences in the page so there is no light flash. / Gắn tùy chọn đã lưu vào trang để không nháy sáng.
+                content = content.replace(b'<html lang="vi">', ui_prefs.html_tag(ui_prefs.load(s)))
             return self.send_data(200,content,mime)
         self.send_error(404)
 
@@ -207,9 +230,21 @@ class Handler(BaseHTTPRequestHandler):
                     return self.respond(app_updates.act(update[1]))
                 except ValueError as exc:
                     return self.respond({"error": str(exc)}, 409)
+            if self.path=="/api/settings/ui" and size<=1024:
+                return self.respond(ui_prefs.save(s, json.loads(self.rfile.read(size))))
             if self.path=="/api/settings/generator" and size<=4096:
                 name = json.loads(self.rfile.read(size))["model"]
                 return self.respond({"selected": s.save_generator(name)})
+            if self.path=="/api/settings/device" and size<=4096:
+                # Manual tier, or null for detection; applies from the next question. / Mức chọn tay, hoặc null để tự nhận diện; áp dụng từ câu hỏi kế tiếp.
+                body = json.loads(self.rfile.read(size))
+                if not isinstance(body, dict) or "manual_tier" not in body:
+                    raise ValueError("Thiếu manual_tier.")
+                return self.respond(device_tier.select(s, body["manual_tier"]))
+            if self.path in ("/api/settings/device/redetect", "/api/settings/device/notice") and size<=4096:
+                self.rfile.read(size)
+                action = device_tier.redetect if self.path.endswith("/redetect") else device_tier.acknowledge_notice
+                return self.respond(action(s))
             if self.path=="/api/dev/pipeline-models" and size<=4096:
                 if self.headers.get("X-RAG-Dev")!="1":
                     return self.respond({"error":"Cần bật Dev mode."},403)
@@ -247,6 +282,7 @@ class Handler(BaseHTTPRequestHandler):
                 if Path(name).suffix.lower() not in IMAGE_EXTENSIONS|{".pdf"}:
                     raise ValueError("Định dạng chưa được hỗ trợ")
                 if dev:
+                    received_at=time.time()
                     start=time.perf_counter()
                     cpu=time.process_time()
                     io_start=psutil.Process().io_counters()
@@ -265,7 +301,10 @@ class Handler(BaseHTTPRequestHandler):
                             raise ValueError("Kho vừa được làm trống. Hãy chọn lại tài liệu cần nạp.")
                         effective = dev_models.apply(s.cfg, s.settings().get("pipeline_models", {}))
                         row=enqueue(db,s.data_root,path,document,["noi-bo"],dict(number=None,date=None,embedding=embedding_revision(effective)))
-                        key=s.schedule(row["id"],name,row["status"],dev)
+                        from ingestion_services.ingestion_scheduler import image_hint
+                        key=s.schedule(row["id"],name,row["status"],dev,image=image_hint(path))
+                        if dev:
+                            s.jobs[key].setdefault("upload_at",received_at)
                 if dev:
                     with s.LOCK:
                         seconds=time.perf_counter()-start
@@ -282,10 +321,14 @@ class Handler(BaseHTTPRequestHandler):
                     job=s.jobs.get(str(req.get("job","")))
                     if not job or (remote and job.get("_owner") != principal) or job["status"] != "ready":
                         return self.respond({"error":"Không còn câu trả lời này trong phiên."},404)
-                    question, answer, model = job["name"], job["text"], job.get("generator")
-                total = feedback_store.record(s.data_root, user=principal.name, job=job["id"], question=question,
-                                              answer=answer, model=model, note=str(req.get("note","")))
+                    job = dict(job)   # Snapshot; files are read outside the lock. / Bản chụp; đọc tệp ngoài khóa.
+                total = feedback_report.record(s.data_root, job, principal.name, str(req.get("note","")))
                 return self.respond({"saved": True, "count": total})
+            if self.path=="/api/feedback/export" and size<=256:
+                # Local only: remote users are refused above. Send starts only after explicit confirmation. / Chỉ tại máy; gửi khi đã xác nhận.
+                if json.loads(self.rfile.read(size)).get("confirm") is not True:
+                    return self.respond({"error":"Cần xác nhận trước khi gửi báo cáo công khai."},400)
+                return self.respond(feedback_report.export(s.data_root))
             if cancel and size<=256:
                 self.rfile.read(size)
                 job = s.cancel_chat(cancel.group(1), principal)
@@ -319,7 +362,7 @@ class Handler(BaseHTTPRequestHandler):
                     job["pipeline_models"] = current.get("pipeline_models", {})
                     job["generator"] = generator
                 grants = [arg for label in principal.acl for arg in ("--acl", label)]
-                s.readers.submit(s.run,key,"query",["--config",str(s.config),*grants,"--user",principal.name,
+                s.readers.submit(s.turn_metrics.run,key,"query",["--config",str(s.config),*grants,"--user",principal.name,
                                "--session",session,"--model",generator,"--",question])
                 return self.respond({"id":key})
             self.send_error(404)

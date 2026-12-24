@@ -1,7 +1,7 @@
 """Authenticated loopback writer for the index database; reads stay local in WAL. / Writer loopback có xác thực; đọc cục bộ qua WAL."""
 from contextlib import closing
 import json
-from multiprocessing.connection import Listener, AuthenticationError
+from multiprocessing.connection import Listener
 import os
 from pathlib import Path
 import secrets
@@ -10,6 +10,7 @@ from threading import Thread, Event
 from queue import Queue, Full, Empty
 
 from storage.database_client import _encode, _decode, Row, Cursor, enabled, WriterConnection
+from runtime_support.listener_accept import accepted_links
 
 
 # JSON (not pickle) prevents executing arbitrary objects from an IPC payload. / Dùng JSON thay pickle để payload IPC không thực thi đối tượng tùy ý.
@@ -68,10 +69,8 @@ def start(root):
             except Empty: break
     def serve():
         """Accept authenticated clients into the bounded queue. / Nhận client đã xác thực vào hàng đợi giới hạn."""
-        while not stopping.is_set():
-            try: link=listener.accept()
-            except AuthenticationError: continue
-            except OSError: return
+        for link in accepted_links(listener, "database-writer"):
+            if stopping.is_set(): link.close(); return
             try: sessions.put(link,timeout=.2)
             except Full: link.close()
     Thread(target=execute_sessions,daemon=True,name='rag-db-writer').start()

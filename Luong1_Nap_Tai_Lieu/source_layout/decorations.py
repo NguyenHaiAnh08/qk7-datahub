@@ -11,9 +11,23 @@ def decorative_text(text):
     return bool(isinstance(text,str) and text.strip() and MARKS.fullmatch(text))
 
 
+def folio(region):
+    """Recognize a verified physical page number. / Nhận diện số trang vật lý đã xác định."""
+    if region.get('pending') or region.get('kind') in ('table','formula'): return False
+    text=region.get('text','').strip()
+    # Only exclude an isolated folio matching the physical page at the margin.
+    # Chỉ bỏ số trang đứng riêng sát mép và trùng số trang vật lý.
+    if region.get('box') and region.get('page') and re.fullmatch(r'[-–]?\s*\d{1,4}\s*[-–]?',text):
+        x,y,r,z=region['box']
+        if (y<.085 or z>.915) and r-x<.10 and abs(x+r-1)<.24:
+            if int(re.search(r'\d+',text)[0])==region['page']:
+                return True
+    return False
+
+
 def decorative_region(region):
     """Never filter table or formula data / Không lọc dữ liệu bảng và công thức."""
-    return region.get('kind') not in ('table','formula') and decorative_text(region.get('text'))
+    return folio(region) or (region.get('kind') not in ('table','formula') and decorative_text(region.get('text')))
 
 
 def resolve_ornament_reviews(regions,reviews):

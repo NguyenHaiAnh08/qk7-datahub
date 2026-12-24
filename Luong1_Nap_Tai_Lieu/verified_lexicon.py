@@ -56,21 +56,24 @@ def library_root(db):
     return None
 
 
-def suggestion(lexicon, hunk):
-    """Earlier user choice for the same readings, if all agree. / Lựa chọn trước đây cho cùng các bản đọc, nếu thống nhất."""
+def suggestion(lexicon, hunk, document_sha=None):
+    """Earlier user choice for the same readings, if all agree. / Lựa chọn trước đây cho cùng các bản đọc, nếu thống nhất.
+    One check inside the same document is enough: the same scan misreads the same word the same way.
+    Một lần xác minh trong cùng tài liệu là đủ: cùng bản quét đọc sai cùng một từ theo cùng một kiểu."""
     texts = [v.get("text", "") for v in hunk.get("variants", [])]
     if len(texts) < 2:
         return None
-    rows = lexicon.execute("SELECT id, chosen, before, after FROM verified_words WHERE kind='word' AND source='user' "
-                           "AND pattern=?", (pattern(texts),)).fetchall()
+    rows = lexicon.execute("SELECT id, chosen, before, after, document_sha FROM verified_words WHERE kind='word' "
+                           "AND source='user' AND pattern=?", (pattern(texts),)).fetchall()
     choices = {normalize(row[1]) for row in rows}
     if len(choices) != 1:
         return None  # Never seen, or users disagreed: keep asking. / Chưa gặp hoặc từng chọn khác nhau: vẫn hỏi.
     first = hunk["variants"][0]
     same_context = any(normalize(b) == normalize(first.get("before")) and normalize(a) == normalize(first.get("after"))
-                       for _, _, b, a in rows)
-    return dict(text=rows[0][1], count=len(rows), same_context=same_context, ids=[row[0] for row in rows],
-                automatic=same_context or len(rows) >= AUTO_COUNT)
+                       for _, _, b, a, _ in rows)
+    same_document = bool(document_sha) and any(sha == document_sha for *_, sha in rows)
+    return dict(text=rows[0][1], count=len(rows), same_context=same_context, same_document=same_document,
+                ids=[row[0] for row in rows], automatic=same_context or same_document or len(rows) >= AUTO_COUNT)
 
 
 def compose(hunks, edits):
@@ -79,12 +82,12 @@ def compose(hunks, edits):
                    + (h.get("fixed_after") or "") for h, e in zip(hunks, edits))
 
 
-def memory_choice(lexicon, focus):
+def memory_choice(lexicon, focus, document_sha=None):
     """Resolve a card when every disputed word was verified before. / Tự giải thẻ khi mọi từ nghi vấn đều đã được xác minh."""
     hunks = focus.get("hunks") or []
     if not hunks or not focus.get("hunks_editable"):
         return None
-    found = [suggestion(lexicon, h) for h in hunks]
+    found = [suggestion(lexicon, h, document_sha) for h in hunks]
     if not all(s and s["automatic"] for s in found):
         return None
     text = compose(hunks, [s["text"] for s in found])

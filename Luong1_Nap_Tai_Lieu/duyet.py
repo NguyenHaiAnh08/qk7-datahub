@@ -7,9 +7,9 @@ from .ingestion_state import PIPELINE_REVISION
 
 # Sơ đồ 01 · Bước 5 · Duyệt vùng mâu thuẫn.
 # Số trang và chỉ số phiếu xác định vùng cần sửa; văn bản xác nhận đi vào phiên bản mới.
-def approve(db, version, page, index, text=None, *, cells=None, image_only=False):
+def approve(db, version, page, index, text=None, *, cells=None, image_only=False, no_content=False):
     """Validate the pending region and persist the correction in the queue. / Kiểm tra đúng vùng chờ rồi đưa bản sửa vào hàng đợi bền vững."""
-    return approve_many(db, version, [dict(page=page,index=index,text=text,cells=cells,image_only=image_only)])
+    return approve_many(db, version, [dict(page=page,index=index,text=text,cells=cells,image_only=image_only,no_content=no_content)])
 
 
 def approve_many(db, version, decisions):
@@ -37,7 +37,8 @@ def approve_many(db, version, decisions):
         for decision in decisions:
             page,index = int(decision['page']),int(decision['index'])
             text,cells,image_only = decision.get('text'),decision.get('cells'),decision.get('image_only',False)
-            if (page,index) in seen or index<0 or (not image_only and cells is None and (not isinstance(text,str) or not text.strip())):
+            no_content = decision.get('no_content') is True
+            if (page,index) in seen or index<0 or (not image_only and not no_content and cells is None and (not isinstance(text,str) or not text.strip())):
                 raise ValueError('INVALID_REVIEW_DECISION')
             seen.add((page,index))
             record=db.execute('SELECT reviews FROM extraction_pages WHERE version=? AND page=?',(version,page)).fetchone()
@@ -48,6 +49,7 @@ def approve_many(db, version, decisions):
             if decision.get('signature') and decision['signature']!=stable_id(review):
                 raise ValueError('STALE_REVIEW_SIGNATURE')
             entry=dict(page=page,box=review['box'],text=text)
+            entry.update({k:decision[k] for k in ('memory','auto_rule') if decision.get(k)})
             if 'auto_score' in decision:
                 from .source_layout.selection import auto_choice
                 automatic=auto_choice(review)
@@ -57,6 +59,8 @@ def approve_many(db, version, decisions):
             if cells is not None:
                 _validate_cells(review,cells)
                 entry['cells']=cells
+            if no_content:
+                entry['no_content']=True
             if image_only:
                 if not review.get('standalone') and review.get('code')!='NO_TEXT_READ':
                     raise ValueError('IMAGE_ONLY_REQUIRES_STANDALONE_REGION')
@@ -96,6 +100,18 @@ def approve_many(db, version, decisions):
         return new_id
 
 
+def _resolution_audit(regions, review, item):
+    # Preserve both sources on mixed decisions. / Ghi cả hai nguồn khi quyết định kết hợp.
+    provenance = {k:item[k] for k in ('auto_rule','memory') if item.get(k)}
+    if not provenance:
+        return
+    source = 'auto_rule' if 'auto_rule' in provenance else 'memory'
+    review.update(confirmed_by=source, **provenance)
+    for region in regions:
+        if region.get('owner_id') == review.get('owner_id'):
+            region.update(verified=False, auto_accepted=True, auto_engine=source, **provenance)
+
+
 def apply_review(regions, reviews, corrections, page):
     """Apply a verified owner-group decision, never a nearest-box text replacement. / Áp dụng quyết định theo nhóm chủ vùng, không thay chữ bằng khung gần nhất."""
     for item in corrections:
@@ -122,6 +138,12 @@ def apply_review(regions, reviews, corrections, page):
         members=[(i,r) for i,r in enumerate(regions) if r.get('owner_id')==review.get('owner_id')]
         if automatic and len(members)!=1:
             raise ValueError('AUTO_REVIEW_REQUIRES_SINGLE_OWNER')
+        if item.get('no_content'):
+            # Operator says the region holds nothing to keep: its regions leave the source.
+            # Người duyệt xác nhận vùng không có nội dung: các vùng của nó bị bỏ khỏi nguồn.
+            regions[:]=[r for i,r in enumerate(regions) if i not in {j for j,_ in members}]
+            review.update(status='NO_CONTENT',confirmed='',confirmed_by='operator')
+            continue
         if item.get('image_only'):
             if members or (not review.get('standalone') and review.get('code')!='NO_TEXT_READ'):
                 raise ValueError('INVALID_IMAGE_ONLY_DECISION')
@@ -168,8 +190,9 @@ def apply_review(regions, reviews, corrections, page):
                 else:
                     trial_review=None
                 if trial_review is not None and trial_review.get('status')=='APPROVED':
+                    _resolution_audit(regions, review, item)
                     continue
-            engine='auto_rank' if automatic else 'human'
+            engine='auto_rank' if automatic else ('auto_rule' if item.get('auto_rule') else 'memory' if item.get('memory') else 'human')
             layout={key:members[0][1][key] for key in ('page_type','page_size','columns','kind','block_id','line_id') if len(members)==1 and key in members[0][1]}
             if members:
                 layout.update({key:members[0][1][key] for key in ('page_type','page_size','columns') if key in members[0][1]})
@@ -186,6 +209,7 @@ def apply_review(regions, reviews, corrections, page):
                 from .source_fusion import physical_order
                 regions[:]=physical_order(regions)
         review.update(status='APPROVED',confirmed=item['text'],confirmed_by='auto_rank' if automatic else 'operator')
+        _resolution_audit(regions, review, item)
         if automatic:
             review.update(auto_score=item['auto_score'],auto_engine=item['auto_engine'])
 

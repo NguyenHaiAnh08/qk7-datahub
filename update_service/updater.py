@@ -18,6 +18,12 @@ HOSTS = {"api.github.com", "github.com", "objects.githubusercontent.com", "relea
 MAX_MANIFEST = 64 * 1024
 MAX_PACKAGE = 512 * 1024 ** 2
 AGENT = "TroLyTriThucSo-updater"
+SOURCE_CHECKOUT = "Đang chạy từ thư mục mã nguồn (có .git): không tự cập nhật để khỏi ghi đè mã nguồn. Hãy cập nhật bằng git."
+
+
+def source_checkout(root):
+    """True in a git checkout (.git folder, or file in a worktree). / Đúng khi chạy từ thư mục git (.git là thư mục hoặc tệp)."""
+    return (Path(root) / ".git").exists()
 
 
 def current_version(root):
@@ -131,6 +137,8 @@ class Updater:
 
     def download(self):
         """Start downloading the checked package in the background. / Bắt đầu tải gói đã kiểm tra trong nền."""
+        if source_checkout(self.root):
+            raise ValueError(SOURCE_CHECKOUT)
         with self.lock:
             info = self.state.get("info") or {}
             if self.state["status"] != "available" or info.get("full_required") or not info.get("package"):
@@ -177,9 +185,15 @@ def spawn_apply(root, package):
 
     import psutil
 
+    from runtime_support.code_files import code_file
+
     root = Path(root)
-    helper = root / "updates" / "_apply_update.py"
-    shutil.copy2(Path(__file__).with_name("apply_update.py"), helper)
+    if source_checkout(root):
+        return  # An update package would overwrite the user's source. / Gói cập nhật sẽ ghi đè mã nguồn của người dùng.
+    # Installed builds ship apply_update.pyc only; Python runs either form. / Bản cài chỉ có apply_update.pyc; Python chạy được cả hai dạng.
+    source = code_file(Path(__file__).with_name("apply_update.py"))
+    helper = root / "updates" / ("_apply_update" + source.suffix)
+    shutil.copy2(source, helper)
     wait, launch = [os.getpid()], None
     try:
         parent = psutil.Process(os.getppid())

@@ -117,3 +117,20 @@ def test_marks_answer_reads_recorded_entries():
 def test_question_routing():
     assert marks_question('Văn bản này có đóng dấu không?') and marks_question('Ai ký số quyết định?')
     assert not marks_question('Ai ký văn bản này?') and not marks_question('Đã ký ngày nào?')
+
+
+def test_rectangular_received_stamp_and_text_inside_seals():
+    """A red "received" stamp (~1.9:1) is a seal; native lines inside it are dropped.
+    Dấu "đến" chữ nhật đỏ (~1,9:1) được nhận là dấu; dòng chữ nằm trong dấu bị bỏ."""
+    import numpy as np
+    import cv2
+    from document_core.image_layers import find_seals
+    from Luong1_Nap_Tai_Lieu.source_layout.page_marks import outside_seals
+    rgb = np.full((1400, 1000, 3), 255, np.uint8)
+    cv2.rectangle(rgb, (730, 350), (950, 465), (200, 30, 30), 3)
+    for y in range(380, 460, 20):
+        cv2.line(rgb, (750, y), (930, y), (200, 30, 30), 2)
+    seals = find_seals(rgb)
+    assert len(seals) == 1 and seals[0][0] < .74 and seals[0][2] > .94
+    lines = [dict(box=[.75, .27, .93, .29], text="VĂN PHÒNG"), dict(box=[.10, .27, .90, .29], text="Căn cứ Luật")]
+    assert [r["text"] for r in outside_seals(lines, {"seals": seals})] == ["Căn cứ Luật"]

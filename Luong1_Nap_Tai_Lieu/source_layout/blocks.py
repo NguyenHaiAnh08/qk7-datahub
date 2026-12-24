@@ -9,6 +9,7 @@ LABELS = {
     'document_title': 'Tên loại văn bản', 'subject': 'Trích yếu', 'recipients': 'Nơi nhận',
     'notes': 'Ghi chú', 'addressee': 'Kính gửi', 'signature': 'Khối chữ ký', 'header_left': 'Đầu trang trái',
     'header_right': 'Đầu trang phải', 'signature_name': 'Họ tên người ký',
+    'event_date':'Ngày sự kiện', 'signed_at':'Ngày ký', 'presenter':'Người trình bày',
 }
 
 
@@ -75,6 +76,10 @@ def explicit_role(text, box):
     """Identify printed administrative markers / Nhận diện dấu hiệu hành chính in trên văn bản."""
     value = fold(text)
     x, y, r, z = box
+    if re.match(r'^(?:nguoi trinh bay|bao cao vien|nguoi bao cao)\s*:',value): return 'presenter'
+    if re.match(r'^(?:ngay ky|thoi gian ky|ky ngay)\s*:',value): return 'signed_at'
+    if y<=.55 and re.match(r'^(?:\(|thoi gian\s*:).*ngay\s*\d+',value): return 'event_date'
+    if y<=.42 and re.match(r'^v/v\s+',value): return 'subject'
     if re.match(r'^noi nhan\s*:', value): return 'recipients'
     if re.match(r'^kinh gui\s*:', value): return 'addressee'
     if re.match(r'^(ghi chu|chu thich)\s*:', value): return 'notes'
@@ -84,8 +89,8 @@ def explicit_role(text, box):
         if re.match(r'^(cong hoa xa hoi chu nghia viet nam|dang cong san viet nam)\b', value): return 'national_heading'
         if re.match(r'^doc lap\s*[-–—]\s*tu do\s*[-–—]\s*hanh phuc', value): return 'motto'
         if re.match(r'^(so\s*[:.]|so\s+\d|ky hieu\s*:)', value): return 'document_number'
-        if re.search(r'\bngay\s*\d{1,2}\s*thang\s*\d{1,2}\s*nam\s*\d{4}', value): return 'issued_place_date'
-        if re.fullmatch(r'(quyet dinh|ke hoach|thong bao|bao cao|cong van|chi thi|nghi quyet|huong dan|to trinh|bien ban)', value): return 'document_title'
+        if re.match(r'^(?:[^,;:]{1,50},\s*)?ngay\s*\d{1,2}\s*thang\s*\d{1,2}\s*nam\s*\d{4}\s*$', value): return 'issued_place_date'
+        if re.fullmatch(r'(?:du thao )?(quyet dinh|ke hoach|thong bao|bao cao(?: chuyen de)?|cong van|chi thi|nghi quyet|huong dan|to trinh|bien ban|chuong trinh|luat|nghi dinh|thong tu|quy che|quy dinh|de an)', value): return 'document_title'
         if x < .48 and re.match(r'^(bo |ban |uy ban |tong cuc |cuc |so |quan khu |bo tu lenh |dang uy |tinh uy |thanh uy )', value) and text.strip().isupper(): return 'issuer'
     return None
 
@@ -101,6 +106,7 @@ def lane(box):
 def classify(regions):
     """Assign roles without modifying sources / Gán nhãn, không sửa nguyên văn."""
     roles = [explicit_role(r['text'], r['box']) if r.get('kind') != 'table' and not r.get('pending') and r.get('score',1)>=.55 else None for r in regions]
+    from ..section_path import MARK
     anchors = {role for role in roles if role}
     # Require administrative anchors; avoid treating ordinary body text as header.
     # Cần dấu hiệu hành chính trước khi mở rộng các nhãn đầu trang.
@@ -111,6 +117,21 @@ def classify(regions):
             state.clear(); continue
         text = r['text'].strip(); b = r['box']; side = lane(b)
         role = roles[i]
+        if not role and (MARK.match(text) or re.match(r'^(can cu|bang \d|theo quy dinh|kinh thua|thua|kinh gui)\b',fold(text))):
+            state.clear()
+            header=False
+            continue
+        if not role and i and roles[i-1] in ('document_title','subject'):
+            prior=regions[i-1]
+            old=prior['box']
+            centered=abs(b[0]+b[2]-1)<.22
+            # Parenthetical subtitles often change from bold to italic.
+            # Phụ đề trong ngoặc thường chuyển từ chữ đậm sang nghiêng.
+            subtitle=text.startswith('(') and not text.endswith((';','!'))
+            if (centered and -.005<=b[1]-old[3]<=.035
+                    and (subtitle or not (prior.get('bold') and r.get('bold') is False))
+                    and not text.endswith((';','.','!','?')) and not text.startswith(('-', '•'))):
+                role='subject'
         previous = state.get(side)
         # Wide continuation lines may start in a narrow left block. / Dòng dài có thể nối khối trái.
         if side in ('left','wide'):
@@ -123,16 +144,12 @@ def classify(regions):
             height = max(b[3]-b[1], old_box[3]-old_box[1])
             close = -.3*height <= gap <= max(.025, 2*height)
             aligned = abs(b[0]-old_box[0]) < .09 or side == 'right'
-            if close and aligned and old_role in ('recipients','notes','addressee','subject') and not re.match(r'^(dieu|chuong|phan|muc)\s+\d',fold(text)):
+            if close and aligned and old_role in ('recipients','notes','addressee'):
                 role = old_role
             elif side == 'right' and old_role in ('signature','signature_name') and (close or 0 <= gap <= .20) and 2 <= len(text.split()) <= 9 and not re.search(r'[:;.!?]',text) and all(w[:1].isupper() for w in text.split()):
                 role = 'signature_name'
             elif close and header and old_role in ('issuer','header_left') and b[1] <= .28 and (text.isupper() or text == '*'):
                 role = 'issuer'
-        if role is None and 'document_title' in anchors:
-            titles=[regions[j]['box'] for j, v in enumerate(roles[:i]) if v=='document_title']
-            if titles and .30 <= (b[0]+b[2])/2 <= .70 and 0 <= b[1]-titles[-1][3] <= .035 and not re.match(r'^(can cu|dieu |chuong )',fold(text)):
-                role='subject'
         if role is None and header and b[1] <= .25:
             if side=='left' and text.isupper(): role = 'header_left'
             elif side=='right' and text.isupper(): role = 'header_right'

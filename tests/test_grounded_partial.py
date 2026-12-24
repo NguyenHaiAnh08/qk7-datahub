@@ -1,4 +1,5 @@
 """Regress partial grounded answers when generation lacks citations. / Hồi quy cho phần thông tin trả được khi model không sinh đủ dẫn chứng."""
+import json
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -28,6 +29,20 @@ def test_rejects_numbers_not_in_the_cited_source():
     snapshot = ({1: {"name": "test.pdf"}}, {7: {"version": 1, "page": 2, "raw": "Có 125 đại biểu tham dự"}})
     assert hoi.verified_prose("Có 125 đại biểu tham dự [7]", object(), None, [7], snapshot)
     assert not hoi.verified_prose("Có 126 đại biểu [7]", object(), None, [7], snapshot)
+
+
+def test_a_no_information_claim_is_not_replaced_by_its_quotes():
+    """An abstention citing unrelated passages publishes nothing, so the answer says nothing was found.
+    Câu "không có thông tin" dẫn đoạn không liên quan thì không công bố gì, để câu trả lời báo chưa tìm thấy."""
+    raw = "1. Mục đích: Tổ chức kho tài liệu PDF nội bộ để tìm kiếm và tra cứu thông tin."
+    snapshot = ({1: {"name": "test.pdf"}}, {7: {"version": 1, "page": 1, "raw": raw}})
+    claim = json.dumps({"text": "Tài liệu không có thông tin về mức phụ cấp đi công tác nước ngoài.",
+                        "sources": [{"id": 7, "quote": raw}]}, ensure_ascii=False)
+    assert hoi.verified_prose(claim, object(), None, [7], snapshot) is None
+    # A wrong figure still falls back to the faithful quote. / Số sai vẫn được thay bằng nguyên văn đúng nguồn.
+    wrong = json.dumps({"text": "Có 126 đại biểu tham dự.", "sources": [{"id": 7, "quote": raw}]}, ensure_ascii=False)
+    published = hoi.verified_prose(wrong, object(), None, [7], snapshot)
+    assert published and raw in published[0]
 
 
 def test_adaptive_profiles_and_offline_endpoint(monkeypatch):
@@ -166,7 +181,7 @@ def test_partial_and_fallback(monkeypatch, tmp_path, capsys):
                            session="s", acl=["a"], rules=None, model="m", models=tmp_path, profile="dev")
     hoi.execute(args)
     partial = capsys.readouterr().out
-    assert "Thưa đồng chí, folio code 123. [1]" in partial and "Thông tin tìm được mới trả lời một phần" not in partial
+    assert "Về nội dung đồng chí hỏi: “Folio code and year”, tôi tìm được trong tài liệu như sau:\n\nFolio code 123. [1]" in partial and "Thông tin tìm được mới trả lời một phần" not in partial
     assert "Tài liệu đã dùng\n[1] Folio · phiên bản 1 · trang 1 · đoạn 7" in partial
     lines.clear()
     hoi.execute(args)
@@ -204,7 +219,7 @@ def test_partial_and_fallback(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(Model, "stream", stream)
     hoi.execute(args)
     full = capsys.readouterr().out
-    assert "Thưa đồng chí, folio code 123. [1]" in full
+    assert "tôi tìm được trong tài liệu như sau:\n\nFolio code 123. [1]" in full
     assert len(prompts) == 1
     assert searches == [8] and full.casefold().count("folio code 123") == 1
     assert "# I. Nội dung\n## Năm ghi nhận\n  - Recorded in 2025 [2]" in full

@@ -1,0 +1,59 @@
+{
+ "meta": {
+  "date": "2026-12-21",
+  "commit": "6fc72194+dirty",
+  "reference": "ban_chuan_143_KH.json",
+  "note": "Digital-text library (copy of data/ at 6fc72194, 8 versions); noisy self-retrieval only"
+ },
+ "retrieval": {
+  "scope_versions": [
+   516,
+   517,
+   518,
+   519,
+   520,
+   521,
+   522,
+   523
+  ],
+  "channels": [
+   "lexical"
+  ],
+  "labelled": "NOT_INGESTED",
+  "noisy_self_retrieval": {
+   "0.0": {
+    "lexical": {
+     "queries": 200,
+     "mrr": 0.786,
+     "recall@3": 0.86,
+     "recall@8": 0.935,
+     "recall@20": 0.965,
+     "p50_ms": 7.09,
+     "p95_ms": 10.29
+    }
+   },
+   "0.3": {
+    "lexical": {
+     "queries": 200,
+     "mrr": 0.581,
+     "recall@3": 0.635,
+     "recall@8": 0.795,
+     "recall@20": 0.905,
+     "p50_ms": 5.59,
+     "p95_ms": 8.81
+    }
+   },
+   "0.6": {
+    "lexical": {
+     "queries": 200,
+     "mrr": 0.344,
+     "recall@3": 0.38,
+     "recall@8": 0.53,
+     "recall@20": 0.69,
+     "p50_ms": 3.94,
+     "p95_ms": 7.82
+    }
+   }
+  }
+ }
+}

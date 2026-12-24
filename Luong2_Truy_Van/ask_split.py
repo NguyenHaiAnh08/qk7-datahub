@@ -20,10 +20,11 @@ def split_asks(question):
     """The question's asks; the second keeps the first's subject for retrieval.
     Các vế hỏi của câu; vế sau giữ chủ đề của vế trước để truy xuất."""
     for match in JOIN.finditer(question):
-        left, right = question[:match.start()].strip(), question[match.end():].strip().rstrip("?").strip()
+        # The comma before "và" belongs to neither ask (Q05). / Dấu phẩy trước "và" không thuộc vế nào (Q05).
+        left, right = question[:match.start()].strip().rstrip("?,;: "), question[match.end():].strip().rstrip("?").strip()
         if (left and right and ASK.search(document_words(left)) and ASK.search(document_words(right))
                 and not ANAPHOR.search(document_words(right))):
-            return left.rstrip("?") + "?", right[:1].upper() + right[1:] + f" ({left.rstrip('?')})?"
+            return left + "?", right[:1].upper() + right[1:] + f" ({left})?"
     return (question,)
 
 

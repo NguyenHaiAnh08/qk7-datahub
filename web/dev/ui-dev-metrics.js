@@ -5,17 +5,41 @@ const readers={pdf:"PyMuPDF · lớp chữ PDF",tesseract:"Tesseract",paddle:"PP
 function showNextRead(){
  if(!dev.checked || !$("pdfPreview").hidden || !pendingReads.length)return;
  const job=pendingReads.shift();
- openPreview(job.id.slice(4),1,true);
+ openReads(job.id.slice(4));
 }
 function saveReport(job){
  const url=URL.createObjectURL(new Blob([JSON.stringify({
-  question:job.name,status:job.status,error:job.error,stages:job.rows,runs:job.runs,worker:job.worker,details:job.details,progress:job.progress,batch_progress:job.batch_progress,attempt_id:job.attempt_id,pending_reviews:job.pending_reviews,
+  upload_at:job.upload_at,timeline:job.timeline,question:job.name,status:job.status,error:job.error,stages:job.rows,runs:job.runs,worker:job.worker,details:job.details,progress:job.progress,batch_progress:job.batch_progress,attempt_id:job.attempt_id,pending_reviews:job.pending_reviews,
   answer:job.text||undefined // Answer text and sources / Nội dung câu trả lời và nguồn
  },null,2)],{type:"application/json"}));
  const link=element("a");
  link.href=url;link.download="rag-"+job.id+".json";
  link.click();
  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+// Figures of one question turn; a missing value says so instead of showing 0.
+// Số đo của một lượt hỏi đáp; giá trị thiếu ghi "không đo được", không ghi 0.
+const turnFields=[
+ ["outcome","Kết quả lượt",{ready:"Hoàn tất",error:"Lỗi",cancelled:"Đã hủy"}],
+ ["total_s","Tổng thời gian","giây"],["first_char_s","Chờ tới chữ đầu tiên đã kiểm chứng","giây"],
+ ["retrieval_s","Tìm nguồn","giây"],["prompt_s","Model đọc câu hỏi và nguồn","giây"],
+ ["generation_s","Model viết câu trả lời","giây"],["verify_s","Kiểm chứng câu trả lời","giây"],
+ ["prompt_tokens","Số token đầu vào"],["output_tokens","Số token đầu ra"],
+ ["prompt_tps","Tốc độ đọc đầu vào","token/giây"],["output_tps","Tốc độ viết","token/giây"],
+ ["sources_found","Số nguồn tìm được"],["sources_used","Số nguồn được dùng"],
+ ["cache","Bộ nhớ đệm",{hit:"Dùng lại được",miss:"Không có sẵn",off:"Đang tắt"}],
+ ["model","Model trả lời"],["tier","Cấu hình máy",{light:"Light",pro:"Pro",pro_max:"Pro Max"}]];
+function turnMetrics(values){
+ const detail=element("details",undefined,"turn-metrics"),list=element("dl");
+ detail.open=true;
+ for(const [key,label,unit] of turnFields){
+  const value=values[key];
+  const shown=value==null?"không đo được":typeof unit==="object"?unit[value]||value
+   :(typeof value==="number"&&!Number.isInteger(value)?value.toFixed(2):String(value))+(unit?" "+unit:"");
+  list.append(element("dt",label),element("dd",shown));
+ }
+ detail.append(element("summary","Số đo của lượt"),list);
+ return detail;
 }
 function drawPanel(group){
  const {box,select,body,foot,extra,save,detailJob}=panels[group];
@@ -53,6 +77,7 @@ function drawPanel(group){
   }
  }
  if(group==="docs"&&job)extra.prepend(progressDiagnostics(job));
+ if(group==="chat"&&!extra.hidden&&job?.turn_metrics)extra.prepend(turnMetrics(job.turn_metrics));
  const rows=Object.values(job?.rows||{});
  const activeJob=["running","pausing"].includes(job?.status);
  function metricRow(name,m,starts=[],sub=false,active=false){
@@ -133,6 +158,17 @@ for(const button of document.querySelectorAll("[data-panel]")){
  select.onchange=()=>{drawPanel(group);if(group==="docs")refreshDocMetrics();};
  function toggle(show){box.hidden=!show;box.style.zIndex=++topLayer;button.setAttribute("aria-expanded",String(show));drawPanel(group);}
  panels[group].show=id=>{toggle(true);select.value=id;select.onchange();};
- close.onclick=()=>toggle(false);button.onclick=()=>{toggle(box.hidden);if(group==="docs")refreshDocMetrics();};
+ panels[group].close=()=>{toggle(false);button.focus();};
+ close.onclick=panels[group].close;button.onclick=()=>{toggle(box.hidden);if(group==="docs")refreshDocMetrics();};
  movable(box,bar);
 }
+// Esc closes one metric panel: the focused one, else the front one. Dialogs and the source viewer go first.
+// Esc đóng một bảng thông số: bảng đang focus, nếu không thì bảng trên cùng. Hộp thoại và khung xem nguồn được ưu tiên.
+document.addEventListener("keydown",event=>{
+ if(event.key!=="Escape"||event.defaultPrevented||document.querySelector("dialog[open]")||!$("pdfPreview").hidden)return;
+ const open=Object.values(panels).filter(panel=>!panel.box.hidden);
+ if(!open.length)return;
+ const target=open.find(panel=>panel.box.contains(document.activeElement))
+  ||open.sort((a,b)=>b.box.style.zIndex-a.box.style.zIndex)[0];
+ event.preventDefault();target.close();
+});

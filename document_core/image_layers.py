@@ -13,6 +13,9 @@ RED_HUE, BLUE_HUE = ((0, 12), (160, 180)), (95, 135)
 MIN_SATURATION, MIN_VALUE = 70, 70
 DARK_INK = 110          # gray level kept as printed text / mức xám coi là chữ in
 FAINT_BAND = (150, 236)  # gray band of a light watermark / dải xám của watermark mờ
+PRINTED_INK = 190       # soft print reaches this level / chữ in mờ vẫn đạt mức này
+MIN_WATERMARK = .001    # page share of faint strokes away from print / tỷ lệ nét mờ nằm xa chữ in trên trang
+STROKE = .006           # watermark strokes are thicker than this share of the width / nét watermark dày hơn tỷ lệ này của bề rộng
 MIN_LIFT = 18           # watermark stroke contrast over paper / độ tương phản nét watermark so với nền
 MAX_REMOVED = .45       # skip cleaning if it would erase most ink / bỏ qua nếu xóa quá nhiều mực
 
@@ -61,11 +64,44 @@ def find_seals(rgb):
         # A seal cut by the page edge keeps only its long side / Dấu bị mép trang cắt chỉ còn cạnh dài.
         margin = .025*width
         edge = x <= margin or y <= margin or x+w >= width-margin or y+h >= height-margin
-        if max(w, h) < side or (not edge and (min(w, h) < side or not .55 <= w/h <= 1.8)): continue
+        # Round seals and rectangular "received" stamps (up to ~2.6:1). / Dấu tròn và dấu "đến" chữ nhật (tới khoảng 2,6:1).
+        if max(w, h) < side or (not edge and (min(w, h) < side or not .4 <= w/h <= 2.6)): continue
         # Red titles are wide strips, seals fill a ring or disc / Tiêu đề đỏ là dải dài, dấu là vòng tròn.
         if mask[y:y+h, x:x+w].mean() < .04: continue
         seals.append(_normal(box, width, height))
     return _merge(seals)
+
+
+def _framed(mask, band, share=.8):
+    """At least three sides of the box are a coloured frame line, as on a stamp; text lines never are.
+    Ít nhất ba cạnh của khung là đường viền màu như con dấu; dòng chữ không bao giờ như vậy."""
+    sides = (mask[:band].any(0), mask[-band:].any(0), mask[:, :band].any(1), mask[:, -band:].any(1))
+    return sum(side.mean() >= share for side in sides) >= 3
+
+
+def find_stamps(rgb, seals=()):
+    """Red framed stamps of any size or shape ("ĐẾN", "MẬT", "KHẨN"), often printed over body text.
+    Only their red pixels are removed later, so black text under them is kept.
+    Dấu đỏ có khung với mọi cỡ và hình ("ĐẾN", "MẬT", "KHẨN"), hay đè lên thân văn bản.
+    Về sau chỉ xóa điểm ảnh đỏ, nên chữ đen bên dưới vẫn giữ."""
+    height, width = rgb.shape[:2]
+    mask = _hue_mask(cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV), RED_HUE)
+    stamps = []
+    for x, y, w, h in _components(mask, .03*width):
+        # Require a hollow frame at small scales to avoid erasing glyphs or underlines.
+        # Khung nhỏ phải có ruột rỗng để không xóa ký tự hoặc gạch chân.
+        if min(w, h) < 7: continue
+        box = _normal((x, y, w, h), width, height)
+        if any(box[0] >= s[0] and box[1] >= s[1] and box[2] <= s[2] and box[3] <= s[3] for s in seals): continue
+        local = mask[y:y+h, x:x+w]
+        band = max(2, int(min(w, h)*.04))
+        if min(w,h) < .012*height or max(w,h) < .03*width:
+            corners = [local[i, j] for i in (slice(0,band),slice(-band,None))
+                       for j in (slice(0,band),slice(-band,None))]
+            if not all(c.any() for c in corners) or local.mean() > .9: continue
+        if not _framed(local, band): continue
+        stamps.append(box)
+    return _merge(stamps)
 
 
 def _merge(boxes):
@@ -155,23 +191,46 @@ def _faint(rgb, gray=None, hsv=None):
             & (hsv[..., 1] < 60) & ~_near_dark(gray))
 
 
+def _watermark_strokes(rgb, page_width):
+    """Thick faint strokes on bare paper. Soft or noisy scans surround printed glyphs with gray too, and erasing that
+    halo erases tone marks, so ink near a glyph is never evidence and grain is opened away.
+    Nét mờ dày trên giấy trống. Bản quét mờ hoặc nhiễu cũng tạo viền xám quanh chữ in, xóa viền đó là xóa dấu thanh,
+    nên mực sát chữ không bao giờ là bằng chứng và hạt nhiễu bị loại bằng phép mở."""
+    gray = cv2.medianBlur(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY), 5)
+    faint = _faint(rgb, gray) & ~_near_dark(gray, max(2, int(.004*page_width)), PRINTED_INK)
+    side = max(3, int(STROKE*page_width))
+    return cv2.morphologyEx(faint.astype(np.uint8), cv2.MORPH_OPEN, np.ones((side, side), np.uint8)).astype(bool)
+
+
 def has_watermark(rgb):
-    """Large faint glyphs, not gray paper or a shaded cell.
-    Chữ mờ cỡ lớn, không phải nền giấy xám hay ô tô bóng.
+    """Large faint glyphs, not gray paper, a shaded cell or the halo of soft print.
+    Chữ mờ cỡ lớn, không phải nền giấy xám, ô tô bóng hay viền của chữ in mờ.
     """
     faint = _faint(rgb)
     share = faint.mean()
     # Gray paper covers most of the page / Nền giấy xám phủ gần hết trang.
     if not .02 <= share <= .40: return False
     width = rgb.shape[1]
+    if _watermark_strokes(rgb, width).mean() < MIN_WATERMARK: return False
     large = [b for b in _components(faint, .15*width) if b[2] >= .15*width or b[3] >= .15*width]
     # Watermark strokes are sparse inside their box / Nét watermark thưa trong khung bao.
     return any(faint[y:y+h, x:x+w].mean() < .5 for x, y, w, h in large)
 
 
-def _near_dark(gray, radius=2):
+def _watermark_pixels(rgb, gray, hsv, page_width):
+    """Faint pixels around real watermark strokes only. / Chỉ các điểm mờ quanh nét watermark thật."""
+    strokes = _watermark_strokes(rgb, page_width).astype(np.uint8)
+    # Bridge one text line so strokes crossing print are followed through it. / Bắc qua một dòng chữ để theo nét watermark đi xuyên chữ in.
+    side = max(3, int(.04*page_width)) | 1
+    zone = cv2.morphologyEx(strokes, cv2.MORPH_CLOSE, np.ones((side, side), np.uint8))
+    grow = 2*max(3, int(2*STROKE*page_width))+1
+    zone = cv2.dilate(zone, np.ones((grow, grow), np.uint8)).astype(bool)
+    return _faint(rgb, gray, hsv) & zone
+
+
+def _near_dark(gray, radius=2, level=DARK_INK):
     # Anti-aliased edges of printed text / Viền khử răng cưa của chữ in.
-    dark = (gray < DARK_INK).astype(np.uint8)
+    dark = (gray < level).astype(np.uint8)
     return cv2.dilate(dark, np.ones((2*radius+1, 2*radius+1), np.uint8)).astype(bool)
 
 
@@ -194,7 +253,7 @@ def clean(rgb, marks, offset=(0., 0., 1., 1.), guard=True):
     gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
     remove = np.zeros((height, width), bool)
     ox, oy, ow, oh = offset[0], offset[1], offset[2]-offset[0], offset[3]-offset[1]
-    for kind, ranges in (('seals', RED_HUE), ('signatures', (BLUE_HUE,))):
+    for kind, ranges in (('seals', RED_HUE), ('stamps', RED_HUE), ('signatures', (BLUE_HUE,))):
         colour = _hue_mask(hsv, ranges) | _tint(hsv, ranges)
         for box in marks.get(kind, []):
             local = [(box[0]-ox)/ow, (box[1]-oy)/oh, (box[2]-ox)/ow, (box[3]-oy)/oh]
@@ -207,7 +266,7 @@ def clean(rgb, marks, offset=(0., 0., 1., 1.), guard=True):
         return rgb
     # A page whose text itself is faint keeps its gray band. / Trang có chữ vốn mờ thì giữ dải xám.
     if marks.get('watermark') and (not guard or (gray < DARK_INK).mean() >= .002):
-        remove |= _faint(rgb, gray, hsv)
+        remove |= _watermark_pixels(rgb, gray, hsv, width/ow)
     # A code is an image, never text: blank its whole box. / Mã là ảnh, không phải chữ: xóa trắng cả khung.
     for box in marks.get('codes', []):
         local = [(box[0]-ox)/ow, (box[1]-oy)/oh, (box[2]-ox)/ow, (box[3]-oy)/oh]
@@ -218,7 +277,9 @@ def clean(rgb, marks, offset=(0., 0., 1., 1.), guard=True):
     return out
 
 
-def analyze(rgb):
-    """Detect every layer on a full page / Dò mọi lớp trên cả trang."""
-    return dict(seals=find_seals(rgb), signatures=find_signatures(rgb), watermark=bool(has_watermark(rgb)),
-                codes=find_codes(rgb))
+def analyze(rgb, red_ink=True):
+    """Detect every layer on a full page / Dò mọi lớp trên cả trang.
+    `red_ink=False` turns off red seals and frames. / Tắt lọc dấu đỏ và khung đỏ."""
+    seals = find_seals(rgb) if red_ink else []
+    return dict(seals=seals, stamps=find_stamps(rgb, seals) if red_ink else [], signatures=find_signatures(rgb),
+                watermark=bool(has_watermark(rgb)), codes=find_codes(rgb))

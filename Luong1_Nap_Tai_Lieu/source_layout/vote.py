@@ -6,17 +6,15 @@ Rules, tried in order / Các quy tắc, theo thứ tự:
   vote_chars     A2: the per-character majority equals one existing reading / đa số theo từng ký tự trùng một bản đọc có sẵn.
   vote_lexicon   A3: readings differ only in tone marks; the one whose words occur in verified text wins
                  / chỉ lệch dấu thanh; chọn bản có từ xuất hiện trong văn bản đã xác minh.
-  minor_rank     B7: numbers and names agree; the top-ranked reading is taken and flagged for a later look
-                 / số và tên riêng khớp; lấy bản xếp hạng cao nhất, gắn cờ để rà sau.
-Ink marks (stamps, signatures, handwriting) that no engine reads cleanly are made non-blocking (B6).
-Vết mực (con dấu, chữ ký, chữ viết tay) không bộ nào đọc sạch thì không chặn việc nạp (B6).
+Readings that dispute a number, code, negation or name always go to a person, and no rule picks by score.
+Bản đọc khác nhau về số, mã, phủ định hoặc tên luôn để người duyệt, và không quy tắc nào chọn theo điểm.
 """
 from collections import Counter
 from difflib import SequenceMatcher
 import re
 import unicodedata
 
-from storage.source_records import protected
+from .reading_quality import agree_on_critical
 
 AUDIT_ENGINES = {'ocr2docx-gap', 'ocr2docx-unresolved', 'table-grid', 'table-retry-audit'}
 # Characters no Vietnamese administrative text uses; they mark OCR debris. / Ký tự văn bản hành chính không dùng; dấu hiệu rác OCR.
@@ -40,6 +38,12 @@ def _fold(text):
     return "".join(ch for ch in text if unicodedata.category(ch) != "Mn")
 
 
+def _reader(reading):
+    """Re-readings of one crop by one engine count as a single voice. / Các lượt cùng một engine đọc lại một ảnh cắt chỉ tính là một tiếng nói."""
+    engine = reading.get('engine') or ''
+    return 'retry' if engine.startswith('retry:region:') else engine
+
+
 def full_readings(review):
     """Whole-line readings: audit fragments and partial lines (under 60% of the longest) are left out.
     Bản đọc trọn dòng: bỏ mảnh kiểm tra và dòng cụt (ngắn hơn 60% bản dài nhất)."""
@@ -56,7 +60,8 @@ def _pick(readings, text):
 
 def vote_majority(readings):
     """A1: at least three identical readings, or two that are more than half. / Ít nhất 3 bản giống hệt, hoặc 2 bản quá nửa."""
-    counts = Counter(normal(r['text']) for r in readings).most_common(2)
+    # The same engine and treatment twice is one vote. / Cùng engine và cách xử lý đọc hai lần chỉ là một phiếu.
+    counts = Counter(text for text, _ in {(normal(r['text']), r.get('engine')) for r in readings}).most_common(2)
     text, votes = counts[0]
     runner = counts[1][1] if len(counts) > 1 else 0
     if votes > runner and (votes >= 3 or (votes >= 2 and votes > len(readings) / 2)):
@@ -101,33 +106,6 @@ def vote_lexicon(readings, lexicon):
     # Keep the list mark most readings show. / Giữ dấu đầu dòng theo đa số.
     forms = Counter(normal(r['text']) for r in readings if _edge(normal(r['text'])) == best)
     return _pick(readings, forms.most_common(1)[0][0])
-
-
-def _names(text):
-    """Capitalised words (proper names, units). / Từ viết hoa (tên riêng, đơn vị)."""
-    return tuple(_fold(w) for w in text.split() if w[:1].isupper())
-
-
-def minor_rank(readings):
-    """B7: numbers, codes, obligation words and names agree in every reading; take the top-ranked one.
-    Số, mã, từ nghĩa vụ và tên riêng khớp ở mọi bản; lấy bản xếp hạng cao nhất."""
-    texts = [normal(r['text']) for r in readings]
-    if len(texts) < 2 or any(DEBRIS.search(t) for t in texts):
-        return None
-    if len({protected(t) for t in texts}) != 1 or len({_names(t) for t in texts}) != 1:
-        return None
-    return max(readings, key=lambda r: r.get('score', 0))
-
-
-def ink_mark(review):
-    """B6: most readings hold debris characters and they disagree on digits: a stamp, a signature or handwriting.
-    Đa số bản đọc có ký tự rác và lệch chữ số: con dấu, chữ ký hoặc chữ viết tay."""
-    texts = [normal(r.get('text')) for r in review.get('readings', [])
-             if r.get('engine') not in AUDIT_ENGINES and normal(r.get('text'))]
-    if len(texts) < 2:
-        return False
-    dirty = sum(bool(DEBRIS.search(t)) for t in texts)
-    return dirty * 2 >= len(texts) and len({re.sub(r"\D", "", t) for t in texts}) > 1
 
 
 # Letters read for digits next to digits ("l6", "0J"): OCR confusion. / Chữ đọc nhầm thành số cạnh số.
@@ -179,16 +157,17 @@ def supported(best, others, lexicon, votes=None):
     return True
 
 
-def vote_choice(review, lexicon=None, *, minor=False):
+def vote_choice(review, lexicon=None):
     """(reading, rule) by the first rule that decides, or (None, None).
     Engines share errors (three Tesseract passes), so a vote never beats a cleaner reading whose words are
     found in verified text: candidates rank by (clean, lexicon score, votes) and the best must be unique.
     Các bộ đọc hay sai giống nhau (ba lượt Tesseract), nên phiếu không thắng được bản sạch hơn có từ nằm trong
     văn bản đã xác minh: xếp theo (sạch, điểm từ điển, số phiếu) và bản tốt nhất phải duy nhất."""
     readings = full_readings(review)
-    if len(readings) < 2:
+    if len(readings) < 2 or not agree_on_critical([normal(r['text']) for r in readings]):
         return None, None
-    votes = Counter(normal(r['text']) for r in readings)
+    # Two re-readings of one crop repeated "KHOÁN" for a printed "KHOẢN". / Hai lượt đọc lại một ảnh cắt cùng ra "KHOÁN" trong khi bản in là "KHOẢN".
+    votes = Counter(text for text, _ in {(normal(r['text']), _reader(r)) for r in readings})
     ranked = sorted(votes, key=lambda t: (_quality(t, lexicon), votes[t]), reverse=True)
     best = ranked[0]
     key = (_quality(best, lexicon), votes[best])
@@ -203,15 +182,13 @@ def vote_choice(review, lexicon=None, *, minor=False):
     chars = vote_chars(readings)
     if clean and chars is not None and normal(chars['text']) == best:
         return chars, 'vote_chars'
-    if minor and clean and minor_rank(readings) is not None:
-        return _pick(readings, best), 'minor_rank'
     return None, None
 
 
 def word_counts(texts):
-    """Lower-case words and neighbour pairs of verified text, for the support checks.
-    Từ (chữ thường) và cặp từ kề của văn bản đã xác minh, dùng để kiểm tra mức ủng hộ."""
-    known = set()
+    """How often each lower-case word and neighbour pair occurs in verified text, for the support checks.
+    Số lần gặp mỗi từ (chữ thường) và cặp từ kề trong văn bản đã xác minh, dùng để kiểm tra mức ủng hộ."""
+    known = Counter()
     for text in texts:
         tokens = _tokens(text or "")
         known.update(tokens)

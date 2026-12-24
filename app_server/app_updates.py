@@ -4,7 +4,7 @@ import threading
 from urllib.parse import urlsplit
 
 from runtime_support.resource_paths import APP_ROOT as ROOT
-from update_service.updater import Updater, spawn_apply
+from update_service.updater import SOURCE_CHECKOUT, Updater, source_checkout, spawn_apply
 
 updater = Updater(ROOT)
 pending = None   # Verified package to apply on exit. / Gói đã kiểm chứng sẽ áp khi thoát.
@@ -30,6 +30,8 @@ def act(action):
             os.startfile(page)
         return updater.snapshot()
     if action == "apply":
+        if source_checkout(ROOT):
+            raise ValueError(SOURCE_CHECKOUT)
         if updater.snapshot().get("status") != "ready" or not updater.ready:
             raise ValueError("UPDATE_NOT_READY")
         pending = updater.ready

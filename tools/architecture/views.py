@@ -16,7 +16,7 @@ def candidates(data, output):
         ('models', 'backend', 'Dịch vụ model', 'IPC / llama.cpp', [('model_services/model_runtime.py', 'start'), ('model_services/llama_runtime.py', 'stream'), ('model_services/llama_embedding.py', None)]),
         ('corpus', 'database', 'Kho tài liệu cục bộ', 'SQLite + FAISS + tệp', [('Luong1_Nap_Tai_Lieu/index.py', 'publish'), ('Luong2_Truy_Van/hoi.py', 'execute'), ('app_server/feedback_store.py', None)]),
         ('delivery', 'external', 'Đóng gói và cài đặt', 'PyInstaller / Inno Setup', [('packaging/pyinstaller/application.py', 'main'), ('packaging/installer/build.py', 'main')]),
-        ('tests', 'external', 'Bộ kiểm thử', 'Unit / browser / regression', [('tests/test_web_flow.py', None)]),
+        ('tests', 'external', 'Bộ kiểm thử', 'Unit / browser / regression', [('tests/test_retrieval_fusion.py', None)]),
     ]
     groups = {'http': 'shell', 'worker': 'runtime', 'corpus': 'storage'}
     nodes = [dict(id=ident, type=kind, label=label, sublabel=sub,

@@ -24,6 +24,11 @@ def _enabled(config):
     return (config or {}).get('image_layers', {}).get('enabled', True)
 
 
+def _red_ink(config):
+    # Framed red stamps are cleaned unless turned off. / Dấu đỏ có khung được làm sạch trừ khi tắt.
+    return (config or {}).get('image_layers', {}).get('red_ink', True)
+
+
 def _pdf_date(value):
     # PDF dates look like D:20250314093000+07'00' / Ngày PDF dạng D:20250314093000+07'00'.
     m = re.match(r"D:(\d{4})(\d{2})(\d{2})(\d{2})?(\d{2})?", value or '')
@@ -86,8 +91,8 @@ def prepare_render(config, image_path, folder, page_no):
     if not _enabled(config): return {}
     with Image.open(image_path) as opened:
         rgb = np.asarray(opened.convert('RGB'))
-    marks = image_layers.analyze(rgb)
-    if marks['seals'] or marks['signatures'] or marks['watermark'] or marks.get('codes'):
+    marks = image_layers.analyze(rgb, red_ink=_red_ink(config))
+    if marks['seals'] or marks.get('stamps') or marks['signatures'] or marks['watermark'] or marks.get('codes'):
         cleaned = image_layers.clean(rgb, marks)
         if cleaned is not rgb:
             shutil.copyfile(image_path, folder/f'{page_no}-original.png')
@@ -106,7 +111,7 @@ def detect_native(config, page, folder, page_no):
     zoom = 110/72
     pix = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=False)
     rgb = np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width, 3)
-    marks = image_layers.analyze(rgb)
+    marks = image_layers.analyze(rgb, red_ink=_red_ink(config))
     marks['watermark'] = False  # native text never reads watermark pixels / chữ native không đọc điểm ảnh watermark
     _store(folder, page_no, marks)
     return marks
@@ -122,9 +127,23 @@ def clean_crop(image, bounds, folder, page_no):
     return image if cleaned is rgb else Image.fromarray(cleaned)
 
 
+def _covered(box, seal):
+    # Share of the line's area inside the seal. / Tỷ lệ diện tích dòng nằm trong dấu.
+    w = max(0., min(box[2], seal[2]) - max(box[0], seal[0])); h = max(0., min(box[3], seal[3]) - max(box[1], seal[1]))
+    area = max(1e-9, (box[2]-box[0]) * (box[3]-box[1]))
+    return w*h/area
+
+
+def outside_seals(items, marks, share=.7):
+    """Drop text lines lying inside a red seal or stamp; tables stay. / Bỏ dòng chữ nằm trong dấu đỏ; bảng giữ nguyên."""
+    seals = (marks or {}).get('seals') or []
+    return [r for r in items if r.get('kind') == 'table' or not any(_covered(r['box'], s) >= share for s in seals)]
+
+
 def mark_reviews(marks, signatures):
     """Non-blocking entries describing the page's marks / Mục không chặn mô tả các dấu của trang."""
     entries = [dict(kind='seal', box=b) for b in marks.get('seals', [])]
+    entries += [dict(kind='stamp', box=b) for b in marks.get('stamps', [])]
     entries += [dict(kind='signature', box=b) for b in marks.get('signatures', [])]
     entries += [dict(kind='code', box=b) for b in marks.get('codes', [])]
     if marks.get('watermark'): entries.append(dict(kind='watermark', box=[0., 0., 1., 1.]))

@@ -1,9 +1,10 @@
 """The installer ships every application package. / Bộ cài mang theo mọi gói mã của ứng dụng."""
 import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BUILD_ONLY = {"tests", "tools", "installer", "pyinstaller", "packaging", ".venv", ".claude", ".archify", "data", "__pycache__"}
+BUILD_ONLY = {"tests", "tools", "installer", "pyinstaller", "packaging", ".venv", ".claude", ".archify", "data", "__pycache__", "docs"}
 
 
 def _script():
@@ -11,26 +12,33 @@ def _script():
 
 
 def test_every_python_package_of_the_app_is_copied_recursively():
+    # The installer copies the staged folder whole; app_stage compiles every tracked app module into it.
+    # Bộ cài chép nguyên thư mục đã dựng; app_stage biên dịch mọi module app được git theo dõi vào đó.
     script = _script()
-    rule = re.search(r'^Source: "[.\\]+\\\*\.py";.*Excludes: "([^"]*)";.*recursesubdirs', script, re.M)
-    assert rule, "Bộ cài phải chép đệ quy mọi file .py"
-    excluded = {part.strip("\\*") for part in rule[1].split(",")}
+    assert re.search(r'^Source: "\{#AppStage\}\\\*"; DestDir: "\{app\}\\\{#AppDir\}";.*recursesubdirs', script, re.M)
+    assert not re.search(r'^Source: "[^"]*\*\.py"', script, re.M), "Bộ cài không được chép mã nguồn .py"
+    sys.path.insert(0, str(ROOT / "packaging"))
+    import app_stage
+    shipped = {name.split("/")[0] for name, _ in app_stage.app_files() if "/" in name and name.endswith(".py")}
     packages = {path.relative_to(ROOT).parts[0] for path in ROOT.rglob("*.py")
                 if len(path.relative_to(ROOT).parts) > 1 and path.relative_to(ROOT).parts[0] not in BUILD_ONLY}
-    assert packages and not packages & excluded
+    assert packages and packages <= shipped
 
 
 def test_runtime_assets_are_copied():
     script = _script()
-    for asset in ("LUAT_TRA_LOI.txt", "config.json", r"web\*"):
-        assert asset in script
+    assert "config.json" in script
+    sys.path.insert(0, str(ROOT / "packaging"))
+    import app_stage
+    names = {name for name, _ in app_stage.app_files()}
+    assert {"Luong2_Truy_Van/LUAT_TRA_LOI.txt", "web/index.html"} <= names
 
 
 def test_installer_and_page_carry_the_release_version():
     version = (ROOT / "packaging" / "VERSION").read_text(encoding="utf-8").strip()
     assert re.search(rf'^#define AppVersion "{re.escape(version)}"$', _script(), re.M)
     assert f"<b>v{version}</b>" in (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    assert '"..\\..\\TroLyTriThucSo.exe"' in _script()
+    assert 'FileExists(AddBackslash(AppStage) + "TroLyTriThucSo.exe")' in _script()
 
 
 def test_installer_offers_desktop_shortcut_optional_models_and_clean_uninstall():

@@ -9,8 +9,9 @@ from .source_fusion import candidate, classify_page, clipped_box, fuse_candidate
 from .ocr2docx_adapter import recover_page, paint_classification, malformed_text
 from .source_layout.blocks import split_wide_lines
 from .source_layout.decorations import decorative_text, resolve_ornament_reviews
+from .source_layout.review_settle import settle_reviews
 from .source_layout import page_marks
-from .source_layout.native_screen import screen_hidden_native
+from .source_layout.native_screen import screen_hidden_native, screen_broken_visible, trusted_native_wins
 from .source_layout.orientation_retry import upright_retry
 from .source_layout.native_tables import native_tables
 from .source_layout.ink_tails import trim, trim_readings
@@ -50,7 +51,17 @@ def native_candidates(page):
             # A visible decorative glyph is known, not an OCR error.
             # Dấu trang trí nhìn thấy rõ không phải lỗi OCR.
             reliable = bool(visible) and (decorative_text(text) or (quality(text) and not malformed_text(text)))
+            dominant = max(spans, key=lambda span: len(span['text'].strip()))
+            # Keep typographic clues separate from source text. / Tách dấu hiệu kiểu chữ khỏi nguyên văn.
+            prefix = ''
+            for span in spans:
+                if span['text'].strip() and not span['flags'] & 18:
+                    break
+                prefix += span['text']
             lines.append(region(text, bounds, 'pdf', 1. if reliable else .35,
+                                font_size=dominant['size'], font=dominant['font'],
+                                bold=bool(dominant['flags'] & 16), italic=bool(dominant['flags'] & 2),
+                                emphasized_prefix=prefix.strip(),
                                 block_id=block.get('number'), line_id=line_no,
                                 word_boxes=words.get((block.get('number'),line_no), []),
                                 native_visible=bool(visible), raw_text=text))
@@ -67,6 +78,17 @@ def _layout_reader(vision, image):
     if 'docling' in vision.config.get('runners',{}):
         return vision.optional_read('Docling', vision.external, 'docling', image) or []
     return vision.optional_read('Docling', vision.read_layout, image) or []
+
+
+def _save_words(image, lines):
+    """Hand our own words to the layout model beside the image; False when nothing was read. / Trao các từ đã đọc cho model bố cục cạnh ảnh; False khi chưa đọc được gì."""
+    import json
+    from .layout import words_file
+    words = [[w['text'], w['box'], float(w.get('score', r.get('score', 1.)))] for r in lines
+             for source in (r.get('cells') or [r]) for w in source.get('word_boxes') or [] if w.get('text', '').strip()]
+    if words:
+        words_file(image).write_text(json.dumps(words, ensure_ascii=False), encoding='utf-8')
+    return bool(words)
 
 
 def _order_text(vision, choice, layout, image):
@@ -260,7 +282,6 @@ def prepare_page(vision, page, folder, page_no):
 
 def finish_page(vision, page, folder, page_no, prepared):
     """Resolve optional AI readers and ownership after CPU extraction. / Xử lý bộ đọc AI tùy chọn và chủ vùng sau khi trích CPU."""
-    from storage.source_records import region
     from .special import reading_order
     from ingestion_services.flow_metrics import stage, report
     if prepared.get('blank'):
@@ -279,13 +300,6 @@ def finish_page(vision, page, folder, page_no, prepared):
             if prepared.get('deferred_primary'):
                 scan = split_wide_lines(_ocr_reader(vision,image,None),(page.rect.width,page.rect.height))
                 candidates.extend(candidate(r,'primary',page_no) for r in scan)
-            choice = vision.selection.get('weak','auto')
-            weak = [r for r in scan if r['score']<.55 and r.get('kind')!='table'] or ([] if scan else [region('',[0,0,1,1],'scan')])
-            if choice != 'off' and (profile!='fast' or choice!='auto'):
-                for i,item in enumerate(weak[:2] if profile=='deep' else weak[:1]):
-                    extra = vision.optional_read('Read weak region',vision.crop_read,'paddle_vl',page,
-                                                 folder,page_no,item['box'],choice) or []
-                    candidates.extend(candidate(r,f'retry:weak:{i}',page_no) for r in extra)
         # Searchable scans can contain raster tables that PyMuPDF cannot detect. / Bản quét có lớp chữ vẫn có thể chứa bảng ảnh PyMuPDF không nhận ra.
         from .source_fusion import _table_valid
         # Only skip automatic layout if the primary table is fully structured. / Chỉ bỏ phân tích bố cục tự động khi bảng chính đã đầy đủ cấu trúc.
@@ -296,8 +310,11 @@ def finish_page(vision, page, folder, page_no, prepared):
         layout_needed=(columns or (table and not table_good) or
                        (needs_ocr and vision.config.get('scan_layout',True) and weak_text and not table_good))
         if explicit_layout or (profile=='deep' and (needs_ocr or columns or table)) or (profile!='fast' and layout_needed):
+            shared_words = _save_words(image, [*scan, *native] if needs_ocr else native)
             layout = split_wide_lines(_layout_reader(vision,image),(page.rect.width,page.rect.height))
-            candidates.extend(candidate(r,'layout',page_no) for r in layout)
+            # Docling repeats the words it was given, so its plain lines are layout, not a second opinion. / Docling lặp lại các từ được trao, nên dòng chữ thường của nó là bố cục, không phải ý kiến thứ hai.
+            candidates.extend(candidate(r,'layout',page_no) for r in layout
+                              if not (shared_words and r.get('engine')=='docling') or r.get('kind') in ('table','formula'))
             tables = vision.selection.get('tables','auto')
             if vision.selection.get('layout') in ('vl-layout','off') and tables in ('FAST','ACCURATE'):
                 additional = vision.optional_read('TableFormer',vision.read_layout,image) or []
@@ -329,6 +346,12 @@ def finish_page(vision, page, folder, page_no, prepared):
         if dropped:
             report('Scanner text layer screen', {'dropped': len(dropped),
                                                  'reasons': sorted({d['reason'] for d in dropped})})
+    # Digital page whose font lost Vietnamese glyphs: OCR replaces broken lines, exact lines stay native. / Trang số có font mất chữ tiếng Việt: OCR thay dòng hỏng, dòng chính xác giữ native.
+    if needs_ocr and page_type == 'DIGITAL':
+        native, broken = screen_broken_visible(native, candidates)
+        if broken:
+            candidates = trusted_native_wins(native, candidates)
+            report('Broken font layer', {'dropped': len(broken)})
     # Hidden PDF text is not a perfect visible reading / Lớp chữ ẩn không phải bản đọc nhìn thấy tuyệt đối.
     for item in native:
         if item.get('native_hidden'):
@@ -343,6 +366,9 @@ def finish_page(vision, page, folder, page_no, prepared):
                 words = [w for w in base.get('word_boxes') or [] if (w['box'][0]+w['box'][2])/2 <= bounds[2]]
                 candidates[i] = candidate(dict(base, text=text, box=bounds, word_boxes=words, ink_tail=tail),
                                           item['origin'], page_no)
+    # Text inside red seals and stamps is not document content. / Chữ trong dấu đỏ không phải nội dung văn bản.
+    seals = page_marks.load(folder, page_no)
+    native, candidates = page_marks.outside_seals(native, seals), page_marks.outside_seals(candidates, seals)
     candidates.extend(candidate(r,'native',page_no) for r in native)
     with stage('Source fusion'):
         selected,reviews = fuse_candidates(candidates,page_type)
@@ -353,10 +379,26 @@ def finish_page(vision, page, folder, page_no, prepared):
         reviews.append(dict(box=[0.,0.,1.,1.],owner_id=stable_id(page_no,'NO_TEXT_READ'),readings=[],
                             status='PENDING',code='NO_TEXT_READ',blocking=True,standalone=True))
     resolve_ornament_reviews(selected,reviews)
+    # Margin text, specks and closing blocks need no card or retry. / Chữ lề, vết mực, khối kết thúc không cần thẻ hay đọc lại.
+    settle_reviews(selected,reviews)
+    # Doubtful numbers and names join the same re-read. / Con số và tên đáng ngờ cũng vào cùng lượt đọc lại.
+    from .source_layout.doubtful_fields import close_doubts, open_doubts
+    if needs_ocr and vision.config.get('source_retry',{}).get('enabled',True):
+        from .source_layout.suspect_text import load_pairs
+        dictionary = vision.config.get('word_pairs_path')
+        doubtful = open_doubts(selected,reviews,load_pairs(dictionary) if dictionary else None)
+    else:
+        doubtful = 0
     # Re-read uncertain regions before creating human review cards. / Đọc lại trước khi tạo thẻ.
     from .source_layout.retry import retry_pending
     with stage('Source targeted retry'):
         retry_pending(vision,page,folder,page_no,selected,reviews)
+    if doubtful:
+        report('Doubtful fields',{'page':page_no,'opened':doubtful,'cleared':close_doubts(selected,reviews)})
+    # Only scanned ink that OCR could not settle reaches the image model. / Chỉ vùng quét mà OCR chưa giải quyết được mới tới model đọc ảnh.
+    if needs_ocr:
+        from .source_layout.image_reread import reread_images
+        reread_images(vision,page,folder,page_no,selected,reviews)
     if needs_ocr and native:
         for review in reviews:
             trim_readings(review.get('readings', []), native)

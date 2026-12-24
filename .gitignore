@@ -1,10 +1,12 @@
 /.agents/
 /.venv/
 /.pytest_cache/
-# /.archify/
+/.archify/
+/diagrams/*.delivery.json
 /.githooks/
 /packaging/installer/dist/
 /packaging/installer/runtime/
+/packaging/installer/build-app/
 /build-exe-*/
 /mini_bench/
 /.claude/
@@ -12,3 +14,10 @@
 /dianostics/
 /data/
 /installer/
+
+# Generated Python bytecode / Bytecode Python sinh tự động
+__pycache__/
+*.pyc
+
+# Local benchmark coordination / Khóa điều phối đo cục bộ
+/.abc-heavy.lock

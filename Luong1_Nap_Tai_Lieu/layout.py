@@ -1,6 +1,62 @@
 """Adapt Docling regions while retaining TableFormer rows and columns. / Nối Docling với định dạng vùng chung, giữ hàng và cột từ TableFormer."""
 
 from functools import cached_property
+import json
+from pathlib import Path
+
+
+def words_file(image):
+    """Words already read from this page image, saved beside it. / Các từ đã đọc từ ảnh trang này, lưu cạnh ảnh."""
+    return Path(f"{image}.words.json")
+
+
+def page_words_pipeline():
+    """Docling pipeline whose OCR step uses our own words. / Pipeline Docling có bước OCR dùng chính các từ ta đã đọc.
+
+    Docling runs Tesseract orientation detection and turns the page whatever its confidence, so upright scans came back
+    upside down and disputed every good line. Our words are upright already, and a second OCR of the page is saved.
+    Docling chạy dò hướng trang của Tesseract và xoay ảnh bất kể độ tin cậy, nên bản quét thẳng bị đọc lộn ngược rồi tranh
+    chấp với mọi dòng đúng. Từ của ta đã đúng hướng, và bớt được một lượt OCR thứ hai cho trang."""
+    import pandas
+    from docling.models.stages.ocr.tesseract_ocr_cli_model import TesseractOcrCliModel
+    from docling.pipeline.standard_pdf_pipeline import StandardPdfPipeline
+    from docling_core.types.doc import BoundingBox, CoordOrigin
+    from docling_core.types.doc.page import BoundingRectangle, TextCell
+
+    class PageWords(TesseractOcrCliModel):
+        """Give Docling the known words, or read without turning the page. / Trao cho Docling các từ đã biết, hoặc đọc mà không xoay trang."""
+
+        def _perform_osd(self, ifilename):
+            """Never turn the page here; ingestion decides that with a proof. / Không xoay trang ở đây; luồng nạp tự quyết khi có căn cứ."""
+            return pandas.DataFrame({"key": ["Orientation in degrees"], "value": ["0"]})
+
+        def __call__(self, conv_res, page_batch):
+            """Fill page cells from the saved words. / Điền chữ cho trang từ các từ đã lưu."""
+            saved = words_file(conv_res.input.file)
+            if not saved.is_file():
+                yield from super().__call__(conv_res, page_batch)
+                return
+            known = json.loads(saved.read_text(encoding="utf-8"))
+            for page in page_batch:
+                cells = []
+                for index, (text, (x0, y0, x1, y1), score) in enumerate(known):
+                    bounds = BoundingBox(l=x0*page.size.width, t=y0*page.size.height, r=x1*page.size.width,
+                                         b=y1*page.size.height, coord_origin=CoordOrigin.TOPLEFT)
+                    cells.append(TextCell(index=index, text=text, orig=text, from_ocr=True, confidence=score,
+                                          rect=BoundingRectangle.from_bounding_box(bounds)))
+                self.post_process_cells(cells, page, conv_res)
+                yield page
+
+    class PageWordsPipeline(StandardPdfPipeline):
+        """Standard pipeline with that OCR step. / Pipeline chuẩn với bước OCR đó."""
+
+        def _make_ocr_model(self, art_path):
+            """Same options, our reader. / Cùng tùy chọn, bộ đọc của ta."""
+            options = self.pipeline_options
+            return PageWords(enabled=options.do_ocr, artifacts_path=art_path, options=options.ocr_options,
+                             accelerator_options=options.accelerator_options)
+
+    return PageWordsPipeline
 
 
 class Layout:
@@ -42,7 +98,7 @@ class Layout:
         options.do_table_structure = mode in (None, "auto", "FAST", "ACCURATE")
         options.table_structure_options.mode = TableFormerMode.ACCURATE if mode == "ACCURATE" else TableFormerMode.FAST
         return DocumentConverter(allowed_formats=[InputFormat.IMAGE], format_options={
-            InputFormat.IMAGE: ImageFormatOption(pipeline_options=options),
+            InputFormat.IMAGE: ImageFormatOption(pipeline_cls=page_words_pipeline(), pipeline_options=options),
         })
 
     def read(self, image):

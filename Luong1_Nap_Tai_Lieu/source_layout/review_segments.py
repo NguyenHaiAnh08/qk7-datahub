@@ -81,6 +81,25 @@ def _mapped(i, base, other, geometry):
     return None
 
 
+def marked_words(variants):
+    """Split each reading into [text, differs] pieces so the card highlights only changed words.
+    Tách mỗi bản đọc thành các mẩu [chữ, khác] để thẻ chỉ tô những từ khác nhau."""
+    if len(variants) != 2:
+        return [[[v, False]] for v in variants]
+    words = [re.findall(r'\S+\s*', v) for v in variants]
+    result = [[], []]
+
+    def add(k, text, changed):
+        # Join neighbours of the same kind into one piece. / Gộp các mẩu liền kề cùng loại.
+        if not text: return
+        if result[k] and result[k][-1][1] == changed: result[k][-1][0] += text
+        else: result[k].append([text, changed])
+    for tag, a, b, c, d in SequenceMatcher(None, [w.strip() for w in words[0]], [w.strip() for w in words[1]],
+                                           autojunk=False).get_opcodes():
+        add(0, ''.join(words[0][a:b]), tag != 'equal'); add(1, ''.join(words[1][c:d]), tag != 'equal')
+    return result
+
+
 def review_segments(texts, matches, geometry, unknown):
     """Return aligned one-line-or-shorter segments with crops; offsets never leave Python.
     Trả các đoạn tối đa một dòng in kèm ảnh cắt; không chuyển offset sang JS.
@@ -114,9 +133,11 @@ def review_segments(texts, matches, geometry, unknown):
         # An unplaceable other reading is not offered piecewise / Bản đọc kia không chia được thì không đưa ra từng phần.
         differs = (len(pieces) < len(texts) or len({compact(p) for p in pieces}) > 1
                    or any(_flagged(geometry[k] or [], lo, hi, unknown) for k, lo, hi in ranges))
-        segments.append(dict(variants=[p.strip() for p in pieces], gap=pieces[0][len(pieces[0].rstrip()):],
+        variants = [p.strip() for p in pieces]
+        segments.append(dict(variants=variants, gap=pieces[0][len(pieces[0].rstrip()):],
                              differs=differs, boxes=_line_boxes([b for b in boxes if b]),
-                             complete_geometry=any(part and all(part) for part in spans)))
+                             complete_geometry=any(part and all(part) for part in spans),
+                             marked=marked_words(variants)))
         i0, j0 = i, j1
     if segments: segments[0]['lead'] = texts[0][:base[0].start()]
     return segments

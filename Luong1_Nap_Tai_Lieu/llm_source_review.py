@@ -1,16 +1,15 @@
 """Context check of OCR readings by the shared qwen3.5:4b Q4 server (experimental, off by default).
 Kiểm tra bản đọc OCR theo ngữ cảnh bằng server qwen3.5:4b Q4 dùng chung (thử nghiệm, mặc định tắt).
 
-The model never invents text: a card is resolved only when its rewrite equals an
-existing reading and every guard below holds; anything doubtful stays for people.
-Model không tự tạo chữ: thẻ chỉ được duyệt khi bản viết lại trùng một bản đọc có sẵn
-và qua mọi điều kiện bên dưới; trường hợp còn nghi ngờ vẫn để người xác minh.
+This model reads text only, never the picture, so its answer proves nothing: it is attached to the card as a suggestion
+and the card stays open for a person.
+Model này chỉ đọc chữ, không nhìn ảnh, nên câu trả lời không chứng minh được gì: nó chỉ gắn vào thẻ như một gợi ý và
+thẻ vẫn chờ người duyệt.
 """
 import json
 import re
 import unicodedata
 
-from .source_layout.selection import apply_reading
 
 SYSTEM = ("Bạn là người soát lỗi nhận dạng chữ (OCR) cho văn bản hành chính tiếng Việt. "
           "Nhiệm vụ: trong các bản đọc của CÙNG MỘT dòng/khối, chọn bản đúng nguyên văn với tài liệu gốc "
@@ -88,8 +87,8 @@ def ask_model(system, user):
 
 
 def review_page(regions, reviews, page, *, ask=ask_model, check=lambda: None):
-    """Resolve pending cards the model is sure about; returns the count accepted.
-    Duyệt các thẻ chờ mà model chắc chắn; trả về số thẻ được duyệt."""
+    """Attach the reading the model prefers to pending cards; returns how many got a hint. Cards stay pending.
+    Gắn bản đọc model thấy hợp lý vào thẻ chờ; trả về số thẻ có gợi ý. Thẻ vẫn chờ người duyệt."""
     from language_core.llm_client import ModelUnavailable
     checked = accepted = 0
     for review in reviews:
@@ -110,10 +109,12 @@ def review_page(regions, reviews, page, *, ask=ask_model, check=lambda: None):
             break
         checked += 1
         text = decide(reply, list(found))
-        if text and apply_reading(regions, review, page, found[text], policy="llm_context"):
-            review["confirmed_by"] = "llm_context"
+        if text:
+            # The model never saw the image, so its pick is a hint for the person, not a decision.
+            # Model không nhìn thấy ảnh nên lựa chọn chỉ là gợi ý cho người duyệt, không phải quyết định.
+            review["machine_suggestion"] = {"text": text, "engine": found[text]["engine"], "by": "llm_context"}
             accepted += 1
     if checked:
         from ingestion_services.flow_metrics import report
-        report("LLM source review", {"page": page, "checked": checked, "accepted": accepted})
+        report("LLM source review", {"page": page, "checked": checked, "suggested": accepted})
     return accepted

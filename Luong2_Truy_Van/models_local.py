@@ -1,4 +1,5 @@
 """Load models only when needed / Chỉ nạp model khi cần suy luận."""
+from contextlib import closing
 from functools import cached_property
 import json
 import re
@@ -10,6 +11,7 @@ from model_services.llama_embedding import embed
 from model_services.model_client import available, call
 from model_services.model_loaders import encoder, ranker
 from runtime_support.rag_policy import budget
+from runaway_guard import Runaway, loop_stop
 
 
 class Models:
@@ -22,6 +24,7 @@ class Models:
         self.reranking = reranking
         self.budget = budget()
         self.last_stop = None
+        self.runaway = None
 
     @cached_property
     def tokenizer(self):
@@ -122,6 +125,10 @@ class Models:
                 else:
                     yield citation_codes(line)
         tail = record + pending
+        # A looping generation was cut: its unfinished line is dropped, complete lines stay.
+        # Lượt sinh lặp đã bị cắt: bỏ dòng dở, giữ các dòng đã hoàn chỉnh.
+        if getattr(self, "runaway", None):
+            return
         if tail.strip() and not tail.strip().startswith("```"):
             yield citation_codes(tail.strip() if record else tail)
 
@@ -134,13 +141,22 @@ class Models:
             release_retrieval()
         started = perf_counter()
         first = None
-        for content, stop in llama_runtime.stream(self.root, self.generator, self.budget, prompt, image):
-            if content and first is None:
-                first = perf_counter() - started
-            if stop:
-                self.last_stop = stop
-            if content:
-                yield content
+        # Each generation reports its own stop. / Mỗi lượt sinh báo lý do dừng của riêng nó.
+        guard, self.runaway, self.last_stop = Runaway(), None, None
+        # Closing the stream drops the HTTP request, so llama.cpp stops generating too.
+        # Đóng luồng là ngắt yêu cầu HTTP, nên llama.cpp cũng dừng sinh.
+        with closing(llama_runtime.stream(self.root, self.generator, self.budget, prompt, image)) as tokens:
+            for content, stop in tokens:
+                if content and first is None:
+                    first = perf_counter() - started
+                if stop:
+                    self.last_stop = stop
+                if content:
+                    self.runaway = guard.feed(content)
+                    if self.runaway:
+                        self.last_stop = loop_stop(self.runaway)
+                        break
+                    yield content
         limit = llama_runtime.output_limit(self.budget)
         report("llama.cpp · Sinh câu", {"Model": self.generator, "Lý do dừng": self.last_stop,
                                            "Trần token ra": "không giới hạn" if limit < 0 else limit,

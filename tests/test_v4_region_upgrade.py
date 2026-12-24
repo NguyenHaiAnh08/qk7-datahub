@@ -28,14 +28,15 @@ def region(text, box, score=.95, origin='native', page=1, **extra):
     return r
 
 
-def test_exact_score_selects_conflicting_reading():
-    """Exact score works even with optional heuristics off / Điểm tuyệt đối không phụ thuộc heuristic."""
+def test_exact_score_never_settles_conflicting_numbers():
+    """An engine scoring itself 1.0 is not verification / Engine tự chấm 1.0 không phải là xác minh."""
     a=region('Số: 123/QĐ', [.10,.1,.4,.15], .80)
     b=region('Số: 124/QĐ', [.10,.1,.4,.15], 1., 'primary')
     selected,reviews=fuse_candidates([a,b],'HYBRID')
-    assert reviews and accept_page_choices(selected,reviews,1,optional=False)==1
-    assert reviews[0]['status']=='APPROVED' and reviews[0]['auto_score']==1.
-    assert selected[0]['text']==b['text'] and selected[0]['alternatives']
+    assert reviews and not accept_page_choices(selected,reviews,1)
+    assert reviews[0]['status']=='PENDING' and 'confirmed_by' not in reviews[0]
+    # Both readings stay for the person. / Cả hai bản đọc được giữ cho người duyệt.
+    assert {r['text'] for r in reviews[0]['readings']}=={a['text'],b['text']}
 
 
 def test_near_perfect_is_not_exact():
@@ -69,9 +70,13 @@ def test_columns_and_roles():
     chunks,_=chunk_paragraphs(paragraphs)
     validate_coverage(paragraphs,chunks)
     by_role={e['block_role']:raw for raw,_,e in chunks if e.get('block_role')}
-    for role in ('issuer','national_heading','motto','document_number','issued_place_date','document_title','subject','recipients','signature','signature_name','notes'):
+    for role in ('issuer','national_heading','motto','document_number','issued_place_date','document_title','subject','notes'):
         assert role in by_role, (role,by_role)
-    assert 'Các cơ quan' in by_role['recipients'] and 'Trịnh' not in by_role['recipients']
+    # Recipient and signature blocks are stored as records only, never searched. / Khối nơi nhận, chữ ký chỉ lưu bản ghi, không tìm kiếm.
+    stored={p['block_role']:p['text'] for p in paragraphs if p['kind']=='excluded_block'}
+    assert not {'recipients','signature','signature_name'} & set(by_role)
+    assert 'Các cơ quan' in stored['recipients'] and 'Trịnh' not in stored['recipients']
+    assert stored['signature']=='TRƯỞNG BAN' and stored['signature_name']=='Trịnh Văn Quyết'
     assert 'Thông tin hỗ trợ' in by_role['notes'] and 'Liên hệ' in by_role['notes']
     assert 'Điều 1' not in by_role['subject']
 
@@ -91,7 +96,7 @@ def test_retry_consensus(tmp_path):
     a=region('Văn bản rõ ràng',box,.80,'native');b=region('Văn bản rỏ ràng',box,.82,'primary')
     selected,reviews=fuse_candidates([a,b],'HYBRID')
     assert reviews
-    variants=[dict(text=a['text'],box=box,score=.95,engine=f'retry:region:{mode}',lines=[dict(text=a['text'],box=box,score=.95)]) for mode in (6,11)]
+    variants=[dict(text=a['text'],box=box,score=.95,engine=f'retry:region:{mode}',lines=[dict(text=a['text'],box=box,score=.95)]) for mode in ('gray','smooth')]
     vision=SimpleNamespace(config={'source_retry':{},'tesseract':'tesseract','tessdata':'tessdata'},models=tmp_path,selection={'scan':'vie'})
     with patch('Luong1_Nap_Tai_Lieu.source_layout.retry._variants',return_value=variants) as read:
         retry_pending(vision,None,tmp_path,1,selected,reviews)
@@ -148,3 +153,14 @@ def test_three_page_continuation():
     chunks,_=chunk_paragraphs(parents)
     validate_coverage(parents,chunks)
     assert {ref['page'] for _,_,e in chunks for ref in e['source_refs']}=={1,2,3}
+
+
+def test_margin_text_is_stored_not_indexed():
+    """Page numbers and e-signature stamps in the margin are not searched. / Số trang và dòng ký số ở lề không được tìm kiếm."""
+    parts=[('12',[.54,.04,.56,.055]),('Cơ quan phát hành: Bộ Quốc phòng',[.05,.01,.60,.03]),
+           ('Điều 1. Phạm vi điều chỉnh của nghị định này.',[.10,.10,.90,.12])]
+    paragraphs=page_paragraphs([region(t,b) for t,b in parts])
+    chunks,_=chunk_paragraphs(paragraphs)
+    validate_coverage(paragraphs,chunks)
+    assert [raw for raw,_,_ in chunks]==['Điều 1. Phạm vi điều chỉnh của nghị định này.']
+    assert sorted(p['text'] for p in paragraphs if p.get('block_role')=='margin')==['12','Cơ quan phát hành: Bộ Quốc phòng']

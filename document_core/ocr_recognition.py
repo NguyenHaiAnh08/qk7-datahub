@@ -1,13 +1,14 @@
 """Multi-pass OCR, confidence filtering and word recovery. / OCR nhiều lượt, lọc độ tin cậy và khôi phục từ."""
 from bisect import bisect_right
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from statistics import median
 
 import pymupdf as pdf
 from PIL import ImageOps
 
-from .scan_cleanup import crop_sheets, foreground_color, monochrome, normalize_paper, tight_ink
+from .scan_cleanup import crop_sheets, denoise, foreground_color, monochrome, normalize_paper, tight_ink
 
 
 from .layout_base import ROOT, scan_rows, paper_color, font_sample, estimate_style, text_box
@@ -170,14 +171,17 @@ def find_gap_words(words, mask, image):
 
 def recognize(image, page, folder, language, settings, image_regions, grid=None, text_layer=None, grayscale_tables=True, *, defer_erase=False, return_readings=False):
     ocr_source = text_layer if text_layer is not None else grid.clean(image) if grid else image
-    normalized = normalize_paper(ocr_source)
+    normalized = denoise(normalize_paper(ocr_source))
     primary = monochrome(normalized)
     fallback = monochrome(normalized, gentle=True)
-    rows = scan_rows(primary, folder, language, settings)
     minimum = settings["minimum_confidence"]
-    adjusted = scan_rows(fallback, folder, language, settings)
+    # The second pass reads the gray image: a fixed threshold drops thin tone marks on soft or grainy scans.
+    # Lượt hai đọc ảnh xám: ngưỡng cố định làm rơi dấu thanh mảnh trên bản quét mờ hoặc nhiễu.
+    # Each pass is its own Tesseract process, so waiting for them together halves the time. / Mỗi lượt là một tiến trình Tesseract riêng nên chờ cùng lúc giảm một nửa thời gian.
+    with ThreadPoolExecutor(2) as pool:
+        rows, adjusted = pool.map(lambda raster: scan_rows(raster, folder, language, settings), (primary, normalized))
     rows = [{**row, "source": "OCR_PRIMARY"} for row in rows]
-    adjusted = [{**row, "source": "OCR_GENTLE"} for row in adjusted]
+    adjusted = [{**row, "source": "OCR_GRAY"} for row in adjusted]
     raw_passes = (list(rows), list(adjusted)) if return_readings else None
     if recognition_score(adjusted, minimum) > recognition_score(rows, minimum):
         rows, adjusted = adjusted, rows
@@ -206,7 +210,7 @@ def recognize(image, page, folder, language, settings, image_regions, grid=None,
         agreed = bool(row.get("cell_agreed")) or (alternate is not None and alternate["text"].strip() == value)
         if alternate and confidence < minimum and float(alternate["conf"]) >= max(minimum, confidence + 12):
             value, confidence = alternate["text"].strip(), float(alternate["conf"])
-            source = alternate.get("source", "OCR_GENTLE")
+            source = alternate.get("source", "OCR_GRAY")
         rect = (x, y, min(right, image.width), min(bottom, image.height))
         in_table = grid and grid.xs[0] <= midx < grid.xs[-1] and grid.ys[0] <= midy < grid.ys[-1]
         color, hue = foreground_color(image, rect)

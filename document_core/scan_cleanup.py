@@ -15,6 +15,21 @@ def normalize_paper(image):
     return ImageChops.subtract(gray, paper, offset=255)
 
 
+def denoise(gray, least=0):
+    """Smooth sensor grain in proportion to the noise measured on blank paper; clean pages return unchanged.
+    Làm mịn hạt nhiễu theo mức nhiễu đo trên nền giấy trống; trang sạch được trả nguyên.
+
+    Grain breaks thin strokes and tone marks, but smoothing a clean page would only blur them.
+    Hạt nhiễu làm vỡ nét mảnh và dấu thanh, nhưng làm mịn trang sạch chỉ khiến chúng nhòe đi."""
+    import cv2
+    import numpy as np
+    array = np.asarray(gray.convert("L"))
+    paper = cv2.erode((array > 200).astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+    grain = float(array[paper].std()) if paper.any() else 0.
+    strength = max(least, 2.1 * grain if grain >= 4 else 0)
+    return Image.fromarray(cv2.fastNlMeansDenoising(array, None, strength, 5, 15)) if strength else gray
+
+
 def threshold(image):
     histogram = image.histogram()[:248]
     count = sum(histogram)

@@ -8,6 +8,10 @@ import sqlite3
 import time
 
 
+# Same encoder space, distinct document input for reuse. / Cùng không gian vector, tách khóa tái sử dụng.
+COMPACT_INPUT = "compact-v1:"
+
+
 def embedding_fingerprint(revision, identity):
     """Bind reusable vectors to an immutable encoder and output representation. / Gắn vector dùng lại với encoder bất biến và dạng đầu ra."""
     if identity:

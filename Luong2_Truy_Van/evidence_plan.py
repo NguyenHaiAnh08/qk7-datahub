@@ -4,11 +4,14 @@ import json
 import re
 
 from evidence import check_evidence
-from query_helpers import name_numbers
+from query_helpers import document_words, name_numbers
 from reference_evidence import reference_items
 from section_evidence import FOCUS_HITS, gather_sections, signer_items
+from table_lookup import SEVERAL, listed_rows, only_listed
+from table_relations import keep_together
 
 SUMMARY_HEADINGS = 10   # Major headings covered by a summary. / Số đề mục lớn một bản tóm tắt bao phủ.
+NUMBERED, MAX_NUMBERED = re.compile(r"\s*\((\d{1,2})\)"), 8   # "(2)" and how many missing points may join. / "(2)" và số mục thiếu được bổ sung tối đa.
 LEAD_WINDOW = 20        # Chunks searched back for a section lead-in. / Số đoạn tìm ngược để lấy câu dẫn của mục.
 BARE = re.compile(r"[\dIVXLC.,)\s-]*")
 # A summary of a whole document names the document type. / Tóm tắt cả văn bản nêu loại văn bản.
@@ -43,13 +46,55 @@ def summary_items(kho, checked):
     return chosen
 
 
+def _numbered(kho, items):
+    """A numbered point brings the points right after it: "(1)" alone would answer a list question with one group of three.
+    Một mục đánh số kéo theo các mục ngay sau nó: chỉ có "(1)" thì câu hỏi liệt kê chỉ được trả lời một trong ba nhóm."""
+    held, placed, added = {item["id"]: item for item in items}, {}, 0
+    for item in items:
+        if item["id"] in placed:
+            continue
+        placed[item["id"]] = last = item
+        number = NUMBERED.match(item.get("text", ""))
+        while number:
+            following = check_evidence(kho, _rows(kho, "SELECT id, version, page, raw FROM chunks WHERE id=? AND version=?",
+                                                  (last["id"] + 1, item["version"])))[0]
+            then = NUMBERED.match(following[0]["text"]) if following else None
+            if not then or int(then[1]) != int(number[1]) + 1:
+                break
+            last, number = held.get(following[0]["id"], following[0]), then
+            # Only points nobody found count against the cap. / Chỉ mục chưa từng tìm thấy mới tính vào giới hạn.
+            fresh = last["id"] not in held
+            if last["id"] in placed or (fresh and added >= MAX_NUMBERED):
+                break
+            added += fresh
+            placed[last["id"]] = last
+    return list(placed.values())
+
+
 def plan_evidence(kho, checked, kinds, question=""):
+    """Shape the evidence, then keep every table row beside the rows that hold its merged cells.
+    Sắp xếp bằng chứng rồi giữ mỗi hàng bảng cạnh các hàng giữ ô gộp của nó."""
+    # A section reload must not undo the excerpt of a long row, or the packer drops the row. / Nạp lại mục không được bỏ phần trích của hàng dài, nếu không bước đóng gói sẽ loại cả hàng.
+    cut = {item["id"]: {key: item[key] for key in ("text", "excerpt", "row_key")} for item in checked if item.get("excerpt")}
+    items = [dict(item, **cut.get(item["id"], {})) for item in _shaped(kho, checked, kinds, question)]
+    held = {item["id"] for item in items}
+    while absent := list({link["id"] for item in items for link in item.get("row_links", ())} - held):
+        # Sections loaded whole may bring rows whose owner sits outside them. / Mục nạp trọn có thể mang theo hàng mà hàng chủ nằm ngoài mục.
+        marks = ",".join("?" * len(absent))
+        held.update(absent)
+        items = items + check_evidence(kho, _rows(kho, f"SELECT id, version, page, raw FROM chunks WHERE id IN ({marks})", absent))[0]
+    if question and any(item.get("kind") == "table_row" for item in items):
+        items = only_listed(items, listed_rows(kho, kho.scope(), question), question)
+    if SEVERAL.search(document_words(question)):
+        items = _numbered(kho, items)
+    return keep_together(items)
+
+
+def _shaped(kho, checked, kinds, question):
     """Evidence order and coverage per kind; the packer trims it to the token budget.
     Thứ tự và độ phủ bằng chứng theo dạng; bộ đóng gói cắt theo ngân sách token."""
     if not checked or not kinds:
         return checked
-    from query_helpers import document_words
-
     primary = kinds[0]
     if primary == "summary" and WHOLE.search(document_words(question)):
         # Whole document: opening statements of each major heading lead. / Cả văn bản: câu mở đầu mỗi đề mục lớn đứng đầu.

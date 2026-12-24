@@ -33,7 +33,7 @@ def test_decide_accepts_only_safe_exact_picks():
     assert decide(None, texts) is None
 
 
-def test_review_page_resolves_card_through_physical_reading():
+def test_text_only_model_suggests_but_never_settles():
     regions, reviews = card("Ban Chấp hành Trung ương Đảng", "Ban Chắp hành Trung ương Đảng")
     asked = []
 
@@ -41,10 +41,12 @@ def test_review_page_resolves_card_through_physical_reading():
         asked.append(user)
         return {"text": "Ban Chấp hành Trung ương Đảng", "certain": True}
 
-    assert review_page(regions, reviews, 1, ask=ask) == 1
+    before = regions[0]["text"]
+    review_page(regions, reviews, 1, ask=ask)
     assert "1. Ban Chấp hành" in asked[0]
-    assert reviews[0]["status"] != "PENDING" and reviews[0]["confirmed_by"] == "llm_context"
-    assert regions[0]["text"] == "Ban Chấp hành Trung ương Đảng"
+    # It never saw the image, so its answer is only a hint on the card. / Model không nhìn ảnh nên câu trả lời chỉ là gợi ý trên thẻ.
+    assert reviews[0]["status"] == "PENDING" and "confirmed_by" not in reviews[0]
+    assert reviews[0]["machine_suggestion"]["text"] == "Ban Chấp hành Trung ương Đảng" and regions[0]["text"] == before
 
 
 def test_review_page_leaves_doubtful_cards_and_stops_without_model():

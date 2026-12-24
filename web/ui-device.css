@@ -1,0 +1,22 @@
+/* Device tier: Settings section and first-run notice. / Mức cấu hình: mục Cài đặt và thông báo lần đầu. */
+#deviceSettings{margin-top:14px;border-top:1px solid #dcdedb;padding-top:12px}
+#deviceSettings summary{cursor:pointer;font-weight:650}
+#deviceSummary{font-weight:500;color:#4d5a46}
+.device-specs{margin:8px 0 0;padding-left:18px;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+#deviceTier{width:100%;padding:6px;margin-top:8px;border:1px solid #dcdedb;border-radius:7px;background:#fff;color:inherit}
+#deviceStatus{margin-top:6px;font-size:12px;overflow-wrap:anywhere}
+/* Amber note, 7:1 contrast on its own background. / Ghi chú màu hổ phách, tương phản 7:1 trên nền của nó. */
+.device-warning{margin-top:8px;padding:7px 9px;border-radius:7px;background:#fff4dc;color:#6b4200;font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+.device-warning[hidden]{display:none}
+#deviceNotice{width:min(400px,calc(100% - 32px));padding:20px;border:1px solid #dcdedb;border-radius:14px;background:#fff;color:inherit;box-shadow:0 12px 36px #171e2450}
+#deviceNotice::backdrop{background:#17201766}
+#deviceNotice h2{font-size:19px;letter-spacing:-.3px}
+#deviceNotice > p{margin-top:10px;font-size:13px;line-height:1.5}
+.device-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:16px}
+.device-actions button{margin-top:0;padding:8px 12px}
+[data-readonly] #deviceSettings{display:none}
+[data-theme="dark"] #deviceSettings{border-color:var(--dark-border)}
+[data-theme="dark"] #deviceSummary{color:var(--dark-muted)}
+[data-theme="dark"] #deviceTier{background:var(--dark-input);border-color:var(--dark-border)}
+[data-theme="dark"] #deviceNotice{background:var(--dark-surface);color:var(--dark-text);border-color:var(--dark-border)}
+[data-theme="dark"] .device-warning{background:#4a3a12;color:#ffd58a}

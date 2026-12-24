@@ -19,19 +19,9 @@ def document_reads(version):
                             AND 'noi-bo' IN (SELECT value FROM json_each(acl))""", (version,)).fetchone()
         if not row:
             return None
-        pages = []
-        for page, raw, reviews, committed in db.execute("""SELECT e.page,e.regions,e.reviews,
-                EXISTS(SELECT 1 FROM pages p WHERE p.version=e.version AND p.page=e.page)
-                FROM extraction_pages e WHERE e.version=? ORDER BY e.page""",(version,)):
-            pages.append(dict(page=page,regions=json.loads(raw),reviews=json.loads(reviews),complete=bool(committed)))
-        if not pages:
-            for page,raw,reviews in db.execute("""SELECT p.page,r.regions,p.reviews FROM pages p
-                    LEFT JOIN page_reads r ON r.version=p.version AND r.page=p.page
-                    WHERE p.version=? ORDER BY p.page""",(version,)):
-                regions=json.loads(raw) if raw is not None else [dict(json.loads(meta),text=text) for text,meta in db.execute(
-                    'SELECT raw,evidence FROM chunks WHERE version=? AND page=? ORDER BY id',(version,page))]
-                pages.append(dict(page=page,regions=regions,reviews=json.loads(reviews),complete=True))
-        return dict(name=row[0], pages=pages)
+        # Same saved-page lookup as the per-page view. / Dùng chung cách đọc trang đã lưu với màn xem theo trang.
+        from app_server.page_reads import stored_pages
+        return dict(name=row[0], pages=stored_pages(db, version))
 
 
 def approve_source(version, request):
@@ -39,11 +29,23 @@ def approve_source(version, request):
     from Luong1_Nap_Tai_Lieu.duyet import approve
     from Luong1_Nap_Tai_Lieu.ingestion_locks import version_lock
     from Luong1_Nap_Tai_Lieu.batch_approval import pending_cards, save_choice, finish_choices, populate_automatic_choices, remember_matching
+    from Luong1_Nap_Tai_Lieu.quality_gate import pending_count
     from Luong1_Nap_Tai_Lieu.transaction_manager import retry_busy
     if request.get('action') not in ('cards','finish') and request.get('confirmed') is not True:
         raise ValueError('Cần xác nhận đã đối chiếu trực tiếp PDF nguồn.')
     version=int(version)
     action=request.get('action')
+    if action=='choose':
+        # A running document takes the choice now and applies it on its next run.
+        # Tài liệu đang chạy nhận lựa chọn ngay và áp dụng ở lượt chạy kế tiếp.
+        from Luong1_Nap_Tai_Lieu.review_queue import queue_choice
+        def queued():
+            with closing(connect(s.data_root)) as db:
+                return queue_choice(db,version,request)
+        with closing(connect(s.data_root)) as db:
+            state=db.execute("SELECT status FROM versions WHERE id=? AND 'noi-bo' IN (SELECT value FROM json_each(acl))",(version,)).fetchone()
+        if state and state['status'] in ('RUNNING','QUEUED'):
+            return retry_busy(queued)
     def operation():
         """Lock each review mutation / Khóa phiên bản khi ghi xác minh."""
         with version_lock(s.data_root,version), closing(connect(s.data_root)) as db:
@@ -58,21 +60,44 @@ def approve_source(version, request):
                 saved=save_choice(db,version,request,incremental=True)
                 # C9/C10: the words just verified resolve other cards with the same dispute.
                 # Từ vừa xác minh tự giải các thẻ khác có cùng chỗ khác biệt.
-                saved=dict(saved,remembered=remember_matching(db,version) if s.cfg.get('auto_source_review',True) else [])
-                return dict(saved,version=version,name=row['name']) if saved['page_ready'] else saved
+                updates=[]
+                remembered=remember_matching(db,version,updates=updates) if s.cfg.get('auto_source_review',True) else []
+                saved=dict(saved,remembered=remembered,updates=updates)
+                # Go on only when no card is left anywhere: a run per finished page reloads the models each time.
+                # Chỉ chạy tiếp khi cả tài liệu hết thẻ: chạy theo từng trang phải nạp lại model mỗi lần.
+                done=int(request['page']) if saved['page_ready'] else None
+                return saved if pending_count(db,version,skip=done) else dict(saved,version=version,name=row['name'])
             if action=='finish': new_id=finish_choices(db,version)
             else:
                 new_id=approve(db,version,int(request['page']),int(request['index']),request.get('text'),
-                               cells=request.get('cells'),image_only=request.get('image_only') is True)
+                               cells=request.get('cells'),image_only=request.get('image_only') is True,
+                               no_content=request.get('no_content') is True)
             return {'version':new_id,'name':row['name']}
-    result=retry_busy(operation)
+    try:
+        result=retry_busy(operation)
+    except sqlite3.OperationalError as exc:
+        # Only contention can defer a choice. / Chỉ hoãn lựa chọn khi có tranh chấp khóa.
+        code = (getattr(exc, 'sqlite_errorcode', None) or 0) & 255
+        if action!='choose' or code not in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+            raise
+        return retry_busy(queued)
+    # The saved review must show in /api/docs at once, not after the ingestion throttle.
+    # Xác minh vừa lưu phải hiện ngay ở /api/docs, không chờ nhịp giãn khi đang nạp.
+    from app_server.review_visibility import invalidate_pending
+    invalidate_pending()
     if 'version' in result:
         with s.LOCK:
             if action in ('choose','cards'):
                 key='doc-'+str(version)
-                job=s.jobs.get(key) or s.new_job(key,result['name'],request.get('dev') is True)
-                s.queue_read(job,version)
-                return dict(saved=True,id=key,resumed=True,cards=result.get('cards',[]),remembered=result.get('remembered',[]))
+                job=s.jobs.get(key)
+                # One worker per document: a second one would wait on the version lock and fail the shared job.
+                # Mỗi tài liệu một worker: worker thứ hai sẽ chờ khóa phiên bản rồi làm hỏng tác vụ dùng chung.
+                if job and job.get('status') in ('queued','running'):
+                    job['_rerun']=True
+                else:
+                    s.queue_read(job or s.new_job(key,result['name'],request.get('dev') is True),version)
+                return dict(saved=True,id=key,resumed=True,cards=result.get('cards',[]),remembered=result.get('remembered',[]),
+                            updates=result.get('updates',[]))
             return {'id':s.schedule(result['version'],result['name'],'QUEUED',request.get('dev') is True)}
     return result
 

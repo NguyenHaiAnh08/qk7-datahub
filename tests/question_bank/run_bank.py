@@ -35,14 +35,46 @@ def cited_documents(answer, documents):
     return sorted({by_name.get(name, name) for name in names})
 
 
+def refused_answer(text):
+    """A refusal needs explicit wording / Phải có lời từ chối rõ ràng."""
+    return bool(re.match(r"^(?:thua dong chi )?chua (?:tim thay|xac dinh)\b", fold(text)))
+
+
+CLOCK = r"(?:[01]?\d|2[0-3])[h:][0-5]\d"
+INTERVAL = re.compile(rf"\b({CLOCK})\s*(?:[-–—]|đến|tới)\s*({CLOCK})\b", re.I)
+
+
+def missing(item, answer):
+    """Compare clock ranges before folding punctuation. / So khoảng giờ trước khi bỏ dấu câu."""
+    prose = unicodedata.normalize("NFC", answer.partition("Tài liệu đã dùng")[0])
+    folded = fold(prose)
+    ranges = {tuple(fold_time(t) for t in pair) for pair in INTERVAL.findall(prose)}
+    absent = []
+    for phrase in item.get("must", []):
+        interval = INTERVAL.fullmatch(phrase) if item.get("kind") in ("table", "temporal") else None
+        if interval:
+            if tuple(fold_time(t) for t in interval.groups()) not in ranges:
+                absent.append(phrase)
+        elif fold(phrase) not in folded:
+            absent.append(phrase)
+    return absent
+
+
+def fold_time(value):
+    """Minutes since midnight. / Số phút tính từ đầu ngày."""
+    return int(value[:-3]) * 60 + int(value[-2:])
+
+
 def score(item, answer, documents):
     """Pass flags for one answer. / Cờ đạt cho một câu trả lời."""
     prose = answer.partition("Tài liệu đã dùng")[0]
     folded, cited = fold(prose), cited_documents(answer, documents)
     expected = set(item["docs"])
     if item["kind"] == "out_of_scope":
-        return {"pass": not cited, "must": True, "docs": not cited, "cited": cited}
-    must = all(fold(phrase) in folded for phrase in item["must"])
+        refused = refused_answer(prose)
+        return {"pass": refused and not cited and not re.search(r"\[\d+]", prose),
+                "must": True, "docs": not cited, "cited": cited}
+    must = not missing(item, answer)
     hits = expected & set(cited)
     docs = len(hits) >= min(2, len(expected)) if item["kind"] in ("multi_doc", "compare") and len(expected) > 1 else bool(hits)
     labelled = len(cited) < 2 or "Theo " in prose or not any(fold(x) in folded for x in NOT_FOUND)
@@ -107,7 +139,10 @@ def main():
             answer = buffer.getvalue().strip().splitlines()
             answer = "\n".join(line for line in answer if not line.startswith(("{", "  [")))
             result = dict(id=item["id"], kind=item["kind"], seconds=seconds, error=error, answer=answer,
+                          question=item["question"],
                           **score(item, answer, bank["documents"]))
+            if error:
+                result["pass"] = False
             out.write(json.dumps(result, ensure_ascii=False) + "\n")
             out.flush()
             print(f"{item['id']} {item['kind']:<13} {'PASS' if result['pass'] else 'FAIL'} {seconds:6.1f}s {result['cited']}", flush=True)

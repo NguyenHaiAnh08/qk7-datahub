@@ -136,6 +136,10 @@ def review_hunks(texts, matches, geometry, unknown):
         result.append(dict(start=start,end=end,variants=variants,boxes=crops,multiline=wide,
                            prefix=' ' if a==b and a==len(base) and a and not texts[0][-1].isspace() else '',
                            suffix=' ' if a==b and a<len(base) else ''))
+    # Two readings that agree on a word settle it; never ask to pick between identical texts.
+    # Hai bản đọc giống nhau ở một từ là đã thống nhất; không bắt chọn giữa hai chữ y hệt.
+    from .review_settle import same_reading
+    result=[h for h in result if len(h['variants'])<2 or not same_reading([v['text'] for v in h['variants']])]
     # Python offsets never go to JS for slicing: immutable intervening fragments.
     # Không cắt offset Python bằng JS: chuyển các đoạn bất biến riêng.
     cursor=0
@@ -235,7 +239,10 @@ def table_focus(review,table):
     """Expose uncertain cells only if their location is established.
     Chỉ thu gọn ô khi xác định được vị trí lỗi; lỗi lưới vẫn phải đối chiếu toàn bảng.
     """
-    cells=table.get('cells',[]); boxes=uncertain_boxes(review,[table]); keys=set()
+    if review.get('grid_conflict'):
+        return []
+    cells=table.get('cells',[]); boxes=uncertain_boxes(review,[table])
+    keys={tuple(k) for k in review.get('conflict_cells',[])}
     retries={(r['row'],r['column']):r['readings'] for r in review.get('retry_cells',[])}
     for cell in cells:
         key=(cell['row'],cell['column'])

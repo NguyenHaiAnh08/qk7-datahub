@@ -107,3 +107,18 @@ def test_upright_retry_runs_only_on_garbage_and_keeps_better(monkeypatch):
     assert upright_retry(Vision, None, 'p.png', '.', 1, garbage, reread)[2] == {'rotation': 180}
     worse = lambda *a, rotation: ([{'text': 'xq zz'}], [], {})
     assert upright_retry(Vision, None, 'p.png', '.', 1, garbage, worse) is garbage
+
+
+def test_soft_scan_is_sharpened():
+    """A blurred page is sharpened; a crisp one is left alone. / Trang mờ được làm nét; trang nét giữ nguyên."""
+    import cv2
+    import numpy as np
+    from PIL import Image
+    from document_core.page_cleanup import blurred, clean_page
+    crisp = np.full((1200, 900, 3), 255, np.uint8)
+    for y in range(80, 1150, 30):
+        cv2.putText(crisp, "Dieu 1. Pham vi dieu chinh", (40, y), cv2.FONT_HERSHEY_SIMPLEX, .7, (0, 0, 0), 2)
+    soft = cv2.GaussianBlur(crisp, (0, 0), 2.5)
+    assert not blurred(Image.fromarray(crisp)) and blurred(Image.fromarray(soft))
+    assert clean_page(Image.fromarray(soft), deskew=False)[1]["sharpened"]
+    assert not clean_page(Image.fromarray(crisp), deskew=False)[1]["sharpened"]

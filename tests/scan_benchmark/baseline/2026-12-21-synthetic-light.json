@@ -1,0 +1,217 @@
+{
+ "meta": {
+  "date": "2026-12-21",
+  "commit": "6fc72194+dirty",
+  "reference": "1. Chuyen de ve doi moi mo hinh phat trien Viet Nam.light.reference.json",
+  "note": "Synthetic light degradation (degrade.py) of pages 1-2; answer key = source text layer, unchecked by hand"
+ },
+ "ocr": {
+  "89bea66a2ea953bd7708d7977334d614d63c3747a0dbab5b2db596edc1897c46": {
+   "v7": {
+    "version": 7,
+    "status": "NEEDS_REVIEW",
+    "cer": 0.0134,
+    "text_source": "extraction_pages",
+    "pages": [
+     {
+      "page": 1,
+      "cer": 0.0187,
+      "wer": 0.0863,
+      "review_cards": 7,
+      "engines": {
+       "ocr2docx": 28,
+       "docling": 2
+      },
+      "fields": {
+       "document_number": [
+        0,
+        0
+       ],
+       "date": [
+        1,
+        1
+       ],
+       "time": [
+        0,
+        0
+       ],
+       "number": [
+        16,
+        19
+       ],
+       "name": [
+        14,
+        15
+       ]
+      }
+     },
+     {
+      "page": 2,
+      "cer": 0.009,
+      "wer": 0.0396,
+      "review_cards": 5,
+      "engines": {
+       "ocr2docx": 41
+      },
+      "fields": {
+       "document_number": [
+        0,
+        0
+       ],
+       "date": [
+        0,
+        0
+       ],
+       "time": [
+        0,
+        0
+       ],
+       "number": [
+        25,
+        25
+       ],
+       "name": [
+        13,
+        13
+       ]
+      }
+     }
+    ],
+    "wer": 0.063,
+    "fields": {
+     "document_number": {
+      "found": 0,
+      "total": 0,
+      "recall": null
+     },
+     "date": {
+      "found": 1,
+      "total": 1,
+      "recall": 1.0
+     },
+     "time": {
+      "found": 0,
+      "total": 0,
+      "recall": null
+     },
+     "number": {
+      "found": 41,
+      "total": 44,
+      "recall": 0.9318
+     },
+     "name": {
+      "found": 27,
+      "total": 28,
+      "recall": 0.9643
+     }
+    },
+    "review_cards": 12,
+    "review_cards_per_page": 6.0
+   },
+   "v9": {
+    "version": 9,
+    "status": "READY",
+    "cer": 0.0298,
+    "text_source": "page_reads",
+    "pages": [
+     {
+      "page": 1,
+      "cer": 0.0459,
+      "wer": 0.1216,
+      "review_cards": 0,
+      "engines": {
+       "ocr2docx": 7,
+       "docling": 6,
+       "human": 1
+      },
+      "fields": {
+       "document_number": [
+        0,
+        0
+       ],
+       "date": [
+        1,
+        1
+       ],
+       "time": [
+        0,
+        0
+       ],
+       "number": [
+        18,
+        19
+       ],
+       "name": [
+        14,
+        15
+       ]
+      }
+     },
+     {
+      "page": 2,
+      "cer": 0.0167,
+      "wer": 0.0713,
+      "review_cards": 0,
+      "engines": {
+       "ocr2docx": 1,
+       "ocr2docx-region-retry": 3,
+       "docling": 4
+      },
+      "fields": {
+       "document_number": [
+        0,
+        0
+       ],
+       "date": [
+        0,
+        0
+       ],
+       "time": [
+        0,
+        0
+       ],
+       "number": [
+        23,
+        25
+       ],
+       "name": [
+        12,
+        13
+       ]
+      }
+     }
+    ],
+    "wer": 0.0965,
+    "fields": {
+     "document_number": {
+      "found": 0,
+      "total": 0,
+      "recall": null
+     },
+     "date": {
+      "found": 1,
+      "total": 1,
+      "recall": 1.0
+     },
+     "time": {
+      "found": 0,
+      "total": 0,
+      "recall": null
+     },
+     "number": {
+      "found": 41,
+      "total": 44,
+      "recall": 0.9318
+     },
+     "name": {
+      "found": 26,
+      "total": 28,
+      "recall": 0.9286
+     }
+    },
+    "review_cards": 0,
+    "review_cards_per_page": 0.0
+   }
+  }
+ }
+}

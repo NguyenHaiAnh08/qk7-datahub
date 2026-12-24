@@ -6,6 +6,9 @@
     <title>Trợ lý Tri Thức Số</title>
     <link rel="stylesheet" href="/ui.css" />
     <link rel="stylesheet" href="/ui-review.css" />
+    <link rel="stylesheet" href="/ui-device.css" />
+    <link rel="icon" type="image/svg+xml" href="/branding/logo_ban.svg" />
+    <script src="/ui-prefs.js"></script>
     <script src="/ui-progress.js" defer></script>
     <script src="/ui-review.js" defer></script>
     <script src="/ui-timeline.js" defer></script>
@@ -13,8 +16,10 @@
     <script src="/dev/ui-dev-models.js" defer></script>
     <script src="/dev/ui-dev-metrics.js" defer></script>
     <script src="/ui-intake.js" defer></script>
+    <script src="/ui-reads.js" defer></script>
     <script src="/ui-feedback.js" defer></script>
     <script src="/ui-update.js" defer></script>
+    <script src="/ui-device.js" defer></script>
     <script src="/ui-chat.js" defer></script>
   </head>
   <body>
@@ -25,9 +30,7 @@
             ><img class="brandmark brandface" src="/branding/logo_ban.svg" alt="" width="34" height="44" /><img
               class="brandmark brandface back" src="/branding/logo-local.svg" alt="" width="34" height="44" /></span
         ></span
-        ><span class="brandtext" role="text" aria-label="Trường Quân sự Quân khu 7 · Ban Khoa học quân sự"
-          ><span class="brandline" aria-hidden="true">BAN KHOA HỌC QUÂN SỰ</span
-          ><span class="brandline" aria-hidden="true">TRƯỜNG QUÂN SỰ QUÂN KHU 7</span></span
+        ><span class="brandtext">BAN KHOA HỌC QUÂN SỰ</span
         >
       </div>
       <span class="crumb">/</span><span>Không gian làm việc</span
@@ -132,6 +135,7 @@
       <label class="setting-row" for="devmode"
         >Dev mode<input type="checkbox" id="devmode"
       /></label>
+      <p class="status" id="prefsStatus" role="status"></p>
       <div class="setting-row">
         <label for="answerModel">Model trả lời</label
         ><button id="reloadAnswerModels" type="button" class="outline">
@@ -144,25 +148,45 @@
         disabled
       ></select>
       <p id="answerModelStatus" role="status"></p>
+      <details id="deviceSettings" hidden>
+        <summary>Cấu hình thiết bị <span id="deviceSummary"></span></summary>
+        <ul id="deviceSpecs" class="device-specs"></ul>
+        <div class="setting-row">
+          <label for="deviceTier">Mức sử dụng</label
+          ><button id="redetectDevice" type="button" class="outline">
+            Nhận diện lại
+          </button>
+        </div>
+        <select id="deviceTier" aria-describedby="deviceStatus deviceRisk"></select>
+        <p id="deviceRisk" class="device-warning" role="alert" hidden></p>
+        <p id="deviceStatus" role="status"></p>
+      </details>
       <details id="pipelineModelSettings" data-dev hidden>
         <summary>Model theo công đoạn</summary>
         <div id="pipelineModels"></div>
         <p id="pipelineModelStatus" role="status"></p>
       </details>
-      <details id="feedbackSettings" data-dev hidden>
+      <details id="feedbackSettings">
         <summary>Báo cáo trả lời sai</summary>
+        <p class="public-note">
+          Kho nhận báo cáo là công khai: câu hỏi, câu trả lời, ghi chú và trích đoạn
+          tài liệu trong báo cáo ai cũng xem được.
+        </p>
         <div class="setting-row">
           <p id="feedbackStatus" role="status"></p>
           <button id="exportFeedback" type="button" class="outline" disabled>
             Xuất báo cáo
           </button>
         </div>
+        <button id="downloadFeedback" type="button" class="outline" data-dev hidden>
+          Tải tệp JSONL về máy
+        </button>
       </details>
     </dialog>
     <main>
       <div class="intro">
         <h1>Trợ lý Tri Thức Số</h1>
-        <div class="edition">LOCAL PDF RAG <b>v4.0.7</b></div>
+        <div class="edition"><b>v4.1.0</b></div>
       </div>
       <div class="workspace" id="workspace">
         <button
@@ -174,6 +198,16 @@
         >
           ‹
         </button>
+        <div
+          id="paneSplitter"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Kéo để đổi kích thước hai khung"
+          aria-valuemin="20"
+          aria-valuemax="80"
+          tabindex="0"
+          title="Kéo để đổi kích thước (nhấp đúp để đặt lại)"
+        ></div>
         <section class="pane ingest" id="intake">
           <header class="panehead">
             <div class="panelicon" data-icon="layers"></div>
@@ -193,14 +227,21 @@
           </header>
           <div class="pane-scroll">
             <div class="leftbody">
+              <!-- One compact row so the document list gets the height. / Một hàng gọn để danh sách tài liệu có thêm chỗ. -->
               <div id="drop" class="drop">
                 <div class="fileart" data-icon="file"></div>
-                <strong id="filetitle">Kéo thả tài liệu vào đây</strong
-                ><span>PDF, PNG, JPG, TIFF, WebP, BMP</span
-                ><button id="pick" class="outline">Chọn từ máy</button
+                <div class="droptext">
+                  <strong id="filetitle">Kéo thả tài liệu vào đây</strong
+                  ><span>PDF, PNG, JPG, TIFF, WebP, BMP</span>
+                </div>
+                <div class="dropactions">
+                <button id="pick" class="outline" type="button">Chọn từ máy</button
                 ><button id="pickFolder" class="outline" type="button">
                   Chọn thư mục</button
-                ><input
+                ><button id="upload" class="primary" type="button" disabled>
+                  <i data-icon="upload"></i>Tải tài liệu</button>
+                </div>
+                <input
                   id="folder"
                   type="file"
                   webkitdirectory
@@ -214,13 +255,11 @@
                   hidden
                 />
               </div>
-              <button id="upload" class="primary wide" disabled>
-                <i data-icon="upload"></i>Tải tài liệu
-              </button>
               <p id="uploadstatus" class="status" role="status"></p>
               <div class="listhead">
                 <h3>Hàng chờ xử lý</h3>
                 <b id="count">0</b>
+                <span id="reviewCount" class="review-count" hidden></span>
                 <button type="button" id="pauseAll" class="outline queue-all" data-dev hidden>Tạm dừng tất cả</button>
                 <button type="button" id="resumeAll" class="outline queue-all" data-dev hidden>Tiếp tục tất cả</button>
               </div>
@@ -266,6 +305,7 @@
             <div class="status" id="chatstatus" role="status">
               Sẵn sàng nhận câu hỏi.
             </div>
+            <div class="status" id="chatElapsed" aria-hidden="true" hidden></div>
             <form id="ask">
               <textarea
                 id="question"
@@ -311,7 +351,14 @@
               ×
             </button>
           </header>
-          <div class="pdf-tools">
+          <div class="pdf-tools" id="readTools" hidden>
+            <button id="readPrev" type="button" class="outline">‹ Trước</button>
+            <label>Trang <input type="number" id="readPage" min="1" value="1" /></label
+            ><span id="readCount"></span>
+            <button id="readNext" type="button" class="outline">Sau ›</button>
+            <span id="readKind" class="read-kind" role="status"></span>
+          </div>
+          <div class="pdf-tools" id="pdfTools">
             <label
               >Trang
               <input type="number" id="pdfPage" min="1" value="1" /></label
@@ -355,7 +402,7 @@
         </div>
         <div id="models" aria-live="polite"></div>
       </footer>
-      <p class="release-credit">Released by Ban KHQS</p>
+      <p class="release-credit">Released by Song Nguyễn</p>
     </main>
     <dialog id="reads" aria-labelledby="reads-title">
       <header>
@@ -387,6 +434,16 @@
         trong tài liệu.
       </p>
       <div id="sourceReviewRows"></div>
+    </dialog>
+    <dialog id="deviceNotice" aria-labelledby="deviceNoticeTitle" aria-describedby="deviceNoticeMeaning">
+      <h2 id="deviceNoticeTitle">Máy của bạn</h2>
+      <ul id="deviceNoticeSpecs" class="device-specs"></ul>
+      <p id="deviceNoticeMeaning"></p>
+      <p id="deviceNoticeWarning" class="device-warning" hidden></p>
+      <form method="dialog" class="device-actions">
+        <button type="submit" value="settings" class="outline">Xem trong Cài đặt</button
+        ><button type="submit" value="ok" class="primary" autofocus>Đã hiểu</button>
+      </form>
     </dialog>
   </body>
 </html>

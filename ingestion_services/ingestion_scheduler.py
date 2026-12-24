@@ -2,7 +2,8 @@
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
-from threading import Condition
+from threading import Condition, Lock
+import re
 
 
 def document_capacity(config):
@@ -12,9 +13,42 @@ def document_capacity(config):
     return max(1, min(8, int(config.get('active_documents', 3))))
 
 
+def image_hint(path):
+    """Cheap ordering hint only, never an OCR decision. / Chỉ gợi ý xếp lịch, không quyết định OCR."""
+    if path.suffix.lower() != ".pdf":
+        return True
+    with path.open("rb") as stream:
+        return bool(re.search(rb"/Subtype\s*/Image\b", stream.read(1024*1024)))
+
+
+class DocumentExecutor(ThreadPoolExecutor):
+    """Give likely scan jobs a bounded head start. / Ưu tiên có giới hạn cho tệp có thể cần OCR."""
+
+    def __init__(self, capacity):
+        super().__init__(max_workers=capacity, thread_name_prefix="rag-ingestion")
+        self._capacity = capacity
+        self._tickets = []
+        self._sequence = 0
+        self._gate = Lock()
+
+    def dispatch(self, fn, *args, image=False):
+        # Each submission consumes exactly one ticket. / Mỗi lần gọi tiêu thụ đúng một vé.
+        with self._gate:
+            self._sequence += 1
+            key = self._sequence - (self._capacity if image else 0)
+            self._tickets.append((key, not image, self._sequence, fn, args))
+            super().submit(self._dispatch_one)
+
+    def _dispatch_one(self):
+        with self._gate:
+            entry = min(self._tickets)
+            self._tickets.remove(entry)
+        entry[3](*entry[4])
+
+
 def document_executor(config):
     """Use the same policy for startup and tests / Dùng chung chính sách khởi động và kiểm thử."""
-    return ThreadPoolExecutor(max_workers=document_capacity(config), thread_name_prefix='rag-ingestion')
+    return DocumentExecutor(document_capacity(config))
 
 
 class PageAdmission:

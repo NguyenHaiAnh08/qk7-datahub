@@ -13,8 +13,9 @@ from functools import lru_cache
 
 import httpx
 
+from model_services.llama_load_mode import copy_failed, load_flags
+from model_services import generation_usage  # Token timings per call for turn metrics / Số token, thời gian mỗi lần gọi cho số đo lượt
 from runtime_support.rag_policy import local_endpoint
-
 
 DEFAULT_MODEL = "auto"
 
@@ -132,15 +133,12 @@ def launch(root, name, budget, client, token=None):
 
     if psutil.virtual_memory().available < ram_needed(model, budget.profile):
         raise MemoryError("GENERATOR_RAM_INSUFFICIENT")
-    with socket.socket() as port:
-        port.bind(("127.0.0.1", 0))
-        number = port.getsockname()[1]
     from runtime_support.threads import llama_threads
 
     threads = str(min(getattr(budget, "threads", None) or llama_threads(), llama_threads()))
     # Two slots on one unified KV pool: an answer need not wait for a grammar review sharing this model.
     # Hai suất dùng chung một vùng KV: câu trả lời không phải chờ lượt rà ngữ pháp dùng chung model này.
-    command = [str(executable), "-m", str(model), "--host", "127.0.0.1", "--port", str(number),
+    command = [str(executable), "-m", str(model), "--host", "127.0.0.1",
                "-c", str(max(budget.context, getattr(budget, "floor", SHARED_CONTEXT))),
                "-np", str(getattr(budget, "slots", 2)), "-kvu", "-b", "256", "-ub", "128",
                "-t", threads, "-tb", threads,
@@ -151,12 +149,29 @@ def launch(root, name, budget, client, token=None):
         command += ["--mmproj", str(Path(projector).resolve())]
     if token:
         command += ["--api-key", token]
-    url = f"http://127.0.0.1:{number}"
-    # Preserve a bounded diagnostic category, not raw document/server output.
-    # Giữ mã lỗi khởi động, không ghi nội dung tài liệu vào telemetry.
-    with tempfile.TemporaryFile() as stderr:
-        with launch_process(command, url, client, stderr, gpu_environment(str(executable), budget.profile)) as endpoint:
-            yield endpoint
+    env = gpu_environment(str(executable), budget.profile)
+    gpu = env is not None or any(executable.parent.glob("ggml-cuda*.dll"))
+    load = load_flags(model, budget.profile, help_output(str(executable), executable.stat().st_mtime_ns), gpu,
+                      free_vram_mib, FIT_MARGIN_MIB)
+    # A copied load that runs short is retried once with mmap on a fresh port.
+    # Lần nạp sao chép bị thiếu bộ nhớ được thử lại một lần với mmap trên cổng mới.
+    for flags in ((load, []) if load else ([],)):
+        with socket.socket() as port:
+            port.bind(("127.0.0.1", 0))
+            number = str(port.getsockname()[1])
+        url, started = f"http://127.0.0.1:{number}", False
+        # Preserve a bounded diagnostic category, not raw document/server output.
+        # Giữ mã lỗi khởi động, không ghi nội dung tài liệu vào telemetry.
+        with tempfile.TemporaryFile() as stderr:
+            try:
+                with launch_process(command + ["--port", number] + flags, url, client, stderr, env) as endpoint:
+                    started = True
+                    yield endpoint
+                return
+            except RuntimeError as error:
+                if started or not flags or str(error) != "GENERATOR_RAM_INSUFFICIENT":
+                    raise
+                copy_failed()
 
 
 @lru_cache(maxsize=8)
@@ -218,11 +233,11 @@ def help_output(executable, revision):
         return ""
 
 
-def gpu_environment(executable, profile):
+def gpu_environment(executable, profile, *, document=False):
     """Load a bundled CUDA backend kept in a subfolder. / Nạp backend CUDA đóng gói trong thư mục con."""
     if profile == "cpu":
         return None
-    backend = cuda_backend(executable)
+    backend = cuda_backend(executable, document=True) if document else cuda_backend(executable)
     if not backend:
         return None
     env = dict(os.environ, GGML_BACKEND_PATH=str(backend))
@@ -231,12 +246,14 @@ def gpu_environment(executable, profile):
 
 
 @lru_cache(maxsize=4)
-def cuda_backend(executable):
+def cuda_backend(executable, *, document=False):
     """Pick the first bundled CUDA build that sees a GPU. / Chọn bản CUDA đóng gói đầu tiên nhận được GPU."""
     folder = Path(executable).parent
     if any(folder.glob("ggml-cuda*.dll")) or not shutil.which("nvidia-smi"):
         return None
-    for name in ("cuda_v13", "cuda_v12", "cuda_v11"):
+    # Avoid long cold starts on laptop GPUs. / Tránh khởi động chậm trên GPU laptop.
+    builds = ("cuda_v12", "cuda_v13", "cuda_v11") if document else ("cuda_v13", "cuda_v12", "cuda_v11")
+    for name in builds:
         dll = folder / name / "ggml-cuda.dll"
         if not dll.is_file():
             continue
@@ -434,12 +451,14 @@ def stream(root, name, budget, prompt, image):
     if not image and not external_host():
         # Every local model writes its own sentence plus verbatim source quotes the verifier can check.
         # Mọi model cục bộ viết câu của mình kèm trích nguyên văn nguồn để bộ kiểm chứng đối chiếu.
-        from model_services.gguf_claim_protocol import CLAIM_NOTE, GRAMMAR
-        body["messages"][0]["content"] = prompt + CLAIM_NOTE
+        # Sources are copied into JSON strings: quote marks and control characters made safe first.
+        # Nguồn được chép vào chuỗi JSON: làm an toàn ngoặc kép và ký tự điều khiển trước.
+        from model_services.gguf_claim_protocol import CLAIM_NOTE, GRAMMAR, json_safe
+        body["messages"][0]["content"] = json_safe(prompt) + CLAIM_NOTE
         body["grammar"] = GRAMMAR
     if name != DEFAULT_MODEL and external_host():
         body["model"] = name
-    with service(root, name, budget) as (client, url):
+    with service(root, name, budget) as (client, url), generation_usage.call(name) as usage:
         selected=model_path(root,name) if not external_host() else None
         thinking_qwen=any(k.startswith('qwen3/') and 'instruct' not in k and p==selected
                           for k,p in model_files(root).items()) if selected else False
@@ -447,7 +466,7 @@ def stream(root, name, budget, prompt, image):
             # Its chat template returns nothing under grammar; prefill the end of thought instead.
             # Template của model này trả rỗng khi có grammar; điền sẵn phần kết thúc suy nghĩ.
             from model_services.gguf_claim_protocol import stream_claims
-            yield from stream_claims(client,url,prompt,output_limit(budget))
+            yield from stream_claims(client,url,prompt,output_limit(budget),usage.see)
             return
         # Chat template belongs to the model, not a hard-coded Qwen prompt.
         # Dùng chat template của model, không ép đường trích nguyên văn.
@@ -460,7 +479,7 @@ def stream(root, name, budget, prompt, image):
                 response.raise_for_status()
                 for line in response.iter_lines():
                     if line.startswith("data: ") and line != "data: [DONE]":
-                        for choice in json.loads(line[6:]).get("choices", []):
+                        for choice in usage.see(json.loads(line[6:])).get("choices", []):
                             text=choice.get("delta", {}).get("content") or ""
                             visible=visible or bool(text.strip())
                             yield text, choice.get("finish_reason")

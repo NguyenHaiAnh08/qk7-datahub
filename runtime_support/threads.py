@@ -61,17 +61,18 @@ def configure(config=None):
 
 
 def llama_threads(physical=None):
-    """Threads per llama-server: half the physical cores, at most 4. / Số luồng mỗi llama-server: nửa số lõi vật lý, tối đa 4.
+    """Threads per llama-server: half the usable physical cores, at most the tier ceiling. / Số luồng mỗi llama-server: nửa số lõi vật lý dùng được, tối đa bằng trần của mức.
 
-    Token generation is memory-bound, so more threads stop helping past 4 on laptops; e.g. i5-1334U (10 cores) → 4,
-    leaving the other cores for OCR, layout and the second server.
-    Sinh token bị giới hạn bởi băng thông bộ nhớ nên trên laptop quá 4 luồng không nhanh hơn; ví dụ i5-1334U (10 lõi) → 4,
-    chừa các lõi còn lại cho OCR, bố cục và server thứ hai.
+    Token generation is memory-bound, so more threads stop helping past 4 on laptops; e.g. Ryzen 7 4800H (8 cores) → 4,
+    leaving the other cores for OCR, layout and the second server. Usable cores follow CPU affinity (Light emulation).
+    Sinh token bị giới hạn bởi băng thông bộ nhớ nên trên laptop quá 4 luồng không nhanh hơn; ví dụ Ryzen 7 4800H (8 lõi) → 4,
+    chừa các lõi còn lại cho OCR, bố cục và server thứ hai. Số lõi dùng được theo CPU affinity (giả lập Light).
     """
     override = os.getenv("RAG_LLAMA_THREADS", "").strip()
     if override.isdigit() and int(override) > 0:
         return int(override)
     if physical is None:
-        import psutil
-        physical = psutil.cpu_count(logical=False) or 2
-    return max(1, min(4, physical // 2))
+        from runtime_support.device_tier import cpu_ram
+        physical = cpu_ram()["physical_cores"]
+    from runtime_support.device_tier import tier_budget
+    return max(1, min(tier_budget().llama_threads_max, physical // 2))

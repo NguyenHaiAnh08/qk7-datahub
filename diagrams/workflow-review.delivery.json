@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "84439e8b-9569-4975-9cc9-a18779f48a33",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "E:\\Projects\\Local_PDF_RAG\\Local_PDF_RAG_v4\\.archify\\current\\workflow-review.json",
+  "output": "E:\\Projects\\Local_PDF_RAG\\Local_PDF_RAG_v4\\diagrams\\workflow-review.html",
+  "specification": {
+    "sha256": "48110b59d95d5ff781e1c1da3fa928da600c02cf2564bd6dcff15473d1e59f80",
+    "bytes": 5724
+  },
+  "artifact": {
+    "sha256": "0df9d921e44b0e813afc8e70053528223b68a489af1fbb0249b18640e3db18a4",
+    "bytes": 946275
+  }
+}

@@ -18,7 +18,7 @@ PATTERNS = (
     ("person", r"\b(?:ai|nguoi nao|dong chi nao|do ai|nguoi phu trach|chu tri|bao cao vien|trinh bay boi|ky boi|ky ten)\b"),
     ("table", r"\b(?:bang|danh sach|lich|chuong trinh|khung gio|thu tu|stt|phu trach|thanh phan)\b"),
     ("section", r"\b(?:muc [ivx\d]+|phan [ivx\d]+|dieu \d+|chuong [ivx\d]+|khoan \d+|quan diem thu|nhiem vu thu|giai phap thu|de muc|tai muc|tai phan)\b"),
-    ("list", r"\b(?:nhung (?:gi|viec|noi dung|diem|nhiem vu|giai phap|yeu cau)|cac (?:nhiem vu|giai phap|noi dung|quan diem|muc tieu|yeu cau|diem|nhom|truong hop|hanh vi)|gom nhung|bao gom|liet ke|ke ten|nhom|nhiem vu|giai phap|quan diem)\b"
+    ("list", r"\b(?:nhung (?:gi|viec|noi dung|diem|nhiem vu|giai phap|yeu cau)|cac (?:nhiem vu|giai phap|noi dung|quan diem|muc tieu|yeu cau|diem|nhom|truong hop|hanh vi)|gom nhung|bao gom|liet ke|nhung ai|thanh phan tham (?:du|gia)|ke ten|nhom|nhiem vu|giai phap|quan diem)\b"
              # A plural subject asked with "là gì" expects several items. / Chủ ngữ số nhiều hỏi "là gì" cần nhiều ý.
              r"|^(?:nhung|cac) .*\bla (?:gi|nhung gi)\b"
              # "Sáu yêu cầu …", "3 nhóm …": a counted group. / Một nhóm có đếm số lượng.
@@ -30,7 +30,9 @@ STOP = set("la gi nao the cua ve va cac nhung trong co duoc khong bao nhieu nhu 
 # Output follows the answer material: each source token answered yields its own sentence plus a verbatim quote.
 # Đầu ra theo chất liệu trả lời: mỗi token nguồn được trả lời sinh ra câu viết lại và trích dẫn nguyên văn.
 BASE_OUTPUT = 120        # Framing and JSON overhead. / Phần khung và cú pháp JSON.
-MIN_OUTPUT = 200         # Floor for a one-fact answer. / Mức sàn cho câu trả lời một dữ kiện.
+# The model stops by itself; a floor below one sentence plus three whole quotes only cuts answers off.
+# Model tự dừng khi xong; mức sàn thấp hơn một câu kèm ba trích dẫn trọn vẹn chỉ làm cụt câu trả lời.
+MIN_OUTPUT = 900
 PER_SOURCE_TOKEN = 2.0   # Rewritten text plus verbatim quote per material token. / Câu viết lại cộng trích nguyên văn cho mỗi token chất liệu.
 PER_PART = 100           # Extra tokens per extra question part. / Token thêm cho mỗi vế hỏi thêm.
 FALLBACK_ITEMS = 4       # Material when no item is marked. / Chất liệu khi không mục nào được đánh dấu.

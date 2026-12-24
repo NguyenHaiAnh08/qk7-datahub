@@ -1,7 +1,7 @@
 """Share resident models across workers / Chia sẻ model thường dùng giữa các worker."""
 
 import json
-from multiprocessing.connection import Listener, AuthenticationError
+from multiprocessing.connection import Listener
 import os
 from pathlib import Path
 import secrets
@@ -14,6 +14,7 @@ import psutil
 from model_services.model_client import available, call, model_health, OPTIONAL
 from model_services.model_loaders import encoder, ranker, protonx, validate_embedding_texts
 from language_core.spelling_worker import corrected
+from runtime_support.listener_accept import accepted_links
 
 
 def start(config, root, library=None):
@@ -41,6 +42,8 @@ def start(config, root, library=None):
         """Stop all llama-servers on exit. / Dừng mọi llama-server khi thoát."""
         generator.close()
         close_all(root)
+        with locks["vl"]:
+            vl_worker.close()
 
     listener.close_generator = close_generator
     os.environ.update(RAG_MODEL_PORT=str(listener.address[1]), RAG_MODEL_KEY=key.hex())
@@ -53,6 +56,8 @@ def start(config, root, library=None):
     from ingestion_services.embedding_scheduler import EmbeddingScheduler
     from model_services.model_circuit_breaker import CircuitBreaker
     from storage.vector_store import PersistentVectors,checkpoint_fingerprint
+    from model_services.vl_worker import VLWorker
+    vl_worker = VLWorker(config, root)
     heavy=Lock()
     # Reserve CPU capacity across model roles / Chia ngân sách CPU giữa các vai trò model.
     cpu_slots=BoundedSemaphore(thread_policy["cpu_model_slots"])
@@ -87,7 +92,7 @@ def start(config, root, library=None):
                     protonx.cache_clear(); freed.append(name)
                 elif name=="layout" and vision.layout.__dict__.pop("converter",None) is not None:
                     freed.append(name)
-                elif name=="vl" and any([vision.__dict__.pop(a,None) is not None for a in ("paddle_vl","paddle_vl_layout","ppocr")]):
+                elif name=="vl" and vl_worker.close():
                     freed.append(name)
                 elif name=="oxr" and local_model.cache_info().currsize:
                     local_model.cache_clear(); freed.append(name)
@@ -114,6 +119,7 @@ def start(config, root, library=None):
         """Dispatch authenticated inference / Điều phối yêu cầu suy luận đã xác thực."""
         with link:
             circuit=None; entered=False
+            timing = {}
             try:
                 request=json.loads(link.recv_bytes(8*1024*1024))
                 operation,values,batch,device=request[:4]
@@ -199,8 +205,9 @@ def start(config, root, library=None):
                 circuit=circuits.get(operation)
                 if circuit is not None:
                     circuit.enter();entered=True
+                queued_at = time.monotonic()
                 lock=locks[operation]
-                if not lock.acquire(timeout=max(0,min(5 if operation in OPTIONAL or operation=='rank' else 480,expires-time.time()))):
+                if not lock.acquire(timeout=max(0,min(5 if operation=='rank' else 480,expires-time.time()))):
                     raise TimeoutError(f'{operation}: MODEL_BUSY')
                 got_heavy=False
                 got_cpu=False
@@ -208,9 +215,11 @@ def start(config, root, library=None):
                     got_cpu=cpu_slots.acquire(timeout=max(0,expires-time.time()))
                     if not got_cpu: raise TimeoutError('MODEL_CPU_BUSY')
                     if operation in ('layout','vl','oxr'):
-                        got_heavy=heavy.acquire(timeout=max(0,min(5,expires-time.time())))
+                        got_heavy=heavy.acquire(timeout=max(0,expires-time.time()-1))
                         if not got_heavy: raise TimeoutError('MODEL_GPU_BUSY')
                     if expires<=time.time(): raise TimeoutError('MODEL_DEADLINE_EXPIRED')
+                    inference_at = time.monotonic()
+                    timing["wait_s"] = inference_at - queued_at
                     path = paths.get(operation)
                     if operation == "rank":
                         from torch.nn import Sigmoid
@@ -229,15 +238,17 @@ def start(config, root, library=None):
                             if result:
                                 model_health[operation] = (True, 'Đã xử lý ảnh bằng checkpoint cục bộ')
                         else:
-                            result = vision.layout.read(image) if operation == "layout" else vision.read_vl(image)
+                            result = vision.layout.read(image) if operation == "layout" else vl_worker.read(image, expires)
                 finally:
+                    if timing:
+                        timing["inference_s"] = time.monotonic() - inference_at
                     if got_heavy: heavy.release()
                     if got_cpu: cpu_slots.release()
                     lock.release()
                 last_used[operation]=time.time()
                 if expires<=time.time(): raise TimeoutError('MODEL_DEADLINE_EXPIRED')
                 if entered:circuit.success();entered=False
-                link.send_bytes(json.dumps({"value": result}).encode())
+                link.send_bytes(json.dumps({"value": result, "model_timing":timing}).encode())
             except Exception as exc:
                 if entered:
                     if any(code in str(exc) for code in ('MODEL_BUSY','MODEL_GPU_BUSY','MODEL_CPU_BUSY','MODEL_DEADLINE_EXPIRED')):circuit.abandon()
@@ -245,7 +256,7 @@ def start(config, root, library=None):
                 if 'operation' in locals() and operation == 'oxr':
                     model_health[operation] = (False, str(exc).partition("\n")[0][:220])
                 try:
-                    response={"error":str(exc)}
+                    response={"error":str(exc), "model_timing":timing}
                     if hasattr(exc,"broker_trace"):
                         response["broker"]=dict(exc.broker_trace,thread_policy=thread_policy)
                     link.send_bytes(json.dumps(response).encode())
@@ -254,13 +265,7 @@ def start(config, root, library=None):
 
     def serve():
         """Bound concurrent model requests / Giới hạn yêu cầu model chạy đồng thời."""
-        while True:
-            try:
-                link = listener.accept()
-            except AuthenticationError:
-                continue
-            except OSError:
-                return
+        for link in accepted_links(listener, "model-runtime"):
             if not admission.acquire(blocking=False):
                 with link:
                     try: link.send_bytes(json.dumps({'error':'MODEL_QUEUE_FULL'}).encode())
@@ -304,7 +309,7 @@ def start(config, root, library=None):
                         from docling.datamodel.base_models import InputFormat
                         vision.layout.converter.initialize_pipeline(InputFormat.IMAGE)
                     else:
-                        _ = vision.paddle_vl
+                        continue  # Lazy isolated VL. / VL tách riêng, chỉ nạp khi cần.
             except Exception as exc:
                 print(f"Không nạp sẵn được {operation}: {exc}", flush=True)
 

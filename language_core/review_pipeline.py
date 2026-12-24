@@ -230,4 +230,4 @@ class LanguageReview:
             p['linguistic_issues']=list(dedup.values())
         report('V5 language review',{'paragraphs':len(by_id),'reviewed':len(parts),'missing_word_reviewed':len(missing_parts),
                                      'proposals':sum(len(p.get('linguistic_issues',[])) for p in by_id.values()),
-                                     'degraded':bool(failures)})
+                                     'degraded':bool(failures),'failure_types':sorted(set(failures))})

@@ -2,7 +2,6 @@
 
 from dataclasses import dataclass
 from functools import lru_cache
-import os
 import re
 from urllib.parse import urlsplit
 
@@ -15,30 +14,14 @@ def local_endpoint(value, schemes):
 
 @lru_cache(maxsize=1)
 def hardware():
-    """Select a resource profile from available hardware. / Chọn cấu hình tài nguyên theo phần cứng hiện có."""
-    import psutil
-    import shutil
-    import subprocess
+    """Map the effective device tier to a resource profile. / Ánh xạ mức cấu hình hiệu lực sang hồ sơ tài nguyên.
 
-    vram = 0
-    executable = shutil.which("nvidia-smi")
-    if executable:
-        try:
-            result = subprocess.run(
-                [executable, "--query-gpu=memory.total", "--format=csv,noheader,nounits"],
-                capture_output=True, text=True, timeout=2, check=True,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            )
-            vram = max((int(line.strip()) for line in result.stdout.splitlines() if line.strip().isdigit()), default=0)
-        except (OSError, subprocess.SubprocessError):
-            pass
-    ram = psutil.virtual_memory().total / 1024**3
-    requested = os.getenv("RAG_PROFILE", "auto").strip().lower()
-    if requested in {"cpu", "light", "balanced"}:
-        return requested
-    if not vram:
-        return "cpu"
-    return "light" if vram < 5120 or ram < 16 else "balanced"
+    Order: RAG_PROFILE → manual tier → stored detection (inherited via RAG_DEVICE_TIER, no nvidia-smi per question).
+    Thứ tự: RAG_PROFILE → mức chọn tay → kết quả nhận diện đã lưu (kế thừa qua RAG_DEVICE_TIER, không gọi nvidia-smi mỗi câu).
+    """
+    from runtime_support.device_tier import PROFILE, current_tier
+
+    return PROFILE[current_tier()]
 
 
 @dataclass(frozen=True)

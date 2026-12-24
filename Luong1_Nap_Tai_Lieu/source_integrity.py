@@ -6,6 +6,16 @@ from .source_layout.decorations import decorative_region
 from .sentence_chunker import excluded_ornaments, allowed_gap
 
 
+def _covers(slices):
+    """Cell slices cover the cell once, gaps only whitespace. / Các đoạn phủ ô đúng một lần, khoảng hở chỉ là khoảng trắng."""
+    last=0
+    for a,b,text in sorted(slices):
+        if a<last or text[last:a].strip():
+            return False
+        last=b
+    return not text[last:].strip()
+
+
 def verify_index_provenance(db,version,page_count):
     """Compare all indexed spans against stored source readings and approved edits. / So mọi vùng đã lập chỉ mục với bản đọc lưu và sửa đổi đã duyệt."""
     meta=json.loads(version['metadata'])
@@ -37,7 +47,10 @@ def verify_index_provenance(db,version,page_count):
         excerpt=text[ref['start']:ref['end']]
         if 'row' in ref:
             cells=[c for c in region.get('cells',[]) if (c['row'],c['column'])==(ref['row'],ref['column'])]
-            if len(cells)!=1 or cells[0]['text']!=excerpt or cells[0]['box']!=ref['box']:
+            # A long cell may be quoted in slices. / Ô dài có thể được trích thành nhiều đoạn.
+            whole=cells[0]['text'] if len(cells)==1 else None
+            part=whole[ref.get('cell_start',0):ref.get('cell_end',len(whole))] if whole is not None else None
+            if part!=excerpt or cells[0]['box']!=ref['box']:
                 raise ValueError('TABLE_CELL_SOURCE_MISMATCH')
         elif ref.get('mapping_kind')=='verified_edit':
             issue=approvals.get(ref.get('approval_id'))
@@ -77,7 +90,17 @@ def verify_index_provenance(db,version,page_count):
         refs=e.get('source_refs',[])
         if not e.get('unit_id') or not refs or min(r['page'] for r in refs)!=page:
             raise ValueError('INVALID_INDEX_UNIT')
-        if e.get('kind')!='table_row':
+        if e.get('kind')=='table_row':
+            # Context cells may come from another page, never count them as direct coverage.
+            # Ô ngữ cảnh có thể ở trang khác, không tính vào độ phủ trực tiếp.
+            for cell in e.get('inherited_cells',[])+e.get('table_header',[]):
+                if 'candidate_id' not in cell and 'is_header' not in e: continue
+                origin=source_page(cell['page']).get(cell['candidate_id'])
+                if not origin or origin.get('pending') or not any(
+                        all(c.get(k)==cell.get(k) for k in ('row','column','row_end','column_end','text','box'))
+                        for c in origin.get('cells',[])):
+                    raise ValueError('INVALID_TABLE_CONTEXT_SOURCE')
+        else:
             parent=parent_record(e['parent_id'])
             if raw!=parent['text'][e['paragraph_start']:e['paragraph_end']]:
                 raise ValueError('PARENT_TEXT_MISMATCH')
@@ -95,16 +118,22 @@ def verify_index_provenance(db,version,page_count):
     # Recheck child coverage after all transactions, including table cell ownership. / Kiểm tra lại độ phủ đoạn con sau mọi giao dịch, kể cả chủ ô bảng.
     for parent_id,record in db.execute('SELECT parent_id,record FROM paragraph_records WHERE version=?',(version['id'],)):
         p=json.loads(record)
+        if p['kind']=='excluded_block':
+            # Margin, recipient and signature blocks are kept for audit, never indexed. / Khối lề, nơi nhận, chữ ký chỉ lưu để kiểm toán, không lập chỉ mục.
+            if db.execute("SELECT 1 FROM chunks WHERE version=? AND json_extract(evidence,'$.parent_id')=? LIMIT 1",(version['id'],parent_id)).fetchone():
+                raise ValueError('EXCLUDED_BLOCK_INDEXED')
+            continue
         rows=db.execute("SELECT raw,evidence FROM chunks WHERE version=? AND json_extract(evidence,'$.parent_id')=? ORDER BY id",(version['id'],parent_id))
         if p['kind']=='table':
             expected={(c['row'],c['column']) for c in p['cells'] if c['text'].strip()}
-            actual=[]
+            slices={}
             for _,raw_e in rows:
                 for r in json.loads(raw_e)['source_refs']:
                     region=source_page(r['page'])[r['candidate_id']]
-                    if any(c['row']==r['row'] and c['column']==r['column'] and c['text'].strip() for c in region['cells']):
-                        actual.append((r['row'],r['column']))
-            if set(actual)!=expected or len(actual)!=len(set(actual)):
+                    cell=next((c for c in region['cells'] if c['row']==r['row'] and c['column']==r['column'] and c['text'].strip()),None)
+                    if cell:
+                        slices.setdefault((r['row'],r['column']),[]).append((r.get('cell_start',0),r.get('cell_end',len(cell['text'])),cell['text']))
+            if set(slices)!=expected or not all(_covers(v) for v in slices.values()):
                 raise ValueError('TABLE_CELL_COVERAGE_MISMATCH')
         else:
             spans=sorted((e['paragraph_start'],e['paragraph_end'],raw) for raw,raw_e in rows for e in [json.loads(raw_e)])

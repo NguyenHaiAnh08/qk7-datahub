@@ -1,0 +1,117 @@
+{
+ "meta": {
+  "date": "2026-12-21",
+  "commit": "c4fe2710+dirty",
+  "reference": "1. Chuyen de ve doi moi mo hinh phat trien Viet Nam.heavy.reference.json",
+  "note": "B1 trigram tail"
+ },
+ "retrieval": {
+  "scope_versions": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10
+  ],
+  "channels": [
+   "fused",
+   "lexical",
+   "trigram"
+  ],
+  "labelled": "NOT_INGESTED",
+  "noisy_self_retrieval": {
+   "0.0": {
+    "lexical": {
+     "queries": 174,
+     "mrr": 0.798,
+     "recall@3": 0.92,
+     "recall@8": 0.994,
+     "recall@20": 0.994,
+     "p50_ms": 2.12,
+     "p95_ms": 2.5
+    },
+    "trigram": {
+     "queries": 174,
+     "mrr": 0.579,
+     "recall@3": 0.684,
+     "recall@8": 0.914,
+     "recall@20": 0.966,
+     "p50_ms": 1.96,
+     "p95_ms": 2.3
+    },
+    "fused": {
+     "queries": 174,
+     "mrr": 0.798,
+     "recall@3": 0.92,
+     "recall@8": 0.994,
+     "recall@20": 0.994,
+     "p50_ms": 3.55,
+     "p95_ms": 4.06
+    }
+   },
+   "0.3": {
+    "lexical": {
+     "queries": 174,
+     "mrr": 0.712,
+     "recall@3": 0.816,
+     "recall@8": 0.971,
+     "recall@20": 0.994,
+     "p50_ms": 1.97,
+     "p95_ms": 2.38
+    },
+    "trigram": {
+     "queries": 174,
+     "mrr": 0.519,
+     "recall@3": 0.609,
+     "recall@8": 0.897,
+     "recall@20": 0.937,
+     "p50_ms": 1.92,
+     "p95_ms": 2.25
+    },
+    "fused": {
+     "queries": 174,
+     "mrr": 0.712,
+     "recall@3": 0.816,
+     "recall@8": 0.971,
+     "recall@20": 0.994,
+     "p50_ms": 3.35,
+     "p95_ms": 4.0
+    }
+   },
+   "0.6": {
+    "lexical": {
+     "queries": 174,
+     "mrr": 0.548,
+     "recall@3": 0.649,
+     "recall@8": 0.833,
+     "recall@20": 0.874,
+     "p50_ms": 1.75,
+     "p95_ms": 2.31
+    },
+    "trigram": {
+     "queries": 174,
+     "mrr": 0.449,
+     "recall@3": 0.529,
+     "recall@8": 0.816,
+     "recall@20": 0.891,
+     "p50_ms": 1.86,
+     "p95_ms": 2.15
+    },
+    "fused": {
+     "queries": 174,
+     "mrr": 0.59,
+     "recall@3": 0.695,
+     "recall@8": 0.908,
+     "recall@20": 0.948,
+     "p50_ms": 3.06,
+     "p95_ms": 3.78
+    }
+   }
+  }
+ }
+}

@@ -15,6 +15,7 @@ WHITE = 236          # Normalized pixels above this become paper / Điểm ảnh
 MIN_OSD_CONFIDENCE = 2.0
 DARK_PAPER = 215     # Paper darker than this somewhere needs flattening / Nền tối hơn mức này ở đâu đó thì cần làm phẳng.
 TINTED_PAPER = 22    # Paper saturation above this is a stain or aged paper / Độ bão hòa nền trên mức này là vết ố hoặc giấy cũ.
+BLURRED = 1500       # Sharp scans measure ~5000-8500; a 2px blur drops to ~500-900. / Bản quét nét ~5000-8500; mờ 2px còn ~500-900.
 
 
 def paper_map(rgb):
@@ -51,6 +52,14 @@ def flatten_background(image):
     return Image.fromarray(flat.astype(np.uint8))
 
 
+def blurred(image):
+    """Text edges too soft for OCR (Laplacian variance on the reduced copy). / Nét chữ quá mờ cho OCR (phương sai Laplace trên bản thu nhỏ)."""
+    gray = np.asarray(image.convert('L'))
+    scale = WORK_SIDE/max(gray.shape)
+    small = cv2.resize(gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA) if scale < 1 else gray
+    return cv2.Laplacian(small, cv2.CV_64F).var() < BLURRED
+
+
 def orientation(path, tesseract, tessdata):
     """Ask Tesseract OSD how far the page is rotated (0/90/180/270). / Hỏi Tesseract OSD trang đang xoay bao nhiêu độ."""
     try:
@@ -65,15 +74,19 @@ def orientation(path, tesseract, tessdata):
     return int(rotate.group(1)) % 360, float(confidence.group(1))
 
 
-def clean_page(image, *, rotation=0, deskew=True, flatten='auto'):
+def clean_page(image, *, rotation=0, deskew=True, flatten='auto', deblur=True):
     """Apply orientation, skew and paper cleanup; report what changed. / Xoay hướng, chỉnh nghiêng, làm sạch nền; báo những gì đã đổi."""
-    info = dict(rotation=rotation, skew=0., flattened=False)
+    info = dict(rotation=rotation, skew=0., flattened=False, sharpened=False)
     result = image.convert('RGB')
     if rotation:
         # Tesseract reports clockwise degrees needed; PIL rotates counter-clockwise / Tesseract báo độ cần xoay theo chiều kim đồng hồ; PIL xoay ngược chiều.
         result = result.rotate(-rotation, expand=True)
     if flatten is True or (flatten == 'auto' and needs_flatten(result)):
         result, info['flattened'] = flatten_background(result), True
+    if deblur and blurred(result):
+        # Mild unsharp mask restores soft strokes without inventing detail. / Làm nét nhẹ khôi phục nét mờ, không tạo chi tiết mới.
+        from PIL import ImageFilter
+        result, info['sharpened'] = result.filter(ImageFilter.UnsharpMask(radius=1.5, percent=120, threshold=2)), True
     if deskew:
         result, angle = straighten(result, exact_angle=True)
         info['skew'] = round(float(angle), 2)

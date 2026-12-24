@@ -156,11 +156,13 @@ class AutoAndVisibilityTests(unittest.TestCase):
         review=dict(status='PENDING',code='AMBIGUOUS_OVERLAP',severity='S2',box=box,owner_id='owner',
                     readings=[dict(text=a,box=box,engine='primary',score=score),dict(text=b,box=box,engine='layout',score=.8)])
         return r,review
-    def test_threshold_and_audit(self):
-        r,review=self.review(.99);regions=[r];reviews=[review]
-        self.assertEqual(accept_page_choices(regions,reviews,1),1)
-        self.assertEqual(review['confirmed_by'],'auto_rank');self.assertTrue(regions[0]['auto_accepted']);self.assertFalse(regions[0]['verified'])
-        _,below=self.review(.9899);self.assertIsNone(auto_choice(below))
+    def test_no_score_settles_a_dispute(self):
+        # OCR scores rank options for a person; they never approve one. / Điểm OCR chỉ xếp phương án cho người xem, không tự duyệt.
+        for score in (.9899,.99,1.):
+            r,review=self.review(score);regions=[r]
+            self.assertEqual(accept_page_choices(regions,[review],1),0)
+            self.assertEqual(review['status'],'PENDING');self.assertNotIn('confirmed_by',review)
+            self.assertTrue(regions[0]['pending']);self.assertIsNone(auto_choice(review))
     def test_critical_and_tied_readings_never_auto(self):
         _,review=self.review();review['severity']='S3';self.assertIsNone(auto_choice(review))
         _,review=self.review();review['readings'][1]['score']=.99;self.assertIsNone(auto_choice(review))

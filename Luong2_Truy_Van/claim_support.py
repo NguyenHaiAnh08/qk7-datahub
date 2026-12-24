@@ -6,7 +6,7 @@ import unicodedata
 CLOCK = re.compile(r"\b(\d{1,2})\s*(?:h\s*(\d{2})?|:\s*(\d{2})|giờ(?:\s*(\d{1,2})\s*phút)?)\b", re.I)
 DATE = re.compile(r"\b(\d{1,2})\s*(?:[/.-]|tháng)\s*(\d{1,2})\s*(?:[/.-]|năm)\s*(\d{4})\b", re.I)
 CLAIM_FORMAT = (
-    'Chỉ xuất JSON, mỗi ý một dòng. Trường text là câu văn xuôi trả lời trực tiếp câu hỏi; '
+    'Chỉ xuất JSON, mỗi ý một dòng. Trường text là câu văn xuôi trả lời trực tiếp câu hỏi, viết bằng lời của bạn; '
     'quote là câu nguồn đầy đủ chứng minh ý, không phải nội dung hiển thị. '
     'Ví dụ: {"text":"Hồ sơ có hạn nộp vào thứ Hai.","sources":[{"id":42,"quote":"Hạn nộp hồ sơ là thứ Hai."}]}. '
     'Giữ đúng chủ thể, số liệu, đơn vị, phủ định và điều kiện. Không thêm kết luận chưa có nguồn. '

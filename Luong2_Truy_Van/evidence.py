@@ -3,6 +3,8 @@ import json
 import re
 from ingestion_services.flow_metrics import ranked as report_ranking, report, stage
 from storage.rag_cache import Cache, summary
+from long_rows import excerpt, row_key
+from table_relations import complete_rows, links
 
 
 SECTION_HEADING = re.compile(
@@ -10,6 +12,7 @@ SECTION_HEADING = re.compile(
 )
 PURPOSE_QUERY = re.compile(r"\b(?:mục đích|mục tiêu)\b", re.I)
 PURPOSE_HEADING = re.compile(r"^\s*(?:\d+[.)]\s+)?(?:mục đích|mục tiêu)\s*[:.]?\s*$", re.I)
+LEADING = 2   # Top hits whose merged cells are also followed downwards. / Số kết quả đầu được lần theo ô gộp xuống dưới.
 NUMBERED_HEADING = re.compile(r"^\s*\d+(?:\.\d+)*[.)]\s+\S")
 
 
@@ -50,14 +53,17 @@ def check_evidence(kho, items):
     checked = []
     for item in items:
         row = rows.get(item["id"])
-        if not row or (row["version"], row["page"], row["raw"]) != (
+        # An excerpt of a long row must be that exact stretch of the stored text. / Phần trích của hàng dài phải đúng là dải đó trong chữ đã lưu.
+        span = item.get("excerpt")
+        shown = row["raw"][slice(*span)] if row and span else row and row["raw"]
+        if not row or (row["version"], row["page"], shown) != (
             item["version"], item["page"], item["text"]
-        ) or not row["raw"].strip():
+        ) or not shown.strip():
             continue
         source = scope[row["version"]]
         region = json.loads(row["evidence"])
         verified = dict(id=row["id"], doc=source["doc"], version=row["version"],
-                        page=row["page"], text=row["raw"], box=region.get("box"),
+                        page=row["page"], text=shown, box=region.get("box"),
                         cells=region.get("cells", []), source_refs=region.get('source_refs',[]),
                         parent_id=region.get('parent_id'), heading=region.get('heading'),
                         section_path=region.get('section_path', []),
@@ -69,6 +75,12 @@ def check_evidence(kho, items):
                                            "confirmed_at", "effective_from", "effective_to", "data_period",
                                            "authority", "scope", "relation_type", "target_document_id",
                                            "verification_status")})
+        # The row that holds a merged cell is named beside every row using it. / Hàng giữ ô gộp được nêu cạnh mọi hàng dùng ô đó.
+        shared = links(kho, scope, row)
+        if shared:
+            verified["row_links"] = shared
+        if span:
+            verified.update(excerpt=span, row_key=row_key(row, span))
         if item.get("purpose_ids"):
             verified["purpose_ids"] = item["purpose_ids"]
         cells = []
@@ -141,7 +153,8 @@ def gather(kho, models, scope, query, hints, limit, budget, vec, *, overview=Fal
         report_ranking(query, [(scope[row["version"]]["doc"], row["page"]) for row in ranked],
                        [doc["doc"] for doc in scope.values()])
         selected, purpose_ids = _extras(kho, scope, ranked, query, selected)
-        return _pack(kho, scope, selected, purpose_ids, budget, overview), relevance
+        selected = complete_rows(kho, scope, selected, {row["id"] for row in found[:LEADING]})
+        return _pack(kho, scope, selected, purpose_ids, budget, overview, query), relevance
     # Sơ đồ 02 · Bước 6 · BGE-reranker-v2-m3 xếp hạng lại. Chấm từng cặp (vế câu hỏi, nguyên văn đoạn)
     # rồi giữ limit đoạn có điểm cao nhất cho vế này.
     ordered = found
@@ -219,10 +232,11 @@ def gather(kho, models, scope, query, hints, limit, budget, vec, *, overview=Fal
                 adjacent=kho.db.execute('SELECT id FROM chunks WHERE version=? AND page=? ORDER BY id '+order+' LIMIT 2',
                                         (r['version'],r['page']+delta))
                 selected.update(kho.chunks([i[0] for i in adjacent],scope))
-    return _pack(kho, scope, selected, purpose_ids, budget, overview), {r["id"]: relevance.get(r["id"], 0) for r in ranked}
+    selected = complete_rows(kho, scope, selected, {row["id"] for row in ranked[:LEADING]})
+    return _pack(kho, scope, selected, purpose_ids, budget, overview, query), {r["id"]: relevance.get(r["id"], 0) for r in ranked}
 
 
-def _pack(kho, scope, selected, purpose_ids, budget, overview):
+def _pack(kho, scope, selected, purpose_ids, budget, overview, query=""):
     """Turn selected rows into budgeted evidence items. / Chuyển câu đã chọn thành bằng chứng trong ngân sách."""
     if overview:
         with stage("Chọn đoạn đại diện theo trang"):
@@ -231,7 +245,7 @@ def _pack(kho, scope, selected, purpose_ids, budget, overview):
                                  revision=scope[version], is_heading=SECTION_HEADING.match)
             anchors = kho.chunks(anchor_ids, scope)
             selected = {**{cid: anchors[cid] for cid in anchor_ids if cid in anchors}, **selected}
-    evidence = []
+    evidence, whole = [], budget
     by_page = {}
     for row in selected.values():
         region = json.loads(row["evidence"])
@@ -262,6 +276,10 @@ def _pack(kho, scope, selected, purpose_ids, budget, overview):
                     item["same_row"] = [{"id": cid, "text": text} for _, cid, text in sorted(peers)]
             # Bound candidates by text length; count tokens after packing evidence into the prompt. / Giới hạn tập ứng viên bằng độ dài văn bản. Chỉ đếm token sau khi gom nguồn vào prompt.
             cost = max(1, len(item["text"].encode("utf-8")) // 3)
+            if cost > min(budget, whole // 2) and (span := excerpt(r, query)):
+                # A long row keeps its relevant points rather than crowding out others or vanishing. / Hàng dài giữ các ý liên quan thay vì chiếm chỗ hoặc biến mất.
+                item.update(text=r["raw"][slice(*span)], excerpt=span)
+                cost = max(1, len(item["text"].encode("utf-8")) // 3)
             if cost <= budget:
                 evidence.append(item)
                 budget -= cost

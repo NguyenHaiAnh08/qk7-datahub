@@ -1,7 +1,7 @@
 """Source cards resolved by agreement between readings / Thẻ nguồn tự giải bằng đồng thuận giữa các bản đọc."""
 from Luong1_Nap_Tai_Lieu.source_fusion import candidate, fuse_candidates
-from Luong1_Nap_Tai_Lieu.source_layout.vote import ink_mark, vote_choice, word_counts
-from Luong1_Nap_Tai_Lieu.vote_source_review import defer_page, review_page
+from Luong1_Nap_Tai_Lieu.source_layout.vote import vote_choice, word_counts
+from Luong1_Nap_Tai_Lieu.vote_source_review import review_page
 
 ENGINES = ("primary", "layout", "vl", "native", "retry:region:6")
 LEXICON = word_counts(["Ban Tổ chức Trung ương", "Hội nghị Tổ chức Hội nghị", "thực hiện Quyết định này",
@@ -39,31 +39,29 @@ def test_votes_never_beat_doubt():
     # Debris or letters read as digits are never chosen. / Không chọn bản có rác hay chữ đọc thành số.
     assert vote_choice(review("ngày l6 tháng 02", "ngày l6 tháng 02", "ngày 16 tháng 02"), LEXICON)[0] is None
     # Digits disagree. / Lệch chữ số.
-    assert vote_choice(review("Số 444 - KH/BTGDVTW", "Số 442 - KH/BTGDVTW"), LEXICON, minor=True)[0] is None
+    assert vote_choice(review("Số 444 - KH/BTGDVTW", "Số 442 - KH/BTGDVTW"), LEXICON)[0] is None
     # Partial readings and audit fragments do not vote. / Bản cụt và mảnh kiểm tra không được bỏ phiếu.
     partial = review("thực hiện Quyết định này", "thực hiện Quyết định này", "Quyết")
     partial["readings"].append(dict(text="thực hiện Quyết định này", engine="ocr2docx-unresolved", score=1))
     assert vote_choice(partial, LEXICON)[1] == "vote_majority"
 
 
-def test_ink_marks_are_recognised():
-    assert ink_mark(review("Hà Nội, ngàyØX tháng {năm 2026", "Hà Nội, ngàyØZ. tháng £{ năm 2026",
-                           "Hà Nội, ngàyØx tháng ¿4 năm 2026"))
-    assert not ink_mark(review("Hà Nội, ngày 02 tháng 11 năm 2026", "Hà Nội, ngày 02 tháng 11 năm 2026"))
+def test_a_majority_never_settles_a_name_or_number():
+    assert vote_choice(review("Đồng chí Trần Văn Hải", "Đồng chí Trần Văn Hải", "Đồng chí Trần Văn Hài"), LEXICON)[0] is None
+    assert vote_choice(review("thu 30 ngày", "thu 30 ngày", "thu 80 ngày"), LEXICON)[0] is None
 
 
-def test_review_page_applies_through_physical_reading_and_flags_later_looks():
+def test_review_page_applies_through_physical_reading_and_leaves_the_rest():
     regions, reviews = card("- Các tỉnh ủy, thành ủy, đảng ủy trực thuộc TW,",
                             "- Các tỉnh ủy, thành ủy, đảng ủy trực thuộc TW,",
                             "- Các tinh ủy, thành ủy, đáng ủy trực thuộc TW,")
     assert review_page(regions, reviews, 1, LEXICON) == 1
     assert reviews[0]["status"] == "APPROVED" and reviews[0]["confirmed_by"] == "vote_majority"
     assert "recheck" not in reviews[0] and not any(r.get("pending") for r in regions)
-    # C8: still-open cards take the best reading and are flagged. / Thẻ còn mở lấy bản tốt nhất và gắn cờ.
+    # A card the vote cannot settle waits for a person. / Thẻ bỏ phiếu không giải được thì chờ người duyệt.
     regions, reviews = card("Ma-ket phông Hội nghị (nền đó)", "Ma-ket phông Hội nghị (nền đỏ)")
-    assert review_page(regions, reviews, 1, set(), minor=False) == 0
-    assert defer_page(regions, reviews, 1) == 1
-    assert reviews[0]["recheck"] == "deferred" and all(r.get("recheck") == "deferred" for r in regions)
+    assert review_page(regions, reviews, 1, set()) == 0
+    assert reviews[0]["status"] == "PENDING"
 
 
 def test_dev_choice_only_overrides_an_explicit_library_setting():

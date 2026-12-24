@@ -27,17 +27,19 @@ function renderAnswer(reply, text){
   const match=line.match(/^\[(\d+)\] (.+)$/);
   if(!match)continue;
   const item=element("li");
-  const source=/^(.*) · phiên bản (\d+) · trang ([\d, ]+)(?: · đoạn (\d+))?$/.exec(match[2]);
+  // "· vùng x0,y0,x1,y1": a block region drawn on the original page / Vùng khối được tô trên trang gốc.
+  const source=/^(.*) · phiên bản (\d+) · trang ([\d, ]+)(?: · đoạn (\d+))?(?: · vùng ([\d.,]+))?$/.exec(match[2]);
   if(source){
-   const open=element("button",source[1],"source-open");
+   const region=source[5]?source[5].split(",").map(Number):null;
+   const open=element("button",source[1],"source-open"+(region?" source-region":""));
    open.type="button";
-   open.onclick=()=>openPreview(source[2],parseInt(source[3],10));
+   open.onclick=()=>openPreview(source[2],parseInt(source[3],10),region);
    item.append(open,document.createTextNode(" · trang "));
    source[3].split(",").forEach((value,i)=>{
     if(i)item.append(document.createTextNode(", "));
     const page=Number(value);
     const button=element("button",String(page),"source-open source-page");
-    button.onclick=()=>openPreview(source[2],page);
+    button.onclick=()=>openPreview(source[2],page,region);
     item.append(button);
    });
    if(source[4])item.append(sourceExcerpt(source[2],source[4]));
@@ -138,6 +140,8 @@ function answerTyper(reply){
   }else{
    frame=undefined;previous=0;reserve=0;
    renderAnswer(reply,target);
+   // Signer/recipient answers open the original page at once. / Câu trả lời khối ký, nơi nhận mở ngay trang gốc.
+   reply.querySelector(".source-region")?.click();
   }
  }
  return {
@@ -240,6 +244,7 @@ $("ask").onsubmit=async e=>{
  messageWithCopy(question,true);
  const {message:reply,copy,report}=messageWithCopy("Đang chuẩn bị trả lời…");
  const typing=answerTyper(reply);$("question").value="";$("chatstatus").textContent="Đang gửi câu hỏi…";
+ const stopElapsed=startElapsed($("chatElapsed"));
  try{const {id}=await api("/api/chat",{method:"POST",headers:{"X-RAG":"1","Content-Type":"application/json"},body:JSON.stringify({question,session,dev:dev.checked})});
  current=id;sendMode(true);send.disabled=false;brandFlip.fast(true);
  let first=true;
@@ -266,7 +271,7 @@ $("ask").onsubmit=async e=>{
   break;
  }await new Promise(r=>setTimeout(r,350));}
  }catch(err){typing.cancel();reply.textContent=err.message;$("chatstatus").textContent="Không thể gửi câu hỏi hoặc nhận câu trả lời.";}
- finally{busy=false;current=null;sendMode(false);brandFlip.fast(false);send.disabled=false;$("question").focus({preventScroll:true});}
+ finally{stopElapsed();busy=false;current=null;sendMode(false);brandFlip.fast(false);send.disabled=false;$("question").focus({preventScroll:true});}
 };
 async function models(){
  $("check").disabled=true;$("summary").textContent="Đang kiểm tra…";

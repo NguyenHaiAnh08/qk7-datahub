@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pymupdf
 
-from run_bank import BANK, fold
+from run_bank import BANK, missing
 
 FONT_DIR = Path("C:/Windows/Fonts")
 CSS = """
@@ -45,12 +45,6 @@ def commit():
                               cwd=Path(__file__).parent, check=True).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         return ""
-
-
-def missing(item, answer):
-    """Required phrases absent from the answer prose. / Các cụm bắt buộc không có trong câu trả lời."""
-    prose = fold(answer.partition("Tài liệu đã dùng")[0])
-    return [phrase for phrase in item.get("must", []) if fold(phrase) not in prose]
 
 
 def verdict(row, item):

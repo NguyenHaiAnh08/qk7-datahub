@@ -29,7 +29,8 @@ function progressSummary(job,percentage){
  for(const value of Object.values(job.batch_progress||{})){
   if((job.activities||[]).some(a=>a.context?.page===value.page))root.append(element("div",(value.model||phaseLabels[value.phase]||value.phase)+": "+value.completed+"/"+value.total+" "+value.unit+formatLocation(value),"progress-location"));
  }
- if(job.status==="needs_review")root.append(element("span",job.pending_reviews?job.pending_reviews+" vùng cần xác minh":"Còn vùng cần xác minh. Chỉ mục chưa được công bố."));
+ const pending=job.pending_review??job.pending_reviews;
+ if(job.status==="needs_review"||job.pending_review>0)root.append(element("span",pending?pending+" nguồn cần xác minh":"Còn nguồn cần xác minh. Chỉ mục chưa được công bố."));
  return root;
 }
 function progressDiagnostics(job){
@@ -39,3 +40,16 @@ function progressDiagnostics(job){
  if(typeof timelineDiagnostics==="function")node.append(timelineDiagnostics(job));
  return node;
 }
+// Seconds waited for an answer, counted in the page without asking the server.
+// Số giây đã chờ câu trả lời, đếm tại giao diện, không hỏi máy chủ.
+function elapsedText(seconds){
+ return seconds<60?`Đã chờ ${seconds} giây`:`Đã chờ ${Math.floor(seconds/60)} phút ${seconds%60} giây`;
+}
+function startElapsed(node,now=Date.now){
+ const began=now();
+ const draw=()=>{node.textContent=elapsedText(Math.floor((now()-began)/1000));};
+ draw();node.hidden=false;
+ const timer=setInterval(draw,1000);
+ return ()=>{clearInterval(timer);node.hidden=true;node.textContent="";};
+}
+if(typeof module!=="undefined")module.exports={elapsedText,startElapsed};

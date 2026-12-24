@@ -74,7 +74,9 @@ def test_app_schedule_extracts_second_document_while_first_encodes(tmp_path, mon
             raise RuntimeError('controlled test stop after overlap')
     for key in ('RAG_WRITER_PORT','RAG_WRITER_KEY','RAG_WRITER_ROOT','RAG_CPU_POOL_PORT','RAG_CPU_POOL_KEY',
                 'RAG_CPU_POOL_ROOT','RAG_CPU_POOL_COUNT','RAG_MODEL_PORT','RAG_MODEL_KEY','RAG_PREWARM'):
-        monkeypatch.delenv(key, raising=False)
+        # setenv first so pytest records the key and removes what the services set later.
+        # Gọi setenv trước để pytest ghi nhận khóa và gỡ giá trị các dịch vụ đặt sau đó.
+        monkeypatch.setenv(key, ''); monkeypatch.delenv(key)
     monkeypatch.setattr(app,'cfg',cfg,raising=False); monkeypatch.setattr(app,'config',path,raising=False)
     monkeypatch.setattr(app,'data_root',root,raising=False)
     monkeypatch.setattr(app,'jobs',{}); monkeypatch.setattr(app,'active_ingest',{}); monkeypatch.setattr(app,'children',set())

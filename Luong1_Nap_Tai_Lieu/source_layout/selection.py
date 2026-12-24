@@ -1,9 +1,7 @@
-"""Exact-score policy / Chính sách tự chọn điểm tuyệt đối."""
-from difflib import SequenceMatcher
-import math
+"""Machine selection of source readings / Chính sách máy chọn bản đọc nguồn."""
 from storage.source_records import (candidate, compact, physical_order, text_of, valid_box, iom,
                              _table_valid, intersection, area)
-from storage.source_records import protected
+from .reading_quality import agree_on_critical, content_loss
 
 AUDIT_ENGINES={'ocr2docx-gap','ocr2docx-unresolved','table-grid','table-retry-audit'}
 
@@ -12,14 +10,14 @@ def _exact_choice(review):
     perfect = perfect_choice(review)
     blocked = (review.get('perfect_structural_block') or review.get('table_cells')
                or review.get('overlapping_owners') or review.get('standalone'))
-    if perfect and not blocked:
+    if perfect and not blocked and undisputed(review):
         return dict(text=perfect['text'], auto_score=1., auto_engine=perfect['engine'])
     return None
 
 
 def _retry_choice(review):
     consensus = review.get('retry_consensus')
-    if consensus and review.get('status') == 'PENDING':
+    if consensus and review.get('status') == 'PENDING' and not review.get('doubts'):
         matches = [r for r in review.get('readings', [])
                    if r.get('engine', '').startswith('retry:region:')
                    and compact(r['text']) == compact(consensus)]
@@ -29,66 +27,22 @@ def _retry_choice(review):
     return None
 
 
-def _ranked_readings(review):
-    readings = review.get('readings', [])
-    if any(r.get('engine') in ('ocr2docx-unresolved', 'ocr2docx-gap', 'table-grid') for r in readings):
-        return None
-    valid = []
-    for r in readings:
-        text, score = r.get('text'), r.get('score')
-        if not isinstance(text, str) or not text.strip():
-            return None
-        if not isinstance(score, (int, float)) or not math.isfinite(score):
-            return None
-        if not r.get('box') or intersection(r['box'], review['box'])/max(1e-9, area(review['box'])) < .85:
-            return None
-        valid.append(r)
-    return sorted(valid, key=lambda r: r['score'], reverse=True) if len(valid) >= 2 else None
-
-
-def _names(text):
-    return tuple(t for t in text.split() if t[:1].isupper())
-
-
-def _same_critical_content(reading, top):
-    return (protected(reading['text']) == protected(top['text'])
-            and _names(reading['text']) == _names(top['text'])
-            and SequenceMatcher(None, compact(reading['text']), compact(top['text']), autojunk=False).ratio() >= .95)
-
-
-def _guarded_review(review):
-    return not (review.get('status') != 'PENDING' or review.get('severity') != 'S2'
-            or review.get('code') != 'AMBIGUOUS_OVERLAP' or review.get('standalone')
-            or review.get('table_cells') or review.get('overlapping_owners'))
-
-
-def _guarded_choice(review, threshold):
-    if not _guarded_review(review):
-        return None
-    valid = _ranked_readings(review)
-    if not valid:
-        return None
-    top = valid[0]
-    if top['score'] < threshold or top.get('engine') == 'native':
-        return None
-    if not str(top.get('engine', '')).startswith(('primary', 'retry:contrast')):
-        return None
-    if any(compact(r['text']) != compact(top['text']) and top['score']-r['score'] < .01 for r in valid[1:]):
-        return None
-    if not all(_same_critical_content(r, top) for r in valid[1:]):
-        return None
-    return dict(text=top['text'], auto_score=float(top['score']), auto_engine=top['engine'])
-
-
-def auto_choice(review, *, threshold=.99):
-    """Apply exact, retry and guarded-ranking policies in their original order. / Áp dụng lần lượt chính sách điểm tuyệt đối, đọc lại và xếp hạng có ràng buộc."""
+def auto_choice(review):
+    """Machine selection from agreeing evidence only; a high score alone never settles a card.
+    Máy chỉ chọn khi bằng chứng đồng thuận; riêng điểm cao không bao giờ chốt thẻ."""
     exact = _exact_choice(review)
-    if exact is not None:
-        return exact
-    retry = _retry_choice(review)
-    if retry is not None:
-        return retry
-    return _guarded_choice(review, threshold)
+    return exact if exact is not None else _retry_choice(review)
+
+
+def undisputed(review):
+    """No reading says something else, and the card names no doubtful word. / Không có bản đọc nào nói khác, và thẻ không nêu từ đáng ngờ nào."""
+    # Such a card holds a single reading, so nothing on it can disagree; only a person closes it.
+    # Thẻ này chỉ có một bản đọc nên không thể có bất đồng; chỉ người duyệt mới được đóng.
+    if review.get('doubts'):
+        return False
+    texts = [r['text'] for r in review.get('readings', []) if r.get('engine') not in AUDIT_ENGINES
+             and isinstance(r.get('text'), str) and r['text'].strip()]
+    return len({compact(t) for t in texts}) <= 1 and agree_on_critical(texts)
 
 
 def perfect_choices(review):
@@ -112,6 +66,11 @@ def apply_perfect(regions, review, page):
     """Select source regions without replacing a table grid or losing word boxes.
     Chọn vùng nguồn thật; không làm mất lưới bảng hoặc tọa độ từ.
     """
+    if review.get('grid_conflict'):
+        review['perfect_structural_block']=True
+        return False
+    # Two readers that disagree need a person even when one scores 1.0. / Hai bản đọc khác nhau cần người xem dù một bản đạt 1.0.
+    if not undisputed(review): return False
     for reading in perfect_choices(review):
         if apply_reading(regions,review,page,reading,policy='exact_score_v4'):
             review.pop('perfect_structural_block',None)
@@ -151,6 +110,12 @@ def apply_reading(regions, review, page, reading, *, policy, operator=False):
         # A partial reading cannot own text outside its bounds. / Không tự nhận vùng thiếu chữ.
         review['perfect_structural_block']=True
         return False
+    if not operator and policy!='active_text':
+        # One gate for every machine path: never lose digits, names, negation or text. / Một chốt cho mọi đường máy chọn: không mất số, tên, phủ định hay nội dung.
+        loss=content_loss(text_of(members),reading['text']) if members else None
+        if loss:
+            review['replacement_refused']=loss
+            return False
     if operator and matches and text_of(matches)!=reading['text']:
         return False
     if not matches:
@@ -202,6 +167,7 @@ def apply_reading(regions, review, page, reading, *, policy, operator=False):
 
 def apply_consensus(regions, review, page):
     """Reuse confirmed crop geometry or a validated grid / Dùng vùng đọc lại hoặc lưới đã đối chiếu."""
+    if review.get('doubts'): return False
     if review.get('status')!='PENDING': return False
     if review.get('table_retry_consensus'):
         members=[r for r in regions if r.get('owner_id')==review.get('owner_id')]
@@ -210,6 +176,10 @@ def apply_consensus(regions, review, page):
         members[0].update(pending=False,auto_accepted=True,score=score,auto_score=score,auto_engine='retry:cell-consensus',verified=False)
         review.update(status='APPROVED',confirmed=members[0]['text'],confirmed_by='auto_rank',auto_score=score,auto_engine='retry:cell-consensus',auto_policy='cell_consensus_v4')
         return True
+    if review.get('image_consensus'):
+        # The OCR reading that the image model confirmed keeps its own word boxes and score. / Bản OCR được model ảnh xác nhận giữ khung từ và điểm của chính nó.
+        backed=next((r for r in review.get('retry_readings',[]) if compact(r['text'])==compact(review['image_consensus'])),None)
+        return apply_reading(regions,review,page,backed,policy='image_support_v1')
     if not review.get('retry_consensus'): return False
     matches=[r for r in review.get('retry_readings',[]) if compact(r['text'])==compact(review['retry_consensus'])]
     if len(matches)!=2 or min(r['score'] for r in matches)<.90: return False

@@ -23,7 +23,7 @@ def gpu_slot(root, query=False):
 
 
 @contextmanager
-def embedding_slot(root, timeout=900):
+def _exclusive_embedding(root, timeout):
     """Run one document embedding batch at a time across worker processes. / Mỗi lúc chỉ một lô embedding giữa các tiến trình tài liệu."""
     # Parallel batches only split the same cores or VRAM and delay every document. / Lô song song chỉ chia nhau cùng lõi hoặc VRAM và làm mọi tài liệu chậm hơn.
     root.mkdir(parents=True, exist_ok=True)
@@ -33,3 +33,42 @@ def embedding_slot(root, timeout=900):
             yield
         finally:
             db.rollback()
+
+
+@contextmanager
+def embedding_slot(root, timeout=900, *, finishing=False):
+    """FIFO across processes with one bounded finish boost. / Xếp lượt liên tiến trình, ưu tiên có hạn khi sắp xong."""
+    import os
+    import time
+    import psutil
+
+    root.mkdir(parents=True, exist_ok=True)
+    end = time.monotonic() + timeout
+    with closing(sqlite3.connect(root/'embedding-queue.sqlite3', timeout=timeout, isolation_level=None)) as db:
+        db.execute("CREATE TABLE IF NOT EXISTS turns(id INTEGER PRIMARY KEY AUTOINCREMENT, pid, born, priority)")
+        ticket = db.execute("INSERT INTO turns(pid,born,priority) VALUES(?,?,?)",
+                            (os.getpid(), psutil.Process().create_time(), int(finishing))).lastrowid
+        try:
+            while True:
+                left = end - time.monotonic()
+                if left <= 0:
+                    raise TimeoutError("EMBEDDING_QUEUE_TIMEOUT")
+                # A final batch can move ahead by one ticket only. / Lô cuối chỉ được vượt một vé.
+                first, pid, born = db.execute(
+                    "SELECT id,pid,born FROM turns ORDER BY id-priority, priority DESC LIMIT 1").fetchone()
+                if first == ticket:
+                    with _exclusive_embedding(root, left):
+                        yield
+                    return
+                try:
+                    dead = psutil.Process(pid).create_time() != born
+                except psutil.NoSuchProcess:
+                    dead = True
+                except psutil.AccessDenied:
+                    dead = False
+                if dead:
+                    db.execute("DELETE FROM turns WHERE id=?", (first,))
+                else:
+                    time.sleep(min(.025, left))
+        finally:
+            db.execute("DELETE FROM turns WHERE id=?", (ticket,))

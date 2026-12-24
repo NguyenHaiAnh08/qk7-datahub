@@ -34,6 +34,8 @@ if __name__=="__main__":
     s.config=args.config.resolve()
     s.cfg=json.loads(s.config.read_text(encoding="utf8"))
     s.data_root=(s.config.parent/s.cfg["data"]).resolve()
+    from runtime_support.device_tier import ensure as ensure_device
+    ensure_device(s)  # Device tier before any hardware() call / Nhận diện mức máy trước mọi lời gọi hardware().
     s.writers.shutdown(wait=True)
     s.configure_ingestion()
     with create_server(args, Handler) as server:

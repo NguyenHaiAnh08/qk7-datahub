@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Luong2_Truy_Van"))
 
-from fact_check import anchored, anchored_facts, problems  # noqa: E402
+from fact_check import anchored, anchored_facts, denies_support, problems, swapped  # noqa: E402
 
 GREEN = ("Cả nước có ít nhất 1.200 công trình xanh được chứng nhận; phát thải khí nhà kính quốc gia giảm ít nhất 9% "
          "so với kịch bản phát triển thông thường.")
@@ -188,3 +188,29 @@ def test_a_quote_contained_in_another_is_not_repeated():
     from query_helpers import joined_quotes
     assert joined_quotes(["gửi Ban Tuyên giáo trước ngày 20/7/2026", "trước ngày 20/7/2026"]) == \
         "gửi Ban Tuyên giáo trước ngày 20/7/2026"
+
+
+def test_a_swapped_word_is_caught_even_when_the_chunk_holds_it():
+    """The new word may appear elsewhere in the page; the swap itself is the changed fact.
+    Từ mới có thể nằm ở chỗ khác trong trang; chính phép thay mới là dữ kiện bị đổi."""
+    quote = "Kinh tế biển tiếp tục khẳng định vai trò là động lực quan trọng của nền kinh tế."
+    page = quote + " Kinh tế số phát triển nhanh."
+    assert "thay_tu" in problems(quote.replace("biển", "số"), [quote], [page])
+    assert "thay_tu" in problems("Nhà nước tạo điều kiện để doanh nghiệp có quyền có nơi ở.",
+                                 ["Nhà nước tạo điều kiện để công dân có quyền có nơi ở."], ["doanh nghiệp"])
+    # Copies, shortenings and framing words are not swaps. / Chép nguyên, rút gọn và thêm từ khung câu không phải phép thay.
+    assert not swapped(quote, [quote])
+    assert not swapped("Theo tài liệu, kinh tế biển tiếp tục khẳng định vai trò là động lực quan trọng.", [quote])
+    assert problems(quote, [quote], [page]) == []
+
+
+def test_a_no_information_sentence_is_recognised():
+    """Abstentions in several wordings, never a plain negated fact. / Câu từ chối nhiều cách nói, không nhầm câu phủ định thường."""
+    for text in ("Theo các tài liệu đã cung cấp, không có thông tin nào về mức phụ cấp.",
+                 "Tài liệu không đề cập đến mức phụ cấp.", "Văn bản chưa nêu thời hạn này."):
+        assert denies_support(text), text
+    assert not denies_support("Không có ý kiến phản đối tại hội nghị.")
+    assert not denies_support("Mức phụ cấp là 50 USD mỗi ngày.")
+    # A partial answer with a caveat still rests on its quotes. / Câu trả lời một phần kèm lưu ý vẫn dựa trên trích dẫn.
+    assert not denies_support("Có chủ trương được thể chế hóa trong Luật Đất đai, Luật Nhà ở, "
+                              "tuy nhiên các nguồn không nêu đủ tên của ba đạo luật.")

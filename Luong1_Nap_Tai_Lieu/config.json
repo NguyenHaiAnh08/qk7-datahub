@@ -61,6 +61,7 @@
   "embedding_queue_wait_ms": 100,
   "embedding_queue_chunks": 32,
   "optional_model_timeout": 45,
+  "vl_timeout_seconds": 90,
   "embedding_token_budget": 4096,
   "persistent_embedding_cache": false,
   "embedding_cache_mb": 128,
@@ -73,7 +74,9 @@
   "source_retry": {
     "enabled": true,
     "max_regions": 128,
-    "page_seconds": 180
+    "page_seconds": 180,
+    "dpi": 300,
+    "max_pixels": 12000000
   },
   "cpu_model_slots": "auto",
   "adaptive_layout": true

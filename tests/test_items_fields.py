@@ -58,3 +58,18 @@ def test_labelled_list_is_copied_with_its_heading_and_stops_at_the_next_field():
     assert first[1] == [13, 19, 22, 25, 28]
     assert second[0] == "2. Điểm cầu các tỉnh – Thành phần tham dự: Lãnh đạo tỉnh ủy, thành ủy."
     assert field_facts(None, SCOPE, "Thành phần tham dự là bao nhiêu người?", lines) == []
+
+
+def test_answer_opens_with_model_lead_in_or_question():
+    import sys
+    sys.path.insert(0, "Luong2_Truy_Van")
+    from answer_address import address, lead_in
+    q = "Chuyên đề 2 được truyền đạt lúc mấy giờ?"
+    good = "Thưa đồng chí, về thời gian truyền đạt chuyên đề 2, tôi tìm được như sau:"
+    assert lead_in(good, q) == good
+    # New figures, names or source codes make it a claim, not a lead-in. / Số liệu, tên mới hay mã nguồn biến nó thành ý cần đối chiếu.
+    assert lead_in("Thưa đồng chí, chuyên đề 2 do đồng chí Nguyễn Văn A truyền đạt lúc 9h:", q) is None
+    assert lead_in("Đồng chí xem chuyên đề 2 [3]", q) is None
+    assert address("Từ 09h45 [1].", q, good) == good + "\n\nTừ 09h45 [1]."
+    assert address("Từ 09h45 [1].", q).startswith("Về nội dung đồng chí hỏi: “Chuyên đề 2 được truyền đạt lúc mấy giờ”")
+    assert address("Chưa tìm thấy đủ bằng chứng.", q) == "Thưa đồng chí, chưa tìm thấy đủ bằng chứng."

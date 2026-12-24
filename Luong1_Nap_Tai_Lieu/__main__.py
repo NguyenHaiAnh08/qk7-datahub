@@ -17,6 +17,10 @@ from .quality_gate import NeedsReview
 from ingestion_services.flow_metrics import position, event
 from language_core.review_pipeline import dictionary_snapshot
 
+# Seconds a run waits for a review save on the same version; a real duplicate worker still fails after it.
+# Số giây một lượt nạp chờ lần lưu xác minh cùng phiên bản; worker chạy trùng thật vẫn thất bại sau thời gian này.
+REVIEW_LOCK_WAIT = 30
+
 
 def main():
     """Dispatch CLI commands using a shared data format. / Điều phối các lệnh CLI trên cùng định dạng dữ liệu để dễ tích hợp."""
@@ -173,7 +177,9 @@ def process(db, root, models, config, selected):
         identifier=version['id']
         with position(version=identifier):
             try:
-                with version_lock(root,identifier):
+                # A review save holds this lock for about a second; wait for it rather than fail the run.
+                # Lần lưu xác minh giữ khóa này khoảng một giây; chờ thay vì làm lượt nạp thất bại.
+                with version_lock(root,identifier,wait=REVIEW_LOCK_WAIT):
                     try:
                         run_version(db, root, version, config, engine, embedder)
                         print(f'{identifier} READY')

@@ -10,44 +10,28 @@ import argparse
 import hashlib
 import json
 import subprocess
+import sys
 import zipfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import app_stage  # noqa: E402
+
+ROOT = app_stage.ROOT
 DIST = ROOT / "packaging" / "installer" / "dist"
 REPO = "tuinehihi/Tro_ly_Tri_Thuc_So"
-# Same rules as the installer: app code and assets, never build tools, tests or data.
-# Cùng quy tắc với bộ cài: mã và tài nguyên app, không có công cụ build, test hay dữ liệu.
-BUILD_ONLY = {"tests", "tools", "packaging", ".venv", ".claude", ".archify", "data", "updates", "__pycache__", "build-exe", "build-setup"}
-SKIP_FILES = {"vision_backup.py"}
-EXTRA = ("Luong2_Truy_Van/LUAT_TRA_LOI.txt",)
-
-
-def package_files():
-    """(archive name, source path) pairs of the update package. / Các cặp (tên trong gói, đường dẫn nguồn)."""
-    # Only files git tracks, so stray local folders never ship. / Chỉ tệp git theo dõi, để thư mục rác cục bộ không lọt vào gói.
-    tracked = subprocess.run(["git", "ls-files", "-z", "--", "*.py", "web/*"], cwd=ROOT, check=True,
-                             capture_output=True).stdout.decode("utf-8").split("\0")
-    files = []
-    for name in sorted(filter(None, tracked)):
-        parts = name.split("/")
-        if parts[0].startswith(".") or any(p in BUILD_ONLY for p in parts) or parts[-1] in SKIP_FILES:
-            continue
-        files.append((name, ROOT / name))
-    files += [(name, ROOT / name) for name in EXTRA]
-    if (ROOT / "TroLyTriThucSo.exe").is_file():
-        files.append(("TroLyTriThucSo.exe", ROOT / "TroLyTriThucSo.exe"))
-    return files
+RUNTIME = ROOT / "packaging" / "installer" / "runtime" / "python.exe"
 
 
 def build(version, full, min_version):
     """Write the zip and update-manifest.json into the dist folder. / Ghi gói zip và update-manifest.json vào thư mục dist."""
+    # Same staged files as the installer: bytecode only, plus the app.py starter. / Cùng bộ tệp với bộ cài: chỉ bytecode, cộng app.py khởi động.
+    folder = app_stage.stage(runtime_python=RUNTIME if RUNTIME.is_file() else None, version=version)
     DIST.mkdir(parents=True, exist_ok=True)
     package = DIST / f"TroLyTriThucSo_update_v{version}.zip"
     with zipfile.ZipFile(package, "w", zipfile.ZIP_DEFLATED) as archive:
-        for name, path in package_files():
-            archive.write(path, name)
-        archive.writestr("VERSION", version + "\n")
+        for path in sorted(p for p in folder.rglob("*") if p.is_file()):
+            archive.write(path, path.relative_to(folder).as_posix())
     digest = hashlib.sha256(package.read_bytes()).hexdigest()
     manifest = {"version": version, "full_installer_required": full, "min_version": min_version,
                 "app_package": {"name": package.name, "sha256": digest, "size": package.stat().st_size}}

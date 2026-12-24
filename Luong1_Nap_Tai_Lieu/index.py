@@ -11,7 +11,7 @@ from pathlib import Path
 
 from .ingestion_state import PIPELINE_REVISION, initialize
 
-SCHEMA_KEY = "schema_p4_v4"
+SCHEMA_KEY = "schema_p4_v5"
 
 
 def local_connect(root):
@@ -53,14 +53,20 @@ def connect(root):
 
 
 def _schema_ready(db):
-    """Require the current migration marker and its embedding metadata table. / Yêu cầu dấu nâng cấp schema hiện tại và bảng metadata embedding."""
+    """Verify the marker and required objects after upgrades. / Kiểm tra dấu nâng cấp và các đối tượng bắt buộc."""
     try:
         return db.execute(
             """SELECT 1 FROM database_state WHERE key=?
                AND EXISTS (SELECT 1 FROM sqlite_master WHERE type='table' AND name='embedding_runs')
+               AND EXISTS (SELECT 1 FROM sqlite_master WHERE type='table' AND name='resume_vectors')
+               AND EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='clear_resume_status')
+               AND EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='clear_resume_deleted')
                AND EXISTS (SELECT 1 FROM sqlite_master WHERE type='table' AND name='search_fields')
-               AND EXISTS (SELECT 1 FROM sqlite_master WHERE type='table' AND name='passage_members')""",
-            (SCHEMA_KEY,),
+               AND EXISTS (SELECT 1 FROM sqlite_master WHERE type='table' AND name='passage_members')
+               AND EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='cleanup_passages_removed')
+               AND (? OR EXISTS (SELECT 1 FROM sqlite_master WHERE type='table' AND name='search_trigram'))""",
+            # Trigram needs SQLite 3.45; older engines run without it. / Trigram cần SQLite 3.45; engine cũ chạy không có nó.
+            (SCHEMA_KEY, sqlite3.sqlite_version_info < (3, 45)),
         ).fetchone() is not None
     except sqlite3.OperationalError as exc:
         if 'no such table' not in str(exc):
@@ -95,10 +101,12 @@ def _initialize_schema(db):
             normalized, tokenize='unicode61 remove_diacritics 2');
     """)
     initialize(db)
-    from .search_fields import initialize_fields
+    from .search_fields import initialize_fields, initialize_trigram
     initialize_fields(db)
-    from .passage_builder import initialize as initialize_passages
+    initialize_trigram(db)
+    from .passage_builder import initialize as initialize_passages, initialize_cleanup
     initialize_passages(db)
+    initialize_cleanup(db)
     with db:
         db.execute("INSERT OR REPLACE INTO database_state VALUES(?,1)", (SCHEMA_KEY,))
 
@@ -236,7 +244,7 @@ def checkpoint(db, version, page, chunks, vectors, reviews, regions=None, *, par
 
 # Sơ đồ 01 · Bước 8 · Kiểm tra cùng một phiên bản trên ba chỉ mục.
 # Đối chiếu trang và FTS trong SQLite, rồi đọc lại tập ID của HNSW.
-def publish(db, version, folder, page_count, *, block_pending=True):
+def publish(db, version, folder, page_count, *, block_pending=True, identity=None):
     """Validate IDs and data before atomically switching the serving pointer. / Xác minh tập ID và dữ liệu rồi chuyển con trỏ phục vụ trong một giao dịch."""
     # Validate physical provenance and unresolved conflicts before constructing FAISS. / Kiểm tra nguồn vật lý và xung đột chưa giải quyết trước khi dựng FAISS.
     pending = [(p, r.get('code','PENDING')) for p, raw in db.execute(
@@ -297,6 +305,11 @@ def publish(db, version, folder, page_count, *, block_pending=True):
         # The header's own number lets questions name the document. / Số hiệu ở đầu văn bản giúp câu hỏi gọi đúng văn bản.
         from .document_number import record_number
         record_number(db, version["id"])
+        from .source_layout.document_identity import record_identity
+        from .structure_validation import validate_fields
+        if identity is not None:
+            record_identity(db,version["id"],identity)
+        validate_fields(db,version["id"])
         # Version-ID guards prevent old runs from rolling back the serving pointer. / Điều kiện theo ID ngăn việc chạy lại bản cũ đẩy lùi con trỏ đang phục vụ.
         db.execute("""INSERT INTO active VALUES(?,?) ON CONFLICT(doc) DO UPDATE SET version=excluded.version
                       WHERE excluded.version > active.version""", (version["doc"], version["id"]))

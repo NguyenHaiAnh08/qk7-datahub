@@ -14,6 +14,7 @@ from document_core.layout_base import malformed_text
 from document_core.ocr_recognition import recognize, word_rows
 from document_core.scan_tables import detect_grid
 from document_core.page_classifier import page_evidence, classify_page as classify_paint, hidden_candidates
+from .table_layout.ruled_grid import ruled_grids
 from .source_fusion import area, clipped_box, compact, intersection, iom, union_box, stable_id
 
 
@@ -188,12 +189,22 @@ def recover_page(vision, page, image, folder, page_no, rotation=0):
         original=opened.convert('RGB')
     # Turn an upside-down or sideways page upright first; PIL rotates counter-clockwise. / Dựng trang lộn ngược hoặc nằm ngang trước; PIL xoay ngược chiều kim đồng hồ.
     upright=original.rotate(-rotation,expand=True) if rotation else original
+    # Brighten dim or stained paper and sharpen soft scans; geometry is unchanged. / Làm sáng nền tối, ố và làm nét bản mờ; không đổi hình học.
+    from document_core.page_cleanup import clean_page
+    upright,cleanup=clean_page(upright,deskew=False)
+    if cleanup['flattened'] or cleanup['sharpened']:
+        report('Scan cleanup',{'flattened':cleanup['flattened'],'sharpened':cleanup['sharpened']})
     with stage('OCR2DOCX deskew and grid'):
         grid=detect_grid(upright) if options.get('tables',True) else None
         # Do not rotate a detected grid: preserve exact cell boundaries for citation. / Không xoay lưới đã phát hiện; giữ chính xác biên ô để dẫn nguồn.
         raster,angle=straighten(upright,exact_angle=True) if options.get('deskew',True) and grid is None else (upright,0.)
         if grid is None and options.get('tables',True) and angle:
             grid=detect_grid(raster)
+        # Faint, broken or few-row rules: one logical grid per table block. / Đường kẻ mờ, đứt hoặc ít hàng: mỗi khối bảng một lưới logic.
+        extra=[]
+        if grid is None and options.get('tables',True):
+            found=ruled_grids(raster)
+            grid,extra=(found[0],found[1:]) if found else (None,[])
     # Both rotations turn about the image centre, so they add up into one exact mapping. / Hai phép xoay quanh tâm ảnh cộng lại thành một phép ánh xạ chính xác.
     mapping=RasterMapping(original.size,raster.size,angle-rotation)
     with stage('OCR2DOCX multi-pass and recovery'):
@@ -235,6 +246,11 @@ def recover_page(vision, page, image, folder, page_no, rotation=0):
     table,consumed=_grid_table(grid,records,mapping,page_no) if grid else (None,set())
     regions=[]
     if table: regions.append(table)
+    # Other tables on the page take their own cells; only the largest grid cleans rules before OCR. / Bảng khác trên trang lấy ô riêng; chỉ lưới lớn nhất được xóa đường kẻ trước OCR.
+    for other in extra:
+        more,used=_grid_table(other,{k:[w for w in g if id(w) not in consumed] for k,g in records.items()},mapping,page_no)
+        if more:
+            regions.append(more); consumed|=used
     unresolved=[]
     for key,group in records.items():
         remaining=[w for w in group if id(w) not in consumed]

@@ -61,3 +61,21 @@ def test_report_summarizes_by_kind_and_names_missing_phrases():
     assert missing(item, rows[1]["answer"]) == ["Quan điểm thứ nhất", "Quan điểm thứ năm"]
     body = build_html(rows, BANK, "T", "")
     assert "Có 5 nhóm." in body and "Không đạt" in body and "Thiếu cụm: Quan điểm thứ nhất" in body
+
+
+def test_time_range_requires_both_endpoints_in_order_and_a_source():
+    """Accept equivalent ranges only. / Chỉ nhận khoảng giờ tương đương."""
+    from report_pdf import missing
+
+    docs = {"A": "agenda.pdf"}
+    item = dict(kind="table", docs=["A"], must=["13h05 - 14h30"])
+    source = "\nTài liệu đã dùng\n[1] agenda.pdf · phiên bản 3 · trang 1"
+    for span in ("13h05–14h30", "13h05 - 14h30", "từ 13h05 đến 14h30", "13:05 tới 14:30"):
+        assert score(item, span + source, docs)["pass"]
+        assert not missing(item, span + source)
+        assert not score(item, span, docs)["pass"]
+    for span in ("14h30 đến 13h05", "13h05 đến 14h31", "13h05 hoặc 14h30",
+                 "113h05 - 14h30", "13h05 - 14h300", "13h05", "13h05, 14h30"):
+        assert not score(item, span + source, docs)["pass"]
+        assert missing(item, span + source) == item["must"]
+    assert missing(item, "Xem nguồn" + source + " 13h05 - 14h30") == item["must"]

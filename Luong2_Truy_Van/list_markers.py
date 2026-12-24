@@ -20,6 +20,14 @@ def marker(raw):
     return next((name for name, pattern in MARKERS if pattern.match(raw)), None)
 
 
+def split_marker(text):
+    """(marker, rest) of a listed point; the marker is "" when there is none. / (dấu mở đầu, phần còn lại) của một ý; dấu rỗng khi không có."""
+    found = next((match for _, pattern in MARKERS if (match := pattern.match(text))), None)
+    end = found.end() if found else 0
+    end += len(re.match(r"[\s,.:–-]*", text[end:]).group()) if found else 0
+    return text[:end], text[end:]
+
+
 def heading_like(raw):
     """A short title line without closing punctuation (e.g. "1. Về 5 nhóm quan điểm chỉ đạo").
     Dòng tiêu đề ngắn không có dấu kết câu (ví dụ "1. Về 5 nhóm quan điểm chỉ đạo")."""

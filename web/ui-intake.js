@@ -54,7 +54,7 @@ async function removeDocument(job){
    submitted.delete(id);
    panels.docs.select.querySelector('option[value="'+id+'"]')?.remove();
   }
-  if(result.removed.includes("doc-"+preview?.version))closePreview();
+  if(result.removed.includes("doc-"+(preview?.version??reading?.version)))closePreview();
   lastDocs="";
   await docs();
   $("uploadstatus").textContent="Đã xóa "+job.name+" khỏi kho tra cứu.";
@@ -81,10 +81,19 @@ async function docs(){
  const filtered=$("onlyDuplicates").checked;
  const duplicates=new Set(filtered?await api("/api/duplicates"):[]);
  if(filtered!==$("onlyDuplicates").checked)return;
- const signature=JSON.stringify([list.map(j=>[j.id,j.name,j.status,j.stage,j.done,j.total,j.error,j.percent,j.progress,j.batch_progress,(j.activities||[]).map(a=>[a.stage,a.context,a.started_at]),j.pending_reviews,j.ingestion_capacity]),filtered,[...duplicates]]);if(signature===lastDocs)return;lastDocs=signature;
+ const signature=JSON.stringify([list.map(j=>[j.id,j.name,j.status,j.stage,j.done,j.total,j.error,j.percent,j.progress,j.batch_progress,(j.activities||[]).map(a=>[a.stage,a.context,a.started_at]),j.pending_reviews,j.pending_review,j.ingestion_capacity]),filtered,[...duplicates]]);if(signature===lastDocs)return;lastDocs=signature;
  $("count").textContent=list.filter(x=>["queued","running"].includes(x.status)).length;
+ // Documents and sources awaiting review; pending_review is stored data, so it survives a restart.
+ // Số tài liệu và số nguồn cần xác minh; pending_review lấy từ dữ liệu bền nên còn đúng sau khi mở lại.
+ const reviewing=list.filter(x=>x.status==="needs_review"||x.pending_review>0).length;
+ const sources=list.reduce((sum,x)=>sum+(x.pending_review||0),0);
+ $("reviewCount").hidden=!reviewing;$("reviewCount").textContent=reviewing+" tài liệu"+(sources?" · "+sources+" nguồn":"")+" cần xác minh";
  $("queue").replaceChildren();if(!list.length||filtered&&!duplicates.size)$("queue").append(element("p",filtered?"Không có tài liệu trùng nội dung.":"Chưa có tài liệu trong hàng chờ.","empty"));
- for(const job of list.reverse()){
+ // Newest first, but documents needing review lead, fewest pending regions first.
+ // Mới nhất trước; tài liệu cần xác minh lên đầu, ít vùng cần xác minh nhất trước.
+ const order=job=>job.status==="needs_review"?(job.pending_review??job.pending_reviews??Infinity):Infinity;
+ const ordered=list.reverse().map((job,i)=>[job,i]).sort((a,b)=>order(a[0])-order(b[0])||a[1]-b[1]).map(([job])=>job);
+ for(const job of ordered){
  const previous=tasks.docs.get(job.id);
  if(job.status==="ready"){
   const wasSubmitted=submitted.delete(job.id);
@@ -133,7 +142,7 @@ async function docs(){
  }
  if(dev.checked && (job.status==="ready"||job.done>0||job.progress?.extraction?.done>0)){
   const inspect=element("button","Xem nội dung đã đọc","outline");
-  inspect.onclick=()=>{pendingReads.push(job);showNextRead();};
+  inspect.onclick=()=>openReads(job.id.slice(4));
   $("queue").append(inspect);
  }
  }drawPanel("docs");
@@ -152,6 +161,43 @@ function setIntake(visible){
  intakeToggle.title=label;
  intakeToggle.setAttribute("aria-label",label);
 }
+// Draggable splitter between the two visible panes; ratio is the left pane's share, kept 20-80 %.
+// Thanh kéo giữa hai khung đang hiện; tỉ lệ là phần chiều rộng của khung trái, giữ trong 20-80 %.
+const splitter=$("paneSplitter");
+function setSplit(ratio,save=true){
+ ratio=Math.min(.8,Math.max(.2,ratio));
+ const style=$("workspace").style;
+ style.setProperty("--split",ratio);
+ style.setProperty("--col-a",ratio+"fr");
+ style.setProperty("--col-b",(1-ratio)+"fr");
+ splitter.setAttribute("aria-valuenow",String(Math.round(ratio*100)));
+ if(save)uiPrefs.set("pane_split",ratio);
+ return ratio;
+}
+function currentSplit(){return parseFloat($("workspace").style.getPropertyValue("--split"))||.5;}
+splitter.onpointerdown=e=>{
+ if(e.button!==0)return;
+ e.preventDefault();
+ const box=$("workspace").getBoundingClientRect(),gap=18;
+ splitter.setPointerCapture(e.pointerId);
+ splitter.classList.add("dragging");document.body.classList.add("splitting");
+ // Move without saving; save once on release. / Kéo thì chưa lưu; thả tay mới lưu một lần.
+ let moved=false;
+ splitter.onpointermove=event=>{moved=true;setSplit((event.clientX-box.left-gap/2)/(box.width-gap),false);};
+ splitter.onlostpointercapture=()=>{
+  if(moved)setSplit(currentSplit());
+  splitter.onpointermove=splitter.onlostpointercapture=null;
+  splitter.classList.remove("dragging");document.body.classList.remove("splitting");
+ };
+};
+splitter.ondblclick=()=>setSplit(.5);
+splitter.onkeydown=e=>{
+ const step=e.key==="ArrowLeft"?-.02:e.key==="ArrowRight"?.02:0;
+ if(step){e.preventDefault();setSplit(currentSplit()+step,false);}
+};
+// A held arrow key saves once, when it is released. / Giữ phím mũi tên thì chỉ lưu một lần khi nhả.
+splitter.onkeyup=e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight")setSplit(currentSplit());};
+setSplit(parseFloat(uiPrefs.get("pane_split"))||.5,false);
 intakeToggle.onclick=()=>setIntake($("intake").hidden);
 if(readOnly)setIntake(false);
 
@@ -160,6 +206,7 @@ function closePreview(restore=true){
  previewRequest++;
  preview?.observer.disconnect();
  preview=null;
+ setReading(false);
  $("pdfPreview").hidden=true;
  $("pdfPreview").classList.remove("expanded");
  drawIcon($("pdfExpand"),"expand");
@@ -235,8 +282,19 @@ function pdfSheets(source,version){
  pdfDocument.replaceChildren(...sheets);
  return {observer,sheets};
 }
-async function openPreview(version,page){
+// Draw a block region [x0,y0,x1,y1] (page fractions) and scroll to it. / Tô vùng khối (tỷ lệ trang) và cuộn tới.
+function markPdfRegion(page,region){
+ const sheet=preview?.sheets[page-1];
+ if(!sheet||!Array.isArray(region)||region.length!==4)return;
+ const [x0,y0,x1,y1]=region;
+ const mark=element("div",undefined,"pdf-region");
+ Object.assign(mark.style,{left:x0*100+"%",top:y0*100+"%",width:(x1-x0)*100+"%",height:(y1-y0)*100+"%"});
+ sheet.append(mark);
+ pdfViewport.scrollTop=Math.max(0,sheet.offsetTop+y0*sheet.clientHeight-48);
+}
+async function openPreview(version,page,region){
  const token=++previewRequest;
+ setReading(false);
  if($("pdfPreview").hidden)restoreIntake=!$("intake").hidden;
  setIntake(false);
  $("workspace").classList.add("preview-open");
@@ -256,6 +314,7 @@ async function openPreview(version,page){
   $("pdfPages").textContent="/ "+source.pages;
   zoomPdf(1);
   showPdfPage(page);
+  markPdfRegion(page,region);
  }catch(error){if(token===previewRequest)$("pdfStatus").textContent=error.message;}
 }
 $("pdfClose").onclick=()=>closePreview();

@@ -125,3 +125,35 @@ def test_a_lead_line_carrying_facts_from_outside_the_list_is_kept():
     lead_with_count = ("Giữ nguyên 19 điều, chia thành các nhóm. [60][65]", {}, [60, 65])
     _, claims = cover_points(store(), [60, 65, 66, 67, 68, 69, 70], ["a"], [lead_with_count], make)
     assert claims[0] == lead_with_count and [claim[2] for claim in claims[1:]] == [[66], [68], [70]]
+
+
+def test_points_the_model_already_told_are_cited_not_repeated():
+    """One model sentence tells every point but cites only two: its citations grow, no verbatim line is added.
+    Một câu model nêu đủ các ý nhưng chỉ dẫn hai: bổ sung nguồn cho câu đó, không thêm dòng nguyên văn."""
+    text = "Ba vấn đề là vị trí địa chiến lược, đổi mới quản trị quốc gia và cạnh tranh chiến lược trên biển."
+    line = json.dumps({"text": text, "sources": [{"id": 65, "quote": LEAD}, {"id": 66, "quote": "x"}]}, ensure_ascii=False)
+    told = (text, {}, [65, 66])
+    lines, claims = cover_points(store(), [65, 66, 67, 68, 69, 70], [line], [told], make,
+                                 own_words=lambda line, claim: claim[0] == text)
+    assert [claim[0] for claim in claims] == [text]
+    assert claims[0][2] == [65, 66, 68, 70]
+
+
+def test_a_widened_sentence_that_fails_verification_gets_the_missing_point_only():
+    """Four of five points told: only the untold one is added. / Đủ bốn trên năm ý: chỉ thêm ý còn thiếu."""
+    text = "Hai vấn đề là vị trí địa chiến lược và đổi mới quản trị quốc gia."
+    line = json.dumps({"text": text, "sources": [{"id": 65, "quote": LEAD}, {"id": 66, "quote": "x"}]}, ensure_ascii=False)
+    lines, claims = cover_points(store(), [65, 66, 67, 68, 69, 70], [line], [(text, {}, [65, 66])], make,
+                                 own_words=lambda line, claim: claim[0] == text)
+    assert [claim[0] for claim in claims] == [text, "Thứ ba, cạnh tranh chiến lược trên biển."]
+    assert claims[0][2] == [65, 66, 68]
+
+
+def test_a_cited_point_whose_content_is_absent_is_still_answered():
+    """Citing four points while telling one does not answer the other three. / Dẫn bốn ý mà chỉ nêu một ý thì chưa trả lời ba ý kia."""
+    text = "Vấn đề đầu tiên là vị trí địa chiến lược."
+    line = json.dumps({"text": text, "sources": [{"id": cid, "quote": "x"} for cid in (65, 66, 68, 70)]}, ensure_ascii=False)
+    _, claims = cover_points(store(), [65, 66, 67, 68, 69, 70], [line], [(text, {}, [65, 66, 68, 70])], make,
+                             own_words=lambda line, claim: True)
+    assert [claim[0] for claim in claims] == [text, "Thứ hai, đổi mới quản trị quốc gia.",
+                                              "Thứ ba, cạnh tranh chiến lược trên biển."]

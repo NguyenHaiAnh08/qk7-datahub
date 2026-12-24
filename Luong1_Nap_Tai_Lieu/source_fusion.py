@@ -12,21 +12,68 @@ from storage.source_records import (area, candidate, classify_page, clipped_box,
 REVISION = 'source-fusion-v2-ocr2docx'
 
 
-def _table_agrees(table, item):
+def _cell_conflicts(table, item):
     """Check an overlapping word against the cell at its own position. / Đối chiếu từ chồng lấp với ô tại đúng vị trí của nó."""
     cells = table['cells']
     tokens = item.get('word_boxes') or [{'text': item['text'], 'box': item['box']}]
     if compact(' '.join(w['text'] for w in tokens))!=compact(item['text']):
-        return False
+        return None
+    conflicts=set()
+    offsets={}
     for word in tokens:
         b = word.get('box')
         if not valid_box(b):
-            return False
+            return None
         matches = [c for c in cells if intersection(c['box'], b)/area(b) >= .70]
-        if len(matches)!=1 or not re.search(r'(?<!\w)'+re.escape(' '.join(word['text'].split()))+r'(?!\w)', ' '.join(matches[0]['text'].split())):
-            # A line may span several cells; without word boxes, do not guess its ownership. / Dòng có thể đi qua nhiều ô; thiếu khung từ thì không đoán chủ vùng.
-            return False
-    return True
+        if len(matches)!=1:
+            return None
+        # Never match repeated words to one occurrence. / Mỗi lần xuất hiện cần vị trí riêng.
+        cell=matches[0]
+        key=cell['row'],cell['column']
+        phrase=unicodedata.normalize('NFC',' '.join(word['text'].split()))
+        content=unicodedata.normalize('NFC',' '.join(cell['text'].split()))
+        hit=re.compile(r'(?<!\w)'+re.escape(phrase)+r'(?!\w)').search(content,offsets.get(key,0))
+        if hit:
+            offsets[key]=hit.end()
+        else:
+            conflicts.add(key)
+    return conflicts
+
+
+def _distinct(regions):
+    """Keep repeats at different positions. / Giữ chữ lặp ở các vị trí khác nhau."""
+    result=[]
+    for item in regions:
+        if not any(compact(item['text'])==compact(k['text']) and iom(item['box'],k['box'])>=.85 for k in result):
+            result.append(item)
+    return result
+
+
+def _table_differences(table, alternatives):
+    """Separate grid disagreements from local text differences. / Tách sai lưới và sai chữ từng ô."""
+    def grid(t):
+        return {(c['row'],c['column']):(c.get('row_end',c['row']+1),c.get('column_end',c['column']+1),
+                compact(c['text'])) for c in t['cells']}
+    expected=grid(table)
+    cells=set()
+    structural=False
+    for item in alternatives:
+        if item.get('kind')=='table':
+            if not _table_valid(item):
+                structural=True
+                continue
+            actual=grid(item)
+            if actual.keys()!=expected.keys() or any(v[:2]!=actual[k][:2] for k,v in expected.items()):
+                structural=True
+                continue
+            cells.update(k for k,v in expected.items() if v!=actual[k])
+        else:
+            changed=_cell_conflicts(table,item)
+            if changed is None:
+                structural=True
+            else:
+                cells.update(changed)
+    return structural,sorted(cells)
 
 
 def _group_review(selected, alternatives, code, *, blocking=True):
@@ -36,10 +83,7 @@ def _group_review(selected, alternatives, code, *, blocking=True):
     bounds = union_box(r['box'] for r in all_items)
     readings = []
     for origin in dict.fromkeys(r['origin'] for r in all_items):
-        group=[]
-        for r in all_items:
-            if r['origin']==origin and not any(compact(r['text'])==compact(k['text']) and iom(r['box'],k['box'])>=.85 for k in group):
-                group.append(r)
+        group=_distinct(r for r in all_items if r['origin']==origin)
         # Bind each selectable reading to its exact physical candidates.
         # Liên kết lựa chọn với đúng ứng viên vật lý.
         readings.append(dict(text=text_of(group),engine=origin,box=union_box(r['box'] for r in group),
@@ -115,12 +159,23 @@ def fuse_candidates(candidates, page_type):
         _annotate([table], others)
         # Exact PDF tables are checked only against the same PDF text. / Bảng PDF chính xác chỉ đối chiếu với chính lớp chữ PDF.
         exact = table.get('engine') == 'pdf-table'
-        conflict = any((not _table_valid(r) or sorted((c['row'],c['column'],c.get('row_end',c['row']+1),c.get('column_end',c['column']+1),compact(c['text'])) for c in r['cells']) !=
-                         sorted((c['row'],c['column'],c.get('row_end',c['row']+1),c.get('column_end',c['column']+1),compact(c['text'])) for c in table['cells'])
-                         if r.get('kind')=='table' else not _table_agrees(table,r)) for r in others
-                       if not exact or r['origin'].startswith('native'))
+        # A ruled OCR grid owns its geometry; a layout model's differently shaped table is cell evidence, not a conflict.
+        # Lưới OCR theo đường kẻ quyết định hình dạng; bảng khác hình của mô hình bố cục là bằng chứng theo ô, không phải xung đột.
+        if table.get('engine') == 'ocr2docx-grid':
+            shaped = [r for r in others if r.get('kind') == 'table' and r['origin'].startswith('layout') and _table_valid(r)
+                      and {(c['row'], c['column']) for c in r['cells']} != {(c['row'], c['column']) for c in table['cells']}]
+            # A scanner's hidden text layer inside the grid is a reading per cell as well. / Lớp chữ ẩn của máy quét trong lưới cũng là bản đọc theo ô.
+            hidden = [r for r in others if r['origin'].startswith('native') and r.get('native_hidden') and r.get('kind') != 'table']
+            if shaped or hidden:
+                from .table_layout.cell_vote import hidden_cells, layout_cells
+                table['cell_alternatives'] = [a for r in shaped for a in layout_cells(table, r)] + hidden_cells(table, hidden)
+                others = [r for r in others if r not in shaped and r not in hidden]
+        structural,cells=_table_differences(table,(r for r in others if not exact or r['origin'].startswith('native')))
+        conflict=structural or bool(cells)
         if conflict or table.get('pending') or table['score']<.55:
-            reviews.append(_group_review([table], others, 'CELL_OWNERSHIP_CONFLICT' if conflict else 'UNVERIFIED_TABLE'))
+            review=_group_review([table], others, 'CELL_OWNERSHIP_CONFLICT' if conflict else 'UNVERIFIED_TABLE')
+            review.update(grid_conflict=structural,conflict_cells=[list(k) for k in cells])
+            reviews.append(review)
         selected.append(table)
     for group in _components([r for r in items if r['candidate_id'] not in consumed]):
         origins = defaultdict(list)
@@ -132,14 +187,12 @@ def fuse_candidates(candidates, page_type):
         primary_origin = min(origins, key=lambda o: (source_rank(o, policy), o))
         primary = origins[primary_origin]
         # Collapse identical overlapping reads inside one pass, but not legitimate repeated positions. / Gộp bản đọc trùng chồng nhau trong một lượt, vẫn giữ lặp ở vị trí thật khác.
-        keep = []
-        for r in primary:
-            if not any(compact(r['text']) == compact(k['text']) and iom(r['box'], k['box']) >= .85 for k in keep):
-                keep.append(r)
+        keep = _distinct(primary)
         alternatives = [r for r in group if r not in keep]
         _annotate(keep, alternatives)
         main = text_of(keep)
-        other_groups = [rs for origin, rs in origins.items() if origin != primary_origin]
+        # Apply identical duplicate rules on both sides. / Lọc trùng cùng vị trí ở cả hai phía.
+        other_groups=[_distinct(rs) for origin,rs in origins.items() if origin!=primary_origin]
         conflict = any(compact(text_of(rs))!=compact(main) or protected(text_of(rs))!=protected(main) for rs in other_groups)
         intra=any(iom(a['box'],b['box'])>=.65 for i,a in enumerate(keep) for b in keep[i+1:])
         if intra:
@@ -148,6 +201,8 @@ def fuse_candidates(candidates, page_type):
             code = ('PROTECTED_CONFLICT' if any(protected(main) != protected(text_of(rs)) for rs in other_groups)
                     else 'AMBIGUOUS_OVERLAP')
             reviews.append(_group_review(keep, alternatives, code))
+            if code=='PROTECTED_CONFLICT':
+                reviews[-1]['protected_tokens']=[list(protected(r['text'])) for r in reviews[-1]['readings']]
         elif (policy == 'SEARCHABLE_SCAN' and primary_origin == 'native') or any(
                 r['score'] < .55 or r.get('pending') or r.get('kind') == 'table' for r in keep):
             reviews.append(_group_review(keep, alternatives, 'UNVERIFIED_READING'))

@@ -52,7 +52,33 @@ Tài liệu đã lập chỉ mục bằng Sentence Transformers vẫn tìm đư�
 
 ### Lightweight Adaptive RAG
 
-Ứng dụng mặc định chọn cấu hình theo VRAM NVIDIA phát hiện được và RAM hệ thống. Có thể chỉ định `RAG_PROFILE=cpu`, `light` hoặc `balanced`. Với laptop không có GPU hoặc muốn kiểm tra CPU-only, chạy trong PowerShell:
+**Mức cấu hình máy.** Lần đầu mở app sau khi cài, app đo CPU, RAM và GPU NVIDIA rồi xếp máy vào mức cao nhất mà máy đạt đủ mọi điều kiện tối thiểu:
+
+| Mức | Tối thiểu | Hồ sơ nội bộ |
+|---|---|---|
+| Light | CPU 6 nhân / 8 luồng, RAM 16 GB, không cần GPU | `cpu` |
+| Pro | Như Light, thêm GPU NVIDIA từ 4 GB VRAM | `light` |
+| Pro Max | CPU 16 nhân / 32 luồng, RAM 32 GB, GPU NVIDIA từ 8 GB VRAM | `balanced` |
+
+Cách tính:
+- RAM so theo dung lượng dùng được, dung sai 10%. Ví dụ: 15,4 GB vẫn tính là 16 GB.
+- GPU NVIDIA dưới 4 GB VRAM, GPU tích hợp và màn hình ảo không được tính.
+- Máy dưới mức Light vẫn chạy ở Light, kèm cảnh báo `below_minimum`.
+
+Kết quả lưu ở khóa `device` trong `data/settings.json`. App chỉ nhận diện lại khi:
+- vân tay phần cứng đổi (CPU, RAM, card màn hình, driver),
+- đổi phiên bản app,
+- hoặc lần trước bị lỗi.
+
+Khi `nvidia-smi` treo hoặc lỗi driver, app rơi về Light và ghi lý do. Mỗi câu hỏi đọc mức qua biến môi trường `RAG_DEVICE_TIER` do app truyền xuống, không gọi lại `nvidia-smi`.
+
+Đọc hoặc chọn tay mức qua API:
+- `GET /api/settings/device`
+- `POST /api/settings/device` với thân `{"manual_tier": "light" | "pro" | "pro_max" | null}`. Mức chọn tay áp dụng từ câu hỏi kế tiếp.
+
+Thứ tự ưu tiên: `RAG_PROFILE` → mức chọn tay → mức tự nhận diện.
+
+`RAG_PROFILE` là biến ghi đè dành cho nhà phát triển, nhận giá trị `cpu`, `light` hoặc `balanced`. Với laptop không có GPU hoặc muốn kiểm tra CPU-only, chạy trong PowerShell:
 
     $env:RAG_PROFILE = "cpu"
     .\.venv\Scripts\python.exe app.py --browser

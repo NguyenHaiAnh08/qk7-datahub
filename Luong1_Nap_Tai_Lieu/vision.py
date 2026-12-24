@@ -26,6 +26,26 @@ def overlap(left, right):
     return max(0, min(x1,a1)-max(x0,a0))*max(0,min(y1,b1)-max(y0,b0))/max(area, 1e-9)
 
 
+def vl_number_type(device, weights):
+    """'float32' when this CPU only emulates bfloat16 and has the memory for it, else None (keep the checkpoint's own type).
+    'float32' khi CPU chỉ giả lập bfloat16 và còn đủ bộ nhớ, ngược lại None (giữ kiểu của checkpoint).
+
+    Emulated bfloat16 measured 4-8 times slower for the same text. / Đo thực tế bfloat16 giả lập chậm hơn 4-8 lần mà ra cùng chữ."""
+    if not str(device).startswith("cpu"):
+        return None
+    try:
+        import psutil
+        import torch
+        # Private in torch, so a missing probe means "unknown": keep the old behaviour. / Hàm nội bộ của torch; thiếu nghĩa là "không rõ": giữ như cũ.
+        if torch.cpu._is_avx512_bf16_supported() or torch.cpu._is_amx_tile_supported():
+            return None
+        doubled = 2*sum(f.stat().st_size for f in Path(weights).glob("*.safetensors"))
+        # No weights found means the need is unknown, not zero. / Không thấy trọng số nghĩa là chưa biết cần bao nhiêu, không phải bằng 0.
+        return "float32" if doubled and psutil.virtual_memory().available > doubled+1024**3 else None
+    except (ImportError, AttributeError, OSError):
+        return None
+
+
 class Vision:
     """Load readers lazily so reliable PDFs use the lightweight path. / Khởi tạo bộ đọc khi cần để trang PDF tốt đi theo đường xử lý nhẹ."""
 
@@ -116,7 +136,9 @@ class Vision:
             pipeline_config = load_pipeline_config(name)
             # The detector uses inference.pdiparams; the VL reader uses Transformers weights. / Detector dùng tệp inference.pdiparams; bộ đọc VL dùng checkpoint Transformers.
             pipeline_config["SubModules"]["LayoutDetection"]["engine"] = "paddle_static"
+        number_type = vl_number_type(self.config["paddle_device"], recognition)
         return PaddleOCRVL(
+            **({"engine_config": {"dtype": number_type}} if number_type and not with_layout else {}),
             pipeline_version=self.config["vl_version"],
             layout_detection_model_dir=str(layout), vl_rec_model_dir=str(recognition),
             use_doc_orientation_classify=False, use_doc_unwarping=False,
@@ -137,7 +159,7 @@ class Vision:
         from model_services.model_client import available, call
 
         if self.shared and available() and not with_layout:
-            return call("vl", [str(image)])
+            return call("vl", [str(image)], timeout=self.config.get("vl_timeout_seconds"))
         """Đọc vùng yếu và chuyển bbox của kết quả về tỷ lệ ảnh cắt."""
         from PIL import Image
 

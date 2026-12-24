@@ -2,7 +2,7 @@
 import hashlib
 import json
 
-PIPELINE_REVISION='source-fusion-v4-region-retry:grammar-v5.2-rag:sentence-v5-indent-continuation:passage-v1-250t:image-layers-v1:scan-screen-v1'
+PIPELINE_REVISION='source-fusion-v5-cell-ownership:grammar-v5.2-rag:sentence-v10-field-evidence:passage-v4-balanced:image-layers-v2:scan-screen-v1:line-reread-v1'
 
 
 def legacy_names(content):
@@ -27,7 +27,7 @@ def signature(config, dictionary=((),())):
     # Thread budgets do not change source content / Ngân sách luồng không đổi nội dung nguồn.
     excluded.add('model_cpu_threads')
     # Scheduling and device choice do not change source text. / Lập lịch và chọn thiết bị không đổi nội dung nguồn.
-    excluded.update({'cpu_model_slots','serial_embedding','embedding_gpu'})
+    excluded.update({'cpu_model_slots','serial_embedding','embedding_gpu','vl_timeout_seconds'})
     # The experimental LLM check applies from the next page on; no restart. / Kiểm tra LLM thử nghiệm áp dụng từ trang kế tiếp, không chạy lại.
     excluded.update({'llm_source_review','vote_source_review','defer_source_review','llm_question_intent'})
     content=legacy_names({k:v for k,v in config.items() if k not in excluded})
@@ -44,6 +44,13 @@ def initialize(db):
     """Extend the original SQLite schema without changing legacy chunk columns. / Mở rộng schema SQLite mà không đổi cột đoạn dữ liệu cũ."""
     db.executescript('''
     CREATE TABLE IF NOT EXISTS embedding_runs(version INTEGER PRIMARY KEY, fingerprint TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS resume_vectors(
+        version INTEGER, fingerprint TEXT, normalized TEXT, vec BLOB NOT NULL,
+        PRIMARY KEY(version, fingerprint, normalized));
+    CREATE TRIGGER IF NOT EXISTS clear_resume_status AFTER UPDATE OF status ON versions
+    WHEN NEW.status IN ('DELETED','READY') BEGIN DELETE FROM resume_vectors WHERE version=NEW.id; END;
+    CREATE TRIGGER IF NOT EXISTS clear_resume_deleted AFTER DELETE ON versions
+    BEGIN DELETE FROM resume_vectors WHERE version=OLD.id; END;
     CREATE TABLE IF NOT EXISTS review_choices(
         version INTEGER NOT NULL, page INTEGER NOT NULL, review_index INTEGER NOT NULL,
         signature TEXT NOT NULL, decision TEXT NOT NULL,
@@ -94,7 +101,15 @@ def bind_run(db, version, config, dictionary):
     value=signature(config,dictionary)
     if meta.get('ingestion_revision')!=PIPELINE_REVISION:
         raise ValueError('INGESTION_REVISION_MISMATCH: create a new version with reindex')
-    if meta.get('ingestion_signature',value)!=value:
+    # Recognize only the transition from implicit retry settings to the shipped defaults.
+    # Chỉ chuyển tiếp cấu hình trước khi bổ sung hai giá trị mặc định cho OCR.
+    retry = config.get('source_retry', {})
+    legacy = None
+    if retry.get('dpi') == 300 and retry.get('max_pixels') == 12_000_000:
+        old = {k:v for k,v in retry.items() if k not in ('dpi','max_pixels')}
+        legacy = signature(dict(config, source_retry=old), dictionary)
+    bound = meta.get('ingestion_signature', value)
+    if bound != value and (not legacy or bound != legacy):
         raise ValueError('INGESTION_CONFIG_MISMATCH: reindex using the current configuration')
     with db:
         db.execute('BEGIN IMMEDIATE')
@@ -103,8 +118,21 @@ def bind_run(db, version, config, dictionary):
             raise ValueError('INGESTION_VERSION_NOT_WRITABLE')
         db.execute('INSERT OR IGNORE INTO ingestion_runs VALUES(?,?)',(version['id'],value))
         stored=db.execute('SELECT signature FROM ingestion_runs WHERE version=?',(version['id'],)).fetchone()[0]
-        if stored!=value:
+        if stored != value and stored != legacy:
             raise ValueError('CHECKPOINT_CONFIG_MISMATCH: create a new version')
+        if stored == legacy or bound == legacy:
+            vid = version['id']
+            # Never invalidate existing decisions. Refresh unreviewed extraction as a unit.
+            # Giữ nguyên lựa chọn đã lưu. Trích lại toàn bộ nếu chưa có xác minh.
+            reviewed = meta.get('corrections') or meta.get('language_approvals') or db.execute(
+                'SELECT 1 FROM review_choices WHERE version=? LIMIT 1', (vid,)).fetchone()
+            if not reviewed:
+                db.execute('DELETE FROM search WHERE rowid IN (SELECT id FROM chunks WHERE version=?)', (vid,))
+                for table in ('chunks','pages','page_reads','paragraph_records','extraction_pages'):
+                    db.execute(f'DELETE FROM {table} WHERE version=?', (vid,))
+            db.execute('UPDATE ingestion_runs SET signature=? WHERE version=?', (value,vid))
+            if bound == legacy:
+                db.execute("UPDATE versions SET metadata=json_set(metadata,'$.ingestion_signature',?) WHERE id=?", (value,vid))
 
 
 def store_extraction(db,version,page,regions,reviews):

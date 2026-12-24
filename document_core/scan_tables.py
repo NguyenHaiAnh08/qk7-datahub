@@ -103,7 +103,11 @@ def reconnect_vertical(ink, columns, candidates, rails):
     return reconnect_horizontal(ink.transpose(Image.Transpose.TRANSPOSE), columns, candidates, rails)
 
 
-def detect_grid(image):
+def detect_grid(image, *, short=False):
+    """Ruled grid of a scanned page; short=True also accepts a table with only a few ruled rows, e.g. one long cell filling the page. / Lưới kẻ của trang quét; short=True nhận cả bảng ít đường ngang, ví dụ một ô dài kín trang."""
+    least = 2 if short else 5      # Ruled rows required / Số đường ngang tối thiểu.
+    rail = .05 if short else .25   # Vertical rule length as share of page height / Độ dài đường dọc theo tỷ lệ chiều cao trang.
+    tall = .05 if short else .28   # Table height as share of page height / Chiều cao bảng theo tỷ lệ trang.
     gray = ImageOps.grayscale(image)
     thumb = gray.copy()
     thumb.thumbnail((1250, 1250), Image.Resampling.LANCZOS)
@@ -111,22 +115,22 @@ def detect_grid(image):
     ink = thumb.point([255 if index < 183 else 0 for index in range(256)])
     joined = ink.filter(ImageFilter.MaxFilter(5))
     horizontal = strokes(joined, .27)
-    vertical = strokes(joined.transpose(Image.Transpose.TRANSPOSE), .25)
+    vertical = strokes(joined.transpose(Image.Transpose.TRANSPOSE), rail)
     # Prefer the common long horizontal span over unrelated page-edge strokes. A real grid must also have vertical rails spanning its row band. / Ưu tiên đường ngang dài chung; lưới thật còn cần đường dọc phủ dải hàng.
 
-    if len(horizontal) >= 5:
+    if len(horizontal) >= least:
         typical_left = median(row[1] for row in horizontal)
         typical_right = median(row[2] for row in horizontal)
         tolerance = max(8, (typical_right - typical_left) * .035)
         consistent = [r for r in horizontal if abs(r[1]-typical_left) <= tolerance
                       and abs(r[2]-typical_right) <= tolerance]
-        if len(consistent) >= 5:
+        if len(consistent) >= least:
             top, bottom = consistent[0][0], consistent[-1][0]
             interior = [r for r in vertical if typical_left-tolerance <= r[0] <= typical_right+tolerance
                         and min(r[2],bottom)-max(r[1],top) >= .85*(bottom-top)]
             if len(interior) >= 3:
                 vertical, horizontal = interior, consistent
-    if not 2 <= len(vertical) <= 16 or len(horizontal) < 5:
+    if not 2 <= len(vertical) <= 16 or len(horizontal) < least:
         return None
     x0, x1 = vertical[0][0], vertical[-1][0]
     if x1 - x0 < thumb.width * .40:
@@ -148,7 +152,7 @@ def detect_grid(image):
     edge = max(8, (x1 - x0) * .035)
     rows = [(y, start, end) for y, start, end in horizontal
             if top <= y <= bottom and start <= x0 + edge and end >= x1 - edge]
-    if len(rows) < 5 or rows[-1][0] - rows[0][0] < .28 * thumb.height:
+    if len(rows) < least or rows[-1][0] - rows[0][0] < tall * thumb.height:
         return None
     inner = [x for x, _, _ in vertical]
     # Discard rails that are too close to be separate columns on a portable scan. / Loại đường quá gần nhau để tạo hai cột riêng trên bản quét cầm tay.

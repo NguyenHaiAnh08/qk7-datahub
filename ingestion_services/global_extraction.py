@@ -8,6 +8,8 @@ from threading import Thread, Event, Lock, BoundedSemaphore
 import json
 import os
 import secrets
+import sqlite3
+import warnings
 import time
 from uuid import uuid4
 
@@ -101,6 +103,9 @@ def start(root, config):
     os.environ.update(RAG_CPU_POOL_PORT=str(listener.address[1]), RAG_CPU_POOL_KEY=key.hex(),
                       RAG_CPU_POOL_ROOT=str(root), RAG_CPU_POOL_COUNT=str(count))
 
+    from .page_lookahead import Lookahead
+    ahead = Lookahead(root, pool, _prepare)
+
     def relay():
         """Relay events to waiting clients / Chuyển sự kiện tới bên gọi đang chờ."""
         while not relay_stop.is_set():
@@ -127,6 +132,19 @@ def start(root, config):
             if (not source.is_relative_to(root/'originals') or folder != (root/'versions'/str(version)).resolve()
                     or not source.is_file() or not folder.is_dir()):
                 raise ValueError('CPU_POOL_SOURCE_SCOPE')
+            # A failed speculative read falls through to normal, measured extraction.
+            # Trích trước thất bại thì chạy lại theo luồng có đo đạc.
+            try:
+                cached = ahead.take(source, folder, version, request)
+            except Exception as error:
+                cached = None
+                _send(link, {"event": dict(kind="detail", label="Prefetch retry", values={"reason":type(error).__name__})})
+            if cached:
+                value, started = cached
+                _send(link, {"event": dict(kind="detail", label="CPU prefetch", values={
+                    "version":version,"page":request["page"],"submitted_at":started})})
+                _send(link, {"value":value})
+                return
             with lock:
                 routes[task] = inbox
             # Do not build a FIFO backlog inside ProcessPoolExecutor / Không dồn FIFO vào pool.
@@ -146,6 +164,7 @@ def start(root, config):
                     break
                 _send(link, {'event':item})
             _send(link, {'value':future.result()})
+
         except Exception as exc:
             try:
                 _send(link, {'error':str(exc)})
@@ -163,6 +182,12 @@ def start(root, config):
                 routes.pop(task,None)
             slots.release()
             link.close()
+            if not stopping.is_set() and "request" in locals() and isinstance(request, dict) and "config" in request:
+                try:
+                    if int(request["page"]) <= 3:
+                        ahead.schedule(request)
+                except (KeyError, ValueError, OSError, RuntimeError, sqlite3.Error) as error:
+                    warnings.warn("CPU prefetch: " + type(error).__name__, RuntimeWarning)
 
     def accept():
         """Accept extraction clients / Nhận kết nối tới dịch vụ trích trang."""
@@ -171,7 +196,7 @@ def start(root, config):
                 continue
             try:
                 link = listener.accept()
-            except (OSError,AuthenticationError):
+            except (OSError,EOFError,AuthenticationError):  # One bad client must not end the loop. / Một client hỏng không được dừng vòng lặp.
                 slots.release()
                 if stopping.is_set(): return
                 continue
@@ -194,6 +219,7 @@ def start(root, config):
             listener.close()
             handlers.shutdown(wait=True,cancel_futures=False)
             pool.shutdown(wait=True,cancel_futures=True)
+            ahead.close()
             relay_stop.set()
             pump.join(timeout=3)
             events.close()

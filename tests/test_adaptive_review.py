@@ -68,7 +68,8 @@ def test_api_resumes_same_version_after_last_review(tmp_path,monkeypatch):
     monkeypatch.setattr(app_state,'cfg',{},raising=False)
     monkeypatch.setattr(app_state,'jobs',{})
     queued=[]
-    monkeypatch.setattr(app_state,'queue_read',lambda job,vid:queued.append(vid))
+    # The stub stands for a run that has already finished. / Bản giả đại diện cho một lượt chạy đã xong.
+    monkeypatch.setattr(app_state,'queue_read',lambda job,vid:(queued.append(vid),job.update(status='needs_review')))
     result=app_documents.approve_source(version,dict(action='choose',page=1,index=card['index'],
              signature=card['signature'],confirmed=True,text=a['text']))
     assert result['resumed'] and result['id']=='doc-1' and queued==[1]

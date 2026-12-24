@@ -93,15 +93,15 @@ def test_pause_signal_matches_public_pipeline_exception(tmp_path, monkeypatch):
         assert db.execute('SELECT count(*) FROM extraction_pages').fetchone()[0] == 0
 
 
-@pytest.mark.parametrize('second,expected', [('Phải nộp 12 hồ sơ', True), ('Phải nộp 13 hồ sơ', False), ('Không nộp 12 hồ sơ', False)])
-def test_source_choice_preserves_critical_numbers_and_obligations(second, expected):
+@pytest.mark.parametrize('second', ['Phải nộp 12 hồ sơ', 'Phải nộp 13 hồ sơ', 'Không nộp 12 hồ sơ'])
+def test_source_choice_preserves_critical_numbers_and_obligations(second):
     from Luong1_Nap_Tai_Lieu.auto_source_review import auto_choice
     bounds = [.1, .1, .9, .2]
     review = dict(status='PENDING', severity='S2', code='AMBIGUOUS_OVERLAP', box=bounds,
                   readings=[dict(text='Phải nộp 12 hồ sơ', engine='primary:tesseract', score=.999, box=bounds),
                             dict(text=second, engine='native', score=.90, box=bounds)])
-    result = auto_choice(review)
-    assert (result is not None) == expected
+    # Not even two equal readings verify a number: the same misprint can fool both. / Hai bản giống nhau cũng chưa xác minh được con số: cùng một nét hỏng có thể lừa cả hai.
+    assert auto_choice(review) is None
 
 
 def test_table_grid_requires_complete_nonoverlapping_owned_cells():

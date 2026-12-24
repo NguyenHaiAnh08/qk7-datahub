@@ -60,5 +60,8 @@ class H(BaseHTTPRequestHandler):
         pass
 
 if __name__ == "__main__":
-    print(f"[reranker] {MODEL_DIR} → 127.0.0.1:{PORT}", flush=True)
+    _msg = f"[reranker] {MODEL_DIR} → 127.0.0.1:{PORT}"
+    if os.name == "nt":
+        os.system("")  # bật xử lý mã màu ANSI trong cửa sổ cmd của Windows 10
+    print(f"\x1b[92m{_msg}\x1b[0m" if sys.stdout.isatty() and not os.environ.get("NO_COLOR") else _msg, flush=True)
     ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()

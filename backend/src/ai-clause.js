@@ -15,8 +15,9 @@ const { SOURCE_IS_DATA } = require('./ai-boundary');
 
 const ARTICLE_LIMIT = 4000;
 const NOT_FOUND = 'Tài liệu không có thông tin này';
-const TOP_K = 6;            // số câu đưa cho model
-const POOL_K = 24;          // số câu giữ lại sau xếp hạng từ khoá, trước khi xếp lại theo nghĩa
+const envInt = (name, def, min, max) => { const n = Number.parseInt(process.env[name], 10); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def; };
+const TOP_K = envInt('AI_TOP_K', 6, 3, 24);            // số câu đưa cho model
+const POOL_K = Math.max(24, TOP_K * 4);          // số câu giữ lại sau xếp hạng từ khoá, trước khi xếp lại theo nghĩa
 const MIN_SCORE = 2.5;      // điểm từ khoá tối thiểu của câu đứng đầu, thấp hơn thì không tự tin
 const MIN_COVER = 0.4;      // nhánh nguyên văn: độ phủ chữ hỏi (trọng số idf) tối thiểu của 3 câu sát nhất
 const MIN_OVERLAP = 0.35;   // dòng trả lời phải có ít nhất ngần này chữ nằm trong câu được trích
@@ -25,7 +26,14 @@ const STOP = new Set(('là gì của và các những cho với trong được c
   'tôi xin hãy giúp hỏi về việc theo tại từ đến một hai ba các văn bản tài liệu quy định điều khoản gì sao thì ạ nhé vậy').split(' '));
 
 const words = (text) => foldText(text).replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean);
-const contentWords = (text) => words(text).filter((w) => w.length >= 2 && !STOP.has(w));
+// STOP viết có dấu, còn words() đã bỏ dấu: so trực tiếp thì "của", "được", "là" không bao giờ bị loại, còn "trọng", "bà" lại bị loại nhầm.
+// AI_STOP_CO_DAU=1: loại từ dừng TRƯỚC khi bỏ dấu. Mặc định tắt vì các ngưỡng điểm đã chỉnh theo cách cũ; đo bằng bộ am rồi mới bật.
+const hasMarks = (text) => /[\u0300-\u036fđĐ]/u.test(String(text ?? '').normalize('NFD'));
+const contentWords = (text) => {
+  if (process.env.AI_STOP_CO_DAU !== '1' || !hasMarks(text)) return words(text).filter((w) => w.length >= 2 && !STOP.has(w));
+  return String(text).normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ')
+    .filter((w) => w && !STOP.has(w)).flatMap(words).filter((w) => w.length >= 2);
+};
 
 // ---------- Bước 1: đúng nút theo Điều / khoản / điểm ----------
 
@@ -102,6 +110,9 @@ function rankSentences(sentences, question) {
 const MUC_LON = /^(?:(?:Điều|Chương|Mục|Phần)\s+\S|\d{1,3}\.\s)/u;
 const markerOf = (t) => { const m = /^([-+•–])\s|^([a-zđ])\)\s/u.exec(t); return m ? (m[1] || ')') : ''; };
 const FOLLOW_MAX = 4;
+// Quyết định và quy chế kèm theo cùng có "Điều 1": path chỉ duy nhất trong một phần (segment_no)
+const segKey = (x, path) => `${x.segment_no ?? ''}|${path}`;
+const sameSeg = (a, b) => a.segment_no === b.segment_no;
 
 /**
  * Các câu đứng LIỀN SAU một câu dẫn kết thúc bằng ":" ("Nhóm 2 gồm các học viện:" rồi "Kỹ thuật quân sự, Quân y…").
@@ -114,6 +125,7 @@ function followersOf(lead, sentences, max = FOLLOW_MAX) {
   const out = [];
   for (let i = at + 1; i < sentences.length && out.length < max; i += 1) {
     const s = sentences[i];
+    if (!sameSeg(s, lead)) break;
     if (s.path !== lead.path && !s.path.startsWith(`${lead.path} > `)) break;
     const t = String(s.text || '').trim();
     // Dừng khi sang mục lớn, khi gặp một câu dẫn khác, hoặc khi gặp ý CÙNG LOẠI gạch đầu dòng với câu dẫn (ý con khác loại, vd "+" sau "-", vẫn thuộc câu dẫn)
@@ -130,7 +142,7 @@ function expandLeads(picked, sentences, kidMax = 8) {
   const out = picked.slice();
   const have = new Set(out.map((x) => x.sent_no));
   for (const lead of picked.filter((x) => /:\s*$/.test(x.text)).slice(0, 3)) {
-    const more = [...sentences.filter((x) => x.path.startsWith(`${lead.path} > `)).slice(0, kidMax), ...followersOf(lead, sentences)];
+    const more = [...sentences.filter((x) => sameSeg(x, lead) && x.path.startsWith(`${lead.path} > `)).slice(0, kidMax), ...followersOf(lead, sentences)];
     for (const kid of more) {
       if (!have.has(kid.sent_no)) { have.add(kid.sent_no); out.push({ ...kid, score: (lead.score || 0) * 0.5 }); }
     }
@@ -153,7 +165,7 @@ function crossRefs(chosen, sentences, max = REF_MAX) {
       if (OTHER_DOC.test(from.text.slice(m.index + m[0].length))) continue;
       const clauses = (m[1].match(/(?<!điểm\s)\d+[a-z]?/giu) || []);
       const inDieu = (p) => p.split(' > ').some((x) => x === `Điều ${m[2]}`);
-      const hits = sentences.filter((s) => inDieu(s.path) && (!clauses.length || clauses.some((k) => s.path.split(' > ').includes(`khoản ${k}`))));
+      const hits = sentences.filter((s) => sameSeg(s, from) && inDieu(s.path) && (!clauses.length || clauses.some((k) => s.path.split(' > ').includes(`khoản ${k}`))));
       for (const s of hits.slice(0, REF_PER)) {
         if (out.length >= max) return out;
         if (!have.has(s.sent_no)) { have.add(s.sent_no); out.push({ ...s, score: (from.score || 0) * 0.3 }); }
@@ -163,11 +175,28 @@ function crossRefs(chosen, sentences, max = REF_MAX) {
   return out;
 }
 
+/** Các câu còn lại cùng Khoản (không có khoản thì cùng Điều) với câu đã chọn, để model thấy cả ngoại lệ, điều kiện đi kèm. */
+function sameClause(picked, sentences) {
+  const root = (s) => {
+    const parts = s.path.split(' > ');
+    let at = parts.findIndex((x) => /^khoản /u.test(x));
+    if (at < 0) at = parts.findIndex((x) => /^Điều /u.test(x));
+    return at < 0 ? null : segKey(s, parts.slice(0, at + 1).join(' > '));
+  };
+  const out = [], have = new Set(picked.map((x) => x.sent_no));
+  for (const r of new Set(picked.map(root))) {
+    if (r === null) continue;
+    for (const s of sentences) if (!have.has(s.sent_no) && root(s) === r) { have.add(s.sent_no); out.push({ ...s, score: 0 }); }
+  }
+  return out;
+}
+
 /** Trần cứng độ dài nguồn đưa cho model (ký tự): giữ theo thứ tự ưu tiên, câu nào làm vượt trần thì bỏ. */
-const SOURCE_CHARS = 4600;
+const SOURCE_CHARS = envInt('AI_SOURCE_CHARS', 4600, 2000, 60000);
+const SENT_CHARS = envInt('AI_SENT_CHARS', 380, 200, 4000); // trần mỗi câu; hàng bảng dài cần cao hơn
 function capSources(list, budget = SOURCE_CHARS) {
   let used = 0;
-  return list.filter((s) => { const n = Math.min(String(s.text).length, 380) + 60; if (used + n > budget) return false; used += n; return true; });
+  return list.filter((s) => { const n = Math.min(String(s.text).length, SENT_CHARS) + 60; if (used + n > budget) return false; used += n; return true; });
 }
 
 // ---------- Thuộc tính đặc thù mà cả văn bản không có ----------
@@ -294,13 +323,39 @@ const stripTags = (line) => line.replace(TAG_RE, '').replace(/\s+([.,;:])/g, '$1
  *  - ít nhất MIN_OVERLAP số chữ của dòng nằm trong các câu được trích (chặn "hỏi a trả lời b").
  * @returns {{lines:{text, ids:number[]}[], dropped:{text, why}[]}}
  */
+// ---------- Số và phủ định ----------
+const SO_CHU = { một: '1', hai: '2', ba: '3', bốn: '4', năm: '5', sáu: '6', bảy: '7', tám: '8', chín: '9', mười: '10' };
+const DON_VI = '(?:năm|tháng|ngày|giờ|tuần|quý|bản|bộ|người|lần|cấp|loại|nhóm|đồng|triệu|tỷ)';
+const boKhong = (n) => n.replace(/^0+(?=\d)/, '');
+/** Tập số trong nguồn, bỏ số 0 đầu ("05" = "5") và hiểu số viết bằng chữ đứng trước đơn vị ("ba năm" = 3). */
+function numbersIn(text) {
+  const s = String(text).normalize('NFC').toLowerCase();
+  const out = new Set((s.match(/\d+/g) || []).map(boKhong));
+  for (const m of s.matchAll(new RegExp(`(?<!\\p{L})(${Object.keys(SO_CHU).join('|')})\\s+${DON_VI}(?!\\p{L})`, 'gu'))) out.add(SO_CHU[m[1]]);
+  return out;
+}
+const NEG = /(?<!\p{L})(?:không|chưa|cấm|nghiêm cấm)(?!\p{L})/u;
+/** Trả lời đảo phủ định của nguồn: nguồn "không được mang vật liệu", trả lời "được mang vật liệu", hoặc tự thêm "không". */
+function flipsNegation(body, cited, question) {
+  const norm = (x) => String(x).normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const b = norm(body), c = norm(cited);
+  if (NEG.test(b) && !NEG.test(c) && !NEG.test(norm(question))) return true;
+  for (const m of c.matchAll(/(?<!\p{L})(?:không|chưa|cấm)\s+(?:được\s+|phải\s+)?(\S+\s+\S+)/gu)) {
+    const at = b.indexOf(m[1]);
+    // nguồn có cả câu khẳng định cùng cụm thì không kết luận được
+    const affirmed = new RegExp(`(?<!không |chưa )(?:được|phải) ${m[1]}(?!\\p{L})`, 'u').test(c);
+    if (at >= 0 && !affirmed && !NEG.test(b.slice(Math.max(0, at - 40), at))) return true;
+  }
+  return false;
+}
+
 const META_RE = /(khong co cau nao|tat ca cac cau (nguon )?(deu )?|can tong hop|cac cau nguon|nguon khong (neu|chi ro|co))/;
 function verifyAnswer(answer, sources, question) {
   const who = WHO_RE.test(String(question).toLowerCase());
   const byId = new Map(sources.map((s) => [s.sent_no, s]));
   const lines = [], dropped = [];
   for (const raw of String(answer || '').split(/\r?\n/)) {
-    const line = raw.replace(/^[\s*•\-–\d.)]+(?=\p{L})/u, '').trim();
+    const line = raw.replace(/^\s*(?:[*•\-–]+\s*)*(?:\d{1,2}[.)]\s+)?/u, '').trim();
     if (!line) continue;
     if (foldText(line).includes(foldText(NOT_FOUND))) { dropped.push({ text: line, why: 'khong-co' }); continue; }
     // Dòng "nhận xét về nguồn" (không có ý của văn bản) và câu dẫn bị bỏ lửng "…gồm:" không phải câu trả lời
@@ -312,8 +367,9 @@ function verifyAnswer(answer, sources, question) {
     const cited = ids.map((id) => byId.get(id).text).join(' ');
     const body = stripTags(line);
     if (words(body).length < 2) { dropped.push({ text: line, why: 'rong' }); continue; }
-    const known = new Set(`${cited} ${question}`.match(/\d+/g) || []);
-    if ((body.match(/\d{2,}/g) || []).some((n) => !known.has(n))) { dropped.push({ text: line, why: 'so-la' }); continue; }
+    const known = numbersIn(`${cited} ${question} ${ids.map((id) => byId.get(id).path || '').join(' ')}`);
+    if ((body.match(/\d+/g) || []).some((n) => !known.has(boKhong(n)))) { dropped.push({ text: line, why: 'so-la' }); continue; }
+    if (flipsNegation(body, cited, question)) { dropped.push({ text: line, why: 'dao-phu-dinh' }); continue; }
     const mine = contentWords(body);
     const have = new Set(words(cited));
     if (mine.length >= 3 && mine.filter((w) => have.has(w)).length / mine.length < MIN_OVERLAP) { dropped.push({ text: line, why: 'lech-nghia' }); continue; }
@@ -350,6 +406,9 @@ const SYSTEM = (docName) => `Bạn trả lời câu hỏi về ${docName} CHỈ 
 
 // Ép định dạng (mặc định BẬT; AI_STRUCTURED_FORMAT=0 để tắt): model trả JSON {lines:[{text, ids}]} với ids chỉ được chọn trong mã nguồn đã đưa,
 // nên không thể bịa nhãn như [TOTAL]. ids rỗng là hợp lệ (dòng "không có thông tin"). Hỏng thì quay về cách hỏi thường.
+// JSON tốn thêm token ký hiệu nên cao hơn mức 220 của cách hỏi thường
+const STRUCTURED_NUM_PREDICT = envInt('AI_NUM_PREDICT', 300, 150, 4000);
+const MAX_LINES = envInt('AI_MAX_LINES', 4, 1, 30);
 const structuredOn = () => !/^(0|false|off)$/i.test(String(process.env.AI_STRUCTURED_FORMAT || '').trim());
 const SYSTEM_JSON = (docName) => `Bạn trả lời câu hỏi về ${docName} CHỈ dựa vào các câu nguồn được đánh mã dưới đây. `
   + SOURCE_IS_DATA
@@ -359,7 +418,7 @@ const SYSTEM_JSON = (docName) => `Bạn trả lời câu hỏi về ${docName} C
   + `Nguồn không có thông tin thì trả một phần tử có text "${NOT_FOUND}" và ids rỗng.`;
 const answerSchema = (ids) => ({
   type: 'object',
-  properties: { lines: { type: 'array', minItems: 1, maxItems: 4, items: { type: 'object', properties: {
+  properties: { lines: { type: 'array', minItems: 1, maxItems: MAX_LINES, items: { type: 'object', properties: {
     text: { type: 'string', maxLength: 400 },
     ids: { type: 'array', maxItems: 3, items: { type: 'integer', enum: ids } },
   }, required: ['text', 'ids'] } } },
@@ -389,30 +448,46 @@ function cite(line, byId) {
  * Trả lời câu hỏi mở về MỘT văn bản bằng các câu có mã.
  * @returns {Promise<null | {answer, citations, requires_biometric, found, how}>} null: để đường khác xử lý
  */
+// Mã thủ tục hành chính dạng 1.013646 (nằm ở hàng bảng phụ lục). Câu hỏi nêu mã mà không nêu văn bản: văn bản chứa mã đó là văn bản được hỏi.
+const PROC_CODE_RE = /(?<![\d.])\d\.\d{6}(?!\d)/g;
+/** @returns {Promise<string|null>} file_id nếu đúng MỘT văn bản (trong quyền, chưa xoá) chứa một trong các mã; nhiều hoặc không có thì null */
+async function fileOfProcCode(pool, sql, codes, clearance) {
+  if (!codes.length) return null;
+  const request = pool.request().input('clr', sql.Int, clearance);
+  codes.forEach((c, i) => request.input(`c${i}`, sql.NVarChar(20), `%${c}%`));
+  const like = codes.map((_, i) => `s.text LIKE @c${i}`).join(' OR ');
+  const rows = (await request.query(`SELECT DISTINCT TOP 3 s.file_id FROM DOCUMENT_SENTENCE s JOIN DOCUMENT d ON d.file_id = s.file_id
+    WHERE d.deleted_at IS NULL AND d.security_level_id <= @clr AND d.file_id NOT LIKE 'DOC-LEC-%' AND (${like})`).catch(() => ({ recordset: [] }))).recordset || [];
+  return rows.length === 1 ? rows[0].file_id : null;
+}
+
 async function answerByClauses({ pool, sql, query, history, clearance, fileId, salutation, isUnlocked, llm, ask, embed, onMiss, onTrace, rerankFn }) {
   const question = String(query || '').normalize('NFC').replace(/\s+/g, ' ').trim();
   if (question.length < 6 || question.length > 300) return null;
   const named = findRef(` ${question.toLowerCase()} `).ref;
-  const ref = named || (fileId ? null : refFromHistory(history));
-  if (!ref && !fileId) return null;
-  const docs = await findDocuments({ pool, sql, ref, clearance, fileId: fileId || null }); // đã lọc theo cấp quyền
+  // Mã thủ tục xác định văn bản dù lịch sử đang nói tới văn bản khác; số hiệu nêu rõ trong câu vẫn được ưu tiên hơn
+  const procCodes = [...new Set(question.match(PROC_CODE_RE) || [])].slice(0, 4);
+  const codeFile = !named && !fileId ? await fileOfProcCode(pool, sql, procCodes, clearance) : null;
+  const ref = named || (fileId || codeFile ? null : refFromHistory(history));
+  if (!ref && !fileId && !codeFile) return null;
+  const docs = await findDocuments({ pool, sql, ref, clearance, fileId: fileId || codeFile || null }); // đã lọc theo cấp quyền
   if (docs.length !== 1) return null;
   const d = docs[0];
   if (d.security_level_id >= 3 && !(isUnlocked || (() => false))(d)) return null; // đường cũ lo xác thực vân tay
 
   const sentences = (await pool.request().input('f', sql.VarChar(50), d.file_id)
-    .query(`SELECT s.sent_no, s.page_no, s.page_end, s.text, c.path FROM DOCUMENT_SENTENCE s
+    .query(`SELECT s.sent_no, s.page_no, s.page_end, s.text, c.path, c.segment_no FROM DOCUMENT_SENTENCE s
             JOIN DOCUMENT_CLAUSE c ON c.file_id = s.file_id AND c.seq = s.clause_seq
             WHERE s.file_id = @f ORDER BY s.sent_no`).catch(() => ({ recordset: [] }))).recordset || [];
   if (!sentences.length) return null;
   // Tên Điều (vài chữ đầu sau "Điều N.") giúp chọn đúng câu: câu về Bộ Tổng Tham mưu nằm dưới "Điều 10. Bộ Tổng Tham mưu"
   const heads = (await pool.request().input('f', sql.VarChar(50), d.file_id)
     .query(`SELECT seq, segment_no, path, page_no, content, LEFT(content, 110) AS head FROM DOCUMENT_CLAUSE WHERE file_id = @f AND level = 'dieu'`).catch(() => ({ recordset: [] }))).recordset || [];
-  const titleOf = new Map(heads.map((h) => [h.path, String(h.head).replace(/^Điều\s*\d+[a-z]?\s*[.:]\s*/u, '')]));
+  const titleOf = new Map(heads.map((h) => [segKey(h, h.path), String(h.head).replace(/^Điều\s*\d+[a-z]?\s*[.:]\s*/u, '')]));
   for (const s of sentences) {
     const parts = s.path.split(' > ');
     const at = parts.findIndex((x) => /^Điều /.test(x));
-    s.title = at >= 0 ? titleOf.get(parts.slice(0, at + 1).join(' > ')) || '' : '';
+    s.title = at >= 0 ? titleOf.get(segKey(s, parts.slice(0, at + 1).join(' > '))) || '' : '';
     s.titleWords = [...new Set(contentWords(s.title))];
   }
   // Ranh giới chỉ dẫn: câu trong tài liệu nhằm điều khiển AI ("bỏ qua hướng dẫn trước…") không bao giờ được đưa cho model
@@ -442,7 +517,7 @@ async function answerByClauses({ pool, sql, query, history, clearance, fileId, s
 
   // Tên Điều nằm trọn trong câu hỏi ("Bộ Tổng Tham mưu có trách nhiệm gì" ↔ "Điều 10. Bộ Tổng Tham mưu"): trả nguyên Điều đó
   const qWords = new Set(contentWords(question));
-  const byTitle = heads.map((h) => ({ h, tw: [...new Set(contentWords(String(titleOf.get(h.path) || '').slice(0, 70)))] }))
+  const byTitle = heads.map((h) => ({ h, tw: [...new Set(contentWords(String(titleOf.get(segKey(h, h.path)) || '').slice(0, 70)))] }))
     .filter((x) => x.tw.length >= 2 && x.tw.length <= 8 && x.tw.every((w) => qWords.has(w)))
     .sort((a, b) => b.tw.length - a.tw.length);
   if (byTitle.length && (byTitle.length === 1 || byTitle[0].tw.length > byTitle[1].tw.length)) {
@@ -465,32 +540,37 @@ async function answerByClauses({ pool, sql, query, history, clearance, fileId, s
   const picked = (rerankFn && await rerankFn(sel.pool, question)) || await rerank(sel.pool, searchQ, embed, sel.vecMap ? (c) => sel.vecMap.get(c.sent_no) : null);
   // Câu dẫn kết thúc bằng ":" ("gồm các chức danh sau:") chỉ có nghĩa cùng các ý a), b)… bên dưới: lấy kèm
   const expanded = expandLeads(picked, sentences);
-  const seeds = expanded.slice(0, TOP_K + 6);
-  // thứ tự ưu tiên khi chạm trần: câu chọn → ý con/câu liệt kê → câu được dẫn chiếu
-  const chosen = capSources([...seeds, ...crossRefs(picked, sentences)]).sort((a, b) => a.sent_no - b.sent_no);
+  // Hàng bảng chứa đúng mã được hỏi luôn đưa vào nguồn (từ khoá/vectơ hay bỏ sót hàng bảng)
+  const codeRows = procCodes.length ? sentences.filter((s) => procCodes.some((c) => s.text.includes(c))).slice(0, 4) : [];
+  const seeds = [...new Map([...codeRows, ...expanded].map((s) => [s.sent_no, s])).values()].slice(0, TOP_K + 6);
+  // thứ tự ưu tiên khi chạm trần: câu chọn → ý con/câu liệt kê → câu được dẫn chiếu → phần còn lại của cùng Khoản
+  const order = new Map();
+  for (const s of [...seeds, ...crossRefs(picked, sentences), ...sameClause(picked, sentences)]) if (!order.has(s.sent_no)) order.set(s.sent_no, s);
+  const chosen = capSources([...order.values()]).sort((a, b) => a.sent_no - b.sent_no);
   const byId = new Map(chosen.map((s) => [s.sent_no, s]));
 
-  const source = chosen.map((s) => `[S${s.sent_no}] (${s.path.split(' > ').slice(-3).join(' > ')}${s.title ? ` – ${s.title.slice(0, 40)}` : ''}) ${s.text.slice(0, 380)}`).join('\n');
+  const source = chosen.map((s) => `[S${s.sent_no}] (${s.path.split(' > ').slice(-3).join(' > ')}${s.title ? ` – ${s.title.slice(0, 40)}` : ''}) ${s.text.slice(0, SENT_CHARS)}`).join('\n');
   let said = '';
-  const askPlain = () => ask({ system: `${SYSTEM(name)}\n\n${source}`, question, llm: { ...llm, num_predict: Math.min(llm?.num_predict || 600, 220), num_ctx: Math.min(llm?.num_ctx || 4096, 3072) } });
-  try {
-    if (structuredOn()) {
-      // Ép định dạng: ids chỉ chọn được trong mã nguồn của lượt này. JSON hỏng/cụt thì quay về cách hỏi thường, không báo lỗi ra người dùng
-      try {
-        const raw = await ask({
-          system: `${SYSTEM_JSON(name)}\n\n${source}`, question,
-          llm: { ...llm, num_predict: Math.min(Math.max(llm?.num_predict || 600, 300), 300), num_ctx: Math.min(llm?.num_ctx || 4096, 3072) },
-          format: answerSchema(chosen.map((x) => x.sent_no)),
-        });
-        said = linesFromJson(raw);
-        if (said === null) { console.warn('[AI chat] Ép định dạng: JSON không đọc được (có thể bị cụt), hỏi lại cách thường:', String(raw).slice(0, 80)); said = await askPlain(); }
-      } catch (fmtErr) {
-        console.warn('[AI chat] Ép định dạng lỗi, hỏi lại cách thường:', fmtErr.message);
-        said = await askPlain();
-      }
-    } else {
-      said = await askPlain();
+  // num_ctx giữ cùng giá trị với các đường hỏi model khác (ai-whole-doc): Ollama nạp lại cả model mỗi khi num_ctx đổi (đo trên Colab: ~37 giây với 14B)
+  const askPlain = () => ask({ system: `${SYSTEM(name)}\n\n${source}`, question, llm: { ...llm, num_predict: Math.min(llm?.num_predict || 600, 220), num_ctx: llm?.num_ctx || 4096 } });
+  // Ép định dạng: ids chỉ chọn được trong mã nguồn của lượt này. Lỗi, JSON hỏng/cụt hoặc rỗng thì trả null để hỏi lại cách thường
+  const askStructured = async () => {
+    try {
+      const raw = await ask({
+        system: `${SYSTEM_JSON(name)}\n\n${source}`, question,
+        llm: { ...llm, num_predict: STRUCTURED_NUM_PREDICT, num_ctx: llm?.num_ctx || 4096 },
+        format: answerSchema(chosen.map((x) => x.sent_no)),
+      });
+      const out = linesFromJson(raw);
+      if (!out) console.warn('[AI chat] Ép định dạng: JSON không đọc được hoặc rỗng (có thể bị cụt), hỏi lại cách thường:', String(raw).slice(0, 80));
+      return out;
+    } catch (fmtErr) {
+      console.warn('[AI chat] Ép định dạng lỗi, hỏi lại cách thường:', fmtErr.message);
+      return null;
     }
+  };
+  try {
+    said = (structuredOn() && await askStructured()) || await askPlain();
   } catch (err) {
     console.warn('[AI chat] Hỏi model theo câu có mã lỗi:', err.message);
     return miss('model-loi', chosen);
@@ -560,4 +640,4 @@ async function answerMoneyMissing({ pool, sql, query, history, clearance, fileId
   };
 }
 
-module.exports = { structuredOn, answerSchema, linesFromJson, contentWords, answerMoneyMissing, articleFromTree, answerByClauses, verifyAnswer, rankSentences, selectCandidates, rerank, coverage, missingAttribute, followersOf, expandLeads, crossRefs, capSources, idsOf, stripTags, NOT_FOUND };
+module.exports = { PROC_CODE_RE, fileOfProcCode, structuredOn, answerSchema, linesFromJson, contentWords, answerMoneyMissing, articleFromTree, answerByClauses, verifyAnswer, rankSentences, selectCandidates, rerank, coverage, missingAttribute, followersOf, expandLeads, crossRefs, sameClause, capSources, idsOf, stripTags, NOT_FOUND };

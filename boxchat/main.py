@@ -65,6 +65,13 @@ pdf_processor = PDFProcessor(uploads_dir=UPLOADS_DIR)
 vector_store = HybridVectorStore(storage_path=STORAGE_PATH)
 agent_tutor = AgentTutor()
 study_book_gen = StudyBookGenerator(pdf_processor=pdf_processor)
+def _mau(text, code):
+    """Tô màu thông báo ở cửa sổ dòng lệnh (NO_COLOR hoặc chuyển ra tệp thì giữ nguyên)."""
+    if os.name == "nt":
+        os.system("")  # bật xử lý mã màu ANSI trong cửa sổ cmd của Windows 10
+    return f"\x1b[{code}m{text}\x1b[0m" if sys.stdout.isatty() and not os.environ.get("NO_COLOR") else text
+
+
 media_timeline_mgr = MediaTimelineManager()
 
 
@@ -72,24 +79,24 @@ media_timeline_mgr = MediaTimelineManager()
 async def lifespan(app: FastAPI):
     # Không tự quét thư mục uploads: chỉ CSDL biết cấp mật của từng tệp, tài liệu chỉ vào kho qua backend
     total = vector_store.get_total_chunks()
-    print(f"[boxchat] Khởi động microservice. Tổng số chunks hiện có: {total}")
+    print(_mau(f"[boxchat] Khởi động microservice. Tổng số chunks hiện có: {total}", "92"))
     if total == 0:
-        print("[boxchat] Kho vector đang trống. Gọi POST /api/ai/sync-all trên backend để nạp tài liệu theo CSDL.")
+        print(_mau("[boxchat] Kho vector đang trống. Gọi POST /api/ai/sync-all trên backend để nạp tài liệu theo CSDL.", "93"))
 
     # Warm-up mô hình LLM Ollama
     try:
         agent_tutor.warm_up()
     except Exception as e:
-        print(f"[boxchat] Warm-up Ollama cảnh báo: {e}")
+        print(_mau(f"[boxchat] Warm-up Ollama cảnh báo: {e}", "93"))
 
     yield
-    print("[boxchat] Dừng microservice.")
+    print(_mau("[boxchat] Dừng microservice.", "90"))
 
 
 def _log_internal_error(where: str, exc: BaseException) -> str:
     """Ghi chi tiết lỗi vào nhật ký máy chủ, trả mã sự cố để báo cho người dùng (không lộ nội dung lỗi ra ngoài)."""
     error_id = "ERR-" + secrets.token_hex(4).upper()
-    print(f"[LỖI {error_id}] {where}: {type(exc).__name__}: {exc}")
+    print(_mau(f"[LỖI {error_id}] {where}: {type(exc).__name__}: {exc}", "1;91"))
     traceback.print_exc()
     return error_id
 

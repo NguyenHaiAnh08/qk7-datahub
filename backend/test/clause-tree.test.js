@@ -47,3 +47,42 @@ test('câu đứt giữa hai trang: nối thành một câu, trang đầu và tr
   const sau = cau.find((x) => x.text.startsWith('Câu thứ ba'));
   assert.equal(sau.p1, 2);
 });
+
+test('splitSentencesAt: hàng bảng Markdown là một câu kèm tên cột, không xé ở dấu hai chấm', () => {
+  const { splitSentencesAt } = require('../src/clause-tree');
+  const text = [
+    'Danh mục kèm theo. Áp dụng từ ngày ký.',
+    '| TT | Tên | Mã |',
+    '| 11 | Chất A: Cơ chất A-1 | 0000-00-0 |',
+    '| TT | Tên | Mã | |',            // tiêu đề lặp lại ở trang sau, thừa một cột rỗng
+    '| 12 | Chất B | 1111-11-1 | |',
+    'Ghi chú: Bảng trên chỉ để thử.',
+  ].join('\n');
+  const out = splitSentencesAt(text);
+  assert.deepStrictEqual(out.map((x) => x.text), [
+    'Danh mục kèm theo.', 'Áp dụng từ ngày ký.',
+    'TT: 11; Tên: Chất A: Cơ chất A-1; Mã: 0000-00-0',
+    'TT: 12; Tên: Chất B; Mã: 1111-11-1',
+    'Ghi chú: Bảng trên chỉ để thử.',
+  ]);
+  // vị trí trỏ đúng dòng gốc (để tra số trang)
+  const row = out[2];
+  assert.ok(text.slice(row.at, row.end + 1).startsWith('| 11 |'));
+  assert.ok(text.slice(out[4].at).startsWith('Ghi chú'));
+});
+
+test('splitSentencesAt: bảng chỉ có một hàng vẫn giữ chữ', () => {
+  const { splitSentencesAt } = require('../src/clause-tree');
+  assert.deepStrictEqual(splitSentencesAt('| Nơi nhận | Bộ trưởng |').map((x) => x.text), ['Nơi nhận | Bộ trưởng']);
+});
+
+test('quy phạm: trích dẫn mất dấu đóng ” không nuốt các Điều sau (văn bản hợp nhất)', () => {
+  const r = buildTree(trang([
+    'Điều 1. Phạm vi', 'Nội dung một.', 'Điều 2. Đối tượng', 'Nội dung hai.',
+    'Điều 3. Tiền lương', '1. Tiền lương để tính hưởng.',
+    '"Thông tư số 176 có căn cứ ban hành như sau:', 'Căn cứ Nghị định số 01.',
+    'Điều 4. Chế độ nghỉ hưu', '1. Sĩ quan nghỉ hưu.', 'Điều 5. Chuyên ngành', 'Nội dung năm.',
+  ].join('\n')));
+  const dieu = r.nodes.filter((n) => n.level === 'dieu').map((n) => n.label);
+  assert.deepStrictEqual(dieu, ['Điều 1', 'Điều 2', 'Điều 3', 'Điều 4', 'Điều 5']);
+});

@@ -188,3 +188,17 @@ test('tham chiếu chéo: lấy đúng khoản được dẫn, bỏ Điều củ
   assert.deepEqual(crossRefs([s[3]], s), []);
   assert.equal(capSources(s, 150).length, 1);
 });
+
+test('mã thủ tục: nhận đúng dạng 1.013646, không nhận số thập phân khác; chỉ nhận khi đúng một văn bản chứa mã', async () => {
+  const { PROC_CODE_RE, fileOfProcCode } = require('../src/ai-clause');
+  assert.deepEqual('Phân biệt 1.013646 và 1.013647 ở đâu?'.match(PROC_CODE_RE), ['1.013646', '1.013647']);
+  assert.equal('Giá 12.345678 đồng, số 1.0136469 và 1.01364'.match(PROC_CODE_RE), null);
+  const seen = [];
+  const fakePool = (rows) => ({ request: () => { const r = { input: (n, t, v) => { seen.push([n, v]); return r; }, query: async () => ({ recordset: rows }) }; return r; } });
+  const sql = { Int: 'int', NVarChar: () => 'nv' };
+  assert.equal(await fileOfProcCode(fakePool([{ file_id: 'DOC-A' }]), sql, ['1.013646'], 2), 'DOC-A');
+  assert.equal(await fileOfProcCode(fakePool([{ file_id: 'DOC-A' }, { file_id: 'DOC-B' }]), sql, ['1.013646'], 2), null); // mơ hồ thì không đoán
+  assert.equal(await fileOfProcCode(fakePool([]), sql, ['1.013646'], 2), null);
+  assert.equal(await fileOfProcCode(fakePool([{ file_id: 'DOC-A' }]), sql, [], 2), null);
+  assert.ok(seen.some(([n, v]) => n === 'c0' && v === '%1.013646%'));
+});

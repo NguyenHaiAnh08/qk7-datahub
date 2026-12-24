@@ -72,3 +72,10 @@ test('token gắn phiên đăng nhập: đăng xuất rồi đăng nhập lại 
   assert.equal(unlockedLevelFromToken({ jwt, secret, token: tok, userId: 'U1', realClearance: 5, sessionId: 'PHIEN-B' }), 0);
   assert.equal(unlockedLevelFromToken({ jwt, secret, token: tok, userId: 'U1', realClearance: 5, sessionId: undefined }), 0);
 });
+
+test('unlockTokenTerms: có mã phiên thì gắn phiên và sống bằng phiên, không có thì giữ hạn ngắn', () => {
+  const { unlockTokenTerms } = require('../src/ai-guard');
+  assert.deepEqual(unlockTokenTerms({ user: { jti: 'P1' }, expiresIn: '5m', sessionExpiresIn: '8h' }), { claims: { sid: 'P1' }, expiresIn: '8h', bySession: true });
+  assert.deepEqual(unlockTokenTerms({ user: {}, expiresIn: '5m', sessionExpiresIn: '8h' }), { claims: {}, expiresIn: '5m', bySession: false });
+  assert.deepEqual(unlockTokenTerms({ user: { jti: 'P1' }, expiresIn: '5m' }), { claims: {}, expiresIn: '5m', bySession: false });
+});

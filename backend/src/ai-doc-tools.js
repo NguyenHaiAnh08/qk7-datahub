@@ -54,8 +54,41 @@ function matchRows(table, question) {
   return picked || [];
 }
 
+// "hóa chất số thứ tự 13", "mục STT 5", "dòng TT 7": tra theo cột số thứ tự, không để model so "13" với "1,3-…" trong tên chất
+const ORDINAL_RE = /(?<![a-z0-9])(?:so thu tu|stt|tt|thu tu)\s*(?:so\s*|la\s*)?(\d{1,3})(?![\d.,]*\d)/;
+const ORDINAL_HEAD = /^(?:tt|stt|so tt|so thu tu|thu tu)$/;
+const MAX_SUBROWS = 6;
+
+/**
+ * Hàng có số thứ tự được hỏi, kèm các hàng con (ô số thứ tự để trống: "Ví dụ: …") ngay sau nó.
+ * Chỉ trả khi đúng MỘT hàng mang số đó trong toàn văn bản; không có hoặc trùng ở nhiều bảng thì null để đường khác xử lý.
+ */
+function rowByOrdinal(pages, question) {
+  const m = ORDINAL_RE.exec(foldText(question));
+  if (!m) return null;
+  const want = String(Number(m[1]));
+  const hits = [];
+  for (const table of parseTables(pages)) {
+    if (!ORDINAL_HEAD.test(foldText(table.header[0] || '').replace(/[^a-z ]/g, '').trim())) continue;
+    table.rows.forEach((row, i) => { if (String(row[0] || '').replace(/[^\d]/g, '') === want && /\d/.test(row[0])) hits.push({ table, i }); });
+  }
+  if (hits.length !== 1) return null;
+  const { table, i } = hits[0];
+  const fmt = (row) => row.map((v, c) => (v && table.header[c] && c > 0 ? `${table.header[c]}: ${v}` : '')).filter(Boolean).join('; ');
+  const sub = [];
+  for (let k = i + 1; k < table.rows.length && sub.length < MAX_SUBROWS && !String(table.rows[k][0] || '').trim(); k += 1) {
+    const t = fmt(table.rows[k]);
+    if (t) sub.push(`- ${t}`);
+  }
+  const head = fmt(table.rows[i]);
+  if (!head) return null;
+  return { page: table.page, text: [`Mục số thứ tự ${want}: ${head}.`, ...sub].join('\n') };
+}
+
 /** Trả lời thẳng từ bảng khi câu hỏi nêu rõ điều kiện; không chắc thì null. */
 function tableAnswer(pages, question) {
+  const ordinal = rowByOrdinal(pages, question);
+  if (ordinal) return ordinal;
   const asked = foldText(question);
   for (const table of parseTables(pages)) {
     const rows = matchRows(table, question);
@@ -150,4 +183,4 @@ function inventedNumbers(answer, source) {
   return (String(answer).match(/\d{2,}/g) || []).filter((n) => !known.has(n));
 }
 
-module.exports = { squash, parseTables, matchRows, tableAnswer, splitAsks, partNames, selectPassages, inventedNumbers };
+module.exports = { squash, parseTables, matchRows, rowByOrdinal, tableAnswer, splitAsks, partNames, selectPassages, inventedNumbers };

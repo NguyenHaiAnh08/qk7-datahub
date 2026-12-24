@@ -89,7 +89,15 @@ const SERVICES = [
   },
 ];
 
-const log = (message) => console.log(`${new Date().toLocaleString('vi-VN')}  ${message}`);
+// Màu theo loại thông báo (chỉ khi in ra cửa sổ dòng lệnh; chuyển ra tệp hoặc đặt NO_COLOR thì in chữ thường):
+//   loi     đỏ đậm   sự cố nặng: dịch vụ hết lần thử, không bật lại được, không đóng được tiến trình
+//   canhbao vàng     đang xử lý: khởi động lại, lỗi kiểm tra tạm thời (máy bận)
+//   tot     xanh lá  bình thường: bộ giám sát chạy, đã giám sát SQL Server
+//   tin     xanh lơ  thông tin khác
+const MAU = { loi: '1;91', canhbao: '93', tot: '92', tin: '96' };
+const COLOR = process.stdout.isTTY && !process.env.NO_COLOR;
+const sgr = (code, text) => (COLOR ? `\x1b[${code}m${text}\x1b[0m` : text);
+const log = (message, level = 'tin') => console.log(`${sgr('90', new Date().toLocaleString('vi-VN'))}  ${sgr(MAU[level] || MAU.tin, message)}`);
 
 const memory = new Map(SERVICES.map((s) => [s.name, {
   failSince: null, idleSince: null, healthySince: null, cpu: null, cpuAt: 0, busy: true, count: 0, lastRestart: null, state: 'chay',
@@ -154,19 +162,40 @@ async function probe(service) {
 /** Danh sách tiến trình và cổng đang nghe, lấy một lần cho cả lượt. */
 function snapshot() {
   const script = `$ErrorActionPreference='SilentlyContinue';
-$p = Get-CimInstance Win32_Process | ForEach-Object { [pscustomobject]@{ id=$_.ProcessId; parent=$_.ParentProcessId; name=$_.Name; cmd=$_.CommandLine;
+$p = Get-CimInstance Win32_Process | ForEach-Object { [pscustomobject]@{ id=$_.ProcessId; parent=$_.ParentProcessId; name=$_.Name; cmd=($_.CommandLine -replace '[\\x00-\\x1f]',' ');
   cpu=[double]($_.KernelModeTime + $_.UserModeTime)/1e7; born= if($_.CreationDate){([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds()}else{0} } };
-$l = Get-NetTCPConnection -State Listen -LocalPort ${[...SERVICES.map((s) => s.port).filter(Boolean), DB_PORT].join(',')} | ForEach-Object { [pscustomobject]@{ port=$_.LocalPort; id=$_.OwningProcess } };
 $q = Get-CimInstance Win32_Service -Filter "Name='MSSQLSERVER' OR Name LIKE 'MSSQL$%'" | ForEach-Object { [pscustomobject]@{ name=$_.Name; state=$_.State; id=$_.ProcessId } };
-@{ processes=@($p); listeners=@($l); sqls=@($q) } | ConvertTo-Json -Depth 3 -Compress`;
-  return new Promise((resolve, reject) => {
+@{ processes=@($p); sqls=@($q) } | ConvertTo-Json -Depth 3 -Compress`;
+  const wanted = new Set([...SERVICES.map((s) => s.port).filter(Boolean), DB_PORT]);
+  const powershell = new Promise((resolve, reject) => {
     execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script],
-      { maxBuffer: 20 * 1024 * 1024, timeout: 60000, windowsHide: true },
+      { maxBuffer: 20 * 1024 * 1024, timeout: 120000, windowsHide: true },
       (err, out) => {
         if (err) return reject(err);
-        try { resolve(JSON.parse(out)); } catch (e) { reject(e); }
+        // Ký tự điều khiển lọt vào chuỗi (dòng lệnh của một tiến trình lạ) làm JSON.parse hỏng cả lượt: đổi thành khoảng trắng,
+        // dòng xuống/tab nằm ngoài chuỗi vẫn là khoảng trắng hợp lệ nên không ảnh hưởng gì
+        try { resolve(JSON.parse(String(out).replace(/[\u0000-\u001f]/g, ' '))); } catch (e) { reject(e); }
       });
   });
+  // Cổng đang nghe lấy bằng netstat: nhanh và nhẹ kể cả khi CPU kín (Get-NetTCPConnection từng mất hơn 80 giây lúc máy nghẽn)
+  const netstat = new Promise((resolve, reject) => {
+    execFile('netstat.exe', ['-ano', '-p', 'TCP'], { maxBuffer: 20 * 1024 * 1024, timeout: 30000, windowsHide: true },
+      (err, out) => (err ? reject(err) : resolve(parseListeners(out, wanted))));
+  });
+  return Promise.all([powershell, netstat]).then(([snap, listeners]) => ({ ...snap, listeners }));
+}
+
+/** Dòng netstat: "TCP 0.0.0.0:8000 0.0.0.0:0 LISTENING 1234". Ổ cắm đang nghe có địa chỉ xa là cổng 0 (không phụ thuộc ngôn ngữ). */
+function parseListeners(out, wanted) {
+  const seen = new Set(), list = [];
+  for (const line of String(out).split(/\r?\n/)) {
+    const c = line.trim().split(/\s+/);
+    if (c.length < 5 || c[0].toUpperCase() !== 'TCP' || !/:0$/.test(c[2])) continue;
+    const port = Number(c[1].slice(c[1].lastIndexOf(':') + 1)), id = Number(c[c.length - 1]);
+    if (!wanted.has(port) || !id || seen.has(port + ':' + id)) continue;
+    seen.add(port + ':' + id); list.push({ port, id });
+  }
+  return list;
 }
 
 /**
@@ -216,7 +245,7 @@ function pickSql(snap) {
       : 'Máy này không có dịch vụ SQL Server';
   }
   const say = name ? `Giám sát SQL Server: dịch vụ ${name}, cổng ${DB_PORT}` : why;
-  if (say !== sqlSaid) log(say);
+  if (say !== sqlSaid) log(say, name ? 'tot' : 'canhbao');
   sqlSaid = say;
   sqlName = name;
   snap.sql = found.find((q) => q.name === name)?.state || null;
@@ -245,7 +274,7 @@ function start(service) {
   const script = `Start-Process cmd.exe -ArgumentList ${quote(line)}`;
   execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script],
     { env: { ...process.env, ...service.env }, timeout: 60000, windowsHide: true },
-    (err) => { if (err) log(`${service.label}: không chạy được lệnh khởi động: ${err.message}`); });
+    (err) => { if (err) log(`${service.label}: không chạy được lệnh khởi động: ${err.message}`, 'loi'); });
 }
 
 /**
@@ -263,14 +292,14 @@ async function restart(service, m, procs, snap, reason) {
   if (m.count >= MAX_RESTARTS) {
     if (m.state !== 'bo-cuoc') {
       history.push({ at: new Date().toISOString(), service: service.label, event: `Dừng thử sau ${MAX_RESTARTS} lần (${reason}), cần người xử lý` });
-      log(`${service.label}: đã khởi động lại ${MAX_RESTARTS} lần vẫn ${reason}, dừng thử`);
+      log(`${service.label}: đã khởi động lại ${MAX_RESTARTS} lần vẫn ${reason}, dừng thử`, 'loi');
     }
     m.state = 'bo-cuoc';
     return;
   }
   const now = Date.now();
   if (m.count && m.lastRestart && now - Date.parse(m.lastRestart.at) < delays[m.count] * MIN) return;
-  log(`${service.label}: ${reason}, khởi động lại (lần ${m.count + 1}/${MAX_RESTARTS})`);
+  log(`${service.label}: ${reason}, khởi động lại (lần ${m.count + 1}/${MAX_RESTARTS})`, 'canhbao');
   if (service.winService) {
     const failed = await controlSql(sqlName, snap.sql === 'Stopped' ? 'start' : 'restart');
     const when = new Date().toISOString();
@@ -281,7 +310,7 @@ async function restart(service, m, procs, snap, reason) {
     history.push({ at: when, service: service.label, event: failed
       ? `Không bật lại được (${failed}). Nếu là thiếu quyền: chạy setup\\cai-quyen-sql.bat một lần`
       : `Khởi động lại lần ${m.count}: ${reason}` });
-    if (failed) log(`${service.label}: không bật lại được: ${failed}`);
+    if (failed) log(`${service.label}: không bật lại được: ${failed}`, 'loi');
     return;
   }
   const old = [...windowsOf(service, snap), ...procs];
@@ -295,7 +324,7 @@ async function restart(service, m, procs, snap, reason) {
     m.lastRestart = { at, reason: 'không đóng được tiến trình cũ' };
     const ids = stuck.map((p) => p.id).join(', ');
     history.push({ at, service: service.label, event: `Không đóng được tiến trình cũ (PID ${ids}), chưa mở lại. Cần đóng bằng quyền Administrator` });
-    log(`${service.label}: không đóng được tiến trình ${ids}, chưa mở lại`);
+    log(`${service.label}: không đóng được tiến trình ${ids}, chưa mở lại`, 'loi');
     return;
   }
   start(service);
@@ -389,7 +418,7 @@ async function tick() {
     for (const service of SERVICES.filter(installed)) await check(service, snap, paused);
     saveState();
   } catch (err) {
-    log(`Lỗi khi kiểm tra: ${err.message}`);
+    log(`Lỗi khi kiểm tra: ${err.message}`, 'canhbao');
   } finally {
     running = false;
   }
@@ -401,7 +430,7 @@ const lock = net.createServer();
 lock.once('error', () => { console.log('Bộ giám sát đã chạy rồi, không mở thêm.'); process.exit(0); });
 lock.listen(8099, '127.0.0.1', () => {
   loadState();
-  log(`Bộ giám sát chạy. Theo dõi: ${SERVICES.map((s) => s.label).join(', ')}`);
+  log(`Bộ giám sát chạy. Theo dõi: ${SERVICES.map((s) => s.label).join(', ')}`, 'tot');
   tick();
   setInterval(tick, TICK_MS);
   // Backend và CSDL không đợi lượt 30 giây: cổng đóng là kiểm tra ngay

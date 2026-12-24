@@ -15,7 +15,8 @@ const { rerankCandidates, logStartup: logRerankerStartup } = require('./ai-reran
 const { foldText, findDocCodes } = require('./doc-code');
 const { parseDocQuestion, answerDocQuestion, answerBySemantic, refFromHistory, findRef, findDocuments } = require('./ai-article');
 const { answerWholeDoc, askModel } = require('./ai-whole-doc');
-const { answerByClauses, answerMoneyMissing } = require('./ai-clause');
+const { answerByClauses, answerMoneyMissing, articleFromTree } = require('./ai-clause');
+const { answerStructured } = require('./ai-tra-cuu');
 const tier2Log = require('./ai-tier2-log');
 const semantic = require('./ai-semantic');
 const { parseSwitchQuestion, answerSignerList } = require('./ai-followup');
@@ -371,6 +372,31 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
             retrieval_mode: 'sql_locked', synthesis_mode: 'needs_unlock',
           });
         }
+      }
+
+      // Câu có đáp án chắc chắn từ CSDL: hội thoại, đếm Điều/khoản, Điều không tồn tại, nhiều số hiệu
+      try {
+        const pool = await getPool();
+        const base = { pool, sql, clearance: user_clearance, isUnlocked: isBiometricTrustedForDoc };
+        const st = await answerStructured({
+          ...base, query, history, fileId: file_id || null, salutation,
+          findRef, refFromHistory, findDocuments, articleFromTree,
+          answerOne: async (q, fid) => {
+            const llm = aiSettings.effective(aiSettings.load(), await aiHardware());
+            return answerByClauses({ ...base, query: q, history: [], fileId: fid, salutation: '', llm, ask: askModel,
+              embed: semantic.embedCached, rerankFn: rerankCandidates });
+          },
+        });
+        if (st) {
+          if (st.citations.length && docViewGate && !(await docViewGate(req, res, 'DOC_VIEW'))) return;
+          const { how, ...body } = st;
+          return res.json({
+            ...body, retrieval_mode: 'sql_structured', synthesis_mode: how,
+            reasoning: { mem: `[Tra cứu có cấu trúc] Cấp quyền ${user_clearance}`, think: 'Câu hỏi có đáp án lấy chắc chắn từ cây điều khoản.', tool_call: '[SQL Server] DOCUMENT_CLAUSE.' },
+          });
+        }
+      } catch (stErr) {
+        console.warn('[AI chat] Tra cứu có cấu trúc lỗi, đi tiếp đường cũ:', stErr.message);
       }
 
       // Tài liệu theo người ký, "xem thêm", "tiêu đề của từng tài liệu"

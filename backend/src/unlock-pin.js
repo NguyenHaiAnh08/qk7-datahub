@@ -4,6 +4,8 @@
 // Chuỗi bậc: mặc định cấp 1-2 → vân tay: thêm cấp 3 (token level_unlock cấp 3) → PIN: thêm cấp 4-5.
 // Bậc PIN bắt buộc phải có token vân tay còn hạn của chính người đó; không có thì không đi tắt từ cấp 1-2 lên 4-5.
 
+const { unlockTokenTerms } = require('./ai-guard');
+
 function createUnlockPinHandler({ jwt, secret, getPool, sql, bcrypt, writeAccessLog, getClientIp, pinVault, expiresIn, sessionExpiresIn }) {
   const fail = (res, status, code, error, extra = {}) => res.status(status).json({ error, code, ...extra });
 
@@ -53,13 +55,11 @@ function createUnlockPinHandler({ jwt, secret, getPool, sql, bcrypt, writeAccess
       }
 
       const level = Math.min(5, clearance);
-      // Gắn với phiên đăng nhập: không hết hạn theo giờ, đăng xuất hoặc đăng nhập lại là mất
-      const sid = req.user?.jti;
-      const token = jwt.sign({ user_id: userId, level, purpose: 'level_unlock', pin_verified: true, ...(sid ? { sid } : {}) }, secret,
-        { expiresIn: sid && sessionExpiresIn ? sessionExpiresIn : expiresIn });
+      const terms = unlockTokenTerms({ user: req.user, expiresIn, sessionExpiresIn });
+      const token = jwt.sign({ user_id: userId, level, purpose: 'level_unlock', pin_verified: true, ...terms.claims }, secret, { expiresIn: terms.expiresIn });
       await writeAccessLog({ userId, fileId: null, action: 'PIN_OK', ip: getClientIp(req),
         note: `Mở khoá chat AI đến cấp ${level} bằng PIN` });
-      return res.json({ success: true, unlock_token: token, level, expires_in: sid ? null : expiresIn });
+      return res.json({ success: true, unlock_token: token, level, expires_in: terms.bySession ? null : expiresIn });
     } catch (err) {
       console.error('[POST /api/auth/unlock/pin]', err);
       return res.status(500).json({ error: 'Không xác thực được mã PIN' });

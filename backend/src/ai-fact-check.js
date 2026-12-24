@@ -21,11 +21,16 @@ function datesOf(text) {
   return out.map(([d, mo, y]) => ({ d: d ? normNum(d) : '', m: normNum(mo), y }));
 }
 
+const WORD_NUM = { mot: '1', hai: '2', ba: '3', bon: '4', nam: '5', sau: '6', bay: '7', tam: '8', chin: '9', muoi: '10' };
+const WORD_UNIT = new Set(['nam', 'thang', 'ngay', 'gio', 'tuan', 'quy', 'ban', 'bo', 'nguoi', 'lan', 'cap', 'loai', 'nhom']);
+
 /** Số kèm chữ đứng sau nó ("07 ngày", "15 người"); bỏ số thứ tự cấu trúc (Điều 5, khoản 1). */
 function numberPairs(text) {
   const w = wordsOf(String(text).replace(/(\d)[.,](?=\d{3}(?!\d))/g, '$1')); // 1.000.000 → 1000000
   const out = [];
   for (let i = 0; i < w.length; i += 1) {
+    // Số viết bằng chữ đứng trước đơn vị ("ba năm" = "3 năm"): nguồn ghi chữ, câu trả lời ghi số vẫn là cùng một số
+    if (WORD_NUM[w[i]] && WORD_UNIT.has(w[i + 1]) && !(i > 0 && STRUCT.has(w[i - 1]))) { out.push({ n: WORD_NUM[w[i]], next: w[i + 1] }); continue; }
     if (!/^\d+$/.test(w[i])) continue;
     if (i > 0 && STRUCT.has(w[i - 1])) continue;
     out.push({ n: normNum(w[i]), next: w[i + 1] && !/^\d+$/.test(w[i + 1]) ? w[i + 1] : '' });
@@ -117,7 +122,11 @@ function roleProblem(run, question, cited) {
   if (at < 0) return null;
   const last = at + run.length - 1;
   const dist = (o) => (o.end < at ? at - o.end : o.start > last ? o.start - last : 0);
-  const near = rolesIn(tokens).filter((o) => dist(o) <= NEAR_ROLE);
+  // Bỏ chữ vai trò nằm ngay trong cụm chủ thể (tên "Tổng Tham mưu trưởng" không phải vai "tham mưu") và "chịu trách nhiệm" đứng liền trước vai khác
+  // ("chịu trách nhiệm chủ trì": vai thật là chủ trì), nếu không dòng đúng bị bỏ oan.
+  const all = rolesIn(tokens);
+  const near = all.filter((o, i) => dist(o) > 0 && dist(o) <= NEAR_ROLE
+    && !(o.role === 'chiu trach nhiem' && all.some((n, j) => j !== i && n.start === o.end + 1)));
   if (!near.length) return null;
   const min = Math.min(...near.map(dist));
   return near.filter((o) => dist(o) === min).some((o) => asked.has(o.role)) ? null : 'sai-vai-tro';

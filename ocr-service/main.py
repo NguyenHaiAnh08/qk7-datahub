@@ -80,10 +80,28 @@ import dong_co_moi  # noqa: E402  - động cơ nhận dạng mới (ocr-nang-ca
 # ═══════════════════════════════════════════════════════════════
 # Cấu hình logging
 # ═══════════════════════════════════════════════════════════════
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(name)s - %(message)s"
-)
+class _MauLog(logging.Formatter):
+    """Tô màu dòng log theo mức khi in ra cửa sổ dòng lệnh (đặt NO_COLOR hoặc chuyển ra tệp thì giữ nguyên chữ)."""
+    _MAU = {logging.DEBUG: "90", logging.WARNING: "93", logging.ERROR: "91", logging.CRITICAL: "1;91"}
+
+    def format(self, record):
+        text = super().format(record)
+        code = self._MAU.get(record.levelno)
+        if code and sys.stderr.isatty() and not os.environ.get("NO_COLOR"):
+            return f"\x1b[{code}m{text}\x1b[0m"
+        return text
+
+
+def _log_co_mau(fmt):
+    if os.name == "nt":
+        os.system("")  # bật xử lý mã màu ANSI trong cửa sổ cmd của Windows 10
+    handler = logging.StreamHandler()
+    handler.setFormatter(_MauLog(fmt))
+    return [handler]
+
+
+_LOG_FMT = "%(asctime)s [%(levelname)s] %(name)s - %(message)s"
+logging.basicConfig(level=logging.INFO, handlers=_log_co_mau(_LOG_FMT))
 logger = logging.getLogger("ocr-service")
 
 # ═══════════════════════════════════════════════════════════════

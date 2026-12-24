@@ -66,9 +66,6 @@ export const AIChatDrawer: React.FC = () => {
   const [unlockScanOpen, setUnlockScanOpen] = useState<boolean>(false);
   const [unlockPinOpen, setUnlockPinOpen] = useState<boolean>(false);
   const accountLevel = Math.min(5, Math.max(1, user?.clearance_level_id || 1));
-  const getActiveUnlockToken = (): string | undefined => {
-    return unlock?.token;
-  };
   // Đăng xuất (hoặc đổi tài khoản) thì bỏ mở khoá
   useEffect(() => {
     setUnlock(null);
@@ -272,7 +269,7 @@ export const AIChatDrawer: React.FC = () => {
         history,
         fingerprint_token: activeToken,
         file_id: fileIdOverride,
-        unlock_token: getActiveUnlockToken(),
+        unlock_token: unlock?.token,
       });
       const aiMsg: ChatMessage = {
         id: `ai-${Date.now()}`,

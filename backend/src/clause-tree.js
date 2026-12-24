@@ -13,6 +13,7 @@
  */
 const { foldText } = require('./doc-code');
 
+const { tachBang } = require('./bang-markdown');
 const CHU = 'abcdđeghiklmnopqrstuvxy'.split('');
 const fold = (s) => foldText(s).toLowerCase();
 const SUA_DOI = /sua doi|bo sung|thay the|bai bo/;
@@ -73,6 +74,11 @@ function parseQuyPham(lines) {
     const f = fold(s);
     // trích dẫn trong văn bản sửa đổi: “2. …” không phải cấu trúc của chính văn bản
     if (inQuote && (() => { const mc = f.match(/^chuong\s+([ivxl1|t]+|\d+)\s*$/); return mc && (laMa(mc[1]) || parseInt(mc[1], 10)) === lastChuong + 1; })()) inQuote = false;
+    // Trích dẫn mất dấu đóng ” (OCR): gặp đúng "Điều n+1." mà điều đang mở không viện dẫn Điều đó thì trích dẫn đã hết
+    if (inQuote) {
+      const md = f.match(/^dieu\s+(\d+)\s*[.:]\s*\S/);
+      if (md && parseInt(md[1], 10) === lastDieu + 1 && !(cur.dieu && [...fold(cur.dieu.title).matchAll(/dieu\s+(\d+[a-z]?)/g)].some((x) => x[1] === md[1]))) inQuote = false;
+    }
     if (inQuote) {
       st.quoted += s.length; noi(s, page);
       if (/[”"]\s*[.;,]?\s*$/.test(s)) inQuote = false;
@@ -271,8 +277,24 @@ function splitSentences(text) {
   return splitSentencesAt(text).map((x) => x.text);
 }
 
-/** Như splitSentences, kèm vị trí bắt đầu và kết thúc của câu trong chữ gốc (để tra ra số trang). */
+/**
+ * Như splitSentences, kèm vị trí bắt đầu và kết thúc của câu trong chữ gốc (để tra ra số trang).
+ * Hàng bảng Markdown ("| 11 | Chlorosarin: … | … |") không cắt tiếp: mỗi hàng là MỘT câu, kèm tên cột (bang-markdown.js).
+ * Trước đây hàng bảng bị xé ở dấu hai chấm sau tên hóa chất và mất quan hệ hàng-cột.
+ */
 function splitSentencesAt(text) {
+  const src = String(text || '');
+  if (!/^[ \t]*\|.*\|[ \t]*\r?$/m.test(src)) return splitPlainAt(src);
+  const out = [];
+  for (const k of tachBang(src).khoi) {
+    if (k.loai === 'hang') { out.push({ text: k.text, at: k.at, end: Math.max(k.at, k.end - 1) }); continue; }
+    for (const x of splitPlainAt(src.slice(k.at, k.end))) out.push({ text: x.text, at: x.at + k.at, end: x.end + k.at });
+  }
+  return out;
+}
+
+/** Cắt câu cho chữ thường (không có bảng). */
+function splitPlainAt(text) {
   const src = String(text || '');
   const cuts = [0];
   const hard = new Set(); // chỗ cắt cứng: ranh giới khối (dòng) trong PDF, không nối với câu trước dù ngắn

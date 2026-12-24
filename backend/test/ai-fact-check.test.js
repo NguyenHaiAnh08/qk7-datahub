@@ -72,3 +72,16 @@ test('vai trò: chủ trì khác phối hợp', () => {
   assert.equal(roleProblem(['cuc', 'quan', 'luc'], 'Cơ quan nào phối hợp thực hiện?', cited), null);
   assert.equal(roleProblem(['cuc', 'quan', 'luc'], 'Cơ quan nào chịu thuế?', cited), null); // câu hỏi không nêu vai thì không kiểm
 });
+
+test('roleProblem: chữ vai trò nằm trong tên chủ thể không bị tính là vai, "chịu trách nhiệm chủ trì" tính là chủ trì', () => {
+  const { roleProblem } = require('../src/ai-fact-check');
+  const dn = { title: '', text: 'Theo đề nghị của Tổng Tham mưu trưởng tại Tờ trình số 7692/TTr-TM ngày 25 tháng 11 năm 2026.' };
+  assert.equal(roleProblem(['tong', 'tham', 'muu', 'truong'], 'Ai đề nghị ban hành Quyết định 6984?', dn), null);
+  const th = { title: '', text: 'Điều 3. Tổng Tham mưu trưởng, Thủ trưởng các cơ quan, đơn vị chịu trách nhiệm thi hành Quyết định này.' };
+  assert.equal(roleProblem(['tong', 'tham', 'muu', 'truong'], 'Ai chịu trách nhiệm thi hành Quyết định 6984?', th), null);
+  const ct = { title: '', text: '1. Binh chủng Hóa học chịu trách nhiệm chủ trì, phối hợp với các cơ quan, đơn vị liên quan hướng dẫn, kiểm tra việc thực hiện.' };
+  assert.equal(roleProblem(['binh', 'chung', 'hoa', 'hoc'], 'Đơn vị nào chủ trì hướng dẫn kiểm tra?', ct), null);
+  // vẫn bắt đúng ca nhầm vai: cơ quan chỉ phối hợp không được nhận là chủ trì
+  const pb = { title: '', text: 'Cục Tác chiến chịu trách nhiệm chủ trì, phối hợp với Cục Quân lực tổ chức thực hiện.' };
+  assert.equal(roleProblem(['cuc', 'quan', 'luc'], 'Cơ quan nào chủ trì tổ chức thực hiện?', pb), 'sai-vai-tro');
+});

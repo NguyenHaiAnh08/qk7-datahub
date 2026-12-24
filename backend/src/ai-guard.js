@@ -51,10 +51,22 @@ function unlockedLevelFromToken({ jwt, secret, token, userId, realClearance, ses
   }
 }
 
+/**
+ * Hạn và mã phiên của token mở khoá chat. Người đăng nhập có mã phiên (jti) thì token gắn phiên đó (sid) và sống bằng phiên,
+ * đăng xuất hoặc đăng nhập lại là mất; không có mã phiên (phiên cũ) thì giữ hạn ngắn như trước.
+ * @returns {{claims: object, expiresIn: string, bySession: boolean}}
+ */
+function unlockTokenTerms({ user, expiresIn, sessionExpiresIn }) {
+  const sid = user?.jti;
+  return sid && sessionExpiresIn
+    ? { claims: { sid }, expiresIn: sessionExpiresIn, bySession: true }
+    : { claims: {}, expiresIn, bySession: false };
+}
+
 // Cấp dùng để tìm kiếm trong chat chung: mặc định 1-2, chỉ cao hơn khi đã mở khoá. Hỏi trong một tài liệu giữ cấp thật.
 function effectiveClearance({ realClearance, unlockedLevel, hasFileId }) {
   if (hasFileId) return realClearance;
   return Math.min(realClearance, Math.max(2, unlockedLevel || 0));
 }
 
-module.exports = { findBlockedCitations, unlockedLevelFromToken, effectiveClearance };
+module.exports = { findBlockedCitations, unlockedLevelFromToken, unlockTokenTerms, effectiveClearance };

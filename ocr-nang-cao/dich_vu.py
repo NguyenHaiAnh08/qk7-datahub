@@ -8,6 +8,7 @@ import gc
 import json
 import logging
 import os
+import sys
 import threading
 import time
 from concurrent.futures import ProcessPoolExecutor
@@ -33,7 +34,27 @@ MAX_BYTES = 200 * 1024 * 1024
 # dựa vào đó để báo tài liệu nào đọc bằng bản cũ. Sửa việc vặt (log, cảnh báo) thì giữ nguyên.
 PHIEN_BAN = "1.0.1"
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+class _MauLog(logging.Formatter):
+    """Tô màu dòng log theo mức khi in ra cửa sổ dòng lệnh (đặt NO_COLOR hoặc chuyển ra tệp thì giữ nguyên chữ)."""
+    _MAU = {logging.DEBUG: "90", logging.WARNING: "93", logging.ERROR: "91", logging.CRITICAL: "1;91"}
+
+    def format(self, record):
+        text = super().format(record)
+        code = self._MAU.get(record.levelno)
+        if code and sys.stderr.isatty() and not os.environ.get("NO_COLOR"):
+            return f"\x1b[{code}m{text}\x1b[0m"
+        return text
+
+
+def _log_co_mau(fmt):
+    if os.name == "nt":
+        os.system("")  # bật xử lý mã màu ANSI trong cửa sổ cmd của Windows 10
+    handler = logging.StreamHandler()
+    handler.setFormatter(_MauLog(fmt))
+    return [handler]
+
+
+logging.basicConfig(level=logging.INFO, handlers=_log_co_mau("%(asctime)s %(levelname)s %(message)s"))
 log = logging.getLogger("ocr-nang-cao")
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)

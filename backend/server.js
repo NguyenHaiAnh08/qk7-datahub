@@ -2,6 +2,7 @@
 // server.js — QK7 DataHub Gateway v4.1
 // Permission-Based RBAC + Session Management + Soft Delete
 // ============================================================
+require('./src/console-mau').install(); // màu cho thông báo ở cửa sổ dòng lệnh (chỉ khi là TTY)
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
@@ -67,6 +68,7 @@ if (!JWT_SECRET || JWT_SECRET.length < 32) {
 }
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '8h';
 const FINGERPRINT_TOKEN_EXPIRES_IN = process.env.FINGERPRINT_TOKEN_EXPIRES_IN || '5m';
+const { unlockTokenTerms } = require('./src/ai-guard');
 const BRIDGE_TOKEN = process.env.BRIDGE_TOKEN;
 if (!BRIDGE_TOKEN || BRIDGE_TOKEN.length < 32) {
   console.error('[FATAL] BRIDGE_TOKEN chưa set hoặc < 32 ký tự. Dừng server.');
@@ -2165,13 +2167,12 @@ app.post('/api/auth/fingerprint/verify', requireAuth, requirePermission('FP_VERI
 // Mở khoá cấp 3 cho chat AI: token riêng (purpose khác nên không dùng được để mở tệp nào)
 // Token mở khoá chat AI không hết hạn theo giờ: gắn với phiên đăng nhập (sid), đăng xuất hoặc đăng nhập lại là mất.
 // Phiên cũ không có mã phiên thì giữ hạn ngắn như trước. Token mở một tệp (file_access) vẫn hạn ngắn.
-const unlockBySession = !!(unlockLevel && req.user.jti);
-const fpTokenTtl = unlockBySession ? JWT_EXPIRES_IN : FINGERPRINT_TOKEN_EXPIRES_IN;
+const unlockTerms = unlockLevel ? unlockTokenTerms({ user: req.user, expiresIn: FINGERPRINT_TOKEN_EXPIRES_IN, sessionExpiresIn: JWT_EXPIRES_IN }) : null;
 const fpToken = jwt.sign(
   unlockLevel
-    ? { user_id: req.user.user_id, level: unlockLevel, purpose: 'level_unlock', ...(unlockBySession ? { sid: req.user.jti } : {}) }
+    ? { user_id: req.user.user_id, level: unlockLevel, purpose: 'level_unlock', ...unlockTerms.claims }
     : { user_id: req.user.user_id, file_id, purpose: 'file_access' },
-  JWT_SECRET, { expiresIn: fpTokenTtl }
+  JWT_SECRET, { expiresIn: unlockTerms ? unlockTerms.expiresIn : FINGERPRINT_TOKEN_EXPIRES_IN }
 );
 
 await writeAccessLog({
@@ -2182,7 +2183,7 @@ await writeAccessLog({
 
 res.json({
   success: true, required: true,
-  fingerprint_token: fpToken, expires_in: unlockBySession ? null : FINGERPRINT_TOKEN_EXPIRES_IN,
+  fingerprint_token: fpToken, expires_in: unlockTerms?.bySession ? null : FINGERPRINT_TOKEN_EXPIRES_IN,
   score: scanResult.score,
 });
   } catch (err) {
@@ -2549,6 +2550,7 @@ app.get('/api/documents/my-unit', requireAuth, requirePermission('DOC_VIEW'), as
 
 // Báo cáo tài liệu trùng (chỉ đọc, chỉ Admin) — phải đặt TRƯỚC '/api/documents/:fileId'
 const { createDuplicateReportHandler, findPendingDuplicates, maskDuplicate } = require('./src/duplicate-docs');
+const { kiemTraNgay } = require('./src/ngay-hop-le');
 app.get('/api/documents/duplicates', requireAuth, createDuplicateReportHandler({ resolveUserRoles: (user) => resolveUserRoles(user) }));
 
 app.get('/api/documents/trash', requireAuth, requirePermission('DOC_TRASH_VIEW'), async (req, res) => {
@@ -2842,6 +2844,13 @@ async function parsePdfRequest(req, res) {
     } catch (e) { console.warn('[parse] pending dup check:', e.message); }
 
     const nameWarning = codeNameMismatch(result?.parsed?.document_code, req.file.originalname);
+    // Ngày máy đọc sai (vd 2026-10-99): để trống cho người đăng nhập, giữ chuỗi gốc trong cảnh báo để đối chiếu
+    let dateWarning = null;
+    const dateCheck = kiemTraNgay(result?.parsed?.issued_date);
+    if (!dateCheck.ok && result?.parsed) {
+      dateWarning = { raw: String(result.parsed.issued_date).slice(0, 40), message: dateCheck.error };
+      result.parsed = { ...result.parsed, issued_date: null };
+    }
     const shaDuplicate = shaMatches.length > 0;
     const codeDuplicate = codeMatches.length > 0;
 
@@ -2854,6 +2863,7 @@ async function parsePdfRequest(req, res) {
         return r;
       })(),
       name_warning: nameWarning ? nameWarning.message : null, // chỉ cảnh báo, không chặn đăng
+      date_warning: dateWarning,
       notice: buildTimeNotice(result?.parsed, formScan, Date.now() >= deadline),
       original_name: req.file.originalname,
       file_size: req.file.size,
@@ -2918,9 +2928,13 @@ app.post('/api/documents/upload', requireAuth, requirePermission('DOC_UPLOAD'), 
     if (!req.file) return res.status(400).json({ error: 'Thiếu file PDF' });
 
     const {
-      document_code, title, doc_type_id, issued_date, issuing_unit_id,
+      document_code, title, doc_type_id, issued_date: issuedRaw, issuing_unit_id,
       signer, summary, security_level_id,
     } = req.body;
+    // Ngày sai (vd 2026-10-99) làm SQL báo lỗi 500: chặn sớm và nói rõ trường nào sai
+    const dateCheck = kiemTraNgay(issuedRaw);
+    if (!dateCheck.ok) return res.status(400).json({ error: dateCheck.error, field: 'issued_date' });
+    const issued_date = dateCheck.value;
 
     if (!(await unitExists(issuing_unit_id))) {
       return res.status(400).json(INVALID_UNIT_RESPONSE(issuing_unit_id));
@@ -3244,9 +3258,13 @@ app.put('/api/documents/:fileId', requireAuth, requirePermission('DOC_EDIT'), up
     }
 
     const {
-      document_code, title, doc_type_id, issued_date, issuing_unit_id,
+      document_code, title, doc_type_id, issued_date: issuedRaw, issuing_unit_id,
       signer, summary, security_level_id,
     } = req.body;
+    // Ngày sai (vd 2026-10-99) làm SQL báo lỗi 500: chặn sớm và nói rõ trường nào sai
+    const dateCheck = kiemTraNgay(issuedRaw);
+    if (!dateCheck.ok) return res.status(400).json({ error: dateCheck.error, field: 'issued_date' });
+    const issued_date = dateCheck.value;
     if (!title || !title.trim()) return res.status(400).json({ error: 'Thiếu trích yếu' });
     if (!security_level_id) return res.status(400).json({ error: 'Thiếu mức bảo mật' });
     if (!(await unitExists(issuing_unit_id))) {

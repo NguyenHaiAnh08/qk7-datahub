@@ -5,7 +5,7 @@
 | Hệ thống | QK7 DataHub |
 | Phạm vi | Tiếp nhận, số hóa, lưu trữ, tra cứu, xem, sửa, duyệt, xóa văn bản PDF |
 | Đối tượng đọc | Lập trình viên, quản trị hệ thống, người nghiệm thu |
-| Trạng thái mã nguồn | Nhánh `thang`, ngày 25/11/2026, gồm cả thay đổi chưa commit |
+| Trạng thái mã nguồn | Nhánh `thang`, ngày 25/11/2026, gồm cả thay đổi chưa commit. Bổ sung ngày 23/12/2026: mục 4.3, 7.1, 7.6, 7.7, 8, 9 |
 | Phân loại | **Nội bộ.** Mục 14 liệt kê điểm yếu bảo mật chưa khắc phục, không phát tán ra ngoài nhóm phát triển |
 
 Nhãn kiểm chứng dùng trong tài liệu: **[Chạy]** đã gọi thử trên hệ thống đang chạy, **[DB]** đã truy vấn cơ sở dữ liệu, **[Mã]** rút ra từ đọc mã, chưa chạy thử.
@@ -106,6 +106,7 @@ Giữ bản metadata đề xuất, tệp mới (`new_stored_path`, `new_sha256`�
 - `DOCUMENT_TYPE`: 11 loại (Biên bản, Báo cáo, Chỉ thị, Công văn, Kế hoạch, Nghị định, Nghị quyết, Quy chế, Quyết định, Thông báo, Thông tư).
 - `SECURITY_LEVEL`: 1 Công khai, 2 Nội bộ, 3 Mật, 4 Tối mật, 5 Tuyệt mật.
 - `DOCUMENT_VERSION`: có cấu trúc nhưng **0 dòng**; luồng hiện tại không ghi lịch sử phiên bản.
+- `DOCUMENT_PAGE`: chữ từng trang. Cột `quality` (`clean`, `needs_review`, `failed`) và `quality_note` (lý do) là nhãn chất lượng OCR. Chỉ để báo, không chặn nạp hay tìm kiếm. [Mã]
 - `APPROVAL_REQUEST`, `PROTECTED_PERMISSION`: cơ chế khóa duyệt.
 - `ACCESS_LOG` (và `ACCESS_LOG_ARCHIVE`): nhật ký truy cập, lưu kho theo tháng.
 
@@ -194,6 +195,9 @@ Mỗi văn bản chỉ có một đề xuất đang chờ (`409 PROPOSAL_ALREADY
 4. Nhận diện số hiệu, loại, ngày, người ký, đơn vị. **Người ký và chức danh chỉ lấy trong khối chữ ký** (sau "Nơi nhận", "TM./KT./TL." hoặc dòng chức danh in hoa; hoặc dòng có cấp bậc kèm họ tên). Không chắc thì để trống.
 5. Kiểm trùng theo SHA-256 và theo số hiệu, trả `duplicate_check`.
 6. Trả thêm `review`: trường nào `missing` (nhập tay) hoặc `check` (đối chiếu lại). Form đăng tải hiện nhắc màu vàng dưới ô tương ứng.
+7. Tên tệp có dạng số hiệu (ví dụ `QD5834`) mà lệch với số hiệu đọc được: trả thêm `name_warning` và đặt ô số hiệu là `check`. Chỉ cảnh báo; giao diện chưa hiện `name_warning`. [Mã]
+
+Khi đọc toàn văn ngầm, trang có lớp chữ hỏng mã (chữ rác, ký tự thay thế) được đọc lại bằng OCR thay vì lấy lớp chữ đó.
 
 Giới hạn 20 lần mỗi phút.
 
@@ -252,13 +256,15 @@ sequenceDiagram
 - Quyền xem/tải bị khóa thì cần duyệt riêng cho đúng văn bản (`VIEW_APPROVAL_REQUIRED`).
 - Cấp 3+ chỉ xem, không tải.
 - Văn bản chờ duyệt chỉ người đăng và người duyệt xem được; văn bản đã xóa cần quyền thùng rác.
+- `X-Fingerprint-Token` chỉ dùng cho đúng một tệp, hiệu lực 5 phút. Mở khoá trong chat AI là token khác, giữ đến khi đăng xuất và không mở được tệp.
+- Quét sai thì hình vân tay rung ngay ở mỗi lần, tối đa 3 lần cho một lượt quét.
 - Lệch giờ quá 60 giây bị từ chối và ghi `CLOCK_TAMPER_ALERT`.
 
 ### 7.7 Bảo vệ khi xem
 - Phát hiện phím/công cụ chụp màn hình, che nội dung, ghi `SCREENSHOT_ATTEMPT`.
 - **Quá 3 lần trong 24 giờ: khóa tài khoản và thu hồi mọi phiên.**
 - Cấp 1–2 cho bôi đen, sao chép; cấp 3+ không.
-- Nét bút dạ quang lưu ở `localStorage` của máy trạm, không lên máy chủ.
+- Nét bút dạ quang lưu ở `localStorage` của máy trạm, không lên máy chủ. Nét là đường cong mượt, độ mờ 0,4, giống nhau lúc đang vẽ và sau khi lưu.
 
 Các biện pháp phía trình duyệt chỉ làm khó, không ngăn được người dùng cố ý (chụp bằng điện thoại, gọi API trực tiếp).
 
@@ -286,6 +292,8 @@ Các biện pháp phía trình duyệt chỉ làm khó, không ngăn được ng
 | `GET /api/files/:fileId/view` | Mục 7.6 | |
 | `POST /api/security/screenshot-alert` | Không bắt buộc | Mục 7.7 |
 
+Phản hồi JSON không chứa đường dẫn tệp trên máy chủ: `stored_path` đổi thành `file_module` (tên kho), `new_stored_path` đổi thành `has_new_file` (`redact-paths.js`).
+
 Swagger: `/api-docs`. Giới hạn chung mặc định 300 yêu cầu mỗi phút (`RATE_LIMIT_MAX`).
 
 Mã lỗi nghiệp vụ hay gặp: `CLEARANCE_EXCEEDED`, `INVALID_DOCUMENT_CODE`, `PROPOSAL_ALREADY_PENDING`, `PERMISSION_DENIED`, `PROPOSAL_OUT_OF_SCOPE`, `APPROVAL_REQUIRED`, `VIEW_APPROVAL_REQUIRED`, `NOT_DOCUMENT_OWNER`, `CANNOT_WITHDRAW`.
@@ -304,7 +312,7 @@ Mã lỗi nghiệp vụ hay gặp: `CLEARANCE_EXCEEDED`, `INVALID_DOCUMENT_CODE`
 - Khi cấp mật được nâng, dịch vụ AI gỡ bản cũ trước khi bóc tách lại; bóc tách lỗi thì tài liệu vắng khỏi kho.
 - `/api/ai/chat` đối chiếu mọi trích dẫn với CSDL (`backend/src/ai-guard.js`). Trích dẫn không có trong CSDL, đã xóa, vượt cấp người hỏi, hoặc cấp 3+ mở khóa mà chưa quét vân tay đúng tệp thì bỏ cả câu trả lời, trả kết quả tra cứu SQL và ghi `AI_ANSWER_BLOCKED`.
 - `/api/ai/study-book/:fileId` trả 404 cho mã không có trong CSDL hoặc đã xóa.
-- Hậu kiểm chỉ che được đường đi qua backend. Cổng 8001 không có xác thực, phải chặn bằng tường lửa, chỉ cho máy backend gọi.
+- Hậu kiểm chỉ che được đường đi qua backend. Cổng 8001 mặc định không có xác thực: phải chặn bằng tường lửa, chỉ cho máy backend gọi, và nên đặt `AI_INTERNAL_KEY` (mục 11).
 
 Danh sách văn bản loại trừ bản ghi có mã `DOC-LEC-*` (tệp thuộc phân hệ bài giảng).
 

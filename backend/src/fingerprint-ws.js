@@ -10,6 +10,7 @@ function sendJson(conn, obj) {
   conn.ws.send(conn.session ? conn.session.seal(obj) : JSON.stringify(obj));
 }
 
+const SCAN_ID_RE = /^[a-f0-9]{32}$/;
 const agentConnections = new Map();
 const pendingJobs = new Map();
 const deviceEnrollProgress = new Map();
@@ -144,6 +145,10 @@ function setupFingerprintWS(httpServer, { BRIDGE_TOKEN }) {
 
             pending.resolve(msg);
           }
+        } else if (msg.type === 'scan_mismatch') {
+          // Quét sai nhưng agent còn cho thử lại: ghi nhận để giao diện rung ngay
+          const pending = pendingJobs.get(msg.job_id);
+          if (pending && pending.deviceId === deviceId) pending.misses += 1;
         } else if (msg.type === 'enroll_progress') {
           const pending = pendingJobs.get(msg.job_id);
           if (pending) pending.latestStep = msg.step;
@@ -202,7 +207,7 @@ function setupFingerprintWS(httpServer, { BRIDGE_TOKEN }) {
   return wss;
 }
 
-function requestScan(deviceId, { template_b64, file_id }, timeoutMs = 45000) {
+function requestScan(deviceId, { template_b64, file_id, scan_id }, timeoutMs = 45000) {
   return new Promise((resolve, reject) => {
     const conn = agentConnections.get(deviceId);
     if (!conn) return reject(new Error('AGENT_OFFLINE'));
@@ -213,7 +218,8 @@ function requestScan(deviceId, { template_b64, file_id }, timeoutMs = 45000) {
       reject(new Error('SCAN_TIMEOUT'));
     }, timeoutMs);
 
-    pendingJobs.set(jobId, { resolve, reject, timeout, deviceId });
+    const scanId = SCAN_ID_RE.test(scan_id || '') ? scan_id : null;
+    pendingJobs.set(jobId, { resolve, reject, timeout, deviceId, scanId, misses: 0 });
 
     try {
       sendJson(conn, {
@@ -229,6 +235,16 @@ function requestScan(deviceId, { template_b64, file_id }, timeoutMs = 45000) {
       reject(err);
     }
   });
+}
+
+/**
+ * Số lần quét sai của lượt quét đang chờ. Tra bằng mã ngẫu nhiên 128 bit do trình duyệt tạo cho từng lượt quét,
+ * mã lạ hoặc lượt quét đã xong đều trả 0 nên không dò được ai đang quét.
+ */
+function getScanMisses(scanId) {
+  if (!SCAN_ID_RE.test(scanId || '')) return 0;
+  for (const p of pendingJobs.values()) if (p.scanId === scanId) return p.misses;
+  return 0;
 }
 
 function requestEnroll(deviceId, { user_id, timeout_seconds = 60 }, timeoutMs = 90000) {
@@ -317,6 +333,7 @@ function listAgents() {
 module.exports = {
   setupFingerprintWS,
   requestScan,
+  getScanMisses,
   requestEnroll,
   getEnrollProgress,
   isAgentOnline,

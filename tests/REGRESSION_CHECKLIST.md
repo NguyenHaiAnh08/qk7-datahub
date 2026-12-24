@@ -20,6 +20,9 @@
 | A.5 | Nhập sai PIN 3 lần | Nhập sai mã PIN 3 lần liên tiếp | Bị khóa tạm thời hoặc từ chối truy cập; ghi log `DENIED` | *(Chờ test)* | [ ] |
 | A.6 | Quét vân tay sai 3 lần | Sử dụng ngón tay chưa đăng ký quét 3 lần | Từ chối truy cập, thông báo "Vân tay không khớp" | *(Chờ test)* | [ ] |
 | A.7 | Hết hạn token 5 phút | Giữ tab xem tài liệu quá 5 phút rồi tải lại trang | `fingerprint_token` hết hạn, hệ thống bắt buộc quét lại vân tay | *(Chờ test)* | [ ] |
+| A.8 | Rung khi quét sai | Đặt ngón chưa đăng ký 1 lần rồi đặt đúng ngón | Hình vân tay rung ngay ở lần sai và hiện "Vân tay không khớp"; lần đúng vẫn được nhận | *(Chờ test)* | [ ] |
+| A.9 | Admin chưa có vân tay | Đăng nhập tài khoản Quản trị viên chưa đăng ký vân tay, không đặt `ADMIN_BOOTSTRAP_NO_FP` | Bị từ chối, mã `ADMIN_FINGERPRINT_REQUIRED`; có nhật ký `LOGIN_ADMIN_NO_FP_BLOCKED` | *(Chờ test)* | [ ] |
+| A.10 | Mở khoá trong chat đến khi đăng xuất | Mở khoá cấp 3 trong chat, hỏi lại sau hơn 5 phút, rồi đăng xuất và đăng nhập lại | Sau 5 phút vẫn hỏi được; đăng nhập lại thì phải mở khoá lại; mở tệp PDF vẫn đòi quét riêng | *(Chờ test)* | [ ] |
 
 ---
 
@@ -103,3 +106,13 @@
 - Ngày hoàn thành: `____ / ____ / 2026`  
 - Ký tên xác nhận: `___________________________`
 
+---
+
+### MỤC BỔ SUNG: TRANG ĐĂNG NHẬP
+| STT | Kịch bản kiểm thử | Thao tác thực hiện | Kết quả mong đợi | Kết quả thực tế | Đánh giá |
+|:---:|---|---|---|---|:---:|
+| DN.1 | Chuyển cổng | Bấm qua lại hai cổng, bấm dồn nhiều lần | Không hiện nút thừa, không đè nhau; chữ đã gõ còn nguyên | *(Chờ test)* | [ ] |
+| DN.2 | Đúng cổng khi đăng nhập | Đăng nhập thật ở từng cổng | Vào đúng hệ thống của cổng đã chọn | *(Chờ test)* | [ ] |
+| DN.3 | Nút bánh răng | Tắt, bật video và trống đồng, rồi tải lại trang | Video về ảnh tĩnh, trống đồng dừng tại chỗ; tải lại trang thì cả hai bật lại | *(Chờ test)* | [ ] |
+| DN.4 | iPad thật | Mở trang trên iPad Air ở hai chiều màn hình | Không tràn khung, chuyển cổng mượt, bấm trúng nút | *(Chờ test)* | [ ] |
+| DN.5 | Chế độ chạy thật | Đặt `APP_MODE=deploy`, mở trang đăng nhập | Không hiện danh sách chọn nhanh tài khoản | *(Chờ test)* | [ ] |

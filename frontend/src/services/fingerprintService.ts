@@ -51,6 +51,42 @@ let lastWorkingAgentUrl = '';
 // ─────────────────────────────────────────────────────────────
 
 export const fingerprintService = {
+  /** Mã ngẫu nhiên cho một lượt quét, gửi ở header X-Scan-Id để theo dõi các lần quét sai. */
+  newScanId(): string {
+    return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+  },
+
+  /**
+   * Gọi onMiss mỗi khi máy quét báo không khớp trong lúc lượt quét còn chờ (agent cho thử vài lần trước khi trả kết quả).
+   * Trả về hàm dừng theo dõi.
+   */
+  watchMisses(scanId: string, onMiss: () => void): () => void {
+    let stopped = false;
+    let seen = 0;
+    let timer = 0;
+    const poll = async () => {
+      try {
+        const { misses } = await http<{ misses: number }>('/api/fingerprint/scan-progress', {
+          headers: { 'X-Scan-Id': scanId },
+          skipErrorNotification: true,
+          silent: true,
+        });
+        if (!stopped && misses > seen) {
+          seen = misses;
+          onMiss();
+        }
+      } catch {
+        // Mất một nhịp theo dõi không ảnh hưởng kết quả quét
+      }
+      if (!stopped) timer = window.setTimeout(poll, 600);
+    };
+    timer = window.setTimeout(poll, 600);
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+    };
+  },
+
   /**
    * Lấy device_id của máy quét vân tay ZK9500.
    * - Trên Máy tính: Ưu tiên gọi Local Agent http://127.0.0.1:9001/device-id (timeout 1.2s).
@@ -182,7 +218,8 @@ async getLocalDeviceId(timeoutMs: number = 2500): Promise<string> {
   async verify(
     fileId: string,
     deviceId: string,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    scanId = ''
   ): Promise<FingerprintVerifyResponse> {
     // Tạo timeout 40s chống treo
     const timeoutController = new AbortController();
@@ -206,6 +243,7 @@ async getLocalDeviceId(timeoutMs: number = 2500): Promise<string> {
         headers: {
           'Content-Type': 'application/json',
           'X-Device-FP': deviceId,
+          'X-Scan-Id': scanId,
         },
         body: JSON.stringify({ file_id: fileId, device_id: deviceId }),
         skipErrorNotification: true,

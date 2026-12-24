@@ -100,7 +100,7 @@ module.exports = function registerPinRoutes(app, {
 
       let scan;
       try {
-        scan = await requestScan(deviceId, { template_b64: template.toString('base64'), file_id: 'VERIFY' });
+        scan = await requestScan(deviceId, { template_b64: template.toString('base64'), file_id: 'VERIFY', scan_id: req.headers['x-scan-id'] });
       } catch (err) {
         if (err.message === 'AGENT_OFFLINE' || err.message === 'AGENT_DISCONNECTED') {
           return res.status(503).json({ error: 'Máy quét vừa mất kết nối.', agent_offline: true });

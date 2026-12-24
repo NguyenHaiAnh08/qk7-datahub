@@ -497,9 +497,13 @@ export const FingerprintEnrollModal: React.FC<FingerprintEnrollModalProps> = ({
             {/* Error */}
             {phase === 'error' && (
               <>
-                <div className="w-20 h-20 rounded-full bg-rose-500/15 border-2 border-rose-500/40 flex items-center justify-center text-rose-600 dark:text-rose-400 mb-4">
-                  <AlertCircle className="w-10 h-10" />
-                </div>
+                {/không khớp/i.test(error) ? (
+                  <TouchIDFingerprint phase="error" size="md" className="mb-4" />
+                ) : (
+                  <div className="w-20 h-20 rounded-full bg-rose-500/15 border-2 border-rose-500/40 flex items-center justify-center text-rose-600 dark:text-rose-400 mb-4">
+                    <AlertCircle className="w-10 h-10" />
+                  </div>
+                )}
                 <div className="flex items-center justify-center gap-1.5 mb-1 text-rose-500 font-bold text-base">
                   <span>Đăng ký thất bại</span>
                 </div>

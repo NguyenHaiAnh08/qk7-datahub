@@ -121,7 +121,7 @@ node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
 # 2. Sinh FP_ENC_KEY (32 bytes base64 cho AES-256-GCM)
 node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 
-# 3. Sinh FINGERPRINT_BRIDGE_TOKEN (32 bytes hex)
+# 3. Sinh BRIDGE_TOKEN cho backend/.env (.env gốc: FINGERPRINT_BRIDGE_TOKEN, cùng giá trị)
 node -e "console.log('qk7_fp_' + require('crypto').randomBytes(24).toString('hex'))"
 ```
 

@@ -169,24 +169,6 @@ export const TrainingLoginForm: React.FC<TrainingLoginFormProps> = ({
     <form onSubmit={handleSubmit} className="w-full space-y-3.5">
       <input type="hidden" name="_csrf" value="qk7_training_auth" />
 
-      {/* Header Phân Hệ Đào Tạo: Logo Trường Quân Sự QK7 + Tên Hệ Thống (Đồng bộ với Trung Tâm Dữ Liệu Số) */}
-      <div className="text-center mb-3.5">
-        <div className="inline-flex items-center justify-center mb-1.5">
-          <img
-            src="/Logo_QSQK7.png"
-            alt="Logo Trường Quân Sự Quân Khu 7"
-            style={{ aspectRatio: '1074 / 1465' }}
-            className="h-12 sm:h-14 w-auto object-contain drop-shadow-md"
-          />
-        </div>
-        <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight leading-tight">
-          Hệ Thống Quản Lý Đào Tạo
-        </h2>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-          Cổng Điều Hành Giám Sát — Admin • Chỉ huy • Nhân viên IT
-        </p>
-      </div>
-
       {/* Input Fields có lớp bọc .u025-training kích hoạt sắc Xanh Cobalt trong NotchedInput */}
       <div className="u025-training space-y-3.5">
         {/* Input Tài khoản Quản trị / Chỉ huy / Nhân viên IT */}

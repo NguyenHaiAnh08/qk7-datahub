@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { TOUCHID_GRAY_BASE64, TOUCHID_RED_BASE64 } from './touchid_assets';
+import { useShake } from '../../hooks/useShake';
 
 export interface TouchIDFingerprintProps {
   progress?: number; // 0 to 100
@@ -8,6 +9,8 @@ export interface TouchIDFingerprintProps {
   size?: 'sm' | 'md' | 'lg';
   className?: string;
   pulseKey?: number;
+  /** Tăng thêm 1 mỗi lần quét sai để rung (phase='error' cũng tự rung) */
+  shakeKey?: number;
 }
 
 export const TouchIDFingerprint: React.FC<TouchIDFingerprintProps> = ({
@@ -16,7 +19,18 @@ export const TouchIDFingerprint: React.FC<TouchIDFingerprintProps> = ({
   size = 'md',
   className = '',
   pulseKey,
+  shakeKey = 0,
 }) => {
+  const { ref: shakeRef, shake } = useShake<HTMLDivElement>();
+
+  useEffect(() => {
+    if (phase === 'error') shake();
+  }, [phase, shake]);
+
+  useEffect(() => {
+    if (shakeKey > 0) shake();
+  }, [shakeKey, shake]);
+
   // Determine progress percentage based on phase or prop
   let progress = customProgress !== undefined ? customProgress : 0;
   if (customProgress === undefined) {
@@ -59,22 +73,21 @@ export const TouchIDFingerprint: React.FC<TouchIDFingerprintProps> = ({
 
   return (
     <div
+      ref={shakeRef}
       className={`relative mx-auto flex items-center justify-center select-none ${className}`}
       style={{ width, height }}
     >
-      {/* Error shake / Success micro-bounce / Step pulse container */}
+      {/* Success micro-bounce / Step pulse container */}
       <motion.div
         key={pulseKey}
         animate={
-          phase === 'error'
-            ? { x: [-8, 8, -6, 6, -3, 3, 0] }
-            : phase === 'success'
+          phase === 'success'
             ? { scale: [1, 1.05, 1] }
             : pulseKey && pulseKey > 0
             ? { scale: [1, 1.035, 1] }
             : {}
         }
-        transition={{ duration: phase === 'error' ? 0.45 : 0.35, ease: 'easeOut' }}
+        transition={{ duration: 0.35, ease: 'easeOut' }}
         className="relative w-full h-full flex items-center justify-center"
       >
         {/* Layer 1: Gray Ridges (Base Un-scanned State) */}

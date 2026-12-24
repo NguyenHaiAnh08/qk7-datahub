@@ -1,6 +1,6 @@
 # 🛡️ SỔ TAY TỔNG HỢP SỰ CỐ & GIẢI PHÁP KỸ THUẬT (TROUBLESHOOTING HISTORY)
 > **Dự án:** TRƯỜNG QUÂN SỰ QUÂN KHU 7 DATAHUB  
-> **Cập nhật lần cuối:** 11/11/2026 (Bổ sung Sự cố 23–27 & Chuẩn hóa Bảo mật v4.1)  
+> **Cập nhật lần cuối:** 23/12/2026 (Bổ sung Sự cố 35–42)  
 > **Mục đích:** Tài liệu tra cứu và khắc phục nhanh toàn bộ các lỗi kỹ thuật phát sinh từ trước đến nay trong quá trình phát triển, tích hợp phần cứng và vận hành hệ thống.
 
 ---
@@ -40,6 +40,14 @@
 32. [Sự cố 32: Lỗi Frontend 500 khi kết nối Gateway do lệch cấu hình giao thức HTTP/HTTPS Proxy của Vite Dev Server](#sự-cố-32-lỗi-frontend-500-khi-kết-nối-gateway-do-lệch-cấu-hình-giao-thức-httphttps-proxy-của-vite-dev-server)
 33. [Sự cố 33: Lỗi Gateway 500 khi xác thực 2FA Quản trị viên do thiếu bảng CSDL `ADMIN_2FA_TICKET` và bypass cơ chế kiểm tra vân tay](#sự-cố-33-lỗi-gateway-500-khi-xác-thực-2fa-quản-trị-viên-do-thiếu-bảng-csdl-admin_2fa_ticket-và-bypass-cơ-chế-kiểm-tra-vân-tay)
 34. [Sự cố 34: Lỗi Antigravity IDE báo "customizations failed to load: yaml unmarshal error" do chứa metadata không chuẩn schema](#sự-cố-34-lỗi-antigravity-ide-báo-customizations-failed-to-load-yaml-unmarshal-error-do-chứa-metadata-không-chuẩn-schema)
+35. [Sự cố 35: Quét sai vân tay mà giao diện đứng yên đến lần thứ 3](#sự-cố-35-quét-sai-vân-tay-mà-giao-diện-đứng-yên-đến-lần-thứ-3)
+36. [Sự cố 36: Bộ cài vân tay không tạo được lối tắt có tên tiếng Việt](#sự-cố-36-bộ-cài-vân-tay-không-tạo-được-lối-tắt-có-tên-tiếng-việt)
+37. [Sự cố 37: Chuyển cổng đăng nhập hiện thừa nút của biểu mẫu cũ](#sự-cố-37-chuyển-cổng-đăng-nhập-hiện-thừa-nút-của-biểu-mẫu-cũ)
+38. [Sự cố 38: Nền GIF làm trang đăng nhập khựng](#sự-cố-38-nền-gif-làm-trang-đăng-nhập-khựng)
+39. [Sự cố 39: PDF có lớp chữ hỏng mã bị coi là văn bản số](#sự-cố-39-pdf-có-lớp-chữ-hỏng-mã-bị-coi-là-văn-bản-số)
+40. [Sự cố 40: Sửa tay chữ OCR báo 422 "Không xác định được vị trí dòng"](#sự-cố-40-sửa-tay-chữ-ocr-báo-422-không-xác-định-được-vị-trí-dòng)
+41. [Sự cố 41: Máy có card NVIDIA nhưng OCR nâng cao báo không có GPU](#sự-cố-41-máy-có-card-nvidia-nhưng-ocr-nâng-cao-báo-không-có-gpu)
+42. [Sự cố 42: Backend dừng ngay khi khởi động với `[FATAL] BRIDGE_TOKEN`](#sự-cố-42-backend-dừng-ngay-khi-khởi-động-với-fatal-bridge_token)
 
 ---
 
@@ -88,7 +96,7 @@
      * Kiểm tra trạng thái: `node tools/admin-fingerprint-tool.js status`
      * Reset tạm thời: `node tools/admin-fingerprint-tool.js reset <userId>` (đặt `active = 0` để người dùng đăng nhập bằng mật khẩu và đăng ký lại).
      * Xóa sạch mẫu hỏng: `node tools/admin-fingerprint-tool.js delete <userId>`
-  2. Tại Backend `server.js`: Cho phép Admin đăng nhập bằng mật khẩu khi chưa có mẫu vân tay hợp lệ (`active = 0`), ghi cảnh báo an ninh `LOGIN_NO_FP_WARNING`, hướng dẫn quản trị viên vào trang Quản lý người dùng để thu thập mẫu mới.
+  2. Tại Backend `server.js`: Cho phép Admin đăng nhập bằng mật khẩu khi chưa có mẫu vân tay hợp lệ (`active = 0`), ghi cảnh báo an ninh `LOGIN_NO_FP_WARNING`, hướng dẫn quản trị viên vào trang Quản lý người dùng để thu thập mẫu mới. *(Đã thay bằng cách ở Sự cố 33: nay Admin chưa có vân tay bị chặn, trừ khi đặt `ADMIN_BOOTSTRAP_NO_FP=true`.)*
 * **Cách phòng ngừa:**
   Khóa cố định `FP_ENC_KEY` sau khi đã cấu hình sản xuất. Khi cần xoay vòng khóa (key rotation), phải chạy script re-encrypt toàn bộ CSDL thay vì chỉ sửa file `.env`.
 
@@ -864,3 +872,117 @@
   Rà soát và chuẩn hóa toàn bộ các tệp `SKILL.md` trong `.agents/skills/`:
   1. Giữ nguyên trường `name:` và `description:` trong khối YAML Frontmatter chuẩn (`---`).
   2. Di chuyển toàn bộ các thông tin bổ trợ (tác giả, phiên bản, giấy phép, công cụ cho phép) xuống phần thân Markdown (Body), bảo đảm 100% tuân thủ đặc tả kỹ thuật của Antigravity.
+
+---
+
+### Sự cố 35: Quét sai vân tay mà giao diện đứng yên đến lần thứ 3
+
+* **Triệu chứng:**
+  Đặt sai ngón, giao diện không phản ứng gì. Đến lần sai thứ 3 mới báo lỗi, người dùng tưởng máy quét hỏng.
+
+* **Nguyên nhân gốc rễ:**
+  Agent tự cho thử 3 lần trong một lượt quét nhưng chỉ in ra cửa sổ console. Backend và giao diện chỉ nhận kết quả cuối cùng.
+
+* **Cách khắc phục triệt để:**
+  1. Agent gửi `scan_mismatch` ngay sau mỗi lần không khớp.
+  2. Backend đếm theo lượt quét, trả số lần sai qua `GET /api/fingerprint/scan-progress` (header `X-Scan-Id`).
+  3. Giao diện rung hình vân tay bằng hook `useShake`.
+  4. Triển khai: khởi động lại backend và cài lại agent trên máy con. Agent bản cũ vẫn chạy nhưng chỉ rung ở lần cuối.
+
+---
+
+### Sự cố 36: Bộ cài vân tay không tạo được lối tắt có tên tiếng Việt
+
+* **Triệu chứng:**
+  Lối tắt trên Desktop hoặc Start Menu bị thiếu hoặc sai tên khi tên chứa chữ như "ộ", "ữ".
+
+* **Nguyên nhân gốc rễ:**
+  `WScript.Shell` không ghi được các chữ này vào tên lối tắt. Ngoài ra Desktop có thể nằm trong OneDrive, nên đường dẫn `~\Desktop` không đúng.
+
+* **Cách khắc phục triệt để:**
+  1. Tạo lối tắt bằng `Shell.Application`.
+  2. Hỏi Windows đường dẫn Desktop thật thay vì ghép tay.
+  3. Không giải mã kết quả lệnh Windows theo bảng mã của máy.
+
+---
+
+### Sự cố 37: Chuyển cổng đăng nhập hiện thừa nút của biểu mẫu cũ
+
+* **Triệu chứng:**
+  Bấm chuyển giữa hai cổng, nút đăng nhập của biểu mẫu cũ hiện lại khoảng 200ms, đè lên biểu mẫu mới.
+
+* **Nguyên nhân gốc rễ:**
+  Nút có lớp `transition-all` nên thuộc tính `visibility` của nút cũng được chuyển dần. Khối ngoài đã ẩn mà nút vẫn còn hình.
+
+* **Cách khắc phục triệt để:**
+  1. Thêm `opacity: 0` cho khối đang ẩn (`.u039-face.is-off` trong `PortalPillTabs.css`).
+  2. Hai biểu mẫu trượt cách nhau đúng một bề rộng khung nên không còn đè nhau.
+
+---
+
+### Sự cố 38: Nền GIF làm trang đăng nhập khựng
+
+* **Triệu chứng:**
+  GIF gốc 1920×1080, 309 MB: Chrome chỉ đạt 0,2 khung hình/giây, có lúc đứng 3 giây, tốn 1,4 GB RAM.
+
+* **Nguyên nhân gốc rễ:**
+  GIF nén kém và trình duyệt phải giải mã toàn bộ khung hình ở độ phân giải lớn.
+
+* **Cách khắc phục triệt để:**
+  1. Dùng `tech-matrix-bg-nhe.gif` (1600×900, 12,5 khung/giây, 64 màu, 46 MB), cắt còn một vòng lặp 10 giây.
+  2. Máy yếu có thể tắt nền động bằng nút bánh răng ở trang đăng nhập.
+
+---
+
+### Sự cố 39: PDF có lớp chữ hỏng mã bị coi là văn bản số
+
+* **Triệu chứng:**
+  Tài liệu được nạp với toàn chữ rác (`(cid:12)`, ký tự lạ), chat không tìm thấy nội dung dù mở PDF vẫn đọc được bằng mắt.
+
+* **Nguyên nhân gốc rễ:**
+  Hàm chấm tỷ lệ chữ hợp lệ trả 1.0 khi không tách được từ nào, nên lớp chữ rác dài vẫn được coi là sạch.
+
+* **Cách khắc phục triệt để:**
+  1. `broken_layer()` trong `ocr-nang-cao/quy_trinh.py` nhận ra lớp chữ hỏng và chuyển trang đó sang OCR.
+  2. Tài liệu đã nạp trước bản sửa phải đọc lại.
+
+---
+
+### Sự cố 40: Sửa tay chữ OCR báo 422 "Không xác định được vị trí dòng"
+
+* **Triệu chứng:**
+  Sửa hoặc xoá một dòng còn gạch rác (ví dụ `——mu`) thì không lưu được.
+
+* **Nguyên nhân gốc rễ:**
+  Chữ lưu theo dòng còn gạch rác, còn chữ của cả trang đã được làm sạch thành `mu`, nên so từng từ không khớp.
+
+* **Cách khắc phục triệt để:**
+  1. Khi so sánh, `ocr-edit.js` bỏ gạch và dấu câu ở hai đầu từ. Vị trí thay vẫn là cả từ nên dấu câu không bị nhân đôi.
+
+---
+
+### Sự cố 41: Máy có card NVIDIA nhưng OCR nâng cao báo không có GPU
+
+* **Triệu chứng:**
+  Màn hình Cài đặt OCR hiện "GPU: không có", đọc toàn văn chậm.
+
+* **Nguyên nhân gốc rễ:**
+  Thư viện torch trong `ocr-nang-cao\venv` là bản CPU, hoặc cài hỏng.
+
+* **Cách khắc phục triệt để:**
+  1. Màn hình **Cài đặt OCR** nay nêu rõ lý do và cách sửa.
+  2. Tắt OCR nâng cao rồi chạy `setup\cai-gpu.bat` (`cu126` cho GTX 10xx đến RTX 40xx, `cu128` cho RTX 50xx). Cần Internet.
+
+---
+
+### Sự cố 42: Backend dừng ngay khi khởi động với `[FATAL] BRIDGE_TOKEN`
+
+* **Triệu chứng:**
+  Backend thoát với dòng `[FATAL] BRIDGE_TOKEN chưa set hoặc < 32 ký tự. Dừng server.` dù `.env` đã có mã vân tay.
+
+* **Nguyên nhân gốc rễ:**
+  Backend đọc biến `BRIDGE_TOKEN`. Tên `FINGERPRINT_BRIDGE_TOKEN` chỉ dành cho các tệp `.bat` đọc `.env` ở thư mục gốc; bản cũ của hướng dẫn cài đặt ghi nhầm tên này cho `backend\.env`.
+
+* **Cách khắc phục triệt để:**
+  1. Đặt `BRIDGE_TOKEN` (từ 32 ký tự) trong `backend\.env`.
+  2. Nếu dùng `s-agent.bat` hoặc `generate-client-config.bat`, đặt cùng giá trị cho `FINGERPRINT_BRIDGE_TOKEN` trong `.env` gốc.

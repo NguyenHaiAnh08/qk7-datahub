@@ -50,6 +50,7 @@ IPBLOCK_WINDOW_MINUTES=15
 IPBLOCK_DURATION_MINUTES=30
 
 # ─── Chế độ chạy (dev | deploy) ───
+# deploy: ẩn chọn nhanh tài khoản và Swagger. dev: chỉ dùng khi thử nghiệm.
 APP_MODE=deploy
 
 # ─── Parser ───
@@ -61,7 +62,7 @@ JWT_EXPIRES_IN=8h
 
 # ─── Fingerprint ───
 FP_ENC_KEY=REDACTED_SECRET
-FINGERPRINT_BRIDGE_TOKEN=qk7_bridge_2026_secret_xyz9876543210abcdef
+BRIDGE_TOKEN=CHANGE_ME_BRIDGE_TOKEN_32_CHARS_MIN
 
 # ─── HTTPS / SSL (Chuẩn hóa Bảo Mật TLS 1.2+ theo Báo Cáo An Ninh v4.1) ───
 USE_HTTPS=true
@@ -69,6 +70,9 @@ SSL_KEY_PATH=./certs/private-key.pem
 SSL_CERT_PATH=./certs/cert.pem
 ```
 
+* **`BRIDGE_TOKEN`** là mã chung giữa máy chủ và các trạm vân tay, tối thiểu 32 ký tự; thiếu hoặc ngắn hơn thì backend dừng ngay. Sinh bằng lệnh ở dưới.
+* **Cùng giá trị, hai tên:** `backend\.env` dùng tên `BRIDGE_TOKEN`; tệp `.env` ở thư mục gốc dùng tên `FINGERPRINT_BRIDGE_TOKEN`, chỉ để `fingerprint\s-agent.bat` và `scripts\generate-client-config.bat` đọc. Đổi mã thì đổi cả hai chỗ.
+* **Biến có ở cả hai tệp `.env`** thì giá trị ở tệp gốc được dùng.
 * **Sinh `JWT_SECRET` mới:** Chạy lệnh sau trong PowerShell, copy chuỗi sinh được và dán vào `JWT_SECRET` trong `.env`:
 ```powershell
 [Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
@@ -94,6 +98,18 @@ QDRANT_STORAGE_PATH=./local_storage/qdrant_data
 ```
 
 Quản trị viên chỉnh model và thông số chat trên web (menu tài khoản → **Cài đặt AI**), không cần sửa tệp này hay khởi động lại.
+
+---
+
+### 4.1. Biến tùy chọn (`backend\.env`)
+
+| Biến | Mặc định | Ý nghĩa |
+| :--- | :--- | :--- |
+| `ADMIN_BOOTSTRAP_NO_FP` | tắt | `true`: cho `USR-001` chưa có vân tay đăng nhập bằng mật khẩu (mục 7). Dùng xong phải bỏ |
+| `QUICK_LOGIN_PASSWORD` | có sẵn trong mã | Mật khẩu điền sẵn khi chọn nhanh tài khoản, chỉ có tác dụng khi `APP_MODE=dev` |
+| `AI_INTERNAL_KEY` | tắt | Khoá giữa backend và boxchat. Đặt **cùng giá trị** ở `backend\.env` và `boxchat\.env`; cổng 8001 khi đó từ chối lời gọi thiếu khoá (trừ `/ai/health`) |
+| `AGENT_ALLOW_LEGACY` | `true` | `false`: chỉ nhận agent vân tay bản mới. Đặt khi mọi máy con đã cập nhật |
+| `QK7_CHAT_LOG`, `QK7_CHAT_LOG_DAYS` | bật, `90` | `off` tắt nhật ký chat; số ngày giữ nhật ký |
 
 ---
 
@@ -139,13 +155,23 @@ dir D:\QK7_DataHub\qk7-datahub\backend\public\index.html
 
 ---
 
-### 7. Khởi tạo tài khoản quản trị viên
-Tại thư mục `backend`, chạy:
+### 7. Đăng nhập quản trị viên lần đầu
+Dự án không có script tạo CSDL hay tài khoản: cả hai lấy từ bản sao lưu `QK7_ThuVienSo.bak` (Phần E).
+
+Quản trị viên chưa có vân tay thì không đăng nhập được. Với `USR-001`:
+1. Đặt `ADMIN_BOOTSTRAP_NO_FP=true` trong `backend\.env`, khởi động lại backend.
+2. Đăng nhập bằng mật khẩu, mở trang **Quản lý người dùng**, đăng ký vân tay cho chính tài khoản này.
+3. Xoá dòng `ADMIN_BOOTSTRAP_NO_FP`, khởi động lại backend.
+
+Người dùng tạo mới có mật khẩu mặc định `123456789` (đổi bằng `DEFAULT_USER_PASSWORD`). Ai còn dùng mật khẩu mặc định sẽ được nhắc đổi sau khi đăng nhập.
+
+### 7.1. Cập nhật CSDL sau khi lấy bản mã mới
+Chạy ở thư mục gốc, chạy lại nhiều lần được:
 ```cmd
-cd /d D:\QK7_DataHub\qk7-datahub\backend
-node setup-passwords.js
+node scripts/them-chi-muc.js
+node scripts/them-cot-chat-luong-trang.js
 ```
-*(Lệnh này khởi tạo tài khoản quản trị: Mã `USR-001`, Mật khẩu `123456789`, Vai trò `ADMIN`)*
+Lệnh thứ hai thêm hai cột `quality`, `quality_note` cho bảng `DOCUMENT_PAGE` (nhãn chất lượng trang OCR).
 
 ---
 
@@ -202,7 +228,7 @@ Xem số liệu: đăng nhập tài khoản ROL-01, nhấn `Ctrl+Shift+M`. Sau k
 | `OCR_NC_URL` | `http://127.0.0.1:8003` | Địa chỉ ocr-nang-cao |
 | `OCR_NC_HEALTH_TIMEOUT` | `5` | Giây chờ `/health` của ocr-nang-cao; quá hạn lúc đang bận thì giữ trạng thái lần trước |
 
-**Reranker (`reranker-service/`, cổng `8004`, chỉ nghe `127.0.0.1`, tùy chọn):** xếp lại câu nguồn cho chat AI. `scripts\s.bat` tự chạy khi có model ở `models\bge-reranker-v2-m3-int8` cạnh thư mục dự án; bộ giám sát tự bật lại khi sập. Dịch vụ dùng khoảng 1 GB RAM.
+**Reranker (`reranker-service/`, cổng `8004`, chỉ nghe `127.0.0.1`, tùy chọn):** xếp lại câu nguồn cho chat AI. `scripts\s.bat` tự chạy khi `AI_RERANKER_ENABLED=1` **và** có model ở `models\bge-reranker-v2-m3-int8` cạnh thư mục dự án; bộ giám sát tự bật lại khi sập. Dịch vụ dùng khoảng 1 GB RAM.
 
 | Biến | Mặc định | Ý nghĩa |
 | :--- | :--- | :--- |
@@ -217,7 +243,37 @@ Các biến `OCR_ENGINE`, `MONKEY_*` của MonkeyOCRv2 **không còn dùng**, c�
 
 ---
 
+### Ảnh nền trang đăng nhập
+Nền động là `frontend\public\videos\tech-matrix-bg-nhe.gif` (46 MB). Ảnh tĩnh khi tắt video là `tech-matrix-bg-poster.webp` cùng thư mục, lấy từ khung đầu của GIF. Thay GIF thì tạo lại ảnh này rồi build giao diện. GIF nặng hơn nhiều sẽ làm trang đăng nhập khựng.
+
+---
+
 ## PHẦN C — SETUP MÁY CLIENT (192.168.1.X)
+
+### C.1. Cách chính: bộ cài `TQSQK7AgentSetup.exe`
+**Trên máy chủ, làm một lần.** Cần `BRIDGE_TOKEN` trong `backend\.env`, `rootCA.pem` của mkcert, cặp `fingerprint\cert.pem` và `private-key.pem` (tạo bằng `mkcert 127.0.0.1 localhost`), Python có `pyinstaller`.
+```cmd
+cd /d D:\QK7_DataHub\qk7-datahub\fingerprint
+python build_setup.py --server 192.168.1.229
+```
+Kết quả: `fingerprint\dist\TQSQK7AgentSetup.exe`. Đổi IP máy chủ hoặc đổi `BRIDGE_TOKEN` thì phải tạo lại.
+
+**Trên máy con.** Không cần Python hay quyền quản trị.
+1. Cài driver ZKTeco ZK9500 (việc duy nhất phải cài tay), cắm đầu đọc.
+2. Chép và chạy `TQSQK7AgentSetup.exe`. Bộ cài đặt vào `%LOCALAPPDATA%\QK7Agent`, tạo lối tắt và tự chạy cùng Windows.
+3. Windows hỏi cài chứng chỉ thì bấm **Yes**, rồi mở lại trình duyệt.
+4. Mở `https://127.0.0.1:9001/device-id`, thấy mã thiết bị là xong.
+
+- Cài không hỏi: thêm `/silent`. Gỡ: thêm `/uninstall` hoặc gỡ trong **Settings > Apps**.
+- Cài đè lên bản cũ `QK7FingerprintAgent.exe` được, mã thiết bị giữ nguyên.
+- Không chép `device_id.txt` từ máy khác: mỗi máy phải có mã riêng.
+
+> ⚠️ Tệp cài chứa `BRIDGE_TOKEN`. Chỉ chia sẻ trong mạng nội bộ. Nghi lộ mã thì đổi mã, tạo lại bộ cài và cài lại cho mọi máy con.
+
+Hướng dẫn đầy đủ và lỗi thường gặp: [HUONG-DAN-CAI-DAT-MAY-CON.txt](../../fingerprint/HUONG-DAN-CAI-DAT-MAY-CON.txt).
+
+### C.2. Cách dự phòng: cài thủ công bằng Python
+Chỉ dùng khi không tạo được bộ cài. Làm lần lượt các bước 1–7 dưới đây.
 
 ### 1. Cài driver ZK9500 & Python
 - Cài đặt driver cho máy quét quang học ZK9500.
@@ -257,7 +313,7 @@ Tạo/sửa file `.env` trên máy Client (thay IP bằng IP máy server thực 
 ```env
 # Cấu hình cho MÁY CLIENT — KHÔNG dùng localhost
 BACKEND_WS_URL=ws://192.168.1.229:8000/ws/fingerprint
-BRIDGE_TOKEN=qk7_bridge_2026_secret_xyz9876543210abcdef
+BRIDGE_TOKEN=<giống BRIDGE_TOKEN trong backend\.env của máy chủ>
 DEVICE_SERVER_HOST=127.0.0.1
 DEVICE_SERVER_PORT=9001
 MATCH_SCORE_THRESHOLD=45
@@ -296,7 +352,7 @@ Sau khi thiết lập hoàn tất, mở trình duyệt từ máy Client hoặc S
 * **Tài liệu Swagger API:** `https://192.168.1.229:8000/api-docs` *(khi `APP_MODE=dev`)*
 * **Microservice AI boxchat:** `http://127.0.0.1:8001/docs`
 * **Microservice OCR (PaddleOCR + VietOCR):** `http://127.0.0.1:8002/docs`
-* **Trạm kiểm soát vân tay nội bộ:** `http://127.0.0.1:9001/device-id`
+* **Trạm kiểm soát vân tay nội bộ:** `https://127.0.0.1:9001/device-id` *(`http://` khi agent thiếu chứng chỉ)*
 
 ---
 
@@ -449,7 +505,7 @@ Vì bảng `DOCUMENT` trong SQL Server liên kết trực tiếp với file tron
      *(Nếu dùng giao diện SSMS: chuột phải `QK7_ThuVienSo` → **Tasks → Restore → Database...** → sang tab **Options**, tích cả **Overwrite the existing database (WITH REPLACE)** và **Close existing connections to destination database** → **OK**).*
 
 2. **Giữ lại dữ liệu thật đang chạy trên máy mới (không ghi đè mất dữ liệu cũ):**
-   * **Nâng cấp schema giữ nguyên dữ liệu:** chạy các file migration còn thiếu trong `backend\migrations\` (ví dụ `create_library_module.sql`, `add_library_engagement.sql`, `add_pin_view_again.sql`, hoặc các script `.cjs` tương ứng) trực tiếp lên DB `QK7_ThuVienSo`.
+   * **Nâng cấp schema giữ nguyên dữ liệu:** dự án không kèm tệp migration SQL. Hai script ở mục A.7.1 chỉ thêm chỉ mục và cột chất lượng trang; bảng hoặc cột khác còn thiếu phải đối chiếu với bản `.bak` rồi thêm tay.
    * **Hoặc restore bản `.bak` sang một tên DB tạm để đối chiếu/trích xuất:**
      ```sql
      RESTORE DATABASE [QK7_ThuVienSo_NEW]

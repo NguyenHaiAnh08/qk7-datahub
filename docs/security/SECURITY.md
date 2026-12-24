@@ -129,4 +129,46 @@ Mỗi khi có commit hoặc pull request vào nhánh trọng yếu (`main`, `mas
    - Đảm bảo mã nguồn trên nhánh `main` chắc chắn build được thành công (không bị lỗi TypeScript, thiếu file, hỏng bundle hay sai lệch cú pháp).
    - Ngăn chặn triệt để tình trạng kéo code về máy chủ triển khai thì bị vỡ giao diện hoặc dừng tiến trình Gateway.
 
+---
 
+## 6. Token, Khoá Nội Bộ & Dữ Liệu Trả Về Trình Duyệt
+
+### 6.1. Token đăng nhập
+- Backend chỉ nhận token qua header `Authorization: Bearer`, header `x-access-token` hoặc cookie `httpOnly`.
+- Không nhận `?token=` trên URL, vì URL lọt vào nhật ký máy chủ và lịch sử trình duyệt.
+
+### 6.2. Hai loại token mở tài liệu cấp cao
+
+| | `X-Fingerprint-Token` | `level_unlock` |
+| :--- | :--- | :--- |
+| Dùng cho | Xem một tệp PDF | Hỏi đáp trong chat AI |
+| Điều kiện | Vân tay; cấp 4–5 thêm PIN | Vân tay mở cấp 3; thêm PIN mở cấp 4–5 |
+| Gắn với | Người dùng và đúng một tệp | Người dùng và phiên đăng nhập (`sid`) |
+| Hiệu lực | 5 phút | Đến khi đăng xuất, tối đa `JWT_EXPIRES_IN` (mặc định 8 giờ) |
+
+Hai loại không thay được cho nhau. Đánh đổi của `level_unlock`: máy bỏ không trong lúc còn đăng nhập thì chat vẫn đang mở khoá, nên rời máy phải đăng xuất hoặc khoá màn hình.
+
+### 6.3. Tiến độ quét vân tay
+`GET /api/fingerprint/scan-progress` để công khai vì bước vân tay của Quản trị viên diễn ra trước khi có phiên. Đường này chỉ trả `{ misses }`, tra bằng mã ngẫu nhiên 128 bit của lượt quét trong header `X-Scan-Id`. Mã lạ trả 0.
+
+### 6.4. Quản trị viên chưa có vân tay
+Bị từ chối đăng nhập. Ngoại lệ duy nhất là `USR-001` khi đặt `ADMIN_BOOTSTRAP_NO_FP=true`, chỉ dùng lúc dựng CSDL mới, xong phải bỏ.
+
+### 6.5. Đường dẫn tệp trên máy chủ
+`backend/src/redact-paths.js` gỡ mọi trường đường dẫn (`*stored_path`, `file_path`, `abs_path`, `disk_path`) khỏi phản hồi JSON. Giao diện chỉ nhận tên kho (`file_module`) và cờ có tệp mới (`has_new_file`).
+
+### 6.6. Khoá nội bộ tới kho AI (tùy chọn, nên bật khi chạy thật)
+Đặt `AI_INTERNAL_KEY` cùng giá trị ở `backend/.env` và `boxchat/.env`. Khi đó cổng 8001 trả 401 cho lời gọi thiếu header `X-Internal-Key`, trừ `/ai/health`. Không đặt thì cổng 8001 không có xác thực, phải chặn bằng tường lửa.
+
+### 6.7. Nhật ký chat
+- Ghi mọi câu hỏi và câu trả lời, giữ 90 ngày, nằm ngoài thư mục web và không có API đọc.
+- Câu trả lời có thể chứa nội dung cấp 3 trở lên được thay bằng `[ẩn: có thể chứa nội dung cấp 3+]`.
+- **Câu hỏi luôn ghi nguyên văn**, nên thư mục nhật ký phải được bảo quản như tài liệu nội bộ.
+
+### 6.8. Trạm vân tay
+- Máy chủ và agent bản mới xác thực nhau bằng HMAC-SHA256 từ `BRIDGE_TOKEN`; token không đi qua mạng. Agent bản cũ vẫn gửi thẳng token.
+- Bộ cài `TQSQK7AgentSetup.exe` chứa `BRIDGE_TOKEN`: chỉ chia sẻ trong mạng nội bộ. Nghi lộ thì đổi token, tạo lại bộ cài và cài lại cho mọi máy con.
+- Mọi máy con đã cập nhật thì đặt `AGENT_ALLOW_LEGACY=false` để từ chối agent bản cũ.
+
+### 6.9. Tính năng chỉ để thử nghiệm
+Chọn nhanh tài khoản (kèm mật khẩu điền sẵn) chỉ hoạt động khi `APP_MODE=dev`. Máy chạy thật phải đặt `APP_MODE=deploy` và đổi mật khẩu mặc định.

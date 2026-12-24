@@ -25,6 +25,7 @@ export const UserViewPinModal = ({ open, onClose }: { open: boolean; onClose: ()
   const [busy, setBusy] = useState<'' | 'view' | 'scan' | 'request'>('');
   const [scanVerified, setScanVerified] = useState(false);
   const [error, setError] = useState('');
+  const [misses, setMisses] = useState(0); // số lần quét sai, để rung nút vân tay
   const [copied, setCopied] = useState(false);
   const scanRef = useRef<AbortController | null>(null);
   const revealDelayRef = useRef<number | null>(null);
@@ -54,6 +55,7 @@ export const UserViewPinModal = ({ open, onClose }: { open: boolean; onClose: ()
       setBusy('');
       setScanVerified(false);
       setError('');
+      setMisses(0);
       setCopied(false);
     };
   }, [open, load]);
@@ -83,7 +85,9 @@ export const UserViewPinModal = ({ open, onClose }: { open: boolean; onClose: ()
     setBusy('scan');
     setScanVerified(false);
     setError('');
+    setMisses(0);
     let verifiedSuccess = false;
+    let stopWatching = () => {};
     try {
       let deviceId: string;
       try {
@@ -92,7 +96,11 @@ export const UserViewPinModal = ({ open, onClose }: { open: boolean; onClose: ()
         throw new Error('Chưa kết nối máy quét vân tay. Vui lòng bật Fingerprint Agent trên máy tính này.');
       }
       if (controller.signal.aborted) return;
-      const res = await pinService.reveal(deviceId, controller.signal);
+      const scanId = fingerprintService.newScanId();
+      stopWatching = fingerprintService.watchMisses(scanId, () => {
+        if (scanRef.current === controller) setMisses((n) => n + 1);
+      });
+      const res = await pinService.reveal(deviceId, controller.signal, scanId);
       if (scanRef.current === controller) {
         verifiedSuccess = true;
         setScanVerified(true);
@@ -108,10 +116,12 @@ export const UserViewPinModal = ({ open, onClose }: { open: boolean; onClose: ()
       }
     } catch (err: any) {
       if (scanRef.current !== controller) return; // đã đóng bảng hoặc bấm hủy
+      if (err.data?.code === 'FINGERPRINT_MISMATCH') setMisses((n) => n + 1);
       setError(controller.signal.aborted
         ? 'Quá thời gian chờ máy quét. Kiểm tra cáp USB và Agent rồi thử lại.'
         : err.message || 'Xác thực vân tay thất bại');
     } finally {
+      stopWatching();
       window.clearTimeout(timer);
       if (scanRef.current === controller) {
         scanRef.current = null;
@@ -249,12 +259,17 @@ export const UserViewPinModal = ({ open, onClose }: { open: boolean; onClose: ()
           scanningAriaText="Đang chờ đặt ngón tay đã đăng ký lên máy quét"
           verifiedAriaText="Xác thực vân tay thành công, đang hiển thị mã PIN"
           disabled={busy !== '' && busy !== 'scan'}
+          shakeKey={misses}
           onClick={scanAndView}
         />
 
         {scanState === 'scanning' && (
           <>
-            {text('Đặt ngón tay đã đăng ký lên máy quét.')}
+            {misses > 0 ? (
+              <p role="status" className="text-sm font-semibold text-rose-700 dark:text-rose-400">
+                Vân tay không khớp. Nhấc tay ra rồi đặt lại đúng ngón đã đăng ký.
+              </p>
+            ) : text('Đặt ngón tay đã đăng ký lên máy quét.')}
             <button type="button" onClick={cancelScan} className={SECONDARY}>Hủy quét</button>
           </>
         )}

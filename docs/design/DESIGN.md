@@ -168,10 +168,11 @@ Hệ thống hỗ trợ song song hai chế độ qua `DeviceModeContext` (`fron
   - Control nhỏ (`Tag`, checkbox, badge): `6px` (`borderRadiusSM`).
   - Nút bấm, ô nhập liệu, hộp chọn, bảng (`Button`, `Input`, `Select`, `Table`): `8px` (`borderRadius`).
   - Thẻ lớn, hộp thoại, cây chọn (`Card`, `Modal`, `TreeSelect`): `12px` (`borderRadiusLG`).
-  - Viên thuốc (`pill` `9999px`): chỉ dùng cho badge trạng thái nhỏ hoặc thanh chuyển tab iPad.
+  - Viên thuốc (`pill` `9999px`): chỉ dùng cho badge trạng thái nhỏ, thanh chuyển tab iPad hoặc thanh chuyển cổng đăng nhập.
 - **Kỷ luật chuyển động (Motion Budget):**
   - Tương tác thường ngày (hover nút, đóng mở menu, chuyển trạng thái input): **`150–250ms`** dùng `--ux-tactile` (`cubic-bezier(0.16, 1, 0.3, 1)`) hoặc `--ux-smooth` (`cubic-bezier(0.2, 0.8, 0.2, 1)`).
   - Phản hồi có tính nhịp điệu (Toast xếp tầng `Toast.tsx`, bước duyệt `ApprovalStepper.tsx`, cuộn số `RollingNumber.tsx`, chuyển trang bảng `PageTransitionStage.tsx`): dùng `--ux-spring` (`cubic-bezier(0.34, 1.45, 0.64, 1)`).
+  - Ngoại lệ ở trang đăng nhập: hai biểu mẫu trượt khi chuyển cổng dùng `520ms`, hàng dưới trễ thêm tối đa `140ms`.
   - **Cấm:** Chạy animation tự động dài hơi cản trở thao tác khi vào màn hình làm việc; cấm `transition: all ... linear`.
   - **Bắt buộc:** Mọi keyframe và transition mới phải hỗ trợ `@media (prefers-reduced-motion: reduce)`.
 
@@ -189,6 +190,8 @@ Kỹ sư bắt buộc tái sử dụng các thành phần đã chuẩn hóa dư�
 | **Nghiệp vụ & Số liệu** | `ApprovalStepper.tsx`, `RollingNumber.tsx`, `CompactDownloadButton.tsx`, `DocumentReadingRing.tsx` | Tiến trình duyệt 2 tầng, số liệu đồng hồ `tabular-nums`, nút tải tiến trình, vòng đọc tài liệu. |
 | **Bảo mật & Sinh trắc** | `TouchIDFingerprint.tsx`, `VerificationCodeInput.tsx`, `DynamicWatermark.tsx`, `SecurityScreenShield.tsx`, `ProtectedRoute.tsx` | Modal quét ZK9500 (React Portal), mã PIN 6 số, watermark 45° không italic, lá chắn chống lệch giờ. |
 | **Chế độ Nền tảng** | `DeviceModeSwitch.tsx`, `ThemeToggle.tsx` | Chuyển đổi PC/iPad và Light/Dark với hiệu ứng View Transitions có fallback. |
+| **Nút gạt & Báo sai** | `SpringSwitch.tsx`, `hooks/useShake.ts` | Nút gạt bật/tắt dùng chung (#433); rung phần tử khi thao tác sai. |
+| **Trang đăng nhập** | `components/auth/`: `DualGatewayPortal.tsx`, `PortalPillTabs.tsx`, `LoginSettings.tsx` | Một khung hai cổng, viên thuốc chuyển cổng (#039), nút bánh răng bật/tắt nền động. |
 
 **Yêu cầu bắt buộc:** Mọi thành phần tương tác mới (hoặc chuyển hóa từ `uiverse-galaxy`) phải có đủ **7 trạng thái**: `default`, `hover`, `focus-visible`, `active`, `disabled`, `loading`, `error`.
 
@@ -210,3 +213,4 @@ Kỹ sư bắt buộc tái sử dụng các thành phần đã chuẩn hóa dư�
 | **Avatar Người dùng & Chatbox** | Để Tailwind `text-white` bị Light Mode adapter ghi đè thành chữ tối chìm trên nền xanh/đậm. | Luôn gắn `qk7-avatar-white !text-white` cho mọi avatar chữ/icon trên nền màu ở cả Header, bảng và Chatbox AI. |
 | **Mặc định Giao diện Light Mode** | Lưu `qk7_theme` vĩnh viễn vào `localStorage` khiến lần sau mở trang/khởi động bị kẹt Dark Mode. | Lưu tạm theo phiên tab trong `sessionStorage` (`qk7_theme_session`) + xóa khóa `localStorage` cũ để luôn mở mới ở Light Mode. |
 | **Công tắc Máy tính / iPad** | Lưu lựa chọn gạt tay vĩnh viễn vào `localStorage`, khiến mọi lần vào sau đều kẹt "Tay" và bỏ qua tự nhận diện. | Gạt tay chỉ lưu theo phiên trong `sessionStorage` (`qk7_manual_device_mode`), mở mới luôn **Auto**; bấm trùng chế độ máy tự nhận ra thì giữ Auto; tự xóa khóa `localStorage` cũ. |
+| **Ẩn khối khi chuyển trạng thái** | Chỉ đặt `visibility: hidden` cho khối cũ: nút bên trong có `transition-all` vẫn hiện thêm 200ms, đè lên khối mới. | Kèm `opacity: 0` ở khối ngoài; bấm dồn nhiều lần để kiểm. |

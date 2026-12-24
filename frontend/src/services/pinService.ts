@@ -23,10 +23,10 @@ export const pinService = {
     http<{ pin: string }>('/api/user/my-pin', { skipErrorNotification: true }),
 
   /** Xem lại mã PIN: máy chủ chỉ trả mã sau khi quét đúng vân tay trên đầu đọc deviceId */
-  reveal: async (deviceId: string, signal: AbortSignal): Promise<{ pin: string }> =>
+  reveal: async (deviceId: string, signal: AbortSignal, scanId: string): Promise<{ pin: string }> =>
     http<{ pin: string }>('/api/user/my-pin/reveal', {
       method: 'POST',
-      headers: { 'X-Device-FP': deviceId },
+      headers: { 'X-Device-FP': deviceId, 'X-Scan-Id': scanId },
       skipErrorNotification: true,
       signal,
     }),

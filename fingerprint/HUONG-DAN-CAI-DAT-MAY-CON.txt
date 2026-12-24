@@ -6,7 +6,7 @@ installer_setup.py, agent.py. Chua duoc thu tren may that.)
 
 1. TONG QUAN
 ------------
-QK7AgentSetup.exe cai "QK7 Fingerprint Agent" len may con, de trang QK7 DataHub
+TQSQK7AgentSetup.exe cai "Bo Quet Van Tay - Trung Tam Du Lieu So" len may con, de trang QK7 DataHub
 doc duoc van tay tu dau doc ZKTeco ZK9500 cam vao may do.
 
 - Khong can quyen admin.
@@ -16,7 +16,7 @@ doc duoc van tay tu dau doc ZKTeco ZK9500 cam vao may do.
 May con moi can du 3 thu:
   a) Dau doc ZK9500 da cam USB va da cai driver ZKTeco.
   b) Duong mang toi may chu 192.168.1.229 qua cong 8000.
-  c) File QK7AgentSetup.exe da build san tu may chu (muc 2).
+  c) File TQSQK7AgentSetup.exe da build san tu may chu (muc 2).
 
 
 2. PHAN A - CHUAN BI TREN MAY CHU VA BUILD BO CAI (lam mot lan)
@@ -38,7 +38,7 @@ Chay lenh trong thu muc fingerprint:
 
     python build_setup.py --server 192.168.1.229
 
-Ket qua: fingerprint\dist\QK7AgentSetup.exe
+Ket qua: fingerprint\dist\TQSQK7AgentSetup.exe
 
 Luu y:
   - Backend tren may chu phai la ban moi co agent-crypto.js va fingerprint-ws.js,
@@ -46,8 +46,8 @@ Luu y:
   - BRIDGE_TOKEN nam ngay trong file exe: chi chia se file nay trong mang noi bo
     tin cay.
   - Doi IP may chu thi phai build lai (dia chi da goi san trong exe).
-  - Chi can copy file QK7AgentSetup.exe. KHONG copy installer_setup.py: do chi
-    la ma nguon, no can QK7FingerprintAgent.exe di kem.
+  - Chi can copy file TQSQK7AgentSetup.exe. KHONG copy installer_setup.py: do chi
+    la ma nguon, no can "Bo Quet Van Tay - Trung Tam Du Lieu So.exe" (ten that co dau) di kem.
 
 
 3. PHAN B - CHUAN BI TREN MAY CON MOI
@@ -60,15 +60,15 @@ Luu y:
       duyet cua may con de thu.
 
 Khong can cai Python, khong can quyen admin, khong can copy file nao ngoai
-QK7AgentSetup.exe. Dung copy device_id.txt tu may khac: moi may phai co ma
+TQSQK7AgentSetup.exe. Dung copy device_id.txt tu may khac: moi may phai co ma
 thiet bi rieng.
 
 
 4. PHAN C - CAC BUOC CAI DAT
 ----------------------------
-  1. Copy QK7AgentSetup.exe sang may con (USB hoac thu muc chia se noi bo).
+  1. Copy TQSQK7AgentSetup.exe sang may con (USB hoac thu muc chia se noi bo).
   2. Cam dau doc ZK9500 va dam bao driver da nhan thiet bi.
-  3. Chay QK7AgentSetup.exe, bam Yes khi hoi cai vao %LOCALAPPDATA%\QK7Agent.
+  3. Chay TQSQK7AgentSetup.exe, bam Yes khi hoi cai vao %LOCALAPPDATA%\QK7Agent.
   4. Bo cai tu lam: chep agent va Uninstall.exe vao thu muc tren, tao shortcut
      o Start Menu va Desktop, dang ky tu chay cung Windows, them muc go cai dat
      vao Settings > Apps, roi khoi dong agent.
@@ -76,7 +76,7 @@ thiet bi rieng.
   6. Lan dau, neu Windows hoi cai chung chi, bam Yes, roi dong va mo lai
      trinh duyet.
 
-Cai khong hoi:      QK7AgentSetup.exe /silent
+Cai khong hoi:      TQSQK7AgentSetup.exe /silent
 Tu cac lan dang nhap Windows sau, agent tu chay lai.
 
 
@@ -113,7 +113,7 @@ Hai may cung ma thiet bi                   | Da copy device_id.txt tu may khac.
                                            |    moi.
 
 
-7. FILE QK7AgentSetup.exe BI PHAN MEM DIET VIRUS CANH BAO
+7. FILE TQSQK7AgentSetup.exe BI PHAN MEM DIET VIRUS CANH BAO
 ---------------------------------------------------------
 Thuong la canh bao nham, nhung can kiem tra. Ly do thuong gap:
   - File khong co chu ky so (code signing), nen SmartScreen khong biet nha
@@ -134,13 +134,13 @@ Cach xu ly, tu an toan den it an toan:
      chung chi do CA noi bo cap va phan phoi chung chi do cho cac may).
 
 Gui kem ma bam de nguoi nhan doi chieu:
-    certutil -hashfile QK7AgentSetup.exe SHA256
+    certutil -hashfile TQSQK7AgentSetup.exe SHA256
 
 
 8. GO CAI DAT VA GHI CHU BAO MAT
 --------------------------------
-Go cai dat: vao Settings > Apps, go "QK7 Fingerprint Agent", hoac chay:
-    QK7AgentSetup.exe /uninstall
+Go cai dat: vao Settings > Apps, go "Bo Quet Van Tay - Trung Tam Du Lieu So", hoac chay:
+    TQSQK7AgentSetup.exe /uninstall
 Thao tac nay tat agent, xoa shortcut, bo muc tu chay va xoa thu muc
 %LOCALAPPDATA%\QK7Agent.
 

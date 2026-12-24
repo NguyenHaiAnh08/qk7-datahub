@@ -26,16 +26,16 @@
 
 ## 2. Quy Trình Khởi Động & Vận Hành Hàng Ngày (Daily Runbook)
 
-### 2.1. Khởi động AI Boxchat (`start-ai.bat`)
-Chạy file script bằng quyền Administrator hoặc User có quyền hạn:
+### 2.1. Khởi động AI Boxchat (`scripts\start-ai.bat`)
+Bình thường chỉ cần `s.bat start` ở thư mục gốc, lệnh này bật mọi dịch vụ. Chạy riêng boxchat khi cần:
 ```bat
 cd D:\QK7_DataHub\qk7-datahub
-start-ai.bat
+scripts\start-ai.bat
 ```
 Script tự động thực thi 4 bước an toàn:
 1. **Kiểm tra Ollama (`:11434`):** Nếu chưa chạy, tự kích hoạt `ollama serve` và chờ phản hồi.
 2. **Kiểm tra thư viện Python:** Đảm bảo đủ `fastapi`, `uvicorn`, `qdrant-client`, `pymupdf`.
-3. **Giải phóng an toàn cổng 8001 & khóa Qdrant:** Tự động gọi `boxchat/free-port.ps1`.
+3. **Giải phóng an toàn cổng 8001 & khóa Qdrant:** Tự tắt tiến trình đang giữ cổng 8001 và xoá tệp khoá `.lock` còn sót của Qdrant.
 4. **Khởi động FastAPI (`:8001`):** Nạp vector store, warm-up LLM `qwen2.5:3b` thường trực vào VRAM.
 
 ### 2.2. Kiểm tra trạng thái hoạt động (Health Checks)
@@ -53,11 +53,11 @@ Script tự động thực thi 4 bước an toàn:
    ```
 
 ### 2.3. Quy trình tắt hoặc khởi động lại sạch (Clean Shutdown / Restart)
-Nếu cổng 8001 bị treo hoặc cần khởi động lại, chạy script chuyên dụng:
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File D:\QK7_DataHub\qk7-datahub\boxchat\free-port.ps1
+Nếu cổng 8001 bị treo hoặc cần khởi động lại, chạy lại `scripts\start-ai.bat`: script tìm tiến trình giữ cổng 8001, tắt nó, xoá tệp khoá `.lock` còn sót rồi mở lại dịch vụ. Muốn khởi động lại cả hệ thống:
+```bat
+s.bat stop
+s.bat start
 ```
-*Script sẽ tự động: Tìm PID chiếm cổng 8001 -> Tắt cây tiến trình -> Kiểm tra Process Safety Guard -> Xóa tệp khóa `.lock` tồn dư của Qdrant.*
 
 ---
 
@@ -88,11 +88,12 @@ Khi có bất kỳ thay đổi cấu hình hạ tầng hoặc cập nhật dữ 
    python boxchat/test_multiturn_and_biometric.py
    # Kết quả: 12/12 PASS
    ```
-3. **Bộ đánh giá chất lượng RAGAS chuyên sâu (Phase 5):**
+3. **Chấm chất lượng trả lời của chat:** xem [BO_CAU_HOI_CHAT.md](./guides/BO_CAU_HOI_CHAT.md).
    ```bash
-   python boxchat/eval_ragas_quality.py
-   # Kết quả: Faithfulness 94.43%, Answer Relevance 98.20%, MRR 0.5833
+   node scripts/cham-cau-hoi.js
+   node scripts/cham-cau-hoi-http.js
    ```
+   Script RAGAS cũ (`eval_ragas_quality.py`) không còn trong dự án; số đo cũ lưu ở [RAGAS_ANALYSIS.md](./RAGAS_ANALYSIS.md).
 
 ---
 
@@ -100,10 +101,10 @@ Khi có bất kỳ thay đổi cấu hình hạ tầng hoặc cập nhật dữ 
 
 | Hiện tượng | Nguyên nhân khả dĩ | Biện pháp xử lý ngay lập tức |
 | :--- | :--- | :--- |
-| **Lỗi `Port 8001 is already in use`** | Tiến trình Python cũ chưa tắt hết hoặc bị cô lập. | Chạy `powershell -File boxchat/free-port.ps1` để giải phóng cổng. |
-| **Lỗi `Qdrant Storage is already locked`** | File `.lock` chưa được xóa sau sự cố tắt đột ngột. | Chạy `boxchat/free-port.ps1` (Script có Process Safety Guard, an toàn 100%). |
+| **Lỗi `Port 8001 is already in use`** | Tiến trình Python cũ chưa tắt hết hoặc bị cô lập. | Chạy lại `scripts\start-ai.bat`, script tự giải phóng cổng. |
+| **Lỗi `Qdrant Storage is already locked`** | File `.lock` chưa được xóa sau sự cố tắt đột ngột. | Chạy lại `scripts\start-ai.bat`. Còn lỗi thì tắt hết tiến trình Python của boxchat rồi chạy lại. |
 | **Lỗi `Gateway 504 AI_TIMEOUT`** | Ollama xử lý câu hỏi quá dài hoặc GPU bị chiếm dụng. | Kiểm tra `nvidia-smi`, đảm bảo `qwen2.5:3b` đang tải trên GPU; khởi động lại Ollama. |
-| **Gateway trả lời ở chế độ `smart_sql_fallback`** | Microservice :8001 chưa được bật hoặc bị crash. | Chạy `start-ai.bat` để khởi động lại dịch vụ Boxchat. |
+| **Gateway trả lời ở chế độ `smart_sql_fallback`** | Microservice :8001 chưa được bật hoặc bị crash. | Chạy `scripts\start-ai.bat` để khởi động lại dịch vụ Boxchat. |
 | **Lỗi không quét được vân tay ZK9500** | Cáp USB máy quét lỏng hoặc Agent :9001 chưa chạy. | Cắm lại cổng USB ZK9500, kiểm tra dịch vụ Fingerprint Agent tại port 9001. |
 
 ---

@@ -13,13 +13,16 @@ const { authorityRequest, authorityReply } = require('./ai-boundary');
 const { aiHeaders } = require('./ai-internal-key');
 const { rerankCandidates, logStartup: logRerankerStartup } = require('./ai-reranker');
 const { foldText, findDocCodes } = require('./doc-code');
-const { parseDocQuestion, answerDocQuestion, answerBySemantic, refFromHistory, findRef, findDocuments } = require('./ai-article');
+const { parseDocQuestion, answerDocQuestion, answerBySemantic, refFromHistory, findRef, hoiVanBanNay, findDocuments } = require('./ai-article');
 const { answerWholeDoc, askModel } = require('./ai-whole-doc');
 const { answerByClauses, answerMoneyMissing, articleFromTree } = require('./ai-clause');
-const { answerStructured } = require('./ai-tra-cuu');
+const { answerStructured, traLoiNhacToi, gocHoiVeVanBan, goiTen } = require('./ai-tra-cuu');
 const tier2Log = require('./ai-tier2-log');
 const semantic = require('./ai-semantic');
 const { parseSwitchQuestion, answerSignerList } = require('./ai-followup');
+const { tachVe, ghepTraLoi, noiLichSu, chayMotVe, coVanBan } = require('./ai-tach-ve');
+const { restoreDiacritics } = require('./ai-khoi-phuc-dau');
+const { expandTypeAbbr } = require('./doc-code');
 const { logChatTime } = require('./ai-timing');
 const chatLog = require('./ai-chat-log');
 const msg = require('./ai-messages');
@@ -50,7 +53,7 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
   setTimeout(() => { logRerankerStartup().catch(() => {}); }, 4000).unref(); // báo trạng thái reranker sau khi các dịch vụ kịp lên
 
   const AI_BASE = process.env.AI_SERVICE_URL || 'http://127.0.0.1:8001';
-  const AI_HEALTH_TIMEOUT_MS = 2000;
+  const AI_HEALTH_TIMEOUT_MS = parseInt(process.env.AI_HEALTH_TIMEOUT_MS || '4000', 10);
   const AI_CHAT_TIMEOUT_MS = parseInt(process.env.AI_CHAT_TIMEOUT_MS || '150000', 10);
   const AI_STUDY_BOOK_TIMEOUT_MS = parseInt(process.env.AI_STUDY_BOOK_TIMEOUT_MS || '20000', 10);
   const AI_SYNC_TIMEOUT_MS = parseInt(process.env.AI_SYNC_TIMEOUT_MS || '300000', 10);
@@ -152,6 +155,21 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
     }
   }
 
+  /** 'song' | 'ban' (có nghe cổng nhưng trả lời quá hạn) | 'chet'. Bận khác chết: bận thì vẫn gọi AI, câu hỏi chờ thêm chứ không mất câu trả lời. */
+  async function boxchatState() {
+    try {
+      const body = await callAI('/ai/health', 'GET', null, AI_HEALTH_TIMEOUT_MS);
+      return { state: body?.status === 'online' ? 'song' : 'chet', body };
+    } catch (err) {
+      if (err.name === 'AbortError') {
+        console.warn(`[AI chat] Boxchat :8001 đang bận (kiểm tra sống/chết quá ${AI_HEALTH_TIMEOUT_MS} ms), vẫn gọi AI.`);
+        return { state: 'ban', body: null };
+      }
+      console.warn('[AI chat] Boxchat :8001 không kết nối được:', err.message);
+      return { state: 'chet', body: null };
+    }
+  }
+
   const logAudit = async (req, action, note, fileId = null) => {
     if (typeof writeAccessLog === 'function') {
       try {
@@ -171,13 +189,13 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
 
   // ─── 1. HEALTH ───
   router.get('/health', async (req, res) => {
-    try {
-      const r = await callAI('/ai/health', 'GET', null, AI_HEALTH_TIMEOUT_MS);
+    const { state, body } = await boxchatState();
+    if (state !== 'chet') {
       res.json({
-        ...r,
+        ...(body || { status: 'online', service: 'boxchat', busy: true, message: 'Trợ lý AI đang bận, câu trả lời có thể chậm hơn bình thường.' }),
         gateway_mode: 'active_microservice',
       });
-    } catch {
+    } else {
       res.json({
         status: 'offline',
         service: 'AI_BOXCHAT',
@@ -284,9 +302,11 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
   });
 
   // ─── 2. CHAT (with Smart SQL Fallback & Audit Trail & Biometric Guard) ───
-  router.post('/chat', requirePermission('AI_QUERY'), async (req, res) => {
+  // Câu nhiều vế gọi lại chính hàm này cho từng vế (req.laVe): mỗi vế qua đủ bước kiểm quyền, cấp mật và mọi đường trả lời
+  const handleChat = async (req, res) => {
     try {
-      const { query, file_id } = req.body;
+      const { file_id } = req.body;
+      let { query } = req.body;
       if (!query || !query.trim()) return res.status(400).json({ error: 'Thiếu câu hỏi' });
 
       const real_clearance = req.user.clearance_level_id || 1;
@@ -296,8 +316,10 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
       const user_clearance = effectiveClearance({ realClearance: real_clearance, unlockedLevel: unlocked_level, hasFileId: Boolean(file_id) });
       // Giữ mạch văn bản đang hỏi cần nhiều lượt hơn; model chỉ nhận 6 lượt gần nhất
       const history = Array.isArray(req.body.history) ? req.body.history.slice(-20) : [];
-      logChatTime(res, user_clearance);
-      chatLog.attach(req, res, { effectiveClearance: user_clearance, fileId: file_id });
+      if (!req.laVe) {
+        logChatTime(res, user_clearance);
+        chatLog.attach(req, res, { effectiveClearance: user_clearance, fileId: file_id });
+      }
 
       let user_name = req.user.full_name || '';
       let user_position = req.user.position || '';
@@ -305,6 +327,7 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
 
       try {
         const pool = await getPool();
+        query = await restoreDiacritics(pool, query); // gõ không dấu: khôi phục dấu trước mọi bước tìm; nhật ký vẫn giữ câu gốc
         const uRes = await pool.request()
           .input('uid', sql.VarChar(50), req.user.user_id)
           .query('SELECT full_name, [rank] AS rank_name, [position] FROM [USER] WHERE user_id = @uid');
@@ -316,6 +339,7 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
       } catch (uErr) {
         console.warn('[AI user info lookup error]:', uErr.message);
       }
+      query = expandTypeAbbr(query); // sau bước khôi phục dấu, vì bước đó bỏ qua câu đã có chữ mang dấu
 
       let salutation = 'Báo cáo đồng chí.';
       if (user_name && user_position) {
@@ -344,7 +368,7 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
         return false;
       };
 
-      await logAudit(
+      if (!req.laVe) await logAudit(
         req,
         'AI_QUERY',
         `Hỏi AI: ${query.slice(0, 80)} (Cấp ${user_clearance}, Bio: ${biometric_verified ? 'OK' : 'NO'}, tokenFile: ${tokenFileId || 'none'})`,
@@ -372,6 +396,22 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
             retrieval_mode: 'sql_locked', synthesis_mode: 'needs_unlock',
           });
         }
+      }
+
+      const nhieuVe = req.laVe || process.env.AI_TACH_VE === '0' ? null : tachVe(query);
+      if (nhieuVe) {
+        const ketQua = []; let lichSu = history;
+        for (const ve of nhieuVe.ve) {
+          const r = await chayMotVe(handleChat, req, { ...req.body, query: ve.hoi, history: file_id || coVanBan(ve.hoi) ? history : lichSu });
+          if (r.status === 401 || r.status === 403) return res.status(r.status).json(r.body); // thiếu quyền xem: chặn cả câu như câu một vế
+          ketQua.push(r.status === 200 ? r.body : null);
+          lichSu = noiLichSu(lichSu, ve, r.status === 200 ? r.body : null);
+        }
+        return res.json({
+          ...ghepTraLoi({ ...nhieuVe, ketQua, salutation }),
+          retrieval_mode: 'nhieu_ve', synthesis_mode: 'nhieu_ve',
+          reasoning: { mem: `[Câu nhiều vế] Cấp quyền ${user_clearance}`, think: `Tách thành ${nhieuVe.ve.length} câu, trả lời riêng từng câu rồi ghép.`, tool_call: ketQua.map((r) => r?.retrieval_mode || r?.synthesis_mode || '-').join(' | ') },
+        });
       }
 
       // Câu có đáp án chắc chắn từ CSDL: hội thoại, đếm Điều/khoản, Điều không tồn tại, nhiều số hiệu
@@ -487,10 +527,27 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
         if (!docQuestion.ref && !file_id) docQuestion.ref = refFromHistory(history);
         // Hỏi nội dung ("nói về gì", "điểm quan trọng"): tên văn bản chưa đủ, cho model đọc cả tài liệu
         // Riêng "<số hiệu> là gì" thì tên văn bản là câu trả lời đúng
-        const asksTitle = findRef(` ${query.toLowerCase()} `).ref && /là (văn bản |tài liệu )?(cái )?gì\s*\??\s*$/iu.test(query.normalize('NFC'));
+        const asksTitle = findRef(` ${query.toLowerCase()} `).ref && /là (về )?(văn bản |tài liệu )?(cái |việc )?gì\s*\??\s*$/iu.test(query.normalize('NFC'));
         if (docQuestion.kind === 'about' && !asksTitle && await sendWholeDoc()) return;
         const reply = await answerDocQuestion({ ...asker, pool: await getPool(), parsed: docQuestion });
+        // Số hiệu đầy đủ không có trong kho: xem văn bản khác có dẫn tới không
+        if (reply && !reply.found && !reply.citations.length && goiTen(docQuestion.ref) && !file_id) {
+          const nhac = await traLoiNhacToi({ ...asker, pool: await getPool(), goc: goiTen(docQuestion.ref), query });
+          if (nhac) { const { how, ...body } = nhac; return await sendDoc(body, 'Số hiệu không có trong kho nên trích các câu của văn bản khác nhắc tới nó.'); }
+        }
         if (reply) return await sendDoc(reply, 'Câu hỏi chỉ đích danh văn bản nên trích nguyên văn, không để model viết lại.');
+      }
+      // "Công ty áp dụng nghị định 52/2025, nghị định này có hiệu lực từ ngày nào": văn bản không có trong kho thì trích chỗ nhắc tới nó
+      const gocNgoaiKho = file_id ? null : gocHoiVeVanBan(query);
+      if (gocNgoaiKho) {
+        try {
+          const pool = await getPool();
+          const trongKho = await findDocuments({ ...asker, pool, ref: findRef(` ${query.normalize('NFC').toLowerCase()} `).ref, fileId: null });
+          const nhac = trongKho.length ? null : await traLoiNhacToi({ ...asker, pool, goc: gocNgoaiKho, query });
+          if (nhac) { const { how, ...body } = nhac; return await sendDoc(body, 'Văn bản được hỏi không có trong kho nên trích các câu của văn bản khác nhắc tới nó.'); }
+        } catch (nhacErr) {
+          console.warn('[AI chat] Tìm chỗ nhắc tới văn bản lỗi:', nhacErr.message);
+        }
       }
 
       // Câu hỏi tự do về văn bản đã biết: hiểu theo nghĩa. Ollama lỗi thì đi tiếp đường cũ
@@ -504,6 +561,15 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
         }
       };
       const think = 'Chọn đoạn sát nghĩa câu hỏi nhất trong văn bản đang nói tới.';
+
+      // "Thông tư này có hiệu lực từ ngày nào?" mà chưa mở văn bản nào, câu trước cũng không nhắc: hỏi lại, đoán thì dễ trả lời theo văn bản khác
+      if (!file_id && hoiVanBanNay(query) && !refFromHistory(history)) {
+        return res.json({
+          answer: `${salutation}\nĐồng chí đang hỏi văn bản nào? Đồng chí nêu số hiệu trong câu hỏi (ví dụ "Thông tư 137 có hiệu lực từ ngày nào"), hoặc mở văn bản đó rồi hỏi trong khung chat của văn bản.`,
+          citations: [], requires_biometric: false, retrieval_mode: 'hoi_lai', synthesis_mode: 'hoi_lai',
+          reasoning: { mem: `[Hỏi lại] Cấp quyền ${user_clearance}`, think: 'Câu hỏi nói "văn bản này" nhưng chưa rõ là văn bản nào.', tool_call: 'Không gọi công cụ nào.' },
+        });
+      }
 
       // Câu tra cứu tên người / từ khoá: chỉ đưa ra văn bản thật sự chứa cụm từ đó, không cần model
       const lookup = file_id ? null : parseLookupQuestion(query);
@@ -572,17 +638,8 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
       const bySense = await trySemantic(false);
       if (bySense) return await sendDoc(bySense, think);
 
-      // Bước 1: Kiểm tra sống/chết :8001 với timeout nhanh <= 2s
-      let isMicroserviceAlive = false;
-      try {
-        const health = await callAI('/ai/health', 'GET', null, AI_HEALTH_TIMEOUT_MS);
-        if (health && health.status === 'online') {
-          isMicroserviceAlive = true;
-        }
-      } catch (pingErr) {
-        console.warn('[AI chat] Microservice :8001 kiểm tra sống/chết thất bại (<=2s):', pingErr.message);
-        isMicroserviceAlive = false;
-      }
+      // Bước 1: Boxchat :8001 còn sống không (chỉ bỏ qua AI khi không kết nối được)
+      const isMicroserviceAlive = (await boxchatState()).state !== 'chet';
 
       // Thông số model theo màn hình Cài đặt AI; thời hạn chờ phải dài hơn hạn của model
       const llm = isMicroserviceAlive ? aiSettings.effective(aiSettings.load(), await aiHardware()) : null;
@@ -859,7 +916,8 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
       console.error('[POST /api/ai/chat]', err);
       res.status(500).json({ error: err.message });
     }
-  });
+  };
+  router.post('/chat', requirePermission('AI_QUERY'), handleChat);
 
   // ─── 3. STUDY BOOK ───
   router.get('/study-book/:fileId', requirePermission('AI_STUDY_BOOK'), async (req, res) => {

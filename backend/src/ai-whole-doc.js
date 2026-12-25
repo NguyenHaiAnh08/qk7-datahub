@@ -71,7 +71,18 @@ function pageOf(answer, pages) {
   return best;
 }
 
-async function askModel({ system, question, llm, format }) {
+// Model Qwen đôi khi chuyển sang chữ Trung Quốc giữa câu
+const FOREIGN_RE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+
+/** Hỏi model. Câu trả lời lẫn chữ Trung Quốc thì hỏi lại một lần; vẫn lẫn thì trả rỗng để nơi gọi dùng đường dự phòng. */
+async function askModel(o) {
+  const said = await askOnce(o);
+  if (!FOREIGN_RE.test(said)) return said;
+  const again = await askOnce({ ...o, system: `${o.system}\n\nChỉ viết bằng tiếng Việt, không dùng chữ Trung Quốc.`, question: `${o.question}\n(Trả lời hoàn toàn bằng tiếng Việt.)` });
+  return FOREIGN_RE.test(again) ? '' : again;
+}
+
+async function askOnce({ system, question, llm, format }) {
   const resp = await fetch(`${OLLAMA()}/api/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

@@ -9,6 +9,8 @@
 const chuan = s => String(s ?? '').normalize('NFC').replace(/\s+/g, ' ').trim();
 
 // ---------- 1. Số hiệu ----------
+const { foldText } = require('./doc-code');
+const { TYPES, findRef } = require('./ai-article');
 const LOAI = [
   ['VBHN', 'văn bản hợp nhất|vbhn'], ['TT', 'thông tư|tt'],
   ['NĐ', 'nghị định|nđ'], ['QĐ', 'quyết định|qđ'],
@@ -115,6 +117,55 @@ async function napCay(pool, sql, fileId) {
 const chiDieu = cay => cay.filter(c => c.level === 'dieu');
 
 /**
+ * Văn bản được hỏi không có trong kho nhưng có thể được dẫn trong văn bản khác: đưa nguyên văn các câu nhắc tới nó, sát câu hỏi nhất trước.
+ * Chỉ lấy văn bản người hỏi đang đọc được chữ (cấp 1-2, hoặc đã mở khoá).
+ */
+async function cauNhacToi({ pool, sql, goc, query, clearance, isUnlocked }) {
+  // Lọc trong SQL theo phần số ("47/2021/"), rồi so cả số hiệu đã bỏ dấu: người hỏi gõ "nd-cp" vẫn khớp "NĐ-CP"
+  // Chỉ có loại và số ("nghị định 151"): tìm "nghị định (số) 151/…"
+  const so = chuan(goc).match(/^[\d\/]+/)?.[0] || goc.match(/(\d+)$/)?.[1]?.replace(/$/, '[/-]'); // có văn bản ghi "56-QĐ/TW"
+  if (!so) return [];
+  const loai = foldText(goc).match(/^(\D+?) (\d+)$/);
+  const khop = loai ? new RegExp(`${loai[1]} (?:so )?${loai[2]}[/-]`) : new RegExp(`(?<!\\d)${foldText(goc).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
+  const hoiNgay = HOI_NGAY.test(query), coNgay = new RegExp(`${khop.source}\\S* ngay \\d`);
+  const rows = (await pool.request().input('clr', sql.Int, clearance).input('s', sql.NVarChar(200), `%${so}%`).query(`
+    SELECT TOP 500 s.text, s.page_no, d.file_id, d.document_code, d.original_name, d.title, d.security_level_id
+    FROM DOCUMENT_SENTENCE s JOIN DOCUMENT d ON d.file_id = s.file_id
+    WHERE d.deleted_at IS NULL AND d.security_level_id <= @clr AND s.text LIKE @s`)).recordset || [];
+  const tu = (v) => new Set(foldText(v).replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').filter((w) => w.length > 1));
+  const can = [...tu(query.replace(goc, ' '))];
+  const thay = new Set();
+  return rows.filter((r) => (Number(r.security_level_id) <= 2 || isUnlocked(r)) && khop.test(foldText(r.text)))
+    .map((r) => { const co = tu(r.text); return { ...r, diem: can.filter((w) => co.has(w)).length + (hoiNgay && coNgay.test(foldText(r.text)) ? 5 : 0) }; })
+    .sort((a, b) => b.diem - a.diem)
+    .filter((r) => { const k = foldText(r.text).replace(/[^a-z0-9]+/g, ''); if (thay.has(k)) return false; thay.add(k); return true; })
+    .slice(0, 3);
+}
+
+// Hỏi về chính văn bản đó (ngày, hiệu lực, ai ban hành, sửa đổi), không phải hỏi nội dung một quy định có dẫn tới nó
+const HOI_NGAY = /ngày (?:nào|mấy|ban hành|ký|ra đời|có hiệu lực)|(?:khi|hồi|lúc) nào|bao giờ|tháng mấy|năm nào/iu;
+const HOI_VE_VAN_BAN = /cơ quan nào ban hành|ai (?:ký|ban hành)|(?:sửa đổi|thay thế|bãi bỏ|bổ sung)|hiệu lực/iu;
+
+/** Cách gọi văn bản người hỏi nêu ("nghị định 151", "52/2025") khi hỏi về chính nó; null khi câu hỏi thuộc dạng khác. */
+function gocHoiVeVanBan(query, { ref } = findRef(` ${chuan(query).toLowerCase()} `)) {
+  if (!ref || chuan(query).split(' ').length > 40 || !(HOI_NGAY.test(query) || HOI_VE_VAN_BAN.test(query))) return null;
+  return goiTen(ref);
+}
+const goiTen = (ref) => ref?.code?.toUpperCase() || (ref?.mark ? `${TYPES.find(([, m]) => m === ref.mark)[0]} ${ref.number}` : null);
+
+/** Câu trả lời cho số hiệu không có trong kho nhưng được dẫn ở văn bản khác; null khi không văn bản nào nhắc tới. */
+async function traLoiNhacToi({ goc, salutation = '', isUnlocked = () => false, ...o }) {
+  const nhac = await cauNhacToi({ ...o, goc, isUnlocked }).catch(() => []);
+  if (!nhac.length) return null;
+  const cat = (t) => (t.length > 700 ? `${t.slice(0, 700)}…` : t);
+  return {
+    answer: [salutation, `Không tìm thấy ${goc} trong các văn bản đồng chí được xem.`, `Văn bản khác có nhắc tới ${goc}, nguyên văn:`,
+      ...nhac.map((r) => `- ${tenVB(r)}: "${cat(chuan(r.text))}" [p.${r.page_no}]`)].filter(Boolean).join('\n'),
+    citations: nhac.map((r) => trichDan(r, r.page_no, r.text)), requires_biometric: false, how: 'sql_nhac_toi',
+  };
+}
+
+/**
  * @param o.findRef, o.refFromHistory, o.findDocuments  từ ai-article.js
  * @param o.articleFromTree                             từ ai-clause.js
  * @param o.answerOne  (query, file_id) => kết quả answerByClauses cho MỘT văn bản
@@ -192,7 +243,10 @@ async function answerStructured(o) {
 
   // Điều không tồn tại, hoặc hỏi Điều của một số hiệu không có
   if (dieu.length && soHieu.length <= 1) {
-    if (!docs.length) return soHieu[0]?.day_du ? xong([], [], 'sql_khong_co') : null;
+    if (!docs.length) {
+      if (!soHieu[0]?.day_du) return null;
+      return (await traLoiNhacToi({ pool, sql, goc: soHieu[0].goc, query: q, clearance, isUnlocked, salutation })) || xong([], [], 'sql_khong_co');
+    }
     const kq = chiDieu(await napCay(pool, sql, docs[0].file_id));
     const co = new Set(kq.map(c => dieuCua(c)?.ma));
     const thieu = dieu.filter(a => !co.has(a)), dem = demDieu(kq);
@@ -206,4 +260,4 @@ async function answerStructured(o) {
 // ---------- 4. Bảng Markdown -> mỗi hàng một câu: dùng chung với bước cắt câu (bang-markdown.js) ----------
 const { tachBang } = require('./bang-markdown');
 
-module.exports = { answerStructured, traLoiHoiThoai, tachSoHieu, tachDieu, demDieu, demKhoan, tachBang };
+module.exports = { answerStructured, traLoiNhacToi, gocHoiVeVanBan, goiTen, traLoiHoiThoai, tachSoHieu, tachDieu, demDieu, demKhoan, tachBang };

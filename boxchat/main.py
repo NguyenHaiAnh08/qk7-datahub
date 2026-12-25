@@ -14,6 +14,7 @@ if sys.platform.startswith('win'):
     except Exception:
         pass
 
+import asyncio
 import time
 import secrets
 import traceback
@@ -223,26 +224,50 @@ class SyncAllRequest(BaseModel):
 
 # ─── Endpoints ───
 
+HEALTH_WAIT_S = 0.5  # chờ số liệu mới tối đa ngần này rồi trả số liệu lần trước
+_health_state: Dict[str, Any] = {"total": 0, "vectors": None, "ollama_ok": False, "models": [], "at": None}
+_health_task: Optional[asyncio.Task] = None
+
+
+def _read_health() -> None:
+    ollama_ok = agent_tutor.check_ollama_health()
+    _health_state.update(
+        total=vector_store.get_total_chunks(),
+        vectors=vector_store.count_vectors(),
+        ollama_ok=ollama_ok,
+        models=agent_tutor.get_loaded_models() if ollama_ok else [],
+        at=time.monotonic(),
+    )
+
+
 @app.get("/ai/health")
 @app.get("/api/ai/health")
 async def health_check():
     """
-    Kiểm tra trạng thái sẵn sàng của boxchat, kết nối Ollama thực tế (cache 10s) và số lượng chunks đã nạp.
+    Boxchat còn sống hay không: phải trả lời ngay cả khi Ollama hoặc kho đoạn đang bận, vì backend dựa vào đây để quyết định
+    có gọi AI. Số liệu Ollama và số đoạn được đọc lại ở nền; health_age_s là tuổi của số liệu (null: chưa đọc lần nào).
     """
-    total_chunks = vector_store.get_total_chunks()
-    ollama_ok = await run_in_threadpool(agent_tutor.check_ollama_health)
-    loaded_models = await run_in_threadpool(agent_tutor.get_loaded_models) if ollama_ok else []
+    global _health_task
+    if _health_task is None or _health_task.done():
+        _health_task = asyncio.create_task(asyncio.to_thread(_read_health))
+    done, _ = await asyncio.wait({_health_task}, timeout=HEALTH_WAIT_S)
+    if done and _health_task.exception():
+        print(f"[boxchat] Đọc số liệu sức khoẻ lỗi: {_health_task.exception()}", flush=True)
+    total_chunks, ollama_ok, loaded_models = _health_state["total"], _health_state["ollama_ok"], _health_state["models"]
+    age = None if _health_state["at"] is None else round(time.monotonic() - _health_state["at"], 1)
     return {
         "status": "online",
         "service": "boxchat",
         "port": 8001,
         "total_chunks_indexed": total_chunks,
+        "vectors_indexed": _health_state["vectors"],  # null: kho vectơ không mở được; ít hơn số đoạn: chạy bu_vecto.py
         "ollama_connected": ollama_ok,
         "ollama_model": agent_tutor.model_name,
         "ollama_embed_model": vector_store.embed_model,
         "ollama_keep_alive": agent_tutor.keep_alive,
         "ollama_num_ctx": agent_tutor.num_ctx,
         "ollama_loaded_models": loaded_models,
+        "health_age_s": age,
         "security_enforcement": "Strict Pre-filtering (1-5)"
     }
 
@@ -372,6 +397,12 @@ async def sync_all_documents(req: SyncAllRequest):
     }
 
 
+@app.get("/ai/documents")
+async def list_documents():
+    """Mã các tài liệu đang có trong kho, để backend đối chiếu với CSDL và gỡ tài liệu đã xoá (ai-don-kho.js)."""
+    return {"file_ids": await run_in_threadpool(vector_store.list_file_ids)}
+
+
 @app.delete("/ai/documents/{file_id}")
 async def delete_document_chunks(file_id: str):
     """
@@ -403,10 +434,13 @@ async def chat_with_tutor(req: ChatRequest):
             raise HTTPException(status_code=400, detail="Thiếu nội dung câu hỏi")
 
         # Tối ưu truy vấn đa lượt (Query Rewriting với ngữ cảnh history)
-        rewritten_query = agent_tutor._rewrite_query_with_history(req.query, req.history or [])
+        # Các hàm dưới gọi Ollama/Qdrant bằng requests (chặn, có thể hàng chục giây): chạy trong luồng riêng,
+        # nếu không vòng lặp sự kiện bị khoá, /ai/health và mọi người dùng khác đều phải chờ (backend tưởng boxchat chết)
+        rewritten_query = await run_in_threadpool(agent_tutor._rewrite_query_with_history, req.query, req.history or [])
 
         # 1. Tìm kiếm chunks phù hợp với cấp quyền của quân nhân
-        retrieved_chunks = vector_store.search(
+        retrieved_chunks = await run_in_threadpool(
+            vector_store.search,
             query=rewritten_query,
             max_security_level=req.user_clearance,
             file_id=req.file_id,
@@ -423,7 +457,8 @@ async def chat_with_tutor(req: ChatRequest):
 
         # 2. Sinh câu trả lời Grounded RAG qua AgentTutor (có áp Biometric Guard)
         LLM_OVERRIDE.set(req.llm.model_dump(exclude_none=True) if req.llm else {})
-        result = agent_tutor.answer_query(
+        result = await run_in_threadpool(
+            agent_tutor.answer_query,
             query=req.query,
             user_id=req.user_id or "USR-GUEST",
             user_name=req.user_name,

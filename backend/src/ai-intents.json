@@ -13,7 +13,10 @@
     "ngày ký ban hành là ngày nào",
     "ngày thông qua văn bản",
     "ngày ghi trên văn bản là ngày gì",
-    "ngay ky van ban la ngay nao"
+    "ngay ky van ban la ngay nao",
+    "văn bản này ra hồi nào thế",
+    "văn bản ra từ bao giờ vậy",
+    "văn bản này ký ngày bao nhiêu"
   ],
   "signer": [
     "người ký là ai",
@@ -28,7 +31,9 @@
     "ai ký thừa ủy quyền",
     "người ký có quân hàm gì",
     "ai la nguoi ky van ban",
-    "ai ký văn bản này"
+    "ai ký văn bản này",
+    "ai ký cái văn bản này vậy",
+    "văn bản này do ai ký thế"
   ],
   "about": [
     "văn bản này nói về vấn đề gì",
@@ -40,7 +45,9 @@
     "văn bản này nói về nội dung gì",
     "cho biết trích yếu của văn bản",
     "tên văn bản là gì",
-    "mục đích ban hành văn bản"
+    "mục đích ban hành văn bản",
+    "văn bản này nói về cái gì vậy",
+    "văn bản này là về cái gì"
   ],
   "all": [
     "văn bản này gồm mấy điều",
@@ -119,7 +126,8 @@
     "căn cứ pháp lý của văn bản là gì",
     "căn cứ theo văn bản nào",
     "căn cứ vào văn bản nào",
-    "có mấy căn cứ"
+    "có mấy căn cứ",
+    "văn bản này dựa vào luật nào"
   ],
   "table": [
     "bảng có bao nhiêu cột",
@@ -159,7 +167,11 @@
     "những ai phải thực hiện theo văn bản này",
     "áp dụng cho cơ quan đơn vị nào",
     "ai thuộc diện điều chỉnh của văn bản",
-    "đối tượng nào chịu sự điều chỉnh"
+    "đối tượng nào chịu sự điều chỉnh",
+    "những ai phải tuân theo văn bản này",
+    "những ai phải chấp hành văn bản",
+    "văn bản ràng buộc những ai",
+    "văn bản này dành cho đối tượng nào"
   ],
   "giaithich": [
     "giải thích từ ngữ trong văn bản",
@@ -183,7 +195,9 @@
     "văn bản nào hết hiệu lực khi văn bản này có hiệu lực",
     "văn bản này bãi bỏ hoặc thay thế quy định cũ nào",
     "văn bản hết hiệu lực khi nào",
-    "bị bãi bỏ từ ngày nào"
+    "bị bãi bỏ từ ngày nào",
+    "văn bản bao giờ bắt đầu áp dụng",
+    "văn bản áp dụng từ hôm nào"
   ],
   "thihanh": [
     "ai chịu trách nhiệm thi hành văn bản",
@@ -193,7 +207,9 @@
     "trách nhiệm thi hành thuộc về ai",
     "ai có trách nhiệm hướng dẫn thi hành",
     "đầu mối chịu trách nhiệm thi hành",
-    "cơ quan nào hướng dẫn thực hiện"
+    "cơ quan nào hướng dẫn thực hiện",
+    "đơn vị nào phải thực hiện văn bản này",
+    "ai phải thi hành văn bản"
   ],
   "chuyentiep": [
     "điều khoản chuyển tiếp quy định gì",

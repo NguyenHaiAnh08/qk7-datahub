@@ -59,7 +59,10 @@ class HybridVectorStore:
         self.embed_num_ctx = int(os.getenv("OLLAMA_EMBED_NUM_CTX", "2048"))
         self.embed_num_gpu = int(os.getenv("OLLAMA_NUM_GPU", "99"))
         # Tuple timeout (connect_timeout=1.5s, read_timeout=30.0s)
-        self.embed_timeout = (1.5, float(os.getenv("OLLAMA_EMBED_TIMEOUT", "30.0")))
+        # Chờ kết nối 1,5 giây là đủ khi Ollama chạy cùng máy; qua đường hầm hoặc máy khác thì đặt OLLAMA_EMBED_CONNECT_TIMEOUT cao hơn
+        self.embed_timeout = (float(os.getenv("OLLAMA_EMBED_CONNECT_TIMEOUT", "1.5")), float(os.getenv("OLLAMA_EMBED_TIMEOUT", "30.0")))
+        # Sau một lần lỗi kết nối/quá hạn, bỏ qua embedding ngần này giây (mọi câu hỏi trong lúc đó chỉ tìm bằng từ khoá)
+        self.embed_breaker_s = float(os.getenv("OLLAMA_EMBED_BREAKER_S", "30"))
 
         # Cơ chế Circuit Breaker cho kết nối Ollama Embed
         self.ollama_embed_available = True
@@ -70,56 +73,19 @@ class HybridVectorStore:
 
         self.last_search_mode = "bm25_only"
         self.qdrant_client = None
-        self.stale_lock_cleaned = False
         if HAS_QDRANT:
-            lock_path = os.path.join(self.storage_path, ".lock")
-            if os.path.exists(lock_path):
-                import subprocess
-                try:
-                    current_pid = os.getpid()
-                    check = subprocess.run(
-                        ['powershell', '-NoProfile', '-Command',
-                         f"Get-CimInstance Win32_Process -Filter \"Name LIKE 'python%'\" | "
-                         f"Where-Object {{ $_.ProcessId -ne {current_pid} -and ($_.CommandLine -like '*main.py*' -or $_.CommandLine -like '*uvicorn*') }} | "
-                         f"Select-Object -First 1 -ExpandProperty ProcessId"],
-                        capture_output=True, text=True, timeout=5
-                    )
-                    other_pids = check.stdout.strip()
-                    if other_pids:
-                        print(f"[VectorStore] Qdrant đang được process khác sử dụng (PID: {other_pids}). KHÔNG xóa .lock.")
-                        self.qdrant_client = None
-                        return
-                except subprocess.TimeoutExpired:
-                    print("[VectorStore] Không check được process khác, KHÔNG xóa lock để an toàn")
-                    self.qdrant_client = None
-                    return
-                except Exception as check_err:
-                    print(f"[VectorStore] Lỗi kiểm tra process khác ({check_err}), KHÔNG xóa lock để an toàn")
-                    self.qdrant_client = None
-                    return
-
-                # Nếu không có process khác, xóa lock tồn dư
-                print(f"[VectorStore] Xóa lock tồn dư (đã xác nhận không có process khác): {lock_path}")
-                try:
-                    os.remove(lock_path)
-                    self.stale_lock_cleaned = True
-                except Exception as re:
-                    print(f"[VectorStore] Không xóa được lock: {re}")
-                    self.qdrant_client = None
-                    return
-
+            # Tệp .lock còn lại sau khi tắt là bình thường: Qdrant khoá thật bằng khoá của hệ điều hành trên tệp đó, khoá tự nhả khi
+            # tiến trình chết. Không dò danh sách tiến trình: python.exe trong venv là tiến trình mẹ cũng mang tên "main.py",
+            # dò kiểu đó thì boxchat tưởng chính nó là chương trình khác và chạy không có vectơ mà không ai hay.
             try:
-                # Qdrant chế độ local file path
                 self.qdrant_client = QdrantClient(path=self.storage_path)
             except Exception as e:
-                error_msg = str(e).lower()
-                # BẮT BUỘC: chỉ xử lý nếu là lock error
-                if "lock" not in error_msg and "already" not in error_msg:
-                    print(f"[VectorStore] Qdrant init failed (không phải lock): {e}")
-                    self.qdrant_client = None
-                    return
-
-                print(f"[VectorStore] Qdrant local init thất bại ({e}).")
+                msg = str(e).lower()
+                if "already accessed" in msg or "lock" in msg:
+                    print("[VectorStore] CẢNH BÁO: một boxchat khác đang giữ kho vectơ. Bản này CHỈ tìm được theo từ khoá, "
+                          "tài liệu nạp lúc này không có vectơ. Tắt bản kia rồi khởi động lại.", flush=True)
+                else:
+                    print(f"[VectorStore] CẢNH BÁO: không mở được kho vectơ, chỉ tìm theo từ khoá: {e}", flush=True)
                 self.qdrant_client = None
 
             if self.qdrant_client:
@@ -168,7 +134,7 @@ class HybridVectorStore:
         import time
         now = time.time()
         if not self.ollama_embed_available:
-            if now - self.last_circuit_break_time < 30.0:
+            if now - self.last_circuit_break_time < self.embed_breaker_s:
                 return None
             self.ollama_embed_available = True
 
@@ -184,11 +150,15 @@ class HybridVectorStore:
                 "keep_alive": keep_alive,
                 "options": embed_options,
             }
-            resp = requests.post(
-                f"{self.ollama_url}/api/embed",
-                json=payload,
-                timeout=self.embed_timeout
-            )
+            for wait_s in (0.5, 1.5, None):  # 503: Ollama đang nạp model hoặc đầy hàng chờ, thử lại rất ngắn
+                resp = requests.post(
+                    f"{self.ollama_url}/api/embed",
+                    json=payload,
+                    timeout=self.embed_timeout
+                )
+                if resp.status_code != 503 or wait_s is None:
+                    break
+                time.sleep(wait_s)
             if resp.status_code == 200:
                 self.ollama_embed_available = True
                 data = resp.json()
@@ -218,12 +188,14 @@ class HybridVectorStore:
                 if len(embeddings) == len(texts):
                     self.ollama_embed_available = True
                     return embeddings
+            print(f"[VectorStore] Ollama không tạo được vectơ (mã {resp.status_code}): {resp.text[:160]}. Lượt này chỉ tìm từ khoá.", flush=True)
         except (requests.exceptions.ConnectionError, requests.exceptions.Timeout):
             # Kích hoạt Circuit Breaker trong 30s khi lỗi kết nối mạng
             self.ollama_embed_available = False
             self.last_circuit_break_time = time.time()
-        except Exception:
-            pass
+            print(f"[VectorStore] Embedding lỗi kết nối/quá hạn: tạm bỏ tìm vectơ {self.embed_breaker_s:.0f}s (chỉ từ khoá)", flush=True)
+        except Exception as e:
+            print(f"[VectorStore] Tạo vectơ lỗi: {type(e).__name__}: {e}", flush=True)
         return None
 
     def delete_file(self, file_id: str) -> int:
@@ -312,22 +284,7 @@ class HybridVectorStore:
                 embeddings = self._get_embeddings(batch_texts)
 
                 if embeddings and len(embeddings) == len(batch):
-                    points = []
-                    for c_item, vec in zip(batch, embeddings):
-                        # Sinh UUIDv5 xác định từ chunk_id để chống trùng lặp điểm
-                        pt_id = str(uuid.uuid5(uuid.NAMESPACE_DNS, str(c_item["chunk_id"])))
-                        payload = {
-                            "chunk_id": c_item["chunk_id"],
-                            "file_id": c_item["file_id"],
-                            "document_code": c_item.get("document_code", ""),
-                            "title": c_item.get("title", ""),
-                            "security_level_id": int(c_item.get("security_level_id", 1)),
-                            "page": int(c_item.get("page", 1)),
-                            "bbox": c_item.get("bbox", [0, 0, 0, 0]),
-                            "section_title": c_item.get("section_title", ""),
-                            "text": c_item.get("text", "")
-                        }
-                        points.append(PointStruct(id=pt_id, vector=vec, payload=payload))
+                    points = [self._point(c_item, vec) for c_item, vec in zip(batch, embeddings)]
                     try:
                         self.qdrant_client.upsert(collection_name=self.COLLECTION_NAME, points=points)
                     except Exception as e:
@@ -338,6 +295,58 @@ class HybridVectorStore:
         # 5. Thay đoạn cũ bằng đoạn mới trong SQLite (tìm từ khoá vẫn chạy dù Ollama offline)
         self.chunks.replace(normalized_chunks)
         return len(normalized_chunks)
+
+    @staticmethod
+    def _point_id(chunk: Dict[str, Any]) -> str:
+        """UUIDv5 xác định từ chunk_id để chống trùng lặp điểm."""
+        return str(uuid.uuid5(uuid.NAMESPACE_DNS, str(chunk["chunk_id"])))
+
+    def _point(self, chunk: Dict[str, Any], vector: List[float]) -> Any:
+        return PointStruct(id=self._point_id(chunk), vector=vector, payload={
+            "chunk_id": chunk["chunk_id"],
+            "file_id": chunk["file_id"],
+            "document_code": chunk.get("document_code", ""),
+            "title": chunk.get("title", ""),
+            "security_level_id": int(chunk.get("security_level_id", 1)),
+            "page": int(chunk.get("page", 1)),
+            "bbox": chunk.get("bbox", [0, 0, 0, 0]),
+            "section_title": chunk.get("section_title", ""),
+            "text": chunk.get("text", ""),
+        })
+
+    def count_vectors(self) -> Optional[int]:
+        """Số vectơ đang có; None khi kho vectơ không mở được."""
+        if not self.qdrant_client:
+            return None
+        return self.qdrant_client.count(self.COLLECTION_NAME).count
+
+    def fill_missing_vectors(self, batch_size: int = 32, on_progress: Any = None) -> Dict[str, int]:
+        """
+        Đưa kho vectơ về khớp với kho đoạn: gỡ vectơ của đoạn không còn, tạo vectơ cho đoạn chưa có. Không đụng tới chữ của đoạn.
+        Dừng giữa chừng thì chạy lại, phần đã làm được giữ nguyên. Ném lỗi khi không tạo được vectơ (Ollama tắt).
+        """
+        if not self.qdrant_client:
+            raise RuntimeError("Kho vectơ không mở được (có boxchat khác đang chạy?)")
+        have, offset = set(), None
+        while True:
+            points, offset = self.qdrant_client.scroll(self.COLLECTION_NAME, limit=1000, offset=offset, with_payload=False, with_vectors=False)
+            have.update(str(p.id) for p in points)
+            if offset is None:
+                break
+        chunks = [c for fid in self.list_file_ids() for c in self.get_document_chunks(fid, 5)]
+        stale = list(have - {self._point_id(c) for c in chunks})
+        if stale:
+            self.qdrant_client.delete(self.COLLECTION_NAME, points_selector=stale)
+        missing = [c for c in chunks if self._point_id(c) not in have]
+        for i in range(0, len(missing), batch_size):
+            batch = missing[i:i + batch_size]
+            vectors = self._get_embeddings([self._embedding_input(c) for c in batch])
+            if not vectors or len(vectors) != len(batch):
+                raise RuntimeError(f"Không tạo được vectơ (đã xong {i}/{len(missing)}), kiểm tra Ollama rồi chạy lại")
+            self.qdrant_client.upsert(self.COLLECTION_NAME, points=[self._point(c, v) for c, v in zip(batch, vectors)])
+            if on_progress:
+                on_progress(i + len(batch), len(missing))
+        return {"removed": len(stale), "added": len(missing), "total": self.count_vectors() or 0}
 
     def get_total_chunks(self) -> int:
         return self.chunks.count()
@@ -422,9 +431,8 @@ class HybridVectorStore:
 
                     if vector_top15:
                         self.last_search_mode = "hybrid"
-            except Exception:
-                # Nếu vector search lỗi, giữ nguyên bm25_only
-                pass
+            except Exception as e:  # tìm vectơ lỗi thì vẫn còn kết quả từ khoá (bm25_only)
+                print(f"[VectorStore] Tìm vectơ lỗi, chỉ dùng từ khoá: {type(e).__name__}: {e}", flush=True)
 
         # --- RRF FUSION (k=60) ---
         rrf_k = 60

@@ -4,6 +4,71 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.128-cau-hay-hoi-ve-van-ban] — 2026-12-24
+
+Hỏi 2.953 câu trên 28 văn bản (qwen2.5:14b), gom câu sai theo dạng lỗi rồi sửa theo dạng, không có số hiệu văn bản nào trong mã.
+
+- **Cách nói thường gặp:** nhận "văn bản hợp nhất N", "kí", "ra hồi nào", "nội dung chủ yếu", "ý chính", "cần lưu ý gì" (hỏi cả văn bản), "văn bản nào bị Thông tư N thay thế" (`ai-article.js`, `ai-semantic.js`, `ai-khoi-phuc-dau.js`, `ai-intents.json`). "Những ai phải tuân theo…" không còn bị hiểu thành "ai thi hành".
+- **Viết tắt kèm số** ("TT 137", "NĐ 103", "QĐ 5041", "VBHN 63") đổi về tên đầy đủ trước mọi bước tìm (`expandTypeAbbr` trong `doc-code.js`).
+- **Ô người ký, tên văn bản chỉ có chữ giữ chỗ** ("KHÔNG ĐƯỢC", "chưa rõ"…) coi là chưa có, nói rõ là chưa ghi thay vì đọc ra như tên người (`realValue` trong `doc-code.js`).
+- **Căn cứ xuống dòng giữa chừng** được nối đủ (`ai-facts.js`). Điều không có tên ("Điều 3. Thủ trưởng… chịu trách nhiệm thi hành") nhận theo lời văn.
+- **Tìm văn bản theo tên nhớ gần đúng:** khớp từ 80% số từ có nghĩa trong tên, trong phạm vi cấp mật; câu đã nêu số hiệu thì không đoán sang văn bản khác (`ai-chat-helpers.js`).
+- **Số hiệu không có trong kho nhưng được văn bản khác dẫn:** vẫn báo không có, kèm nguyên văn các câu nhắc tới (chỉ văn bản cấp 1-2 hoặc đã mở khoá) (`ai-tra-cuu.js`).
+- **"…, đúng không?"** không còn bị trả bằng nguyên một Điều; câu có chữ "yêu cầu… ban hành/sửa…, đúng không?" không còn bị coi là nhờ AI làm hộ (`ai-boundary.js`).
+- **"Thông tư này…" khi chưa rõ văn bản nào:** hỏi lại, không đoán.
+- **Hỏi về chính văn bản không có trong kho** ("ngày ban hành Nghị định 151", "Quyết định 56 ra ngày mấy", "Nghị định 52/2025… có hiệu lực khi nào"): trích nguyên văn chỗ văn bản khác nhắc tới, câu có ngày đưa lên trước (`gocHoiVeVanBan` trong `ai-tra-cuu.js`).
+- **Số hiệu gõ nhầm chỗ dấu gạch** ("1/62023/NĐ-CP", "73/2023N/Đ-CP") được sửa lại trước khi tìm (`doc-code.js`).
+- **Model chen chữ Trung Quốc giữa câu tiếng Việt:** backend hỏi lại một lần, vẫn lẫn thì dùng đường dự phòng (`ai-whole-doc.js`); boxchat trích nguyên văn thay cho câu đó (`agent_tutor.py`).
+- **Dữ liệu (không nằm trong git):** sửa 16 ô người ký, ngày ban hành, tên của 13 văn bản theo ảnh bản gốc; giá trị cũ ở `backend/logs/thong-tin-van-ban-truoc-sua-2026-12-24.json`.
+- **Đo lại (qwen2.5:14b, trên bản sao kho):** bộ câu tổng hợp 1.377 → 1.491/1.862 câu đúng (74% → 80%), bộ câu hay hỏi 931 → 1.076/1.076. Chỉ hỏi lại câu từng sai và 513 câu mẫu trong số câu từng đúng (9 câu thành sai). Hai bộ kiểm tra chưa dùng để sửa, đo lần đầu: 613/684 (90%) và 457/553 (83%).
+- **Công cụ:** `scripts/tao-bo-hay-hoi.js` (bộ câu hay hỏi về một văn bản; `--kiem`, `--kiem2` là cách nói khác để kiểm tra), `do-chat-ai.js kho` thêm `--tiep` và `mo_file`.
+- **So hai model (đo ngày 2026-12-25, cùng 700 câu):** qwen2.5:3b trên máy dev đúng 533 (76%), qwen2.5:14b đúng 592 (85%). Câu hay hỏi 174/176 và 176/176; câu tổng hợp 69% và 79%. 3B trung vị 38 giây/câu, 90% câu xong trong 107 giây. Một phần điểm 14B đo bằng mã cũ hơn.
+- **Thử tay:** `scripts/bo-cau-hoi/kho/test-tay.md` có 237 câu theo 24 dạng, kèm đáp án sinh tự động (cần đối chiếu).
+- **Lỗi đã biết, chưa sửa:** câu hỏi "do cơ quan nào…" có lúc bị trả nguyên văn dài dòng, có lúc model trả lời không nêu cơ quan nhưng vẫn qua được bộ kiểm.
+
+## [v1.8.127-kho-vecto-tu-khoa] — 2026-12-24
+
+- **boxchat tự khoá kho vectơ của chính nó** (`boxchat/core/vector_store.py`): python.exe của venv là tiến trình mẹ cũng chạy `main.py` nên bị nhận nhầm là một boxchat khác; chỉ cần còn tệp `.lock` cũ là tắt hẳn vectơ: tìm chỉ bằng từ khoá, nạp tài liệu không tạo vectơ, xoá không gỡ vectơ. Bỏ bước dò tiến trình, dựa vào khoá thật của Qdrant; kho đang bị giữ thật thì ghi cảnh báo rõ.
+- **`boxchat/bu_vecto.py`** (mới): tạo vectơ còn thiếu, gỡ vectơ thừa, chạy lại được khi đứt giữa chừng; tắt boxchat trước khi chạy. `/ai/health` thêm `vectors_indexed` để so với `total_chunks_indexed`.
+- **Backend và boxchat giành nhau nạp lại bge-m3:** boxchat xin `num_ctx` 2048, backend không ghi nên Ollama dùng 4096; mỗi lần đổi bên là nạp lại model, lúc bận Ollama trả 503 và boxchat bỏ tìm vectơ mà không ghi log. Nay cả hai đọc `OLLAMA_EMBED_NUM_CTX` (mặc định 2048); gặp 503 boxchat thử lại hai lần, hỏng thì ghi log (`ai-semantic.js`, `vector_store.py`).
+- **Tài liệu xoá lúc boxchat tắt vẫn nằm trong kho AI**, bị trích trúng thì cả câu trả lời bị bỏ. `backend/src/ai-don-kho.js` (mới) đối chiếu kho với CSDL 1 phút sau khi khởi động rồi 10 phút một lần và gỡ bù, qua `GET /ai/documents` (mới) của boxchat. CSDL trả rỗng thì không xoá gì.
+- **Kho máy dev (không nằm trong git):** gỡ 16 tài liệu cũ, tạo 2.302 vectơ, rồi nạp lại chữ của cả 28 văn bản theo CSDL (kho còn giữ chữ cũ của các lần sửa thẳng trong SQL); nay 2.494 đoạn, đủ 2.494 vectơ. Bản sao lưu: `boxchat/local_storage/qdrant_data/sao_luu_2026-12-24*`.
+- **Máy khác cần làm:** cập nhật xong thì tắt boxchat, chạy `boxchat/bu_vecto.py` một lần.
+
+## [v1.8.126-boxchat-ban-khac-chet] — 2026-12-24
+
+Sửa nốt phần kiểm tra sức khoẻ boxchat của v1.8.123.
+
+- **Backend phân biệt boxchat bận với boxchat chết** (`backend/src/ai-routes.js`): kiểm tra sống/chết quá hạn (`AI_HEALTH_TIMEOUT_MS`) nghĩa là bận, vẫn gọi AI và chờ; chỉ khi không kết nối được hoặc trả lỗi mới dùng SQL dự phòng. `GET /api/ai/health` cũng không còn báo "offline" khi boxchat chỉ bận (thêm `busy: true`).
+- **`/ai/health` của boxchat không chờ Ollama và kho đoạn** (`boxchat/main.py`): số liệu đọc ở nền, chờ tối đa 0,5 giây rồi trả số liệu lần trước; `health_age_s` cho biết số liệu cũ bao lâu.
+- **Đánh đổi:** boxchat treo hẳn (vẫn nghe cổng nhưng không bao giờ trả lời) thì người dùng chờ hết `AI_CHAT_TIMEOUT_MS` (150 giây) rồi mới nhận kết quả dự phòng.
+- **Còn lại:** máy 2 lõi chạy cả Ollama thì nghẽn CPU toàn máy, kiểm tra vẫn có lúc mất vài giây; câu xếp hàng quá 70 giây ở Ollama vẫn chỉ nhận đoạn trích nguyên văn.
+
+## [v1.8.125-tach-cau-nhieu-ve] — 2026-12-24
+
+- **Câu hỏi nhiều vế được tách và trả lời riêng từng vế** (`backend/src/ai-tach-ve.js`, gọi trong `POST /api/ai/chat`). Trước đây cả câu chỉ được tìm một lần nên các vế lấn nhau, và câu dài quá 300 ký tự không vào được đường đọc điều khoản. Nhận các kiểu: "A, và B", "A; còn B", "(1)… (2)…", "một bên… bên kia…", "khác nhau thế nào giữa P và Q", "lần lượt là bao nhiêu". Tối đa 4 vế, không gọi model để tách; không chắc thì để nguyên câu.
+- Mỗi vế chạy lại đúng hàm xử lý chat với cùng người dùng và phiên, nên kiểm quyền, cấp mật, trích dẫn như một câu bình thường; thiếu quyền xem ở một vế thì chặn cả câu. Nhật ký chat và nhật ký kiểm toán chỉ ghi một dòng cho câu gốc.
+- Văn bản nêu ở đầu câu áp cho mọi vế; vế thiếu chủ ngữ mượn của vế trước; vế không nêu văn bản hiểu theo văn bản vế trước vừa trả lời.
+- **Đánh đổi:** câu N vế tốn khoảng N lần thời gian (các vế chạy lần lượt). Câu so sánh đưa hai kết quả cạnh nhau, không tự kết luận hơn kém. Tắt bằng `AI_TACH_VE=0`.
+- **Đo bước tách:** 221/221 câu ghép tự sinh tách đúng số vế, 0/1.362 câu một vế tự sinh bị tách nhầm (bộ quy tắc được chỉnh trên chính bộ câu này).
+
+## [v1.8.124-cau-hoi-khong-dau] — 2026-12-24
+
+- **Câu hỏi gõ không dấu được khôi phục dấu trước mọi bước tìm** (`backend/src/ai-khoi-phuc-dau.js`, gọi ở đầu `POST /api/ai/chat`). Trước đây kho từ khoá của boxchat phân biệt dấu nên "thoi han" không khớp "thời hạn"; câu không dấu chỉ đúng 2/180. Không gọi model: đếm cụm 1-3 từ trong kho văn bản rồi chọn chuỗi có dấu hợp nhất; học lại mỗi 6 giờ, lần đầu khoảng 1-2 giây, sau đó dưới 1 ms mỗi câu. Số hiệu cũng được sửa (`nd-cp` thành `nđ-cp`).
+- Chỉ học từ văn bản cấp 1-2. Câu đã có từ hai dấu trở lên giữ nguyên. Nhật ký chat vẫn ghi câu gốc. Tắt bằng `AI_KHOI_PHUC_DAU=0`.
+- **Đo:** đúng 97,3% số từ trên 1.502 câu. Tìm từ khoá trong boxchat (5 đoạn đầu có chứa đáp án): câu chuẩn 18% lên 76% (bằng câu có dấu), đời thường 11% lên 56%, từ khoá ngắn 11% lên 50%. Tỷ lệ trả lời đúng cuối cùng chưa đo lại với 14B. Công cụ: `scripts/do-khoi-phuc-dau.js`.
+
+## [v1.8.123-boxchat-chiu-tai-bo-cau-kho] — 2026-12-24
+
+Đo 1.862 câu (bộ câu khó + câu tự sinh) qua Kaggle (qwen2.5:14b) phát hiện boxchat tự hạ chất lượng khi bận. Sửa phần này trước, câu không dấu sửa ở v1.8.124, câu nhiều vế ở v1.8.125.
+
+- **boxchat không còn bị chặn khi có người đang hỏi** (`boxchat/main.py`): `/ai/chat` là `async def` nhưng gọi thẳng hàm chặn (viết lại câu hỏi, `vector_store.search` gọi Ollama embed, `agent_tutor.answer_query` gọi model), nên một câu hỏi chậm làm `/ai/health` và mọi người khác phải chờ. Backend chờ kiểm tra sống/chết 2 giây rồi coi boxchat đã chết, bỏ qua model, trả danh sách văn bản ("AI chưa trả lời được lúc này"). Đo: 790/1.862 câu (42%) rơi vào đường này, chỉ đúng 4%. Nay ba hàm chạy trong luồng riêng; thử 2 câu chat chạy 76 giây song song thì `/ai/health` vẫn trả lời (trung bình 146 ms, chậm nhất 839 ms).
+- **`AI_HEALTH_TIMEOUT_MS`** (`backend/src/ai-routes.js`): hạn chờ kiểm tra sống/chết boxchat, mặc định 4000 (trước cố định 2000).
+- **Embedding bge-m3** (`boxchat/core/vector_store.py`): `OLLAMA_EMBED_CONNECT_TIMEOUT` (mặc định 1,5 giây, như cũ) và `OLLAMA_EMBED_BREAKER_S` (mặc định 30 giây, như cũ) thành biến môi trường; mỗi lần ngắt mạch ghi một dòng log. Trước đây chỉ một lần quá hạn là mọi câu trong 30 giây sau chỉ tìm bằng từ khoá (`bm25_only`: 676/1.862 câu), không có cảnh báo. Máy dev (2 lõi) vẫn rơi vào `bm25_only` vì nạp bge-m3 lâu hơn 30 giây; chưa sửa phần này.
+- **Công cụ đo:** `do-chat-ai.js kho` (bộ câu khó qua router thật, `--clause`, `--fileid`, `--phan i/n`, `--du-neo`), `bo-cau-hoi/kho/cau-kho.json` (75 câu viết tay), `tao-bo-cau-tu-dong.js` (sinh câu cho mọi văn bản bằng model, 13 dạng câu), `loc-bo-cau.js` (loại đáp án quá ngắn, rác OCR, mã rác), `phan-tich-kho.js` (phân loại nguyên nhân sai), `scripts/kaggle/` (chạy Ollama trên Kaggle qua đường hầm; `doi-sang-kaggle.js` đổi và hoàn tác cấu hình).
+- **Dữ liệu (không nằm trong git):** số hiệu của file `QD5041BQP.pdf` lưu sai ("KHÔNG ĐƯỢC") nên không tra được theo số, đã sửa thành `5041/QĐ-BQP`.
+- **Chưa kiểm chứng:** khoảng cách điểm giữa tải 4 luồng và tải thấp (đường hầm Kaggle chết trước khi chạy lại); bộ câu tự sinh chưa được rà tay từng câu.
+
 ## [v1.8.122-dong-bo-tai-lieu] — 2026-12-23
 
 Chỉ sửa tài liệu, không sửa mã. Đối chiếu các commit đến `22acf542` và phần trang đăng nhập chưa commit (v1.8.119–121).
@@ -118,7 +183,7 @@ Chỉ gắn nhãn, không chặn nạp. Checkpoint `truoc-chat-luong-trang-21-12
 - **`clause-tree.js`: đoạn trích dẫn mất dấu đóng `”` không còn nuốt các Điều sau**: văn bản hợp nhất trích nguyên một thông tư khác (dòng mở `"Thông tư số … như sau:` mà OCR làm mất dấu đóng) nên `63/VBHN-TT-BQP` chỉ có 5 nút (khoản 1 nuốt 42.644 ký tự). Nay gặp đúng "Điều n+1." mà điều đang mở không viện dẫn Điều đó thì hết trích dẫn: 5 nút thành 51, Điều 1-14 đủ. Cùng lỗi ở 116/2026 (3 Điều thành 34), 56/2026/VBHN, 15/2026, 137/2026, 177/2026, 18/2026 (tìm lại Điều 15). Có test hồi quy. Cây trong CSDL của 7 văn bản này chạy lại bằng `dung-cay-dieu-khoan.js` rồi nhúng vectơ câu mới.
 - **Sửa số hiệu trang 1 của 177/2026/TT-BQP** (chữ trang dính `Số:4]/2026` làm `replaceLine` không tìm ra dòng khi sửa tay, báo "Không xác định được vị trí dòng 1"). Còn số hiệu trang 1 sai/cụt ở 159, 5834, 137, 181, 54/VBHN, 63/VBHN và mã "KHÔNG ĐƯỢC".
 - **`giam-sat.js` lấy cổng đang nghe bằng `netstat -ano`** thay `Get-NetTCPConnection` (lúc CPU kín lệnh này mất hơn 80 giây, quá hạn 60 giây nên báo "Loi khi kiem tra: Command failed"). Chạy song song với truy vấn tiến trình, hạn PowerShell nâng lên 120 giây. Cần khởi động lại giám sát để nạp mã mới.
-- **Sửa lỗi OCR vòng hai (dữ liệu, không phải mã): số hiệu, ngày tháng, dẫn chiếu, chữ viết tay**: đọc ảnh PDF gốc đặt cạnh chữ OCR cho 319 dòng ưu tiên mà hai model đọc số khác nhau (số hiệu `…/2026/TT-BQP`, `QH15`, `QĐ-BQP`, ngày tháng, dẫn chiếu Điều/khoản, ngày và số viết tay). 210 chỗ sửa trên 153 trang, sửa cả bản dựng lẫn chữ trang (bản cũ vẫn ở `ocr_content`, `edited_by = CLAUDE-OCR-FIX`), ví dụ `[23/QD-BQP` thành `123/QĐ-BQP`, `757/0D-BOP` thành `757/QĐ-BQP`, `84/2015 S013` thành `84/2015/QH13`, `Chương 11` thành `Chương II`, dấu `>` thành `≥` trong tiêu chí điểm chuẩn. Số hiệu và ngày đầu trang 1 của 28 văn bản đã đối chiếu lại. Thêm quy tắc xoá chuỗi rác bám sau đường chấm (`.......111700700707000e0`): 26 dòng, 19 trang. Mọi chỗ sửa ghi ở tệp nhật ký ngoài kho mã. Chưa làm: còn khoảng 190 câu thường (đầu mục `1)`, `l)` đọc lẫn, số trong ô bảng) và các mảnh bảng ngắn; các trang không có lớp chữ PDF (ND16, ND63, ND73, QD5041, TSQS5997, TT135) vẫn chỉ được dọn theo quy tắc. Sau khi sửa phải dựng lại cây điều khoản và nhúng lại vectơ câu (`dung-cay-dieu-khoan.js`, `nhung-vector-cau.js`).
+- **Sửa lỗi OCR vòng hai (dữ liệu, không phải mã): số hiệu, ngày tháng, dẫn chiếu, chữ viết tay**: đọc ảnh PDF gốc đặt cạnh chữ OCR cho 319 dòng ưu tiên mà hai model đọc số khác nhau (số hiệu `…/2026/TT-BQP`, `QH15`, `QĐ-BQP`, ngày tháng, dẫn chiếu Điều/khoản, ngày và số viết tay). 210 chỗ sửa trên 153 trang, sửa cả bản dựng lẫn chữ trang (bản cũ vẫn ở `ocr_content`, `edited_by = CLAUDE-OCR-FIX`), ví dụ `[23/QD-BQP` thành `123/QĐ-BQP`, `757/0D-BOP` thành `757/QĐ-BQP`, `84/2015 S013` thành `84/2015/QH13`, `Chương 11` thành `Chương II`, dấu `>` thành `≥` trong tiêu chí điểm chuẩn. Số hiệu và ngày đầu trang 1 của 28 văn bản đã đối chiếu lại. Thêm quy tắc xoá chuỗi rác bám sau đường chấm (`.......111700700707000e0`): 26 dòng, 19 trang. Mọi chỗ sửa ghi ở tệp nhật ký ngoài kho mã. Vòng ba (sau commit trên): thêm 46 chỗ ở QD5041, ND63, ND73, ND16, TSQS5997 (chữ sai đọc từ ngữ cảnh và ảnh: `tùy tiện`, `bí mật`, `tham mưu`, `trực tiếp`, `III.`, `KÈM THEO`...; xoá rác trên đường chấm) và 24 chỗ rác sát đường chấm ở TT135/TT177; cây điều khoản và vectơ câu đã dựng lại. Chưa làm: ~520 từ nghi sai ở TT135/TT177 (chủ yếu chữ mất dấu trong ô bảng, cần xem ảnh từng chỗ), còn khoảng 190 câu thường (đầu mục `1)`, `l)` đọc lẫn, số trong ô bảng) và các mảnh bảng ngắn; các trang không có lớp chữ PDF (ND16, ND63, ND73, QD5041, TSQS5997, TT135) vẫn chỉ được dọn theo quy tắc. Sau khi sửa phải dựng lại cây điều khoản và nhúng lại vectơ câu (`dung-cay-dieu-khoan.js`, `nhung-vector-cau.js`). Vòng bốn: đọc lại ảnh PDF và sửa 95 chỗ ở 58 trang của 177/2026/TT-BQP và 135/2026/TT-BQP (số lệch giữa hai model: số thứ tự cột, công thức trợ cấp, mức lương cơ sở, mẫu số, chữ ký số); thêm 82 chỗ ở 60 trang cho 97 dòng dài số lệch (ô số trong bảng, hệ số ĐC, công thức, mẫu biểu có dòng chấm).
 
 - **Lớp chữ PDF hỏng mã tự chuyển sang OCR**: `ocr-nang-cao/quy_trinh.py` thêm `broken_layer()` (có `(cid:n)`, ký tự thay thế U+FFFD, vùng riêng PUA, ký tự điều khiển quá 5%, hoặc chữ dài nhưng chữ cái + chữ số dưới 30%). Trước đây `ratio()` trả 1.0 khi không có từ nào nên lớp chữ rác dài vẫn bị coi là văn bản số. Trang bảng nhiều số không bị chặn. Động cơ cũ `ocr-service/form_scan.py` có `layer_is_broken()` cùng luật, dùng trong `page_is_scan`. Thử: `ocr-nang-cao/test_lop_chu_hong.py` (9 ca, gồm PDF thật lớp chữ rác dài) và bảng số qua động cơ cũ.
 - **Nhãn chất lượng trang** `clean | needs_review | failed`: `backend/src/page-quality.js` (`gradePage`), `ocr-queue.js savePage` ghi vào `DOCUMENT_PAGE.quality`, `quality_note`. `ocr-service` và `ocr-nang-cao` trả thêm `grade`, `issues`, `review_count` cho từng trang. Cột thêm bằng `node scripts/them-cot-chat-luong-trang.js` (cột NULL, chạy lại được; đã chạy trên CSDL dev). Thiếu cột thì vẫn chạy, chỉ không có nhãn. Trang đọc trước đây để NULL.

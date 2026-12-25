@@ -16,9 +16,13 @@ const BATCH = 4; // nhúng từng ít một để máy yếu không quá hạn c
 const PASSAGE_SHOWN = 900;
 const cache = new Map(); // khoá nội dung -> vectơ
 
+// Phải bằng OLLAMA_EMBED_NUM_CTX của boxchat (mặc định 2048): hai bên khác nhau thì Ollama nạp lại bge-m3 mỗi lần đổi bên,
+// lúc bận sẽ trả 503 và boxchat mất tìm vectơ
+const EMBED_NUM_CTX = () => Number(process.env.OLLAMA_EMBED_NUM_CTX) || 2048;
+
 async function embed(texts) {
   const resp = await fetch(`${OLLAMA()}/api/embed`, {
-    method: 'POST', body: JSON.stringify({ model: MODEL(), input: texts, keep_alive: '30m' }),
+    method: 'POST', body: JSON.stringify({ model: MODEL(), input: texts, keep_alive: '30m', options: { num_ctx: EMBED_NUM_CTX() } }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!resp.ok) throw new Error(`Ollama embed ${resp.status}`);
@@ -42,7 +46,7 @@ const dot = (a, b) => a.reduce((sum, x, i) => sum + x * b[i], 0);
 
 // Tên loại văn bản làm lệch điểm ("thông tư này quy định…" kéo mọi câu có chữ đó về một nhóm), nên đổi về "văn bản".
 // Câu "A hay B" (quyết định hay nghị định) giữ nguyên vì chính tên loại là điều đang hỏi.
-const TYPE_WORDS = /(?<![\p{L}])(?:thông tư liên tịch|thông tư|nghị định|quyết định|nghị quyết|chỉ thị|kế hoạch|công văn|thông báo)(?![\p{L}])/giu;
+const TYPE_WORDS = /(?<![\p{L}])(?:văn bản hợp nhất|vbhn|thông tư liên tịch|thông tư|nghị định|quyết định|nghị quyết|chỉ thị|kế hoạch|công văn|thông báo)(?![\p{L}])/giu;
 const generic = (question) => (/(?<![\p{L}])hay(?![\p{L}])/u.test(question) ? question : question.replace(TYPE_WORDS, 'văn bản').replace(/(văn bản)(?:\s+văn bản)+/giu, '$1'));
 
 // Câu mẫu: bản có dấu trong ai-intents.json, thêm bản không dấu (tự sinh) để người gõ không dấu vẫn được nhận ý.

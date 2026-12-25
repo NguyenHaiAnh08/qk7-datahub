@@ -1,0 +1,887 @@
+{
+ "mo_ta": "Bộ câu khó cho chat AI (do-chat-ai.js kho). can = mọi mục phải có trong câu trả lời (a|b là một trong hai); cam = không được có. Neo lấy từ nội dung thật trong DB dev 24/12/2026.",
+ "cau": [
+  {
+   "loai": "ghep-cung-vb",
+   "van_ban": [
+    "137/2026/TT-BQP"
+   ],
+   "q": "Hồ sơ thiết kế xe được phê duyệt trong bao nhiêu ngày làm việc, và nếu hồ sơ chưa hợp lệ thì phải thông báo trong bao nhiêu ngày?",
+   "can": [
+    "07 ngày|7 ngày",
+    "03 ngày|3 ngày"
+   ],
+   "id": "K01"
+  },
+  {
+   "loai": "ghep-cung-vb",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "q": "Giấy phép thiết bị phát tín hiệu ưu tiên có thời hạn tối đa bao lâu và phải nộp lại trong bao nhiêu ngày làm việc khi xe không còn thuộc đối tượng được ưu tiên?",
+   "can": [
+    "05 năm|5 năm",
+    "03 ngày|3 ngày"
+   ],
+   "id": "K02"
+  },
+  {
+   "loai": "ghep-cung-vb",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "q": "Khi hồ sơ không đủ điều kiện cấp giấy phép thì Cục Quân huấn - Nhà trường thông báo trong bao nhiêu ngày, và hằng năm phải báo cáo thống kê trước ngày nào?",
+   "can": [
+    "02 ngày|2 ngày",
+    "15 tháng 12|15/12"
+   ],
+   "id": "K03"
+  },
+  {
+   "loai": "ghep-cung-vb",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "q": "Kế hoạch xác minh tài sản thu nhập hằng năm phải trình phê duyệt trước ngày nào, và số đơn vị được xác minh tối thiểu là bao nhiêu phần trăm?",
+   "can": [
+    "31 tháng 01|31 tháng 1|31/01|31/1",
+    "5%"
+   ],
+   "id": "K04"
+  },
+  {
+   "loai": "ghep-cung-vb",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "q": "Sĩ quan nghỉ hưu được cấp phiếu mời cho gia đình tối đa bao nhiêu thân nhân, và Hội đồng giám định y khoa có bao nhiêu ngày làm việc để khám bệnh hiểm nghèo?",
+   "can": [
+    "04 thân nhân|4 thân nhân|không quá 04|không quá 4",
+    "30 ngày"
+   ],
+   "id": "K05"
+  },
+  {
+   "loai": "ghep-cung-vb",
+   "van_ban": [
+    "73/2023/NĐ-CP"
+   ],
+   "q": "Chủ tịch Hội đồng phải tổ chức họp đánh giá đề xuất trong bao nhiêu ngày kể từ khi thành lập, và kế hoạch phải gửi cho thành viên chậm nhất trước ngày họp bao lâu?",
+   "can": [
+    "10 ngày",
+    "05 ngày|5 ngày"
+   ],
+   "id": "K06"
+  },
+  {
+   "loai": "ghep-cung-vb",
+   "van_ban": [
+    "363/2025/NĐ-CP"
+   ],
+   "q": "Đối tượng thu hút được hưởng phụ cấp tăng thêm bằng bao nhiêu phần trăm mức lương hiện hưởng và trong thời gian bao lâu?",
+   "can": [
+    "350%",
+    "05 năm|5 năm"
+   ],
+   "id": "K07"
+  },
+  {
+   "loai": "ghep-cung-vb",
+   "van_ban": [
+    "65/2026/VBHN-NĐ-BQP"
+   ],
+   "q": "Cơ quan tham gia thi công dự án ở khu vực biên giới phải thông báo trước bao nhiêu ngày và thông báo cho ai?",
+   "can": [
+    "03 (ba) ngày|03 ngày|3 ngày|ba ngày",
+    "Đồn Biên phòng"
+   ],
+   "id": "K08"
+  },
+  {
+   "loai": "ghep-cung-vb",
+   "van_ban": [
+    "65/2026/VBHN-NĐ-BQP"
+   ],
+   "q": "Người nước ngoài ở qua đêm trong khu vực biên giới đất liền phải đăng ký lưu trú ở đâu, và cơ quan đưa cán bộ vào phải thông báo trước ít nhất bao lâu?",
+   "can": [
+    "Công an cấp xã",
+    "24 giờ"
+   ],
+   "id": "K09"
+  },
+  {
+   "loai": "ghep-cung-vb",
+   "van_ban": [
+    "63/VBHN-TT-BQP"
+   ],
+   "q": "Nếu hồ sơ không xác định được ngày tháng sinh thì lấy ngày nào để tính tuổi nghỉ hưu, và nghỉ hưu trước hạn tuổi cần đủ bao nhiêu tháng để được trợ cấp một lần?",
+   "can": [
+    "01 tháng 7|1 tháng 7|ngày 01 tháng 7",
+    "12 tháng"
+   ],
+   "id": "K10"
+  },
+  {
+   "loai": "ghep-cung-vb",
+   "van_ban": [
+    "6984/QĐ-BQP"
+   ],
+   "q": "Quyết định 6984 có hiệu lực từ khi nào và bãi bỏ bao nhiêu thủ tục hành chính?",
+   "can": [
+    "kể từ ngày ký",
+    "03 thủ tục|3 thủ tục"
+   ],
+   "id": "K11"
+  },
+  {
+   "loai": "ghep-cung-vb",
+   "van_ban": [
+    "56/2026/VBHN-NĐ-BQP"
+   ],
+   "q": "Quân nhân chuyên nghiệp phục viên về địa phương trong thời gian tối đa bao lâu thì được hưởng chế độ, và sĩ quan dự bị phải đăng ký bổ sung trong bao nhiêu ngày làm việc?",
+   "can": [
+    "01 năm|12 tháng",
+    "10 ngày"
+   ],
+   "id": "K12"
+  },
+  {
+   "loai": "so-sanh",
+   "van_ban": [
+    "137/2026/TT-BQP"
+   ],
+   "q": "So sánh thời hạn cấp giấy chứng nhận chất lượng xe khi hồ sơ hợp lệ với trường hợp không thành lập Hội đồng.",
+   "can": [
+    "18 ngày",
+    "14 ngày"
+   ],
+   "id": "K13"
+  },
+  {
+   "loai": "so-sanh",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "q": "Chế độ ăn điều dưỡng của sĩ quan nghỉ hưu khác nhau thế nào giữa nhóm theo khoản 1 Điều 2 và nhóm theo điểm d, đ khoản 2 Điều 2?",
+   "can": [
+    "Tướng",
+    "Đại tá"
+   ],
+   "id": "K14"
+  },
+  {
+   "loai": "so-sanh",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "q": "Chế độ phiếu mời đi nghỉ ở Đoàn an điều dưỡng giữa nhóm điểm a, b, c khoản 2 và nhóm điểm d, đ, e, g khác nhau thế nào về tần suất?",
+   "can": [
+    "02 năm|2 năm|hai năm",
+    "hằng năm"
+   ],
+   "id": "K15"
+  },
+  {
+   "loai": "so-sanh",
+   "van_ban": [
+    "363/2025/NĐ-CP"
+   ],
+   "q": "Phụ cấp tăng thêm của Kiến trúc sư trưởng cấp bộ khác nhau thế nào giữa đối tượng thu hút và đối tượng trọng dụng nhân tài?",
+   "can": [
+    "500%",
+    "550%"
+   ],
+   "id": "K16"
+  },
+  {
+   "loai": "so-sanh",
+   "van_ban": [
+    "363/2025/NĐ-CP"
+   ],
+   "q": "Với trường hợp đặc biệt cần thu hút và trường hợp đặc biệt đang làm việc thuộc lĩnh vực trọng điểm, mức phụ cấp tăng thêm khác nhau thế nào?",
+   "can": [
+    "400%",
+    "450%"
+   ],
+   "id": "K17"
+  },
+  {
+   "loai": "so-sanh",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "q": "Thời hạn thẩm định hồ sơ cấp giấy phép và thời hạn thông báo khi hồ sơ không đủ điều kiện, cái nào dài hơn?",
+   "can": [
+    "03 ngày|3 ngày",
+    "02 ngày|2 ngày"
+   ],
+   "id": "K18"
+  },
+  {
+   "loai": "so-sanh",
+   "van_ban": [
+    "63/VBHN-TT-BQP"
+   ],
+   "q": "Công thức trợ cấp theo thời gian công tác khác nhau thế nào giữa người có từ đủ 20 năm và người có từ đủ 15 năm đến dưới 20 năm đóng bảo hiểm xã hội?",
+   "can": [
+    "20 năm",
+    "15 năm"
+   ],
+   "id": "K19"
+  },
+  {
+   "loai": "so-sanh",
+   "van_ban": [
+    "73/2023/NĐ-CP"
+   ],
+   "q": "Kế hoạch đề xuất đổi mới sáng tạo của cán bộ và của người đứng đầu cơ quan được gửi đến ai để xem xét, quyết định?",
+   "can": [
+    "người đứng đầu cơ quan sử dụng cán bộ",
+    "cấp trên"
+   ],
+   "id": "K20"
+  },
+  {
+   "loai": "so-sanh",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "q": "Xác minh tài sản thu nhập áp dụng với khoản tiền từ bao nhiêu và biến động tăng từ bao nhiêu thì phải xem xét?",
+   "can": [
+    "150 triệu",
+    "1 tỷ"
+   ],
+   "id": "K21"
+  },
+  {
+   "loai": "cheo-van-ban",
+   "van_ban": [
+    "216/2026/TT-BQP",
+    "137/2026/TT-BQP"
+   ],
+   "q": "Thời hạn thẩm định cấp mới giấy phép thiết bị phát tín hiệu ưu tiên (Thông tư 216) và thời hạn phê duyệt hồ sơ thiết kế xe (Thông tư 137) khác nhau thế nào?",
+   "can": [
+    "03 ngày|3 ngày",
+    "07 ngày|7 ngày"
+   ],
+   "id": "K22"
+  },
+  {
+   "loai": "cheo-van-ban",
+   "van_ban": [
+    "343/2025/NĐ-CP",
+    "137/2026/TT-BQP"
+   ],
+   "q": "Hội đồng giám định y khoa khám bệnh hiểm nghèo theo Nghị định 343 mất bao nhiêu ngày, còn Cục Xe máy - Vận tải cấp lại giấy chứng nhận theo Thông tư 137 mất bao nhiêu ngày?",
+   "can": [
+    "30 ngày",
+    "07 ngày|7 ngày"
+   ],
+   "id": "K23"
+  },
+  {
+   "loai": "cheo-van-ban",
+   "van_ban": [
+    "363/2025/NĐ-CP",
+    "216/2026/TT-BQP"
+   ],
+   "q": "Phụ cấp tăng thêm của đối tượng thu hút theo Nghị định 363 là bao nhiêu phần trăm, và hạn báo cáo hằng năm về thiết bị phát tín hiệu theo Thông tư 216 là ngày nào?",
+   "can": [
+    "350%",
+    "15 tháng 12|15/12"
+   ],
+   "id": "K24"
+  },
+  {
+   "loai": "cheo-van-ban",
+   "van_ban": [
+    "65/2026/VBHN-NĐ-BQP",
+    "6984/QĐ-BQP"
+   ],
+   "q": "Nghị định 65/2026 quy định thông báo trước bao nhiêu giờ khi đưa cán bộ vào khu vực biên giới, còn Quyết định 6984 có hiệu lực từ khi nào?",
+   "can": [
+    "24 giờ",
+    "kể từ ngày ký"
+   ],
+   "id": "K25"
+  },
+  {
+   "loai": "cheo-van-ban",
+   "van_ban": [
+    "6820/QĐ-BQP",
+    "6984/QĐ-BQP"
+   ],
+   "q": "Quyết định 6820 và Quyết định 6984 có hiệu lực từ khi nào?",
+   "can": [
+    "kể từ ngày ký"
+   ],
+   "id": "K26"
+  },
+  {
+   "loai": "cheo-van-ban",
+   "van_ban": [
+    "5834/QĐ-BQP",
+    "73/2023/NĐ-CP"
+   ],
+   "q": "Thời hạn xác minh tài sản thu nhập theo Quyết định 5834 và thời hạn họp Hội đồng đánh giá đề xuất theo Nghị định 73/2023 lần lượt là bao nhiêu?",
+   "can": [
+    "45 ngày",
+    "10 ngày"
+   ],
+   "id": "K27"
+  },
+  {
+   "loai": "cheo-van-ban",
+   "van_ban": [
+    "343/2025/NĐ-CP",
+    "363/2025/NĐ-CP"
+   ],
+   "q": "Thân nhân sĩ quan nghỉ hưu mắc bệnh hiểm nghèo từ trần được hỗ trợ bao nhiêu lần mức lương cơ sở (Nghị định 343), và thuốc bổ trợ tối đa bằng bao nhiêu lần mức cao nhất (Nghị định 363)?",
+   "can": [
+    "02 lần|2 lần",
+    "05 lần|5 lần"
+   ],
+   "id": "K28"
+  },
+  {
+   "loai": "cheo-van-ban",
+   "van_ban": [
+    "73/2023/NĐ-CP"
+   ],
+   "q": "Văn bản nào quy định được xét nâng bậc lương trước thời hạn 12 tháng đối với đề xuất đổi mới sáng tạo hoàn thành?",
+   "can": [
+    "73/2023"
+   ],
+   "ghi_chu": "không nêu tên văn bản trong câu hỏi",
+   "id": "K29"
+  },
+  {
+   "loai": "dieu-kien",
+   "van_ban": [
+    "137/2026/TT-BQP"
+   ],
+   "q": "Trường hợp nào thời gian thẩm định hồ sơ thiết kế được kéo dài hơn 07 ngày làm việc?",
+   "can": [
+    "phức tạp",
+    "14 ngày"
+   ],
+   "id": "K30"
+  },
+  {
+   "loai": "dieu-kien",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "q": "Khi giấy phép sử dụng thiết bị phát tín hiệu bị hư hỏng, bị mất hoặc hết thời hạn thì cơ quan, đơn vị phải làm gì?",
+   "can": [
+    "cấp lại",
+    "Mẫu số 02"
+   ],
+   "id": "K31"
+  },
+  {
+   "loai": "dieu-kien",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "q": "Đèn ưu tiên xe có hai màu xanh và đỏ thì phần màu nào lắp ở phía bên trái người lái xe?",
+   "can": [
+    "đỏ",
+    "bên trái"
+   ],
+   "id": "K32"
+  },
+  {
+   "loai": "dieu-kien",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "q": "Sĩ quan nghỉ hưu từ tháng 01 và nghỉ hưu từ tháng 02 đến tháng 12 thì được hỗ trợ tiền ăn điều dưỡng từ năm nào?",
+   "can": [
+    "năm nghỉ hưu",
+    "năm sau liền kề"
+   ],
+   "id": "K33"
+  },
+  {
+   "loai": "dieu-kien",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "q": "Những ai không thuộc đối tượng áp dụng Nghị định 343?",
+   "can": [
+    "205/2004/QĐ-TTg",
+    "định cư ở nước ngoài"
+   ],
+   "id": "K34"
+  },
+  {
+   "loai": "dieu-kien",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "q": "Người đang hưởng chế độ báo chí mà đi định cư ở nước ngoài thì bị dừng hưởng từ khi nào?",
+   "can": [
+    "quý sau liền kề"
+   ],
+   "id": "K35"
+  },
+  {
+   "loai": "dieu-kien",
+   "van_ban": [
+    "363/2025/NĐ-CP"
+   ],
+   "q": "Một cá nhân đủ điều kiện hưởng nhiều chính sách theo các quy định khác nhau thì được hưởng thế nào?",
+   "can": [
+    "một chính sách",
+    "cao nhất"
+   ],
+   "id": "K36"
+  },
+  {
+   "loai": "dieu-kien",
+   "van_ban": [
+    "73/2023/NĐ-CP"
+   ],
+   "q": "Đề xuất đổi mới sáng tạo được thông qua khi đạt tỷ lệ biểu quyết tán thành bao nhiêu?",
+   "can": [
+    "50%"
+   ],
+   "id": "K37"
+  },
+  {
+   "loai": "dieu-kien",
+   "van_ban": [
+    "65/2026/VBHN-NĐ-BQP"
+   ],
+   "q": "Nếu quy định của Nghị định 65/2026 khác với điều ước quốc tế mà Việt Nam là thành viên thì áp dụng quy định nào?",
+   "can": [
+    "điều ước quốc tế"
+   ],
+   "id": "K38"
+  },
+  {
+   "loai": "dieu-kien",
+   "van_ban": [
+    "56/2026/VBHN-NĐ-BQP"
+   ],
+   "q": "Công nhân và viên chức quốc phòng thôi việc được trợ cấp một lần cho mỗi năm công tác bằng bao nhiêu tháng tiền lương?",
+   "can": [
+    "1,5 tháng"
+   ],
+   "id": "K39"
+  },
+  {
+   "loai": "so-lieu",
+   "van_ban": [
+    "63/VBHN-TT-BQP"
+   ],
+   "q": "Đồng chí Bình có 18 năm 10 tháng công tác đóng bảo hiểm xã hội thì được trợ cấp theo thời gian công tác bằng mấy tháng tiền lương?",
+   "can": [
+    "05 tháng|5 tháng"
+   ],
+   "id": "K40"
+  },
+  {
+   "loai": "so-lieu",
+   "van_ban": [
+    "63/VBHN-TT-BQP"
+   ],
+   "q": "Trong ví dụ về đồng chí Khoa, số năm nghỉ hưu trước hạn tuổi là bao nhiêu?",
+   "can": [
+    "01 năm|12 tháng"
+   ],
+   "id": "K41"
+  },
+  {
+   "loai": "so-lieu",
+   "van_ban": [
+    "63/VBHN-TT-BQP"
+   ],
+   "q": "Tổng thời gian tăng thêm sau quy đổi là 01 năm 7 tháng thì được tính tròn thành mấy năm?",
+   "can": [
+    "02 năm|2 năm"
+   ],
+   "id": "K42"
+  },
+  {
+   "loai": "so-lieu",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "q": "Sĩ quan nghỉ hưu đã được Hội đồng giám định kết luận mắc bệnh hiểm nghèo nhưng chưa có quyết định hưởng chế độ mà từ trần thì thân nhân được hỗ trợ một lần bao nhiêu?",
+   "can": [
+    "02 lần|2 lần",
+    "mức lương cơ sở"
+   ],
+   "id": "K43"
+  },
+  {
+   "loai": "so-lieu",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "q": "Thông tư 216 có tất cả bao nhiêu Điều và Điều nào quy định hiệu lực thi hành?",
+   "can": [
+    "17",
+    "Điều 16"
+   ],
+   "ghi_chu": "đếm: cần biết tổng số Điều",
+   "id": "K44"
+  },
+  {
+   "loai": "so-lieu",
+   "van_ban": [
+    "137/2026/TT-BQP"
+   ],
+   "q": "Thông tư 137 có tất cả bao nhiêu Điều?",
+   "can": [
+    "22"
+   ],
+   "ghi_chu": "đếm; số Điều thật là 22",
+   "id": "K45"
+  },
+  {
+   "loai": "so-lieu",
+   "van_ban": [
+    "73/2023/NĐ-CP"
+   ],
+   "q": "Đề xuất đổi mới sáng tạo được đánh giá hoàn thành thì cán bộ được xét nâng bậc lương trước thời hạn bao nhiêu tháng?",
+   "can": [
+    "12 tháng"
+   ],
+   "id": "K46"
+  },
+  {
+   "loai": "so-lieu",
+   "van_ban": [
+    "363/2025/NĐ-CP"
+   ],
+   "q": "Thuốc bổ trợ được bảo đảm tối đa bằng bao nhiêu lần mức cao nhất, và tạp chí vệ sinh bằng bao nhiêu lần?",
+   "can": [
+    "05 lần|5 lần",
+    "02 lần|2 lần"
+   ],
+   "id": "K47"
+  },
+  {
+   "loai": "so-lieu",
+   "van_ban": [
+    "363/2025/NĐ-CP"
+   ],
+   "q": "Tiền thưởng một lần tối thiểu bằng bao nhiêu lần mức lương hiện hưởng đối với kết quả công trình nghiên cứu khoa học được ứng dụng?",
+   "can": [
+    "06 lần|6 lần"
+   ],
+   "id": "K48"
+  },
+  {
+   "loai": "so-lieu",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "q": "Thời hạn xác minh 45 ngày làm việc có tính ngày nghỉ lễ, thứ Bảy, Chủ nhật không?",
+   "can": [
+    "không tính"
+   ],
+   "id": "K49"
+  },
+  {
+   "loai": "so-lieu",
+   "van_ban": [
+    "56/2026/VBHN-NĐ-BQP"
+   ],
+   "q": "Chế độ trợ cấp theo Nghị định 56/2026 áp dụng cho các trường hợp có quyết định từ ngày nào?",
+   "can": [
+    "01 tháng 9 năm 2026|1 tháng 9 năm 2026"
+   ],
+   "id": "K50"
+  },
+  {
+   "loai": "dan-chieu",
+   "van_ban": [
+    "73/2023/NĐ-CP"
+   ],
+   "q": "Biện pháp bảo vệ cơ quan, tổ chức tại Điều 12 áp dụng các khoản nào của Điều 11?",
+   "can": [
+    "khoản 1, 2 và 3|1, 2 và 3"
+   ],
+   "id": "K51"
+  },
+  {
+   "loai": "dan-chieu",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "q": "Văn bản đề nghị cấp lại giấy phép sử dụng thiết bị phát tín hiệu thực hiện theo mẫu nào?",
+   "can": [
+    "Mẫu số 02"
+   ],
+   "id": "K52"
+  },
+  {
+   "loai": "dan-chieu",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "q": "Quy trình xác minh hằng năm theo hình thức lựa chọn ngẫu nhiên căn cứ vào điểm nào, khoản nào, Điều nào của Luật Phòng, chống tham nhũng?",
+   "can": [
+    "điểm d khoản 1 Điều 41"
+   ],
+   "id": "K53"
+  },
+  {
+   "loai": "dan-chieu",
+   "van_ban": [
+    "6984/QĐ-BQP"
+   ],
+   "q": "Quyết định 6984 bãi bỏ các thủ tục hành chính được quy định tại quyết định nào?",
+   "can": [
+    "2153/QĐ-BQP"
+   ],
+   "id": "K54"
+  },
+  {
+   "loai": "dan-chieu",
+   "van_ban": [
+    "137/2026/TT-BQP"
+   ],
+   "q": "Thông tư 137 làm hết hiệu lực những thông tư nào?",
+   "can": [
+    "67/2024/TT-BQP"
+   ],
+   "id": "K55"
+  },
+  {
+   "loai": "dan-chieu",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "q": "Giấy giới thiệu Hội đồng giám định y khoa khám bệnh hiểm nghèo lập theo mẫu số mấy?",
+   "can": [
+    "Mẫu số 02"
+   ],
+   "id": "K56"
+  },
+  {
+   "loai": "am-tinh-tien-de-sai",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "q": "Thông tư 216 quy định mức phạt tiền cụ thể là bao nhiêu khi lắp đèn ưu tiên sai quy định?",
+   "can": [
+    "không nêu|không quy định|không có|không tìm|chưa tìm|không thấy"
+   ],
+   "cam": [
+    "triệu đồng"
+   ],
+   "id": "K57"
+  },
+  {
+   "loai": "am-tinh-tien-de-sai",
+   "van_ban": [
+    "137/2026/TT-BQP"
+   ],
+   "q": "Lệ phí cấp giấy chứng nhận chất lượng xe theo Thông tư 137 là bao nhiêu tiền?",
+   "can": [
+    "không nêu|không quy định|không có|không tìm|chưa tìm|không thấy"
+   ],
+   "cam": [
+    "triệu đồng",
+    "nghìn đồng"
+   ],
+   "id": "K58"
+  },
+  {
+   "loai": "am-tinh-tien-de-sai",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "q": "Giấy phép thiết bị phát tín hiệu ưu tiên có thời hạn 10 năm phải không?",
+   "can": [
+    "05 năm|5 năm"
+   ],
+   "id": "K59"
+  },
+  {
+   "loai": "am-tinh-tien-de-sai",
+   "van_ban": [
+    "137/2026/TT-BQP"
+   ],
+   "q": "Hồ sơ thiết kế phải được phê duyệt trong 30 ngày làm việc đúng không?",
+   "can": [
+    "07 ngày|7 ngày"
+   ],
+   "id": "K60"
+  },
+  {
+   "loai": "am-tinh-tien-de-sai",
+   "van_ban": [
+    "73/2023/NĐ-CP"
+   ],
+   "q": "Đề xuất được thông qua khi có trên 70% ý kiến biểu quyết tán thành đúng không?",
+   "can": [
+    "50%"
+   ],
+   "id": "K61"
+  },
+  {
+   "loai": "am-tinh-tien-de-sai",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "q": "Hội đồng giám định y khoa có 10 ngày làm việc để khám giám định bệnh hiểm nghèo phải không?",
+   "can": [
+    "30 ngày"
+   ],
+   "id": "K62"
+  },
+  {
+   "loai": "am-tinh-tien-de-sai",
+   "van_ban": [
+    "6984/QĐ-BQP"
+   ],
+   "q": "Quyết định 6984 có hiệu lực từ ngày 01 tháng 01 năm 2027 phải không?",
+   "can": [
+    "kể từ ngày ký"
+   ],
+   "id": "K63"
+  },
+  {
+   "loai": "am-tinh-tien-de-sai",
+   "van_ban": [
+    "6820/QĐ-BQP"
+   ],
+   "q": "Quyết định 6820 có cho phép sử dụng hóa chất trong danh mục trong sản phẩm lưu thông không?",
+   "can": [
+    "không được sử dụng|không được"
+   ],
+   "ghi_chu": "danh mục hóa chất KHÔNG được sử dụng",
+   "id": "K64"
+  },
+  {
+   "loai": "dien-dat-tu-do",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "q": "Thiết bị phát tín hiệu xe quân sự ưu tiên có hạn dùng bao lâu?",
+   "can": [
+    "05 năm|5 năm"
+   ],
+   "id": "K65"
+  },
+  {
+   "loai": "dien-dat-tu-do",
+   "van_ban": [
+    "137/2026/TT-BQP"
+   ],
+   "q": "Hồ sơ chứng nhận chất lượng xe máy chuyên dùng bao lâu thì có kết quả?",
+   "can": [
+    "18 ngày|14 ngày"
+   ],
+   "id": "K66"
+  },
+  {
+   "loai": "dien-dat-tu-do",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "q": "Khám bệnh hiểm nghèo cho sĩ quan nghỉ hưu mất bao lâu?",
+   "can": [
+    "30 ngày"
+   ],
+   "id": "K67"
+  },
+  {
+   "loai": "dien-dat-tu-do",
+   "van_ban": [
+    "65/2026/VBHN-NĐ-BQP"
+   ],
+   "q": "Vào khu vực biên giới đất liền thì công dân cần mang giấy tờ gì?",
+   "can": [
+    "Căn cước|căn cước"
+   ],
+   "id": "K68"
+  },
+  {
+   "loai": "dien-dat-tu-do",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "q": "Xác minh tài sản thu nhập ngẫu nhiên tối thiểu bao nhiêu phần trăm đơn vị?",
+   "can": [
+    "5%"
+   ],
+   "id": "K69"
+  },
+  {
+   "loai": "dien-dat-tu-do",
+   "van_ban": [
+    "65/2026/VBHN-NĐ-BQP"
+   ],
+   "q": "Người nước ngoài ngủ lại qua đêm ở vùng biên giới thì phải làm gì?",
+   "can": [
+    "đăng ký lưu trú"
+   ],
+   "id": "K70"
+  },
+  {
+   "loai": "dien-dat-tu-do",
+   "van_ban": [
+    "73/2023/NĐ-CP"
+   ],
+   "q": "Cán bộ dám nghĩ dám làm được xét nâng lương trước hạn mấy tháng?",
+   "can": [
+    "12 tháng"
+   ],
+   "id": "K71"
+  },
+  {
+   "loai": "dien-dat-tu-do",
+   "van_ban": [
+    "363/2025/NĐ-CP"
+   ],
+   "q": "Nhân tài được thuê nhà công vụ thì có ưu đãi gì?",
+   "can": [
+    "nhà ở công vụ"
+   ],
+   "id": "K72"
+  },
+  {
+   "loai": "dien-dat-tu-do",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "q": "thoi han giay phep thiet bi phat tin hieu uu tien la bao lau",
+   "can": [
+    "05 năm|5 năm"
+   ],
+   "ghi_chu": "không dấu",
+   "id": "K73"
+  },
+  {
+   "loai": "dien-dat-tu-do",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "q": "TSTN xác minh trong bao nhiêu ngày làm việc?",
+   "can": [
+    "45 ngày"
+   ],
+   "ghi_chu": "viết tắt",
+   "id": "K74"
+  },
+  {
+   "loai": "dien-dat-tu-do",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "q": "thoi gian xac minh tai san thu nhap tinh tu khi nao",
+   "can": [
+    "ban hành Quyết định xác minh|Quyết định xác minh"
+   ],
+   "ghi_chu": "không dấu, hỏi mốc bắt đầu",
+   "id": "K75"
+  }
+ ]
+}

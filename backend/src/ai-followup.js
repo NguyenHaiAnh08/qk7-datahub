@@ -7,7 +7,7 @@
 // Trạng thái không lưu ở máy chủ: đọc lại từ dòng tiêu đề danh sách trong lịch sử trò chuyện,
 // rồi truy vấn lại theo cấp mật hiện tại của người hỏi (lịch sử do trình duyệt gửi nên không được tin).
 // ============================================================
-const { foldText } = require('./doc-code');
+const { foldText, realValue } = require('./doc-code');
 const { findRef, refFromHistory, parseDocQuestion, findDocuments } = require('./ai-article');
 
 const FIRST_PAGE = 4;
@@ -74,13 +74,13 @@ function parseSignerQuestion(query) {
 }
 
 async function signedDocuments({ pool, sql, clearance }) {
-  return (await pool.request().input('clr', sql.Int, clearance).query(
+  return ((await pool.request().input('clr', sql.Int, clearance).query(
     `SELECT TOP 5000 file_id, document_code, original_name, title, security_level_id, signer,
             CONVERT(varchar(10), issued_date, 103) AS issued
      FROM DOCUMENT
      WHERE deleted_at IS NULL AND security_level_id <= @clr AND file_id NOT LIKE 'DOC-LEC-%' AND signer IS NOT NULL
      ORDER BY issued_date DESC, file_id DESC`
-  )).recordset || [];
+  )).recordset || []).filter((d) => realValue(d.signer));
 }
 
 /** Khớp người ký theo từ trọn vẹn, không phân biệt dấu cách thừa và hoa thường. */

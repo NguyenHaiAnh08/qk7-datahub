@@ -2,6 +2,8 @@
 // do-chat-ai.js — Bộ đo chất lượng chat AI (một lệnh, ra bảng số). Chạy từ thư mục backend, chỉ đọc CSDL.
 //
 //   node ../scripts/do-chat-ai.js quyen                       phân quyền, KHÔNG gọi model (nhanh, nên chạy trước mỗi lần sửa)
+//   node ../scripts/do-chat-ai.js kho [--loai x] [--bo tên-tệp] [--phan 0/2] [--fileid] [--clause]  bộ câu khó (nhiều vế, so sánh, chéo văn bản, tiền đề sai...), chấm đủ mọi vế; bo-cau-hoi/kho/*.json
+//   (bộ dung có thêm --du-neo: phải có mọi neo)
 //   node ../scripts/do-chat-ai.js ranhgioi                    thẩm quyền + chỉ dẫn cài trong tài liệu, KHÔNG gọi model
 //   node ../scripts/do-chat-ai.js dung  [--moi 4] [--kieu goc] [--bank ../scripts/bo-cau-hoi/dev-6984-6820] độ đúng câu trả lời (203 câu dương, gọi model, ~18 giây/câu)
 //                                [--rrfile kq.json]          dùng thứ tự reranker đã chấm sẵn (do-reranker-onnx.py --out) thay cho cosine
@@ -217,7 +219,7 @@ async function suiteDung() {
         const t0 = Date.now(); let r = null, err = null, trace = null;
         try { r = await C.answerByClauses({ pool, sql, query: h.q, history: [], clearance: 5, fileId, salutation: 'Báo cáo.', isUnlocked: () => true, llm: LLM, ask: askModel, embed, onTrace: arg('trace') ? (t) => { trace = t; } : undefined, rerankFn: HTTP_RR ? rerankCandidates : RR ? (cands, q) => { const o = RR.get(q); if (!o) return null; const by = new Map(cands.map((c) => [c.sent_no, c])); const out = o.map((no) => by.get(no)).filter(Boolean).slice(0, 6); return out.length ? out : null; } : undefined }); } catch (e) { err = e.message; }
         const ans = r ? fold(r.answer) : '';
-        const dung = !!r && anchors.some((a) => ans.includes(a));
+        const dung = !!r && (arg('du-neo') ? anchors.every((a) => ans.includes(a)) : anchors.some((a) => ans.includes(a))); // --du-neo: phải có MỌI neo (mặc định chỉ cần một)
         const cite = !!r && anchors.some((a) => fold(r.citations?.[0]?.snippet).includes(a));
         // 1B: trích dẫn có thật sự dẫn tới điều khoản chứa neo (xét mọi thẻ trích dẫn, không chỉ thẻ đầu)
         const canCu = !!r && (r.citations || []).some((c) => anchors.some((a) => fold(c.snippet).includes(a)));
@@ -293,6 +295,86 @@ function suiteSoSanh() {
   console.log(`\nSo ${chung} câu chung: cũ đúng ${dungCu}, mới đúng ${dungMoi}; MẤT ${mat}, ĐƯỢC ${duoc}`);
 }
 
-const SUITES = { quyen: suiteQuyen, ranhgioi: suiteRanhGioi, dung: suiteDung, am: suiteAm, ghep: suiteGhep, 'so-sanh': suiteSoSanh };
-if (!SUITES[mode]) { console.log('Dùng: node ../scripts/do-chat-ai.js quyen | dung | am | ghep | so-sanh <cu.json> <moi.json>'); process.exit(2); }
+// Dựng router ai-routes.js THẬT trong máy chủ express nội bộ (như hoi-thu.js): không ghi CSDL, nhật ký câu hỏi chuyển ra thư mục tạm.
+async function startRouter(cap) {
+  const os = require('os'); const crypto = require('crypto');
+  process.env.QK7_QUESTION_LOG_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'qk7-do-'));
+  const express = require(path.join(B, 'node_modules', 'express'));
+  const dbPath = require.resolve(path.join(B, 'src', 'db')); const realDb = require(dbPath);
+  const t2 = require.resolve(path.join(B, 'src', 'ai-tier2-log')); require(t2); require.cache[t2].exports = { record() {}, FILE: null };
+  const rawPool = await realDb.getPool();
+  const blocked = { request() { const req = rawPool.request(); const w = new Proxy(req, { get(t, p) {
+    if (p === 'query') return async (text, ...a) => (/^\s*(INSERT|UPDATE|DELETE|MERGE|EXEC|TRUNCATE|DROP|ALTER|CREATE)\b/i.test(String(text)) ? { recordset: [], rowsAffected: [0] } : t.query(text, ...a));
+    if (p === 'input') return (...a) => { t.input(...a); return w; };
+    const v = t[p]; return typeof v === 'function' ? v.bind(t) : v; } }); return w; } };
+  require.cache[dbPath].exports = { ...realDb, getPool: async () => blocked };
+  const requirePermission = (perm) => (req, res, next) => { req.user = JSON.parse(Buffer.from(req.headers['x-test-user'], 'base64').toString('utf8')); next(); };
+  const app = express(); app.use(express.json());
+  app.use('/api/ai', require(path.join(B, 'src', 'ai-routes'))({ requirePermission, writeAccessLog: async () => {}, getClientIp: () => '127.0.0.1', JWT_SECRET: crypto.randomBytes(32).toString('hex'), ocrQueue: null, docViewGate: async () => true }));
+  const server = await new Promise((ok) => { const sv = app.listen(0, '127.0.0.1', () => ok(sv)); });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const user = { user_id: `U-DO-${cap}`, full_name: 'Người đo', position: 'Chuyên viên', clearance_level_id: cap, permissions: ['AI_QUERY'], roles: [] };
+  const hdr = { 'Content-Type': 'application/json', 'x-test-user': Buffer.from(JSON.stringify(user), 'utf8').toString('base64') };
+  return async (query, fileId) => {
+    const r = await fetch(`${base}/api/ai/chat`, { method: 'POST', headers: hdr, body: JSON.stringify({ query, ...(fileId ? { file_id: fileId } : {}) }) });
+    const j = await r.json().catch(() => null);
+    return j && j.answer !== undefined ? { answer: j.answer, how: j.retrieval_mode || j.how || 'router', citations: j.citations || [] } : null;
+  };
+}
+
+// ---------- 6. BỘ CÂU KHÓ (nhiều ý, so sánh, chéo văn bản, điều kiện, số liệu, tiền đề sai...) ----------
+// Câu nằm ở bo-cau-hoi/kho/*.json: { cau: [{ id, loai, van_ban:[mã], q, can:["a|b", ...], cam:[...] }] }.
+// "Đúng" = câu trả lời có MỌI mục trong can (mỗi mục "a|b" chỉ cần một trong hai) và không có mục nào trong cam.
+// Mặc định hỏi qua router chat THẬT như người dùng (không chỉ định văn bản, kiểm cả việc chọn đúng văn bản); --fileid chỉ định sẵn văn bản khi câu chỉ có một văn bản;
+// --clause gọi thẳng answerByClauses và ghi vết (lý do bỏ dòng, nguồn đưa cho model).
+//   node ../scripts/do-chat-ai.js kho [--loai so-sanh] [--moi 2] [--fileid] [--clause] [--out kq.json]
+async function suiteKho() {
+  await canModel();
+  const { sql, getPool, C, askModel, embed } = boot();
+  const pool = await getPool(); const file = outFile('kho'); const rows = [];
+  const viaRouter = arg('clause') ? null : await startRouter(5); // mặc định: router chat thật; --clause: gọi thẳng answerByClauses (cần --fileid hoặc câu nêu mã văn bản)
+  const dir = path.join(BANK, 'kho'); const cau = [];
+  const bo = typeof arg('bo') === 'string' ? arg('bo') : null; // --bo tu-dong: chỉ nạp tệp có tên chứa chuỗi này
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json') && (!bo || x.includes(bo))).sort()) cau.push(...JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).cau.map((c) => ({ ...c, id: /^cau-kho/.test(f) ? c.id : `${f.replace(/\.json$/, '')}:${c.id}` }))); // mã câu duy nhất giữa các tệp sinh tự động
+  const loai = typeof arg('loai') === 'string' ? arg('loai') : null; const moi = Number(arg('moi', 1)) || 1;
+  const co = (ans, spec) => String(spec).split('|').some((a) => ans.includes(fold(a)));
+  const med = (a) => { const v = a.slice().sort((x, y) => x - y); return v.length ? v[Math.floor(v.length / 2)] : 0; };
+  const pm = typeof arg('phan') === 'string' ? arg('phan').split('/').map(Number) : null; const phan = pm ? { i: pm[0], n: pm[1] } : null;
+  const daCo = new Set(); for (const f of typeof arg('tiep') === 'string' ? arg('tiep').split(',') : []) if (fs.existsSync(f)) for (const r of JSON.parse(fs.readFileSync(f, 'utf8'))) daCo.add(r.id);
+  let idx = 0;
+  for (const c of cau) {
+    if (loai && c.loai !== loai) continue;
+    if ((idx++) % moi) continue;
+    if (phan && (idx - 1) % phan.n !== phan.i) continue; // --phan i/n: chỉ làm phần i trong n phần (chạy hai tiến trình song song trên hai máy chủ model)
+    if (daCo.has(c.id)) continue; // --tiep a.json,b.json: câu đã có trong các tệp này thì thôi (chạy tiếp sau khi đứt)
+    let fileId = null;
+    if ((arg('fileid') || c.mo_file) && c.van_ban.length === 1) { fileId = c.file_id || await docIdOf(pool, sql, c.van_ban[0]); if (!fileId) { console.log(`\nBỎ QUA ${c.id}: không có ${c.van_ban[0]} trong CSDL`); continue; } }
+    const t0 = Date.now(); let r = null, err = null, trace = null;
+    try { r = viaRouter ? await viaRouter(c.q, fileId) : await C.answerByClauses({ pool, sql, query: c.q, history: [], clearance: 5, fileId, salutation: 'Báo cáo.', isUnlocked: () => true, llm: LLM, ask: askModel, embed, onTrace: (t) => { trace = t; } }); } catch (e) { err = e.message; }
+    const ans = r ? fold(`${r.answer} ${(r.citations || []).map((x) => x.snippet || '').join(' ')}`) : '';
+    const khop = c.can.filter((s) => co(ans, s)); const bay = (c.cam || []).filter((s) => co(ans, s));
+    const dung = !!r && khop.length === c.can.length && !bay.length;
+    rows.push({ id: c.id, loai: c.loai, vb: c.van_ban.join(' + '), nguon: c.nguon || null, q: c.q, can: c.can, khop: khop.length, tong: c.can.length, bay, dung, mot_phan: !dung && !!r && khop.length > 0 && !bay.length,
+      how: r ? r.how : (err ? 'loi' : 'null'), giay: +((Date.now() - t0) / 1000).toFixed(1), tra: r ? r.answer : null, loi: err || null,
+      trich_dan: r ? (r.citations || []).map((x) => x.document_code || x.file_id).filter(Boolean) : [], dung_van_ban: r ? (r.citations || []).some((x) => c.van_ban.includes(x.document_code) || (c.file_id && x.file_id === c.file_id)) : false,
+      lydo_bo: trace ? trace.dropped.map((d) => d.why) : null, so_nguon: trace ? trace.sources.length : null, so_dong_model: trace ? trace.lines.length : null,
+      nguon_co_can: trace ? c.can.map((s) => trace.sources.some((x) => co(fold(x.text), s))) : null });
+    save(file, rows); process.stdout.write(`\r${rows.length} câu, đúng ${rows.filter((x) => x.dung).length}   `);
+  }
+  const n = rows.length || 1; const dung = rows.filter((x) => x.dung).length, mp = rows.filter((x) => x.mot_phan).length;
+  console.log(`\n\nTỔNG ${rows.length} câu: ĐÚNG ${dung} (${(100 * dung / n).toFixed(0)}%), ĐÚNG MỘT PHẦN (thiếu vế) ${mp}, SAI ${rows.length - dung - mp}`);
+  const gs = rows.map((x) => x.giay); console.log(`Thời gian một câu: trung bình ${(gs.reduce((a, b) => a + b, 0) / n).toFixed(1)}s, trung vị ${med(gs)}s, lớn nhất ${Math.max(0, ...gs)}s`);
+  printTable('Theo loại câu', tally(rows, (x) => x.loai));
+  printTable('Theo đường trả lời (how)', tally(rows, (x) => x.how));
+  printTable('Theo số vế (can)', tally(rows, (x) => `${x.tong} vế`));
+  const lydo = {}; for (const x of rows) for (const w of x.lydo_bo || []) lydo[w] = (lydo[w] || 0) + 1;
+  if (Object.keys(lydo).length) { console.log('\nLý do bỏ dòng của model:'); for (const [k, v] of Object.entries(lydo).sort((a, b) => b[1] - a[1])) console.log(`  ${k.padEnd(24)} ${v}`); }
+  const thieuNguon = rows.filter((x) => x.nguon_co_can && x.nguon_co_can.some((v) => !v));
+  if (thieuNguon.length) console.log(`\nNguồn đưa cho model KHÔNG chứa đủ các vế: ${thieuNguon.length}/${rows.length} câu (lỗi tìm nguồn, không phải lỗi model)`);
+  for (const x of rows.filter((y) => !y.dung)) console.log(`\n  ${x.mot_phan ? 'THIẾU VẾ' : 'SAI'} [${x.loai}] ${x.id} ${x.q.slice(0, 100)}\n     cần: ${x.can.join(' ; ')}  khớp ${x.khop}/${x.tong}${x.bay.length ? '  dính bẫy: ' + x.bay.join(',') : ''}  how=${x.how}\n     → ${String(x.tra).replace(/\n/g, ' ').slice(0, 200)}`);
+  console.log(`\nĐã ghi ${file}`); process.exit(0);
+}
+
+const SUITES = { quyen: suiteQuyen, ranhgioi: suiteRanhGioi, dung: suiteDung, am: suiteAm, ghep: suiteGhep, kho: suiteKho, 'so-sanh': suiteSoSanh };
+if (!SUITES[mode]) { console.log('Dùng: node ../scripts/do-chat-ai.js quyen | dung | am | ghep | kho | so-sanh <cu.json> <moi.json>'); process.exit(2); }
 Promise.resolve(SUITES[mode]()).catch((e) => { console.error(e); process.exit(1); });

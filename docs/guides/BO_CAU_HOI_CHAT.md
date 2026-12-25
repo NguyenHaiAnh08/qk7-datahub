@@ -322,6 +322,20 @@ Hỏi kèm số hiệu ở câu đầu, các câu sau hỏi nối tiếp.
 - **Cấp mật**: mọi câu trả lời kiểm cấp mật ở backend; văn bản cấp 3 trở lên cần vân tay.
 - **Thêm cách hỏi mới**: thêm câu vào nhóm đúng trong `backend/src/ai-intents.json`, khởi động lại backend. Câu chat không trả lời được xem bằng `node scripts/xem-nhat-ky-chat.js --loc khong-tra-loi` (nhật ký chat ghi mọi câu hỏi và câu trả lời).
 
+## Bộ câu hỏi theo kho văn bản (`scripts/bo-cau-hoi/kho/`)
+
+Chạy bằng `node ..\scripts\do-chat-ai.js kho` từ thư mục `backend/`; `--bo <tên tệp>` chọn một bộ, `--tiep` chạy tiếp lượt đang dở.
+
+| Tệp | Nội dung |
+|---|---|
+| `tu-dong-0-loc.json`, `tu-dong-1-loc.json` | Câu tổng hợp sinh bằng model, đã lọc (bản chưa lọc ở `goc/`) |
+| `hay-hoi.json` | Câu người dùng hay hỏi về một văn bản |
+| `kiem-1.json`, `kiem-2.json` | Cách nói khác, để kiểm tra sau khi sửa |
+| `cau-kho.json` | Bộ câu khó |
+| `test-tay.md` | Câu để thử trực tiếp trên khung chat |
+
+Công cụ tạo và phân tích: `tao-bo-cau-tu-dong.js`, `tao-bo-hay-hoi.js`, `loc-bo-cau.js`, `phan-tich-kho.js`. Đáp án sinh tự động có câu sai, nên đọc tay trước khi kết luận chat sai. Muốn chạy model trên Kaggle hoặc Colab xem `scripts/kaggle/` (chỉ dùng với tài liệu không mật).
+
 ## Bộ đo chat AI (đọc cây điều khoản và năm ranh giới)
 
 `scripts/do-chat-ai.js` (chạy từ thư mục `backend/`, chỉ đọc CSDL) dùng chính các tệp `scripts/bo-cau-hoi/questions-da-cach-noi-*.json` (203 câu dương, có "neo" là đoạn chữ phải nằm trong câu trả lời) và `cau-am-tinh.json` (36 câu âm tính, phải bị từ chối):

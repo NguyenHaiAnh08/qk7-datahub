@@ -3599,6 +3599,9 @@ async function escalateStaleOwnerProposals() {
 setTimeout(() => { escalateStaleOwnerProposals(); }, 15 * 1000);
 setInterval(() => { escalateStaleOwnerProposals(); }, 10 * 60 * 1000);
 
+// Tài liệu xoá lúc boxchat tắt vẫn nằm trong kho AI: đối chiếu với CSDL và gỡ bù
+require('./src/ai-don-kho').startCleaner({ getPool, aiUrl: AI_BASE });
+
 // Đề xuất đang chờ người đăng (là tôi) xem
 app.get('/api/documents/proposals/awaiting-owner', requireAuth, async (req, res) => {
   try {

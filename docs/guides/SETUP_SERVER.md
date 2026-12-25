@@ -216,6 +216,7 @@ Xem số liệu: đăng nhập tài khoản ROL-01, nhấn `Ctrl+Shift+M`. Sau k
 - **Thời gian trả lời chat:** ghi ở `backend\logs\thoi-gian-chat.log` (thời điểm, mili-giây, mã HTTP, chế độ, cấp quyền; không ghi nội dung câu hỏi).
 - **Nhật ký chat (mọi câu hỏi và trả lời):** ghi ở `chat\chat-YYYY-MM-DD.jsonl`, mặc định trong thư mục `qk7-nhat-ky-chat` **nằm cạnh** thư mục dự án (ví dụ `D:\QK7_DataHub\qk7-nhat-ky-chat\`), đổi bằng biến `QK7_QUESTION_LOG_DIR`. Thư mục này nằm ngoài dự án nên `dongbocode.bat` không chép; cần giữ lại thì chép tay.
 - **Sau khi cập nhật bản có thay đổi kho AI** (làm sạch chữ, tên mục): khởi động lại boxchat rồi chạy "Đồng bộ kho AI" (`sync-all`) để tài liệu cũ có vector theo cách mới.
+- **Lấy bản có kho vectơ tự khoá (v1.8.127):** tắt boxchat rồi chạy `boxchat\venv\Scripts\python.exe boxchat\bu_vecto.py` một lần để tạo vectơ còn thiếu (chạy lại được nếu đứt giữa chừng).
 
 ### Biến môi trường OCR (`ocr-service\.env`, tùy chọn)
 

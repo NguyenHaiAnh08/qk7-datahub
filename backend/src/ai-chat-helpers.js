@@ -6,6 +6,8 @@
 //  - Câu hỏi tra cứu (tên người, từ khoá): chỉ đưa ra văn bản thật sự chứa cụm từ đó
 // ============================================================
 
+const { foldText, realValue } = require('./doc-code');
+
 const LEVEL_NAMES = { 1: 'Công khai', 2: 'Nội bộ', 3: 'Mật', 4: 'Tối mật', 5: 'Tuyệt mật' };
 const LIST_LIMIT = 20;
 
@@ -192,13 +194,17 @@ const LOOKUP_LINKS = ['có liên quan đến', 'có liên quan tới', 'liên qu
 const QUESTION_WORDS = new Set(('gì nào sao thế bao nhiêu mấy ai đâu khi không chưa là làm hãy cho tôi mình bạn chào cảm ơn ' +
   'tóm tắt giải thích so sánh hỏi giúp được phải nên cần vậy này đó kia còn thì như').split(' '));
 
+// Từ để hỏi thật sự; các từ khác trong QUESTION_WORDS (không, được, cần…) vẫn có thể nằm trong tên văn bản
+const ASK_WORDS = new Set('gì nào sao bao nhiêu mấy ai đâu'.split(' '));
+
 /**
  * strict = true: người dùng hỏi thẳng "văn bản nào có X" nên không tìm thấy thì nói không thấy.
  * strict = false: chỉ gõ một cụm từ ngắn; không khớp chữ nào thì để AI xử lý tiếp.
  */
 function parseLookupQuestion(query) {
-  const text = clean(query).trim().replace(/ (không|ạ|nhé|vậy|thế)$/, '');
-  if (!text || text.length > 120) return null;
+  const text = clean(query).trim().replace(/ (không|ạ|nhé|vậy|thế)$/, '')
+    .replace(/ (?:thì )?(?:nằm |quy định )?(?:phải |cần |nên )?(?:đọc|xem|tìm|tra|ở|trong)(?: ở| trong)? (?:văn bản|tài liệu) nào$/, ' ở văn bản nào');
+  if (!text || text.length > 260) return null;
   const isTerm = (t) => t.length > 1 && t.split(' ').length <= 8 && !t.split(' ').some((w) => QUESTION_WORDS.has(w));
   // Số hiệu văn bản có nhánh xử lý riêng
   if (/\d+\s*[/-]\s*[\p{L}\d]/u.test(String(query))) return null;
@@ -210,8 +216,11 @@ function parseLookupQuestion(query) {
     for (const link of LOOKUP_LINKS) {
       const at = ` ${text} `.indexOf(` ${link} `);
       if (at < 0) continue;
-      const term = ` ${text} `.slice(at + link.length + 2).trim();
-      return isTerm(term) ? { term, strict: true } : null;
+      const term = ` ${text} `.slice(at + link.length + 2).trim().replace(/ ở văn bản nào$/, '');
+      if (isTerm(term)) return { term, strict: true };
+      // Chủ đề dài, chép gần đúng tên văn bản: tìm theo tên; không thấy thì để AI xử lý chứ không kết luận là không có
+      const words = term.split(' ');
+      return words.length >= 4 && words.length <= 40 && !words.some((w) => ASK_WORDS.has(w)) ? { term, strict: false } : null;
     }
     return null;
   }
@@ -223,7 +232,8 @@ function parseLookupQuestion(query) {
 
 /** Có dấu thì so đúng dấu; gõ không dấu thì so bỏ dấu. */
 const collationFor = (term) => (/[^\x00-\x7f]/.test(term) ? '' : ' COLLATE Latin1_General_100_CI_AI');
-const flatColumn = (col) => `REPLACE(REPLACE(REPLACE(${col}, CHAR(13), ' '), CHAR(10), ' '), '  ', ' ')`;
+// Câu hỏi đã bỏ dấu câu (clean) nên cột cũng phải bỏ: "tài sản, thu nhập" khớp "tài sản thu nhập"
+const flatColumn = (col) => `REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(${col}, CHAR(13), ' '), CHAR(10), ' '), ',', ' '), ';', ' '), ':', ' '), '  ', ' ')`;
 const likeText = (v) => `%${String(v).replace(/[\\%_[]/g, '\\$&')}%`;
 
 function excerpt(content, term) {
@@ -235,6 +245,27 @@ function excerpt(content, term) {
   return `${start ? '…' : ''}${flat.slice(start, start + 200).trim()}…`;
 }
 
+const LINK_WORDS = new Set('về của các những trong và với đối theo cho từ tại thuộc một số việc là được có thì bị do ở'.split(' '));
+/**
+ * Không văn bản nào chứa đúng cụm: tìm theo TÊN văn bản, người hỏi nhớ gần đúng ("bộ tiêu chí đánh giá trách nhiệm giải trình").
+ * Cần từ 3 từ có nghĩa trở lên và khớp ít nhất 80% số từ đó. Vẫn chỉ trong phạm vi cấp mật của người hỏi.
+ */
+async function byTitleWords({ pool, sql, term, clearance }) {
+  const marked = /[^\x00-\x7f]/.test(term); // người hỏi gõ có dấu thì so đúng dấu
+  const norm = (v) => ` ${(marked ? String(v || '').normalize('NFC').toLowerCase() : foldText(v)).replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+  // Đã nêu đích danh văn bản ("… của nghị định 15") thì không đoán sang văn bản khác tên gần giống
+  if (/(?:hợp nhất|nghị định|thông tư|quyết định|công văn|kế hoạch|chỉ thị|văn bản) (?:số )?\d/u.test(term) || /(?:hop nhat|nghi dinh|thong tu|quyet dinh|cong van|ke hoach|chi thi|van ban) (?:so )?\d/.test(foldText(term))) return [];
+  const wants = [...new Set(norm(term).trim().split(' '))].filter((w) => w.length > 1 && !LINK_WORDS.has(w));
+  if (wants.length < 3) return [];
+  const rows = (await pool.request().input('clr', sql.Int, clearance).query(
+    `SELECT TOP 5000 d.file_id, d.document_code, d.title, d.summary, d.security_level_id, d.signer, 0 AS signer_match
+     FROM DOCUMENT d WHERE d.deleted_at IS NULL AND d.security_level_id <= @clr AND d.file_id NOT LIKE 'DOC-LEC-%' ORDER BY d.issued_date DESC`
+  )).recordset || [];
+  const scored = rows.map((d) => { const t = norm(d.title); return { d, hit: wants.filter((w) => t.includes(` ${w} `)).length / wants.length }; })
+    .filter((x) => x.hit >= 0.8).sort((a, b) => b.hit - a.hit);
+  return scored.filter((x) => x.hit >= scored[0].hit - 0.1).slice(0, 5).map((x) => x.d);
+}
+
 /**
  * Văn bản có chứa đúng cụm từ, ở số hiệu / tên / trích yếu / người ký / chữ trong trang.
  * Chữ trong trang chỉ dò ở cấp 1-2: khớp nội dung văn bản mật cũng là lộ thông tin.
@@ -242,6 +273,7 @@ function excerpt(content, term) {
 async function lookupDocs({ pool, sql, term, clearance }) {
   const coll = collationFor(term);
   const like = (col) => `${col}${coll} LIKE @q ESCAPE '\\'`;
+  const title = flatColumn('d.title');
   const pageMatch = like(flatColumn('p.content'));
   const request = () => pool.request().input('clr', sql.Int, clearance).input('q', sql.NVarChar(500), likeText(term));
   const rows = (await request().query(
@@ -249,13 +281,14 @@ async function lookupDocs({ pool, sql, term, clearance }) {
        CASE WHEN ${like('d.signer')} THEN 1 ELSE 0 END AS signer_match
      FROM DOCUMENT d
      WHERE d.deleted_at IS NULL AND d.security_level_id <= @clr AND d.file_id NOT LIKE 'DOC-LEC-%'
-       AND (${like('d.document_code')} OR ${like('d.title')} OR ${like('d.summary')} OR ${like('d.signer')}
+       AND (${like('d.document_code')} OR ${like(title)} OR ${like('d.summary')} OR ${like('d.signer')}
          OR (d.security_level_id <= 2 AND EXISTS (SELECT 1 FROM DOCUMENT_PAGE p WHERE p.file_id = d.file_id AND ${pageMatch})))
      ORDER BY signer_match DESC, d.issued_date DESC`
   )).recordset || [];
 
-  const items = rows.slice(0, LOOKUP_LIMIT);
+  const items = rows.length ? rows.slice(0, LOOKUP_LIMIT) : await byTitleWords({ pool, sql, term, clearance });
   for (const d of items) {
+    d.title = realValue(d.title) || '(chưa có tên văn bản)';
     d.pages = [];
     d.snippet = d.summary || '';
     if (d.security_level_id > 2) continue;
@@ -276,7 +309,8 @@ function formatLookup({ term, items, more, salutation, isUnlocked }) {
   const open = items.filter((d) => d.security_level_id <= 2 || isUnlocked(d));
   const locked = items.length - open.length;
   const lines = [salutation];
-  if (open.length) lines.push(`Có ${open.length} văn bản chứa "${term}":`);
+  const byName = open.every((d) => !d.pages.length && !d.signer_match);
+  if (open.length) lines.push(`Có ${open.length} văn bản ${byName ? 'có tên khớp với' : 'chứa'} "${term}":`);
   open.forEach((d, i) => {
     const where = [];
     if (d.signer_match) where.push(`người ký: ${d.signer}`);

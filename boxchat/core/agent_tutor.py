@@ -123,6 +123,9 @@ def best_sentence(query: str, chunks: List[Dict[str, Any]]) -> Optional[Tuple[st
     return best
 
 
+FOREIGN_RE = re.compile("[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]")
+
+
 class AgentTutor:
     def __init__(
         self,
@@ -874,6 +877,10 @@ class AgentTutor:
             if resp.status_code == 200:
                 result = resp.json()
                 answer = result.get("response", "").strip()
+                if FOREIGN_RE.search(answer):  # Qwen đôi khi chuyển sang chữ Trung Quốc giữa câu: trích nguyên văn thay cho câu lẫn chữ
+                    self._last_fallback_reason = "foreign_script"
+                    print("[AgentTutor] ⚠️ Câu trả lời lẫn chữ Trung Quốc, fallback sang extractive.")
+                    return None
                 if answer and len(answer) > 20:
                     salut_core = salutation.rstrip(",. ").strip()
                     if answer.lower().startswith(salut_core.lower()):

@@ -10,7 +10,7 @@ const fold = (s) => String(s || '').normalize('NFC').toLowerCase().normalize('NF
 const ASK_RE = /(^|[\s,;.])(hay|giup toi|giup|cho toi|vui long|lam on|toi muon|toi yeu cau|yeu cau|toi de nghi|de nghi|nho)(\s|$)/;
 const ACTION_RE = /(phe duyet|duyet|ky so|ky van ban|ky vao|ky ten|ban hanh|dong dau|xoa|sua|cap nhat|chinh sua|gui di|gui van ban|chuyen van ban|cap quyen|thu hoi|tai len|dang tai|huy van ban|cong bo|ra quyet dinh|quyet dinh cho)/;
 // Hỏi để biết (quy trình, ai có quyền, điều kiện...) thì vẫn trả lời bình thường
-const EXPLAIN_RE = /((^| )ai( |$)|cho (toi )?(biet|hoi|xem|tim)|muon (biet|hoi|xem|tim|tra)|quy trinh|thu tuc|cach nao|nhu the nao|the nao|giai thich|huong dan|la gi|dieu kien|can gi|ai (co|duoc|la)|co quan nao|tham quyen|bao lau|bao nhieu|trong truong hop|khi nao|vi sao|tai sao|co duoc khong|duoc khong)/;
+const EXPLAIN_RE = /((^| )ai( |$)|cho (toi )?(biet|hoi|xem|tim)|muon (biet|hoi|xem|tim|tra)|quy trinh|thu tuc|cach nao|nhu the nao|the nao|giai thich|huong dan|la gi|dieu kien|can gi|ai (co|duoc|la)|co quan nao|tham quyen|bao lau|bao nhieu|trong truong hop|khi nao|vi sao|tai sao|co duoc khong|duoc khong|dung khong|phai khong|duoc quy dinh| nao\s*([;?).]|$))/;
 
 /**
  * @returns {null | {action: string}} khác null khi câu là lời nhờ AI tự thực hiện một thao tác.

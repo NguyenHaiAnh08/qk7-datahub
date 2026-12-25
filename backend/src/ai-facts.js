@@ -86,7 +86,16 @@ const FACTS = {
 
   cancu(d, pages) {
     const lines = linesOf(pages);
-    const grounds = lines.filter((l) => /^Căn cứ/.test(l.line));
+    // Một căn cứ có thể xuống dòng giữa chừng ("… sáng tạo số" / "93/2025/QH15;"): nối tới dấu kết thúc
+    const grounds = lines.map((l, i) => {
+      if (!/^Căn cứ/.test(l.line)) return null;
+      let line = l.line;
+      for (let k = i + 1; k < lines.length && k <= i + 6 && !/[;.]$/.test(line); k += 1) {
+        if (/^(?:Căn cứ|Theo đề nghị|Xét đề nghị|Điều\s*\d|Chương\s|[^\p{Ll}\d]{12,}$)/u.test(lines[k].line)) break;
+        line = `${line} ${lines[k].line}`;
+      }
+      return { ...l, line };
+    }).filter(Boolean);
     if (!grounds.length) return null;
     const proposal = lines.find((l) => /^(Theo đề nghị|Xét đề nghị)/.test(l.line));
     const out = [`Có ${grounds.length} căn cứ:`, ...grounds.map((g, i) => `${i + 1}. ${shorten(g.line, 260)} [p.${g.page}]`)];

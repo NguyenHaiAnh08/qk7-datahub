@@ -4,7 +4,7 @@
 //  - "6984/QĐ-BQP là gì / ngày ban hành / ai ký": lấy từ thông tin đã đăng ký của văn bản
 // Chỉ nhận khi MỌI từ trong câu đều thuộc nhóm đã biết; câu cần suy luận (tóm tắt, so sánh…) để AI trả lời.
 // ============================================================
-const { foldText, findDocCodes } = require('./doc-code');
+const { foldText, findDocCodes, realValue } = require('./doc-code');
 const { FACTS } = require('./ai-facts');
 const { romanToInt, intToRoman, findSections, sectionBody } = require('./ai-sections');
 
@@ -12,16 +12,17 @@ const ARTICLE_LIMIT = 4000;
 const NOT_ENOUGH = 'Chưa tìm thấy đủ bằng chứng để trả lời câu hỏi này.';
 
 // Loại văn bản người dùng hay gõ kèm số ("quyết định 6984") và ký hiệu tương ứng trong số hiệu
-const TYPES = [['thông tư liên tịch', 'ttlt'], ['thông tư', 'tt'], ['quyết định', 'qd'], ['nghị định', 'nd'], ['nghị quyết', 'nq'],
+const TYPES = [['văn bản hợp nhất', 'vbhn'], ['vbhn', 'vbhn'], ['thông tư liên tịch', 'ttlt'], ['thông tư', 'tt'], ['quyết định', 'qd'], ['nghị định', 'nd'], ['nghị quyết', 'nq'],
   ['chỉ thị', 'ct'], ['kế hoạch', 'kh'], ['công văn', ''], ['thông báo', 'tb'], ['hướng dẫn', 'hd'], ['tài liệu', ''], ['văn bản', ''], ['số', '']];
 
 const ALLOWED = new Set(('của trong tại ở tài liệu văn bản quyết định thông tư liên tịch nghị chỉ thị kế hoạch công báo hướng dẫn số ' +
+  'hợp nhất vbhn cái vào hồi ' +
   'là gì nội dung quy nói về cho tôi biết xem hỏi đồng chí trợ lý ạ thế nào như ghi hãy giúp đọc nêu vậy nhé xin điều khoản còn thì sao nó này đó kia').split(' '));
-const INFO_WORDS = new Set('ngày ban hành ký ai người trích yếu được do'.split(' '));
+const INFO_WORDS = new Set('ngày ban hành ký ai người trích yếu được do khi lúc hôm bao giờ ra đời từ nhiêu'.split(' '));
 const INTENTS = [
-  ['date', /(ngày (ban hành|ký)|ban hành ngày|ký ngày|(ban hành|ký) (khi nào|ngày nào))/],
+  ['date', /(ngày (ban hành|ký)|ban hành ngày|ký ngày|(ban hành|ký|ra đời|ra) (từ |vào )?(khi nào|ngày nào|hồi nào|lúc nào|hôm nào|bao giờ))/],
   ['signer', /(người ký|ai ký|do ai ký)/],
-  ['about', /(là gì|trích yếu|nói về (gì|cái gì)|về việc gì|là (tài liệu|văn bản) gì)/],
+  ['about', /(là gì|trích yếu|(?:nói|là) về (gì|cái gì|việc gì)|về việc gì|là (tài liệu|văn bản) gì)/],
 ];
 
 // Hỏi cả văn bản: "gồm mấy điều", "gồm những gì", "các điều"
@@ -51,6 +52,9 @@ function articleNumbers(phrase) {
   const unique = [...new Set(out)];
   return { numbers: unique.slice(0, MAX_ARTICLES), cut: cut || unique.length > MAX_ARTICLES };
 }
+
+// "kí" và "ký" là một chữ
+const sameSpelling = (text) => text.replace(/(?<![\p{L}])kí(?![\p{L}])/gu, 'ký');
 
 const squash = (text) => foldText(text).replace(/[^a-z0-9]/g, '');
 
@@ -85,7 +89,7 @@ function refFromHistory(history) {
 
 /** @returns {null | {kind:'article'|'date'|'signer'|'about', article?:number, clause?:number, ref:null|object}} */
 function parseDocQuestion(query) {
-  let text = ` ${String(query || '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim()} `;
+  let text = sameSpelling(` ${String(query || '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim()} `);
   if (text.length > 160) return null;
 
   // 1) Văn bản được nhắc tới
@@ -140,6 +144,7 @@ async function findDocuments({ pool, sql, ref, clearance, fileId }) {
             CONVERT(varchar(10), d.issued_date, 103) AS issued
      FROM DOCUMENT d WHERE ${where} ORDER BY d.issued_date DESC`
   )).recordset || [];
+  for (const d of rows) { d.signer = realValue(d.signer); d.title = realValue(d.title); }
   if (fileId || !ref) return fileId ? rows : [];
 
   if (ref.code) {
@@ -198,6 +203,26 @@ function findArticleByTitle(lines, kind) {
   for (let i = 0; i < lines.length; i += 1) {
     const m = lines[i].line.match(/^\s*Điều\s*(\d{1,3})\s*[.:]\s*(.*)$/u);
     if (m && re.test(foldText(m[2].slice(0, 90)).replace(/\s+/g, ''))) return { index: i, number: Number(m[1]) };
+  }
+  return null;
+}
+
+// Văn bản ngắn không đặt tên cho Điều ("Điều 3. Thủ trưởng các cơ quan… chịu trách nhiệm thi hành Quyết định này"): nhận theo lời văn
+const BODY_KINDS = {
+  thihanh: /chịu\s+trách\s+nhiệm\s+(?:tổ\s+chức\s+|hướng\s+dẫn\s+)?(?:thi\s+hành|thực\s+hiện)\s+(?:[\p{L}]+\s+){1,3}này/iu,
+  hieuluc: /này\s+có\s+hiệu\s+lực\s+(?:thi\s+hành\s+)?(?:kể\s+)?từ/iu,
+};
+
+/** Điều cuối cùng trước khối chữ ký có lời văn thuộc nhóm (Điều trích dẫn trong văn bản sửa đổi nằm phía trên). */
+function findArticleByBody(lines, kind) {
+  const re = BODY_KINDS[kind];
+  if (!re) return null;
+  const from = lines.findIndex((l) => /^\s*Điều\s*\d{1,3}\s*[.:]/u.test(l.line));
+  if (from < 0) return null;
+  const sign = lines.findIndex((l, i) => i > from && /^\s*(?:Nơi nhận|KT\.|TM\.|TL\.)/u.test(l.line));
+  for (let i = (sign < 0 ? lines.length : sign) - 1; i >= from; i -= 1) {
+    const m = lines[i].line.match(/^\s*Điều\s*(\d{1,3})\s*[.:]/u);
+    if (m && re.test(bodyFrom(lines, i))) return { index: i, number: Number(m[1]) };
   }
   return null;
 }
@@ -349,7 +374,7 @@ async function answerDocQuestion({ pool, sql, parsed, clearance, fileId, salutat
     const pages = (await pool.request().input('f', sql.VarChar(50), d.file_id)
       .query('SELECT page_no, content FROM DOCUMENT_PAGE WHERE file_id = @f ORDER BY page_no')).recordset || [];
     const lines = flatLines(pages);
-    const hit = findArticleByTitle(lines, parsed.kind);
+    const hit = findArticleByTitle(lines, parsed.kind) || findArticleByBody(lines, parsed.kind);
     // Không có Điều mang tên đó (ví dụ quyết định ngắn): để nơi gọi tìm theo nghĩa
     if (!hit) return parsed.soft ? null : reply(`Không thấy Điều nào mang tên này trong ${name}.`, [cite(d, 1, cleanTitle(d.title))]);
     const text = bodyFrom(lines, hit.index);
@@ -390,6 +415,9 @@ async function answerDocQuestion({ pool, sql, parsed, clearance, fileId, salutat
       signer: d.signer && `Người ký: ${d.signer}.`,
       about: cleanTitle(d.title) && `${cleanTitle(d.title)}${d.issued ? ` (ban hành ngày ${d.issued})` : ''}.`,
     }[parsed.kind];
+    if (!value && !parsed.soft && parsed.kind === 'signer') {
+      return reply(`${name} chưa ghi người ký trong hệ thống. Đồng chí xem chữ ký ở trang cuối phần thân văn bản, hoặc nhờ người đăng bổ sung.`, [cite(d, 1, cleanTitle(d.title))]);
+    }
     return reply(value ? `Trong ${name}:\n${value}` : NOT_ENOUGH, value ? [cite(d, 1, cleanTitle(d.title))] : [], Boolean(value));
   }
 
@@ -420,7 +448,7 @@ async function answerDocQuestion({ pool, sql, parsed, clearance, fileId, salutat
 }
 
 // Câu cần suy luận thì để model, không trích đoạn thay cho câu trả lời
-const SUMMARY_RE = /(tóm tắt|tổng quan|nội dung chính)/u;
+const SUMMARY_RE = /(tóm tắt|tóm lược|khái quát|sơ lược|tổng quan|nói (?:những )?gì chính|những gì chính|nội dung (?:chính|chủ yếu|cơ bản)|ý chính|(?:điểm|nội dung|gì|điều) (?:nào |gì )?(?:đáng|cần) (?:chú ý|lưu ý|quan tâm)|điểm (?:chính|nổi bật|quan trọng)|có gì (?:nổi bật|quan trọng))/u;
 // Muốn model diễn giải thì đi đường AI
 const WANTS_MODEL = /((?<![\p{L}])ai(?![\p{L}])|diễn giải|chi tiết|bằng lời|ngắn gọn hơn|dễ hiểu)/u;
 const NEEDS_MODEL = /(tóm tắt|so sánh|giải thích(?! từ ngữ)|phân tích|đánh giá|soạn|viết giúp|vì sao|tại sao)/u;
@@ -429,14 +457,28 @@ const MIN_NAMED = 0.45;
 const MIN_CONTEXT = 0.48;
 const YES_NO_MIN = 0.57; // đo: câu có/không đúng ≥ 0,58; câu hỏi điều văn bản không có ≤ 0,56
 
+// "Đọc Nghị định N cần lưu ý gì?": hỏi cả văn bản. Có thêm việc cụ thể ("nộp hồ sơ theo … cần lưu ý gì") thì không phải tóm tắt
+const WHOLE_NOTE_RE = /^(?:khi )?(?:(?:đọc|xem|tìm hiểu|nghiên cứu|với|về|đối với) )?(?:(?:văn bản hợp nhất|vbhn|nghị định|thông tư|quyết định|công văn|kế hoạch|chỉ thị|hướng dẫn|văn bản|tài liệu)(?: này| đó)? )?(?:thì )?(?:tôi )?(?:cần|nên|phải) (?:chú ý|lưu ý|nắm|biết) (?:những |các )?(?:gì|điều gì|điểm gì|điểm nào|nội dung gì|nội dung nào)\s*\??$/u;
+
+const REGISTRY_KINDS = new Set(['date', 'signer', 'code', 'kind', 'agency', 'place', 'signtime', 'pagecount']);
+
+/** "văn bản nào bị Thông tư N thay thế" hỏi về Thông tư N, không phải tìm trên cả kho: đổi sang câu chủ động. */
+function toActive(text) {
+  const m = text.match(/^(?:những |các )?(?:văn bản|tài liệu|nghị định|thông tư|quyết định)(?: cũ)? nào (?:đã |sẽ )?(?:bị|được) (.*\d.*?) (thay thế|bãi bỏ|thay)\s*\??$/u);
+  if (m) return `${m[1]} ${m[2] === 'thay' ? 'thay thế' : m[2]} văn bản nào`;
+  // "trước khi có Thông tư N thì áp dụng văn bản nào"
+  const before = text.match(/^trước (?:khi có |khi ban hành )?((?:văn bản|nghị định|thông tư|quyết định).*\d\S*) (?:thì )?(?:áp dụng|dùng|thực hiện|theo)(?: theo)? (?:văn bản|quy định|nghị định|thông tư|quyết định) nào\s*\??$/u);
+  return before ? `${before[1]} thay thế văn bản nào` : text;
+}
+
 /**
  * Câu hỏi tự do về một văn bản đã biết (nêu tên, đang mở, hoặc nhắc ở câu trước): hiểu theo nghĩa.
  * @returns {Promise<null | {answer, citations, requires_biometric, found}>}
  */
 async function answerBySemantic({ pool, sql, query, history, clearance, fileId, salutation, isUnlocked, semantic, intentOnly, onMiss }) {
-  const text = String(query || '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+  const text = toActive(sameSpelling(String(query || '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim()));
   if (!text || text.length > 200) return null;
-  const wantsSummary = SUMMARY_RE.test(text) && !WANTS_MODEL.test(text) && !/(so sánh|giải thích(?! từ ngữ)|phân tích|đánh giá)/u.test(text);
+  const wantsSummary = (SUMMARY_RE.test(text) || WHOLE_NOTE_RE.test(findRef(` ${text} `).text.replace(/\s+/g, ' ').trim())) && !WANTS_MODEL.test(text) && !/(so sánh|giải thích(?! từ ngữ)|phân tích|đánh giá)/u.test(text);
   if (!wantsSummary && NEEDS_MODEL.test(text)) return null;
   // Hỏi tìm trên cả kho ("văn bản nào có…", "có tài liệu nào…"), khác với "được quy định tại văn bản nào" (hỏi trong văn bản đang nói)
   if (/^(?:(?:những|các|có) )?(?:văn bản|tài liệu) nào|(?<![\p{L}])có (?:văn bản|tài liệu) nào/u.test(text)) return null;
@@ -458,12 +500,15 @@ async function answerBySemantic({ pool, sql, query, history, clearance, fileId, 
 
   const context = { pool, sql, clearance, fileId, salutation, isUnlocked };
   if (wantsSummary) return answerDocQuestion({ ...context, parsed: { kind: 'summary', ref } });
-  const intent = await semantic.detectIntent(question);
+  const asksConfirm = /(?<![\p{L}])(?:đúng|phải) không\s*\??$/u.test(text);
+  let intent = await semantic.detectIntent(question);
+  // "…, đúng không?" cần xác nhận hay bác bỏ: chỉ trả thẳng khi đó là thông tin đăng ký, còn trích cả một Điều thì chưa phải câu trả lời
+  if (intent && !REGISTRY_KINDS.has(intent) && asksConfirm) intent = null;
   if (intent) {
     const reply = await answerDocQuestion({ ...context, parsed: { kind: intent, ref, soft: true } });
     if (reply) return reply;
   }
-  if (intentOnly) return null;
+  if (intentOnly || asksConfirm) return null;
 
   if (d.security_level_id >= 3 && !isUnlocked(d)) return null; // đường AI sẽ yêu cầu vân tay
   const pages = (await pool.request().input('f', sql.VarChar(50), d.file_id)
@@ -487,4 +532,11 @@ async function answerBySemantic({ pool, sql, query, history, clearance, fileId, 
   };
 }
 
-module.exports = { TITLE_KINDS, findArticleByTitle, flatLines, parseDocQuestion, findRef, refFromHistory, answerBySemantic, findDocuments, extractArticle, mainArticles, answerDocQuestion };
+/** Câu nói "thông tư này", "văn bản này" mà không nêu số hiệu hay tên nào để biết là văn bản nào. */
+function hoiVanBanNay(query) {
+  const text = ` ${String(query || '').normalize('NFC').toLowerCase()} `;
+  if (text.trim().split(/\s+/).length > 14 || /kèm theo (?:thông tư|nghị định|quyết định|văn bản) này/u.test(text)) return false; // câu dài tự nó đã đủ chi tiết để tìm
+  return /(?<![\p{L}])(?:thông tư|nghị định|quyết định|công văn|kế hoạch|chỉ thị|văn bản|tài liệu) (?:này|đó)(?![\p{L}])/u.test(text) && !/\d+\s*\/\s*[\p{L}\d]/u.test(text) && !findRef(text).ref;
+}
+
+module.exports = { TYPES, TITLE_KINDS, hoiVanBanNay, findArticleByTitle, flatLines, parseDocQuestion, findRef, refFromHistory, answerBySemantic, findDocuments, extractArticle, mainArticles, answerDocQuestion };

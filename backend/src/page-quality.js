@@ -59,7 +59,7 @@ function describe(summary) {
   const pages = (list) => list.slice(0, 6).join(', ') + (list.length > 6 ? '…' : '');
   if (level === 'incomplete') return `Lưu ý: văn bản mới đọc ${read}/${total} trang (thiếu ${missing} trang), nên câu trả lời có thể chưa đủ căn cứ.`;
   if (level === 'partial') return `Lưu ý: đã đọc đủ ${total} trang nhưng trang ${pages(failed)} đọc kém, nên nội dung ở các trang này có thể sai hoặc thiếu.`;
-  if (level === 'checked_with_notes') return `Lưu ý: đã đọc đủ ${total} trang; trang ${pages(review)} cần người kiểm lại, các trang còn lại đọc sạch.`;
+  if (level === 'checked_with_notes') return `Lưu ý: đã đọc đủ ${total} trang; trang ${pages(review)} cần người kiểm lại.`;
   return '';
 }
 

@@ -12,6 +12,7 @@ const { findRef, refFromHistory, findDocuments } = require('./ai-article');
 const sentenceVec = require('./ai-sentence-vec');
 const { factProblems, looksLikeInjection, roleProblem } = require('./ai-fact-check');
 const { SOURCE_IS_DATA } = require('./ai-boundary');
+const { dapThang } = require('./ai-dap-thang');
 
 const ARTICLE_LIMIT = 4000;
 const NOT_FOUND = 'Tài liệu không có thông tin này';
@@ -19,6 +20,7 @@ const envInt = (name, def, min, max) => { const n = Number.parseInt(process.env[
 const TOP_K = envInt('AI_TOP_K', 6, 3, 24);            // số câu đưa cho model
 const POOL_K = Math.max(24, TOP_K * 4);          // số câu giữ lại sau xếp hạng từ khoá, trước khi xếp lại theo nghĩa
 const MIN_SCORE = 2.5;      // điểm từ khoá tối thiểu của câu đứng đầu, thấp hơn thì không tự tin
+const ONE_COVER = 0.85;     // một câu phủ tới mức này thì nhánh nguyên văn không kèm câu khác
 const MIN_COVER = 0.4;      // nhánh nguyên văn: độ phủ chữ hỏi (trọng số idf) tối thiểu của 3 câu sát nhất
 const MIN_OVERLAP = 0.35;   // dòng trả lời phải có ít nhất ngần này chữ nằm trong câu được trích
 
@@ -436,11 +438,14 @@ function linesFromJson(raw) {
 /** "5" hoặc "5–6" khi câu vắt sang trang sau. */
 const pageLabel = (s) => (s.page_end && s.page_end !== s.page_no ? `${s.page_no}–${s.page_end}` : `${s.page_no}`);
 
+/** Tên phụ lục dài cả dòng làm câu trả lời rối: cắt ngắn từng tầng của đường dẫn. */
+const shortPath = (p) => String(p || '').split(' > ').map((x) => (x.length > 45 ? `${x.slice(0, 40).trim()}…` : x)).join(' > ');
+
 /** Gom một dòng trả lời thành "nội dung [p.4 · Điều 5 khoản 2]". */
 function cite(line, byId) {
   const refs = line.ids.map((id) => byId.get(id));
   const pages = [...new Set(refs.map((r) => pageLabel(r)))].join(', ');
-  const where = [...new Set(refs.map((r) => r.path))].slice(0, 2).join('; ');
+  const where = [...new Set(refs.map((r) => shortPath(r.path)))].slice(0, 2).join('; ');
   return `${line.text} [p.${pages}${where ? ` · ${where}` : ''}]`;
 }
 
@@ -529,6 +534,16 @@ async function answerByClauses({ pool, sql, query, history, clearance, fileId, s
     };
   }
 
+  // "… do cơ quan nào ban hành?": văn bản có câu trùng lời hỏi thì trả đúng phần còn thiếu, không cần model
+  const thang = dapThang(question, sentences);
+  if (thang) {
+    const s = thang.sentence;
+    return {
+      answer: `${salutation}\nTrong ${name}: ${thang.answer}. [p.${pageLabel(s)} · ${shortPath(s.path)}]`,
+      citations: citation(s.page_no, s.text), requires_biometric: false, found: true, how: 'dap-thang',
+    };
+  }
+
   // Viết tắt hẹp (GP, TXM TSTN…) chỉ mở rộng khi TÌM câu; model và bước kiểm vẫn dùng câu hỏi gốc
   const searchQ = sentenceVec.expandAbbrev(question);
   let vecMap = null;
@@ -591,9 +606,12 @@ async function answerByClauses({ pool, sql, query, history, clearance, fileId, s
     let top = chosen.slice().sort((a, b) => b.score - a.score).slice(0, 3).sort((a, b) => a.sent_no - b.sent_no);
     // Câu hỏi có chữ hiếm mà các câu sát nhất không hề có (độ phủ < 0,4): không đưa nguyên văn lạc đề, để đường khác xử lý
     if (coverage(question, top, sentences) < MIN_COVER) return miss('khong-phu-cau-hoi', chosen);
+    // Câu sát nhất đã chứa gần đủ lời hỏi thì chỉ đưa câu đó
+    const best = chosen.reduce((a, b) => (b.score > a.score ? b : a));
+    if (coverage(question, [best], sentences) >= ONE_COVER) top = [best];
     // câu dẫn "…như sau:" đi kèm các ý bên dưới
     top = expandLeads(top, sentences, 8).sort((a, b) => a.sent_no - b.sent_no).slice(0, 16);
-    body = `Chưa diễn đạt lại được đáng tin, nguyên văn các câu liên quan nhất:\n${top.map((s) => `${s.text} [p.${pageLabel(s)} · ${s.path}]`).join('\n')}`;
+    body = `Chưa diễn đạt lại được đáng tin, nguyên văn các câu liên quan nhất:\n${top.map((s) => `${s.text} [p.${pageLabel(s)} · ${shortPath(s.path)}]`).join('\n')}`;
     how = 'nguyen-van';
   }
   const used = lines.length ? lines.flatMap((l) => l.ids) : [chosen[0].sent_no];

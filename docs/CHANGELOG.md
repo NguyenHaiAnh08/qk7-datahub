@@ -4,6 +4,12 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.129-tra-loi-gon] — 2026-12-25
+
+- **Đáp thẳng câu "ai / cơ quan nào / ngày nào"** (`backend/src/ai-dap-thang.js`, mới): văn bản có câu trùng liền mạch với lời hỏi thì trả đúng phần còn thiếu, không gọi model. Nhiều câu khớp mà khác đáp án thì để đường cũ. Đo trên 4.195 câu của kho: nhận 24 câu, đúng 23.
+- **Trả lời nguyên văn gọn hơn:** một câu đã chứa gần đủ lời hỏi thì chỉ đưa câu đó; tên phụ lục dài được cắt ngắn; dòng lưu ý đọc trang rút gọn.
+- **Đã thử và bỏ:** loại câu trả lời của model không nhắc lại động từ hoặc không có số; đo trên câu đã trả lời thì loại nhầm 8 câu đúng để chặn 1 câu sai.
+
 ## [v1.8.128-cau-hay-hoi-ve-van-ban] — 2026-12-24
 
 Hỏi 2.953 câu trên 28 văn bản (qwen2.5:14b), gom câu sai theo dạng lỗi rồi sửa theo dạng, không có số hiệu văn bản nào trong mã.

@@ -116,13 +116,13 @@ export const DualGatewayPortal: React.FC<DualGatewayPortalProps> = ({
 
   const isTraining = activePortal === 'training';
   const subtitle =
-    'mb-4 [@media(max-height:780px)]:mb-2 text-center text-[11px] font-medium text-slate-500 dark:text-slate-400';
+    'mb-4 [@media(max-height:780px)]:mb-2 text-center text-[11px] font-bold text-slate-500 dark:text-slate-400';
 
   return (
     <div ref={slotRef} className="w-full max-w-[460px] my-auto shrink-0">
       <div
         ref={cardRef}
-        className="u039-card relative rounded-[28px] overflow-clip bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-[0_24px_80px_rgba(0,0,0,0.2)]"
+        className="u039-card u039-glass-frame relative rounded-[34px] overflow-clip"
       >
         <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#14532d] via-[#10b981] to-[#d4af37]" />
         <div
@@ -166,7 +166,7 @@ export const DualGatewayPortal: React.FC<DualGatewayPortalProps> = ({
               data-side="right"
               className={`u039-face ${isTraining ? '' : 'is-off'}`}
             >
-              <p className={subtitle}>Cổng Điều Hành Giám Sát — Admin • Chỉ huy • Nhân viên IT</p>
+              <p className={subtitle}>Cổng Điều Hành Giám Sát</p>
               <TrainingLoginForm onSuccess={onLoginSuccess} onToast={onToast} onForgotPassword={onOpenTrainingSupport} />
             </div>
           </div>

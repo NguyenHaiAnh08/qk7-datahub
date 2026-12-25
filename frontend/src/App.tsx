@@ -168,7 +168,7 @@ export const App: React.FC = () => {
               <NetworkStatusProvider>
                 <AuthProvider>
                   <AIChatProvider>
-                    <ApprovalProvider pollMs={0}>
+                    <ApprovalProvider>
                       <RouterProvider />
                       <AIChatWrapper />
                       <PerfMonitorGate />

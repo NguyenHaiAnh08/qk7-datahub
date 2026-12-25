@@ -5,6 +5,7 @@ import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { ChevronLeft, ChevronRight, Loader2, X } from 'lucide-react';
 import { http, getAuthHeaders } from '../../services/http';
+import { LINE_STEP, cellDraft, cellSave, fitCell } from './cellText';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
@@ -111,82 +112,18 @@ const paragraphs = (layout: Layout): number[][] => {
   return groups;
 };
 
-const LINE_STEP = 1.15;
-
-/** Ngắt dòng như bản quét: mỗi chỗ ngắt đặt ở ranh giới từ gần tỉ lệ ký tự đã đọc nhất, nên vẫn dùng được khi
-    chữ bị sửa nhẹ (bỏ dấu đầu dòng, dính từ). Chữ khác xa bản đọc thì trả null để tự xuống dòng. */
-const breakLikeScan = (words: string[], counts: number[]): string[] | null => {
-  const read = counts.reduce((a, b) => a + b, 0);
-  const now = words.reduce((a, w) => a + w.length, 0);
-  if (!read || Math.abs(now - read) > read * 0.15) return null;
-  const lines: string[] = [];
-  let i = 0;
-  let used = 0;
-  let target = 0;
-  counts.forEach((n, line) => {
-    target += (n * now) / read;
-    const from = i;
-    while (i < words.length && (line === counts.length - 1 || used + words[i].length / 2 <= target)) {
-      used += words[i].length;
-      i += 1;
-    }
-    if (i > from) lines.push(words.slice(from, i).join(' '));
-  });
-  return lines;
-};
-
-/** Chữ trong ô bảng: tự xuống dòng, lấy cỡ lớn nhất (không quá cỡ chữ thân trang) còn vừa khung.
-    widthOf: bề ngang của chuỗi ở cỡ chữ 1. */
-const fitCell = (text: string, width: number, height: number, max: number, widthOf: (s: string) => number, counts?: number[]) => {
-  const words = text.split(/\s+/).filter(Boolean);
-  const widths = words.map(widthOf);
-  const space = widthOf(' ');
-  const kept = counts ? breakLikeScan(words, counts) : null;
-  const widest = kept ? Math.max(...kept.map(widthOf)) : 0;
-  const wrap = (size: number): string[] | null => {
-    if (kept) return widest * size <= width ? kept : null;
-    const lines: string[] = [];
-    let used = 0;
-    for (let i = 0; i < words.length; i += 1) {
-      const need = widths[i] * size;
-      if (need > width) return null; // một từ đã rộng hơn ô: phải thu cỡ chữ
-      if (lines.length && used + space * size + need <= width) {
-        lines[lines.length - 1] += ` ${words[i]}`;
-        used += space * size + need;
-      } else {
-        lines.push(words[i]);
-        used = need;
-      }
-    }
-    return lines;
-  };
-  const fits = (size: number) => {
-    const lines = wrap(size);
-    return lines && lines.length * size * LINE_STEP <= height ? lines : null;
-  };
-  const whole = fits(max);
-  if (whole) return { size: max, lines: whole };
-  let low = 0;
-  let high = max;
-  let best: string[] = [text];
-  for (let i = 0; i < 10; i += 1) {
-    const mid = (low + high) / 2;
-    const lines = fits(mid);
-    if (lines) { low = mid; best = lines; } else high = mid;
-  }
-  return { size: low || Math.min(max, height / LINE_STEP), lines: best };
-};
-
 /** Đặt từng dòng đúng khung đã đọc được; chữ co giãn ngang cho khớp bề rộng dòng */
 const LayoutSheet: React.FC<{ layout: Layout; width: number; selected: number[]; image: string; onSelect: (index: number) => void }> = ({ layout, width, selected, image, onSelect }) => {
   const heights = layout.items.filter((i) => !i.cell).map((i) => i.b[3] - i.b[1]).sort((a, b) => a - b);
   const body = Math.min(14, Math.max(7, heights[heights.length >> 1] || 11));
   const measure = document.createElement('canvas').getContext('2d')!;
   measure.font = '100px "Times New Roman", serif';
+  // ô vẽ trước, dòng chữ vẽ sau: dòng ngoài ô nằm chồng mép ô vẫn bấm được
+  const order = layout.items.map((item, index) => ({ item, index })).sort((a, b) => Number(!a.item.cell) - Number(!b.item.cell));
 
   return (
     <svg className="qk7-times bg-white shadow-md block select-text" width={width} height={(width * layout.h) / layout.w} viewBox={`0 0 ${layout.w} ${layout.h}`}>
-      {layout.items.map((item, index) => {
+      {order.map(({ item, index }) => {
         const [x0, y0, x1, y1] = item.b;
         const unit = measure.measureText(item.t).width / 100;
         const w = x1 - x0;
@@ -216,17 +153,25 @@ const LayoutSheet: React.FC<{ layout: Layout; width: number; selected: number[];
             measure.font = `${item.x?.includes(part) ? 'bold ' : ''}100px "Times New Roman", serif`;
             return sum + measure.measureText(part).width / 100;
           }, 0);
-          const { size, lines } = fitCell(item.t, w - 3, h - 1, body, widthOf, item.n);
+          const { size, lines, overflow } = fitCell(item.t, w - 3, h - 1, body, Math.max(5.5, body * 0.5), widthOf, item.n);
           measure.font = '100px "Times New Roman", serif';
           return (
             <g key={index} className="cursor-pointer" onClick={() => onSelect(index)}>
               {mark}
               <rect x={x0} y={y0} width={w} height={h} fill="none" stroke="#737373" strokeWidth={0.5} />
-              <text fontSize={size} fontFamily="Times New Roman, serif" fill="#0f172a">
-                {lines.map((line, n) => (
-                  <tspan key={n} x={x0 + 1.5} y={y0 + size * (0.95 + n * LINE_STEP)}>{marked({ ...item, t: line })}</tspan>
-                ))}
-              </text>
+              {/* khung con cắt phần chữ tràn khỏi ô */}
+              <svg x={x0} y={y0} width={Math.max(0, w)} height={Math.max(0, h)}>
+                <text fontSize={size} fontFamily="Times New Roman, serif" fill="#0f172a">
+                  {lines.map((line, n) => (
+                    <tspan key={n} x={1.5} y={size * (0.95 + n * LINE_STEP)}>{marked({ ...item, t: line })}</tspan>
+                  ))}
+                </text>
+              </svg>
+              {overflow && (
+                <path d={`M ${x1 - 7} ${y0} L ${x1} ${y0} L ${x1} ${y0 + 7} Z`} fill="#dc2626">
+                  <title>{`Chữ dài hơn ô, bấm để xem đủ: ${item.t}`}</title>
+                </path>
+              )}
             </g>
           );
         }
@@ -319,6 +264,8 @@ export const OcrCompareModal: React.FC<{ fileId: string; title: string; onClose:
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [draft, setDraft] = useState('');
+  const [opened, setOpened] = useState(''); // chữ lúc mở khung sửa, để biết người dùng đã đổi gì
+  const [moving, setMoving] = useState<number[] | null>(null); // các dòng đang chờ chuyển vào ô
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [similar, setSimilar] = useState<{ list: Similar[]; chosen: Set<string>; next?: { page: number; index: number } } | null>(null);
@@ -396,6 +343,7 @@ export const OcrCompareModal: React.FC<{ fileId: string; title: string; onClose:
   const total = doc?.numPages || 0;
   const go = (n: number) => {
     setSelected(null);
+    setMoving(null);
     setPage(Math.min(Math.max(1, n), total || 1));
   };
 
@@ -403,8 +351,8 @@ export const OcrCompareModal: React.FC<{ fileId: string; title: string; onClose:
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'Escape') onClose();
-      if (e.key === 'ArrowLeft') { setSelected(null); setPage((p) => Math.max(1, p - 1)); }
-      if (e.key === 'ArrowRight') { setSelected(null); setPage((p) => Math.min(total || 1, p + 1)); }
+      if (e.key === 'ArrowLeft') { setSelected(null); setMoving(null); setPage((p) => Math.max(1, p - 1)); }
+      if (e.key === 'ArrowRight') { setSelected(null); setMoving(null); setPage((p) => Math.min(total || 1, p + 1)); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -418,8 +366,12 @@ export const OcrCompareModal: React.FC<{ fileId: string; title: string; onClose:
   const box = items.length
     ? [Math.min(...items.map((i) => i.b[0])), Math.min(...items.map((i) => i.b[1])), Math.max(...items.map((i) => i.b[2])), Math.max(...items.map((i) => i.b[3]))]
     : null;
-  const typed = draft.split('\n');
-  const unchanged = items.every((it, i) => (typed[i] ?? '').trim() === it.t) && typed.length === items.length;
+  // ô bảng: được xuống dòng trong khung sửa, nhưng cả ô vẫn là một dòng chữ
+  const inCell = items.length === 1 && Boolean(items[0].cell);
+  const cell = inCell && draft !== opened ? cellSave(draft) : null;
+  const typed = inCell ? [cell ? cell.text : items[0].t] : draft.split('\n');
+  const unchanged = inCell ? !cell : items.every((it, i) => (typed[i] ?? '').trim() === it.t) && typed.length === items.length;
+  const movable = items.length > 0 && items.every((it) => !it.cell && !it.img) && Boolean(layout?.items.some((it) => it.cell));
 
   // Mọi đoạn còn nghi ngờ của cả tài liệu, theo thứ tự trang
   const pending = [...pages.values()]
@@ -435,7 +387,33 @@ export const OcrCompareModal: React.FC<{ fileId: string; title: string; onClose:
     setPage(pageNo);
     setSelected(index);
     setSaveError('');
-    setDraft(paragraphs(sheet)[index].map((i) => sheet.items[i].t).join('\n'));
+    setMoving(null);
+    const picked = paragraphs(sheet)[index].map((i) => sheet.items[i]);
+    const text = picked.length === 1 && picked[0].cell ? cellDraft(picked[0].t, picked[0].n) : picked.map((it) => it.t).join('\n');
+    setDraft(text);
+    setOpened(text);
+  };
+
+  const move = async (to: number) => {
+    if (!moving || !layout || saving) return;
+    if (!layout.items[to].cell) { setSaveError('Hãy bấm vào một ô của bảng'); return; }
+    setSaving(true);
+    setSaveError('');
+    try {
+      const saved = await http<{ content: string; layout: string }>(`/api/ai/ocr-progress/${encodeURIComponent(fileId)}/pages/${page}/move`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from: moving.map((index) => ({ index, before: layout.items[index].t })), to, toBefore: layout.items[to].t }),
+        skipErrorNotification: true,
+      });
+      setPages((old) => new Map(old).set(page, { ...old.get(page)!, ...saved }));
+      setMoving(null);
+      setSelected(null);
+    } catch (err: any) {
+      setSaveError(err?.message || 'Không chuyển được');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const nextAfter = (index: number) => pending.find((s) => s.page > page || (s.page === page && s.index > index)) || pending.find((s) => s.page !== page || s.index !== index);
@@ -452,7 +430,7 @@ export const OcrCompareModal: React.FC<{ fileId: string; title: string; onClose:
       const saved = await http<{ content: string; layout: string }>(`/api/ai/ocr-progress/${encodeURIComponent(fileId)}/pages/${page}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ edits: chosen.map((index, i) => ({ index, before: items[i].t, text: typed[i] })) }),
+        body: JSON.stringify({ edits: chosen.map((index, i) => ({ index, before: items[i].t, text: typed[i], n: cell?.n })) }),
         skipErrorNotification: true,
       });
       const merged = new Map(pages).set(page, { ...pages.get(page)!, ...saved });
@@ -562,7 +540,7 @@ export const OcrCompareModal: React.FC<{ fileId: string; title: string; onClose:
             {current && !layout && (
               <div className="text-[11px] mb-2 text-amber-700 dark:text-amber-400">Trang này chưa có tọa độ nên chữ xếp liền từ trên xuống.</div>
             )}
-            {size && layout && <LayoutSheet layout={layout} width={size.width} selected={chosen} image={pageImage} onSelect={(i) => select(page, groups.findIndex((g) => g.includes(i)))} />}
+            {size && layout && <LayoutSheet layout={layout} width={size.width} selected={chosen} image={pageImage} onSelect={(i) => (moving ? move(i) : select(page, groups.findIndex((g) => g.includes(i))))} />}
             {doc && size && !layout && (
               <TextSheet
                 text={current ? current.content || '(Trang này không có chữ)' : '(Trang này chưa được đọc)'}
@@ -626,17 +604,22 @@ export const OcrCompareModal: React.FC<{ fileId: string; title: string; onClose:
               </div>
             ))}
           </div>
+          {(moving || inCell) && (
+            <div className="text-xs mb-1 font-semibold text-blue-700 dark:text-blue-300">
+              {moving ? 'Bấm vào ô của bảng để chuyển chữ vào đó (Esc: bỏ)' : 'Shift + Enter: xuống dòng trong ô • Enter: lưu'}
+            </div>
+          )}
           <div className="flex items-end gap-2">
             <textarea
               autoFocus
               key={`${page}-${selected}`}
               value={draft}
-              rows={Math.min(8, items.length)}
+              rows={inCell ? Math.min(8, Math.max(3, draft.split('\n').length)) : Math.min(8, items.length)}
               wrap="off"
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') { e.preventDefault(); save(); }
-                if (e.key === 'Escape') setSelected(null);
+                if (e.key === 'Enter' && !(inCell && e.shiftKey)) { e.preventDefault(); save(); }
+                if (e.key === 'Escape') { if (moving) setMoving(null); else setSelected(null); }
               }}
               className="flex-1 min-w-0 resize-y px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent text-lg leading-7 qk7-times"
               aria-label="Chữ của đoạn đang sửa"
@@ -644,7 +627,17 @@ export const OcrCompareModal: React.FC<{ fileId: string; title: string; onClose:
             <button type="button" onClick={save} disabled={saving} className="min-h-[40px] px-4 rounded-lg bg-emerald-700 text-white text-sm font-bold cursor-pointer disabled:opacity-50">
               {saving ? 'Đang lưu…' : unchanged ? 'Đúng rồi' : 'Lưu'}
             </button>
-            <button type="button" onClick={() => setSelected(null)} className="min-h-[40px] px-3 rounded-lg border border-slate-300 dark:border-slate-700 text-sm cursor-pointer">Hủy</button>
+            {movable && (
+              <button
+                type="button"
+                onClick={() => { setMoving(moving ? null : chosen); setSaveError(''); }}
+                disabled={saving}
+                className="min-h-[40px] px-3 rounded-lg border border-blue-600 text-blue-700 dark:text-blue-300 text-sm font-bold whitespace-nowrap cursor-pointer disabled:opacity-50"
+              >
+                {moving ? 'Bỏ chuyển' : 'Chuyển vào ô'}
+              </button>
+            )}
+            <button type="button" onClick={() => { setSelected(null); setMoving(null); }} className="min-h-[40px] px-3 rounded-lg border border-slate-300 dark:border-slate-700 text-sm cursor-pointer">Hủy</button>
           </div>
           {saveError && <div className="text-xs mt-1 text-red-600 dark:text-red-400">{saveError}</div>}
         </div>

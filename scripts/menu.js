@@ -3,9 +3,11 @@
 //   s.bat start      khởi động thẳng, không hỏi
 //   s.bat stop       dừng tất cả dịch vụ
 //   s.bat status     xem tình trạng
+//   s.bat s0n9       mở trợ lý s0n9 (ứng dụng riêng, cổng 8501)
 'use strict';
 
 require('./khong-dau');
+const s0n9 = require('./s0n9');
 const fs = require('fs');
 const net = require('net');
 const path = require('path');
@@ -23,6 +25,7 @@ const SERVICES = [
   ['Reranker', 8004],
   ['SQL Server', 1433],
   ['Ollama', 11434],
+  ['Trợ lý s0n9', s0n9.PORT],
 ];
 
 const envFile = path.join(ROOT, 'backend', '.env');
@@ -137,9 +140,24 @@ async function gpu() {
   bat('setup/cai-gpu.bat', arg);
 }
 
+async function s0n9Menu() {
+  console.log(`
+  Trợ lý s0n9: ứng dụng riêng, không dùng tài khoản và cấp mật của DataHub.
+  1. Mở s0n9 (cổng ${s0n9.PORT})
+  2. Dừng s0n9
+  3. Cài hoặc cập nhật (tải phần còn thiếu, cần mạng)
+  Enter = quay lại`);
+  const a = await ask('  Chọn: ');
+  if (a === '1') {
+    if (await listening(8001) && !(await sure('Chat AI của DataHub đang chạy, máy ít RAM có thể đuối. Vẫn mở s0n9?'))) return;
+    s0n9.chay();
+  } else if (a === '2') s0n9.dung();
+  else if (a === '3') node('scripts/s0n9.js', 'cai');
+}
+
 const ACTIONS = {
   1: () => start(false),
-  2: async () => { if (await sure('Dừng tất cả dịch vụ? Người đang dùng sẽ bị ngắt.')) { stopAll(); await status(); } },
+  2: async () => { if (await sure('Dừng tất cả dịch vụ? Người đang dùng sẽ bị ngắt.')) { stopAll(); s0n9.dung(); await status(); } },
   3: () => status(),
   4: async () => { node('scripts/chuyen-che-do.js'); },
   5: async () => { if (await sure('Chạy trình cài đặt toàn bộ?')) bat('setup/setup.bat'); },
@@ -150,6 +168,7 @@ const ACTIONS = {
     node('scripts/them-chi-muc.js');
   },
   8: tools,
+  9: s0n9Menu,
 };
 
 async function menu() {
@@ -168,6 +187,7 @@ async function menu() {
   6. Card đồ họa cho OCR
   7. Cập nhật: build giao diện, chỉ mục cơ sở dữ liệu
   8. Công cụ: quyền SQL, cấu hình theo IP, hiệu năng, giám sát
+  9. Trợ lý s0n9 (ứng dụng riêng)
 
   0. Thoát (dịch vụ đang chạy vẫn chạy)`);
     const a = await ask('  Chọn: ');
@@ -179,9 +199,10 @@ async function menu() {
 (async () => {
   const cmd = (process.argv[2] || '').toLowerCase();
   if (cmd === 'start') await start(true);
-  else if (cmd === 'stop') { stopAll(); await status(); }
+  else if (cmd === 'stop') { stopAll(); s0n9.dung(); await status(); }
+  else if (cmd === 's0n9') s0n9.chay();
   else if (cmd === 'status') await status();
-  else if (cmd) console.log('Cách dùng: s.bat [start | stop | status]');
+  else if (cmd) console.log('Cách dùng: s.bat [start | stop | status | s0n9]');
   else await menu();
   process.exit(0);
 })();

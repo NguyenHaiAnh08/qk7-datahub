@@ -302,6 +302,7 @@ class AgentTutor:
                 "model": self.model_name,
                 "prompt": "Khởi động mô hình QK7 AI",
                 "stream": False,
+                "think": False,
                 "keep_alive": self.keep_alive,
                 "options": self._build_ollama_options({
                     "num_predict": 1
@@ -860,6 +861,7 @@ class AgentTutor:
                 "model": override.get("model", self.model_name),
                 "prompt": prompt,
                 "stream": False,
+                "think": False,  # model có chế độ suy nghĩ (Qwen3.5/4…) sẽ tiêu hết số token cho phần nghĩ và trả lời rỗng
                 "keep_alive": self.keep_alive,
                 "options": self._build_ollama_options({
                     "temperature": override.get("temperature", self.temperature),

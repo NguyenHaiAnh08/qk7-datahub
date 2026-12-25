@@ -223,7 +223,7 @@ def read(page, dpi):
     found_words = sap_dong.ocr_words(page, textpage)
     words = [(*(pymupdf.Rect(w[:4]) * page.rotation_matrix), w[4]) for w in found_words]
     outside = [item(box, text) for box, text in sap_dong.segments(page, found_words, areas)]
-    blocks, items, rest = [], [], list(outside)
+    blocks, items, rest, strays = [], [], list(outside), []
     for ((_, y, _, _), cells), area in zip(tables, areas):
         above = [i for i in rest if i["b"][1] < area.y0]
         rest = [i for i in rest if i["b"][1] >= area.y0]
@@ -236,10 +236,40 @@ def read(page, dpi):
             if len(counts) > 1:
                 entry["n"] = counts  # chỗ ngắt dòng trong ô, chỉ để dựng lại trang; chữ vẫn là một chuỗi
             found.append(entry)
+        over, under = stray_lines(page, found_words, area, [f["b"] for f in found])
+        if over:
+            blocks.append(("lines", over))
         blocks.append(("table", (cells, found)))
+        if under:
+            blocks.append(("lines", under))
+        strays += over + under
         items += found
     blocks.append(("lines", rest))
-    return blocks, outside + items, len(tables), words
+    return blocks, outside + strays + items, len(tables), words
+
+
+def stray_lines(page, found_words, area, cells):
+    """Chữ nằm trong khung bảng nhưng không thuộc ô nào (ô bị sót): giữ thành dòng riêng, không để mất.
+
+    Trả về (các dòng ở nửa trên, các dòng ở nửa dưới) để đặt trước hoặc sau bảng.
+    """
+    boxes = [pymupdf.Rect(b) for b in cells]
+    lost = []
+    for word in found_words:
+        box = pymupdf.Rect(word[:4]) * page.rotation_matrix
+        centre = pymupdf.Point((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2)
+        if centre in area and sum((box & cell).get_area() for cell in boxes) < 0.3 * box.get_area():
+            lost.append(word)
+    over, under = [], []
+    middle = (min(b.y0 for b in boxes) + max(b.y1 for b in boxes)) / 2 if boxes else area.y0
+    for box, text in sap_dong.segments(page, lost):
+        text = " ".join(text.replace("|", " ").split())
+        if len(re.findall(r"[^\W_]", text)) < 2:
+            continue  # vệt viền, dấu chấm
+        entry = item(box, text)
+        entry["stray"] = True
+        (over if (box[1] + box[3]) / 2 < middle else under).append(entry)
+    return over, under
 
 
 def markdown(blocks, dpi):
@@ -558,6 +588,8 @@ def run(page, dpi=300, beams=4, min_left=0.0):
     for position, entry in enumerate(items):
         reasons = [entry["k"]] if entry.get("k") else []
         reasons += layer_notes.get(position, [])
+        if entry.pop("stray", False):
+            reasons.append("chữ nằm trong khung bảng nhưng ngoài ô: kiểm tra")
         final = entry.get("f", entry["t"])
         if NUMBER.findall(entry["t"]) != NUMBER.findall(final):
             reasons.append("ProtonX đã đổi số")

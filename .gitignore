@@ -118,3 +118,6 @@ backend/logs/
 
 # Cài đặt AI riêng của từng máy
 backend/config/ai-settings.json
+
+# Lối tắt tới ứng dụng s0n9 (scripts/s0n9.js)
+/s0n9

@@ -64,8 +64,9 @@ function prune(dir) {
   fs.readdir(dir, (err, names) => {
     if (err) return;
     for (const n of names) {
-      if (!/^chat-\d{4}-\d{2}-\d{2}\.jsonl$/.test(n)) continue;
-      const t = Date.parse(n.slice(5, 15));
+      const m = n.match(/^(?:chat|bao-sai)-(\d{4}-\d{2}-\d{2})\.jsonl$/);
+      if (!m) continue;
+      const t = Date.parse(m[1]);
       if (t && t < limit) fs.unlink(path.join(dir, n), () => {});
     }
   });
@@ -121,4 +122,25 @@ function attach(req, res, { effectiveClearance, fileId }) {
   res.on('finish', () => write(buildEntry({ req, body, effectiveClearance, fileId, status: res.statusCode, ms: Date.now() - started })));
 }
 
-module.exports = { attach, buildEntry, write, logDir, resolveLogDir, HIDDEN };
+/**
+ * Người dùng bấm "Báo sai". Chỉ ghi câu hỏi và mã văn bản được trích; nội dung trả lời đã có trong nhật ký chat
+ * (theo đúng quy tắc che cấp 3+ ở trên) nên không chép lại dữ liệu do trình duyệt gửi lên.
+ */
+function buildReport({ req }) {
+  const cites = Array.isArray(req?.body?.citations) ? req.body.citations : [];
+  return {
+    ts: new Date().toISOString(),
+    user_id: req?.user?.user_id || null,
+    cau_hoi: String(req?.body?.query || '').slice(0, MAX_Q),
+    trich_dan: cites.slice(0, 8).map((c) => ({ file_id: String(c?.file_id || '').slice(0, 50), trang: Number(c?.page) || null })),
+  };
+}
+
+function report(req) {
+  const dir = logDir();
+  if (!dir) return false;
+  fs.appendFileSync(path.join(dir, `bao-sai-${dayOf()}.jsonl`), `${JSON.stringify(buildReport({ req }))}\n`);
+  return true;
+}
+
+module.exports = { buildReport, report, attach, buildEntry, write, logDir, resolveLogDir, HIDDEN };

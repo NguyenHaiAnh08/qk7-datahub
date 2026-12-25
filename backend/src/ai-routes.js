@@ -35,7 +35,7 @@ const { parseStatsQuestion, queryStats, formatStats, extractKeywords, isNoAnswer
 // ❌ ĐÃ XÓA fallback hardcode:
 // const JWT_SECRET = process.env.JWT_SECRET || 'qk7-secret-key-change-in-production-2026';
 
-const { replaceLine } = require('./ocr-edit');
+const { replaceLine, overlayOnly, setCell, moveIntoCell } = require('./ocr-edit');
 const soLoi = require('./ocr-so-loi');
 
 module.exports = function createAIRoutes({ requirePermission, writeAccessLog, getClientIp, JWT_SECRET: passedSecret, ocrQueue, docViewGate }) {
@@ -919,6 +919,18 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
   };
   router.post('/chat', requirePermission('AI_QUERY'), handleChat);
 
+  // Người dùng báo câu trả lời sai: lưu để đưa vào bộ hỏi thử
+  router.post('/feedback', requirePermission('AI_QUERY'), (req, res) => {
+    if (!String(req.body?.query || '').trim()) return res.status(400).json({ error: 'Thiếu câu hỏi' });
+    try {
+      if (!chatLog.report(req)) return res.status(503).json({ error: 'Chưa lưu được báo cáo' });
+      return res.json({ ok: true });
+    } catch (err) {
+      console.error('[ai-feedback]', err.message);
+      return res.status(500).json({ error: 'Chưa lưu được báo cáo' });
+    }
+  });
+
   // ─── 3. STUDY BOOK ───
   router.get('/study-book/:fileId', requirePermission('AI_STUDY_BOOK'), async (req, res) => {
     try {
@@ -1134,7 +1146,9 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
       const pageNo = Number.parseInt(req.params.page, 10);
       const edits = req.body?.edits;
       const valid = (e) => e && Number.isInteger(e.index) && typeof e.before === 'string' && typeof e.text === 'string'
-        && e.text.length <= 2000 && !/[\r\n]/.test(e.text);
+        && e.text.length <= 2000 && !/[\r\n]/.test(e.text)
+        // n: số ký tự mỗi dòng của ô bảng (chỗ người sửa xuống dòng); chữ vẫn lưu một dòng
+        && (e.n === undefined || (Array.isArray(e.n) && e.n.length <= 50 && e.n.every((c) => Number.isInteger(c) && c > 0 && c <= 2000)));
       if (!(pageNo > 0) || !Array.isArray(edits) || !edits.length || edits.length > 200 || !edits.every(valid)
           || new Set(edits.map((e) => e.index)).size !== edits.length) {
         return res.status(400).json({ error: 'Nội dung sửa không hợp lệ' });
@@ -1154,29 +1168,45 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
       let content = row.content || '';
       const changes = [];
       const wasImage = new Set(edits.filter((e) => layout.items[e.index].img).map((e) => e.index));
-      for (const [i, { index, before, text }] of edits.entries()) {
+      for (const [i, { index, before, text, n }] of edits.entries()) {
         const item = layout.items[index];
         const value = text.trim();
         if (item.img) {
           // vùng hình chưa có chữ trong content: người dùng gõ (hoặc xác nhận) thì thêm vào cuối trang
-          if (value) content = `${content}${content ? '\n' : ''}${value}`;
+          if (value && item.cell) { // vùng hình là một ô bảng: chữ phải vào đúng ô, không dồn xuống cuối trang
+            const placed = setCell(content, layout, index, () => value);
+            if (placed === null) return res.status(422).json({ error: 'Không xác định được ô trong chữ của trang nên chưa lưu' });
+            content = placed;
+          } else if (value) content = `${content}${content ? '\n' : ''}${value}`;
           delete item.img;
           if (value !== before) {
             item.o = item.o ?? before;
             item.t = value;
             changes.push(`vùng hình -> "${value.slice(0, 80)}"`);
           }
+        } else if (value !== before && item.cell && !/[\p{L}\p{N}]/u.test(before) && /[\p{L}\p{N}]/u.test(value)) {
+          // ô đang trống: không có chữ cũ để dò, phải tìm ô theo hàng và cột của bảng
+          const placed = setCell(content, layout, index, () => value);
+          if (placed === null) return res.status(422).json({ error: 'Không xác định được ô trong chữ của trang nên chưa lưu' });
+          content = placed;
+          item.o = item.o ?? before;
+          item.t = value;
+          changes.push(`ô trống -> "${value.slice(0, 80)}"`);
         } else if (value !== before) {
           const nth = layout.items.slice(0, index).filter((x) => x.t === before).length;
           const replaced = replaceLine(content, before, value, nth);
-          // Dòng chỉ toàn ký hiệu rác không có trong chữ của trang thì chỉ sửa trên bản dựng
-          if (replaced === null && /[\p{L}\p{N}]/u.test(before)) {
+          // Dòng rác không có trong chữ của trang thì xoá, sửa trên bản dựng là đủ
+          if (replaced === null && /[\p{L}\p{N}]/u.test(before) && !overlayOnly(content, before, value)) {
             return res.status(422).json({ error: `Không xác định được vị trí dòng ${i + 1} trong chữ của trang nên chưa lưu` });
           }
           content = replaced ?? content;
           item.o = item.o ?? before;
           item.t = value;
           changes.push(`"${before.slice(0, 80)}" -> "${value.slice(0, 80)}"`);
+        }
+        if (item.cell && n !== undefined) {
+          if (n.length > 1) item.n = n;
+          else delete item.n;
         }
         delete item.k;
         delete item.x;
@@ -1198,6 +1228,45 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
     } catch (err) {
       console.error('[ocr-edit]', err.message);
       res.status(500).json({ error: 'Không lưu được chữ đã sửa' });
+    }
+  });
+
+  // Chuyển dòng chữ nằm ngoài bảng vào một ô (kiểm tra, ghi nhật ký như đường sửa tay)
+  router.post('/ocr-progress/:fileId/pages/:page/move', requirePermission('AI_SYNC'), async (req, res) => {
+    try {
+      const fileId = String(req.params.fileId || '').slice(0, 50);
+      const pageNo = Number.parseInt(req.params.page, 10);
+      const { from, to, toBefore } = req.body || {};
+      const valid = (e) => e && Number.isInteger(e.index) && typeof e.before === 'string';
+      if (!(pageNo > 0) || !Array.isArray(from) || !from.length || from.length > 50 || !from.every(valid)
+          || new Set(from.map((e) => e.index)).size !== from.length || !Number.isInteger(to) || typeof toBefore !== 'string') {
+        return res.status(400).json({ error: 'Yêu cầu chuyển không hợp lệ' });
+      }
+      const pool = await comparableDoc(req, res, fileId);
+      if (!pool) return;
+      const key = () => pool.request().input('f', sql.VarChar(50), fileId).input('p', sql.Int, pageNo);
+      const row = (await key().query('SELECT content, layout FROM DOCUMENT_PAGE WHERE file_id = @f AND page_no = @p')).recordset[0];
+      const layout = row?.layout ? JSON.parse(row.layout) : null;
+      if (from.some((e) => layout?.items?.[e.index]?.t !== e.before) || layout?.items?.[to]?.t !== toBefore) {
+        return res.status(409).json({ error: 'Trang này vừa được thay đổi, hãy đóng và mở lại' });
+      }
+      const content = moveIntoCell(row.content || '', layout, from.map((e) => e.index), to);
+      if (content === null) return res.status(422).json({ error: 'Không xác định được vị trí trong chữ của trang nên chưa chuyển' });
+      const saved = await key()
+        .input('c', sql.NVarChar(sql.MAX), content)
+        .input('l', sql.NVarChar(sql.MAX), JSON.stringify(layout))
+        .input('prev', sql.NVarChar(sql.MAX), row.layout)
+        .input('u', sql.VarChar(50), req.user.user_id)
+        .query(`UPDATE DOCUMENT_PAGE SET ocr_content = ISNULL(ocr_content, content), content = @c, layout = @l,
+                       edited_by = @u, edited_at = SYSDATETIME(), updated_at = SYSDATETIME()
+                WHERE file_id = @f AND page_no = @p AND layout = @prev`);
+      if (!saved.rowsAffected[0]) return res.status(409).json({ error: 'Trang này vừa được thay đổi, hãy đóng và mở lại' });
+      await logAudit(req, 'OCR_SUA_CHU', `Trang ${pageNo}: chuyển vào ô "${from.map((e) => e.before).join(' ').slice(0, 800)}"`, fileId);
+      if (ocrQueue) await ocrQueue.onTextEdited(fileId);
+      res.json({ content, layout: JSON.stringify(layout) });
+    } catch (err) {
+      console.error('[ocr-move]', err.message);
+      res.status(500).json({ error: 'Không chuyển được chữ vào ô' });
     }
   });
 

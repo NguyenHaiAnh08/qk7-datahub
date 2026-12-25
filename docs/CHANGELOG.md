@@ -4,6 +4,57 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.137-khung-bang-net-mo] — 2026-12-25
+
+`ocr-nang-cao/bang.py`:
+
+- Bảng có hàng tiêu đề kẻ mờ: nhận khung của lượt dò nét nhạt khi khung đó bao trọn khung cũ, không bớt ô và không lấn bảng khác. TT177 trang 17: 10 ô lên 33 ô.
+- Ô đè lên ô khác do dính khe mảnh giữa hai nét kẻ (chữ bị lặp, chồng lấn): bỏ khe trước khi lấy khung ô. TT177 trang 18: 3 cặp chồng nhau còn 0.
+- Đo trên 185/400 trang mẫu (dừng sớm theo yêu cầu): 40 trang đổi, 18 trang tăng ô, không trang nào giảm ô; trang có ô chồng nhau 20 còn 13, **2 trang chồng nhiều hơn trước** (chưa xem).
+- Cần khởi động lại OCR nâng cao (8003) và đọc lại trang; đọc lại sẽ ghi đè chữ đã sửa tay.
+
+---
+
+## [v1.8.136-sua-tay-o-bang] — 2026-12-25
+
+- Màn So sánh: trong ô bảng bấm **Shift + Enter** để xuống dòng (Enter vẫn lưu). Chữ của trang vẫn một dòng, chỗ ngắt lưu ở `n` của ô.
+- Chữ trong ô không thu nhỏ quá mức tối thiểu; không vừa thì cắt bớt và có dấu tam giác đỏ, mở ô ra đọc đủ.
+- OCR nâng cao: chữ nằm trong khung bảng nhưng không thuộc ô nào được giữ thành dòng riêng, đánh dấu cần kiểm (trước đây bị mất).
+- Thêm nút **Chuyển vào ô** và route `POST /api/ai/ocr-progress/:fileId/pages/:page/move`.
+- Sửa lỗi có sẵn: gõ vào ô trống chỉ hiện trên màn So sánh, không vào chữ của trang; gõ vào ô đang hiện ảnh cắt bị dồn xuống cuối trang.
+- Giới hạn: khoảng 2% ô (443/23.423 ô đang lưu) không định vị được trong chữ của trang; ở các ô đó gõ vào ô trống hoặc chuyển chữ vào sẽ bị từ chối, không lưu.
+- Cần khởi động lại backend, OCR 8003 và build giao diện thì mới có hiệu lực.
+
+## [v1.8.135-noi-net-bang] — 2026-12-25
+
+- **Bảng có đường kẻ mờ, đứt không còn bị gộp ô và mất chữ** (`ocr-nang-cao/bang.py`, mốc `truoc-noi-net-bang`): thêm một lượt dò nét nhạt nối chỗ đứt khoảng 1 mm (`DASH_GAP`, `DASH_MIN`), dùng cạnh lượt cũ và lấy bên nhiều ô hơn. Đo số ô trên 400 trang có bảng: 132 trang tăng, không trang nào giảm; xem ảnh 6 trang không thấy chia nhầm. Trang 33 của văn bản DOC-1798000023654-J2OX (trang in số 17): 20 lên 45 ô, đọc thử đủ các hàng. Trang đã đọc trước đây không tự đổi: cần đọc lại; dịch vụ OCR nâng cao (8003) phải khởi động lại mới dùng mã mới.
+
+## [v1.8.134-xoa-dong-rac] — 2026-12-25
+
+- **Xoá được dòng rác không còn trong chữ trang** (`ocr-edit.js overlayOnly`, route sửa chữ OCR): dòng như `——mu` (gạch chân bị đọc thành chữ) chỉ còn trên bản dựng nên xoá tay báo 422 "Không xác định được vị trí dòng". Nay cho lưu khi không từ nào của dòng cũ còn trong chữ trang và chữ mới để trống hoặc chỉ là ký hiệu. Gõ chữ thật vào dòng không tìm được vị trí vẫn báo lỗi. Backend phải khởi động lại mới có hiệu lực.
+
+## [v1.8.133-tro-ly-s0n9] — 2026-12-25
+
+- **Trợ lý s0n9 là một lựa chọn trong `s.bat`** (mục 9, hoặc `s.bat s0n9`), chạy riêng ở cổng 8501; `s.bat stop` dừng cả nó. Script `scripts/s0n9.js` cài và tải phần còn thiếu; mã nằm ở thư mục cạnh dự án, trong dự án có lối tắt `s0n9/` (không vào git).
+- s0n9 **không có tài khoản hay cấp mật** của DataHub và có kho tài liệu riêng.
+- Đã chạy thử trực tiếp trên máy dev: nạp được 6984/QĐ-BQP (phải tắt tạm chặn chờ duyệt), hỏi một câu mất khoảng 250 giây và trả "chưa tìm thấy đủ bằng chứng". Mục bảng chọn và lệnh cài trong `s0n9.js` chưa chạy thử.
+
+## [v1.8.132-khung-chat] — 2026-12-25
+
+- **Nút "Dừng"** khi đang chờ trả lời: trình duyệt huỷ lượt gọi. Máy chủ vẫn chạy nốt lượt đó.
+- **Đồng hồ đếm giây** ở bong bóng đang trả lời (`AIThinkingBubble.tsx`).
+- **Nút "Sao chép"** câu trả lời; ẩn khi câu trả lời trích tài liệu cấp 3 trở lên. Đây chỉ là chặn ở giao diện, người dùng vẫn bôi đen chép tay được.
+- Cần build giao diện mới thấy ba thay đổi này.
+
+## [v1.8.131-hoc-tu-s0n9] — 2026-12-25
+
+- **Nút "Báo câu trả lời sai"** dưới mỗi câu trả lời (`AIChatDrawer.tsx`), route `POST /api/ai/feedback`: lưu câu hỏi, người hỏi và mã văn bản trích dẫn vào `bao-sai-<ngày>.jsonl` cạnh nhật ký chat; không chép nội dung trả lời. Cần build giao diện mới thấy nút.
+- **Hỏi lại một lần** khi chưa có dòng nào qua bộ kiểm (`AI_RETRY=1`) và **kiểm theo nghĩa** cho dòng chỉ khác lời văn (`AI_MEANING_CHECK=1`), trong `ai-clause.js`. Cả hai **mặc định tắt** vì chưa đo.
+
+## [v1.8.130-boxchat-tat-suy-nghi] — 2026-12-25
+
+- **boxchat gọi Ollama kèm `think: false`** (`boxchat/core/agent_tutor.py`), như backend đã làm: model có chế độ suy nghĩ không tiêu hết số token cho phần nghĩ. Chuẩn bị đo Qwen4.
+
 ## [v1.8.129-tra-loi-gon] — 2026-12-25
 
 - **Đáp thẳng câu "ai / cơ quan nào / ngày nào"** (`backend/src/ai-dap-thang.js`, mới): văn bản có câu trùng liền mạch với lời hỏi thì trả đúng phần còn thiếu, không gọi model. Nhiều câu khớp mà khác đáp án thì để đường cũ. Đo trên 4.195 câu của kho: nhận 24 câu, đúng 23.

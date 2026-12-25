@@ -39,9 +39,11 @@ def ocr_image(gray, tessdata, dpi, sort=True):
 LINE_GRAY = 235  # lượt dò nét nhạt: xám tối hơn mức này được coi là mực
 LINE_THICKEN = 3  # làm dày nét theo chiều vuông góc (điểm ảnh) để đường hơi nghiêng vẫn liền
 SOLID = 15  # mảng xám đặc rộng hơn chừng này (hình ảnh, nền tô) không phải đường kẻ
+DASH_GAP = 0.04  # inch (khoảng 1 mm): chỗ đứt ngắn hơn mức này trên đường kẻ nhạt được nối lại
+DASH_MIN = 0.8  # inch: đường sau khi nối phải dài thế này, để nét chữ đứng cạnh nhau không thành đường kẻ
 
 
-def line_masks(gray, dpi, faint=False):
+def line_masks(gray, dpi, faint=False, join=False):
     ink = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)[1]
     # đường kẻ phải dài ít nhất khoảng 0,4 inch, dài hơn mọi nét chữ
     k = max(20, int(dpi * 0.4))
@@ -55,12 +57,34 @@ def line_masks(gray, dpi, faint=False):
         down = cv2.dilate(soft, rect(LINE_THICKEN, 1))
     horizontal = cv2.morphologyEx(across, cv2.MORPH_OPEN, rect(k, 1))
     vertical = cv2.morphologyEx(down, cv2.MORPH_OPEN, rect(1, k))
+    if join:
+        # đường kẻ quét mờ bị đứt thành nhiều đoạn ngắn hơn k: nối chỗ đứt rồi lấy thêm các đường dài
+        gap, long = int(dpi * DASH_GAP), int(dpi * DASH_MIN)
+        joined = cv2.morphologyEx(across, cv2.MORPH_CLOSE, rect(gap, 1))
+        horizontal = cv2.bitwise_or(horizontal, cv2.morphologyEx(joined, cv2.MORPH_OPEN, rect(long, 1)))
+        joined = cv2.morphologyEx(down, cv2.MORPH_CLOSE, rect(1, gap))
+        vertical = cv2.bitwise_or(vertical, cv2.morphologyEx(joined, cv2.MORPH_OPEN, rect(1, long)))
     return ink, horizontal, vertical
 
 
-def grid_tables(gray, dpi, faint):
+def cell_box(labels, i, stat, k):
+    """Khung ô của vùng thứ i, đã bỏ các khe mảnh hơn k thò ra ngoài. Trả về (x, y, w, h, diện tích).
+
+    Khe giữa hai nét kẻ đôi hay chỗ nét đứt dính vào một ô làm khung chữ nhật của ô trùm lên các ô khác.
+    """
+    x, y, w, h = stat[:4]
+    part = np.pad((labels[y:y + h, x:x + w] == i).astype(np.uint8), k)
+    part = cv2.morphologyEx(part, cv2.MORPH_OPEN, np.ones((k, k), np.uint8))
+    points = cv2.findNonZero(part)
+    if points is None:
+        return x, y, 0, 0, 0
+    a, b, c, d = cv2.boundingRect(points)
+    return x + a - k, y + b - k, c, d, len(points)
+
+
+def grid_tables(gray, dpi, faint, join=False):
     """Một lượt dò bảng. Trả về [(khung bảng, [khung ô, ...]), ...]. Khung = (x, y, w, h)."""
-    _, horizontal, vertical = line_masks(gray, dpi, faint)
+    _, horizontal, vertical = line_masks(gray, dpi, faint, join)
     grid = cv2.dilate(cv2.bitwise_or(horizontal, vertical), np.ones((3, 3), np.uint8))
     tables = []
     for contour in cv2.findContours(grid, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[0]:
@@ -68,11 +92,14 @@ def grid_tables(gray, dpi, faint):
         if w < gray.shape[1] * 0.3 or h < dpi * 0.4:
             continue
         inside = cv2.bitwise_not(grid[y:y + h, x:x + w])
-        count, _, stats, _ = cv2.connectedComponentsWithStats(inside, connectivity=4)
+        count, labels, stats, _ = cv2.connectedComponentsWithStats(inside, connectivity=4)
         cells = []
         for i in range(1, count):
-            cx, cy, cw, ch, area = stats[i]
-            if cw < dpi * 0.08 or ch < dpi * 0.08 or area < 0.6 * cw * ch:
+            side = int(dpi * 0.08)  # ô nhỏ nhất
+            if stats[i][2] < side or stats[i][3] < side:
+                continue
+            cx, cy, cw, ch, area = cell_box(labels, i, stats[i], side)
+            if cw < side or ch < side or area < 0.6 * cw * ch:
                 continue  # vụn hoặc vùng không phải hình chữ nhật (nền ngoài bảng)
             cells.append((x + cx, y + cy, cw, ch))
         if len(cells) >= 4:
@@ -80,18 +107,40 @@ def grid_tables(gray, dpi, faint):
     return tables
 
 
+def grows(box, cells, other, more, others, near):
+    """Khung nét nhạt cao/rộng hơn nhưng bao trọn khung cũ (lượt thường bỏ sót hàng tiêu đề kẻ mờ).
+
+    Chỉ nhận khi phần trong khung cũ không bớt ô và khung mới không lấn sang bảng khác.
+    """
+    x, y, w, h = box
+    a, b, c, d = other
+    if a > x + near or b > y + near or a + c < x + w - near or b + d < y + h - near:
+        return False
+    for (p, q, r, t), _ in others:
+        if p < a + c and a < p + r and q < b + d and b < q + t:
+            return False
+    inside = sum(x - near <= cx + cw / 2 <= x + w + near and y - near <= cy + ch / 2 <= y + h + near
+                 for cx, cy, cw, ch in more)
+    return inside >= len(cells)
+
+
 def find_tables(gray, dpi):
     """Trả về [(khung bảng, [khung ô, ...]), ...] sắp từ trên xuống. Khung = (x, y, w, h).
 
-    Lượt dò nét nhạt chỉ được chia nhỏ thêm ô của bảng đã tìm thấy, không tạo bảng mới và không làm bớt ô.
+    Lượt dò nét nhạt chỉ được chia nhỏ thêm ô hoặc nới khung của bảng đã tìm thấy, không tạo bảng mới
+    và không làm bớt ô.
     """
     tables = grid_tables(gray, dpi, False)
     if tables:
-        finer = grid_tables(gray, dpi, True)
+        # hai lượt nét nhạt: giữ nguyên, và nối chỗ đứt. Nối nét có thể làm lệch khung bảng nên không thay lượt kia
+        finer = grid_tables(gray, dpi, True) + grid_tables(gray, dpi, True, join=True)
         near = dpi * 0.1
         for i, (box, cells) in enumerate(tables):
             for other, more in finer:
-                if len(more) > len(cells) and all(abs(a - b) <= near for a, b in zip(box, other)):
+                if len(more) <= len(tables[i][1]):
+                    continue
+                same = all(abs(a - b) <= near for a, b in zip(box, other))
+                if same or grows(box, cells, other, more, tables[:i] + tables[i + 1:], near):
                     tables[i] = (other, more)
     return sorted(tables, key=lambda t: t[0][1])
 

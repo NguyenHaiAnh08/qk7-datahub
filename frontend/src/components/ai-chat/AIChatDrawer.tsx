@@ -35,6 +35,8 @@ interface ChatMessage {
   timestamp: string;
   citations?: AICitation[];
   requires_biometric?: boolean;
+  /** Câu hỏi sinh ra câu trả lời này, để báo sai */
+  question?: string;
   reasoning?: {
     mem?: string;
     think?: string;
@@ -57,7 +59,32 @@ export const AIChatDrawer: React.FC = () => {
   // Lưu câu hỏi gần nhất của user để auto-retry sau khi quét vân tay
   const [lastQuery, setLastQuery] = useState<string>('');
   const [isDecryptingRetry, setIsDecryptingRetry] = useState<boolean>(false);
+  const [reportedIds, setReportedIds] = useState<string[]>([]);
+
+  const handleReportWrong = async (msg: ChatMessage) => {
+    setReportedIds((prev) => [...prev, msg.id]);
+    try {
+      await aiService.reportWrong(msg.question || '', msg.citations || []);
+      toast.success('Đã ghi nhận báo sai.');
+    } catch {
+      setReportedIds((prev) => prev.filter((x) => x !== msg.id));
+    }
+  };
   const lastUserQueryRef = useRef<string>('');
+  const abortRef = useRef<AbortController | null>(null);
+
+  const handleCopy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text.replace(/\*\*/g, ''));
+      toast.success('Đã sao chép câu trả lời.');
+    } catch {
+      toast.error('Trình duyệt không cho sao chép.');
+    }
+  };
+
+  // Trích dẫn từ tài liệu cấp 3 trở lên thì không cho sao chép ra ngoài
+  const canCopy = (msg: ChatMessage) =>
+    !(msg.citations || []).some((c) => parseSecurityLevel(c.security_level_id ?? c.security_level_name) >= 3);
 
   // Mở khoá tài liệu cấp cao cho chat chung: mặc định chỉ tìm cấp 1-2. Quét vân tay (cấp 3) hoặc vân tay + PIN (cấp 4-5)
   // thì token mở thêm các cấp tới cấp của tài khoản. Token chỉ nằm trong bộ nhớ, không hết hạn theo giờ, mất khi đăng xuất
@@ -263,6 +290,9 @@ export const AIChatDrawer: React.FC = () => {
     // Chỉ khi là retry sau khi quét vân tay (isRetry = true) thì mới dùng tokenOverride.
     const activeToken = isRetry ? tokenOverride : undefined;
 
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+
     try {
       const res = await aiService.chat({
         query: textToSend,
@@ -270,6 +300,7 @@ export const AIChatDrawer: React.FC = () => {
         fingerprint_token: activeToken,
         file_id: fileIdOverride,
         unlock_token: unlock?.token,
+        signal: ctrl.signal,
       });
       const aiMsg: ChatMessage = {
         id: `ai-${Date.now()}`,
@@ -279,6 +310,7 @@ export const AIChatDrawer: React.FC = () => {
         citations: res.citations || [],
         requires_biometric: res.requires_biometric,
         reasoning: res.reasoning,
+        question: textToSend,
       };
 
       if (isRetry) {
@@ -298,7 +330,9 @@ export const AIChatDrawer: React.FC = () => {
       const errorMsg: ChatMessage = {
         id: `err-${Date.now()}`,
         sender: 'ai',
-        text: `⚠️ Đã có sự cố khi kết nối với Trợ lý AI: ${err.message || 'Lỗi không xác định'}.`,
+        text: ctrl.signal.aborted
+          ? 'Đã dừng câu hỏi này.'
+          : `⚠️ Đã có sự cố khi kết nối với Trợ lý AI: ${err.message || 'Lỗi không xác định'}.`,
         timestamp: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
       };
       setMessages((prev) => [...prev, errorMsg]);
@@ -603,6 +637,28 @@ export const AIChatDrawer: React.FC = () => {
                         </button>
                       )}
 
+                      {msg.sender !== 'user' && msg.question && canCopy(msg) && (
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(msg.text)}
+                          className="mt-2.5 mr-2 min-h-[44px] px-3 rounded-xl text-[11px] font-bold border border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-emerald-700 hover:border-emerald-700/50 cursor-pointer"
+                        >
+                          Sao chép
+                        </button>
+                      )}
+
+                      {/* Báo câu trả lời sai: máy chủ lưu câu hỏi để sửa */}
+                      {msg.sender !== 'user' && msg.question && (
+                        <button
+                          type="button"
+                          disabled={reportedIds.includes(msg.id)}
+                          onClick={() => handleReportWrong(msg)}
+                          className="mt-2.5 min-h-[44px] px-3 rounded-xl text-[11px] font-bold border border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-red-700 hover:border-red-700/50 cursor-pointer disabled:opacity-60 disabled:cursor-default"
+                        >
+                          {reportedIds.includes(msg.id) ? 'Đã ghi nhận báo sai' : 'Báo câu trả lời sai'}
+                        </button>
+                      )}
+
                       {/* NÚT QUÉT VÂN TAY NẾU CÓ CỜ requires_biometric */}
                       {msg.requires_biometric && (
                         <div className="mt-3.5">
@@ -694,7 +750,7 @@ export const AIChatDrawer: React.FC = () => {
 
                 {/* Trạng thái AI đang suy nghĩ — bong bóng 3 dấu chấm nhấp nháy theo sóng */}
                 {loading && (
-                  <AIThinkingBubble isDecrypting={isDecryptingRetry} />
+                  <AIThinkingBubble isDecrypting={isDecryptingRetry} onStop={() => abortRef.current?.abort()} />
                 )}
 
                 <div ref={messagesEndRef} />

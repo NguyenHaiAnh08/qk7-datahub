@@ -315,6 +315,7 @@ s.bat stop
 | Đầu đọc vân tay (`fingerprint`) | 9001 | Trên từng máy có cắm ZK9500, chạy riêng |
 
 * **Vân tay trên máy chủ:** chạy `fingerprint\s-agent.bat`. Máy con dùng bộ cài `TQSQK7AgentSetup.exe`.
+* **Trợ lý s0n9 (tùy chọn):** `s.bat s0n9`, cổng 8501. Là ứng dụng riêng, không dùng tài khoản và cấp mật của DataHub; cần mã s0n9 đã tải sẵn trên máy.
 * **Chạy riêng chat AI khi cần:** `scripts\start-ai.bat` (tự giải phóng cổng 8001).
 * **Truy cập:** `https://127.0.0.1:8000`, hoặc `http://` khi `USE_HTTPS=false`.
 

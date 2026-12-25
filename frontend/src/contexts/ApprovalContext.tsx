@@ -30,12 +30,15 @@ export interface ApprovalContextValue {
   isPolling: boolean;
   /** Buộc làm mới ngay lập tức (sau khi approve/reject) */
   refresh: () => Promise<void>;
+  /** Nhận số từ trang vừa tự tải danh sách, để menu khớp ngay với trang mà không gọi API lần nữa */
+  syncCount: (count: number) => void;
 }
 
 const ApprovalContext = createContext<ApprovalContextValue>({
   count: 0,
   isPolling: false,
   refresh: async () => {},
+  syncCount: () => {},
 });
 
 export const useApprovalContext = (): ApprovalContextValue =>
@@ -68,11 +71,10 @@ export const ApprovalProvider: React.FC<ApprovalProviderProps> = ({
     }
     try {
       setIsPolling(true);
-      const res = await approvalService.listPending();
+      const res = await approvalService.listPending({ silent: true, skipErrorNotification: true });
       setCount(res.items?.length || 0);
     } catch {
-      // silent — không dispatch toast để tránh spam
-      // Nếu lỗi 401 → HttpErrorListener đã xử lý
+      // Chạy nền nên im lặng: giữ số cũ, lần sau tải lại
     } finally {
       setIsPolling(false);
     }
@@ -87,13 +89,20 @@ export const ApprovalProvider: React.FC<ApprovalProviderProps> = ({
     // Fetch ngay lần đầu
     refresh();
 
-    // Poll định kỳ
-    const timer = pollMs > 0 ? setInterval(refresh, pollMs) : null;
-    return () => { if (timer) clearInterval(timer); };
+    // Poll định kỳ; tab đang ẩn thì nghỉ, mở lại thì tải ngay
+    const refreshIfVisible = () => {
+      if (!document.hidden) refresh();
+    };
+    const timer = pollMs > 0 ? setInterval(refreshIfVisible, pollMs) : null;
+    document.addEventListener('visibilitychange', refreshIfVisible);
+    return () => {
+      if (timer) clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshIfVisible);
+    };
   }, [enabled, pollMs, refresh]);
 
   return (
-    <ApprovalContext.Provider value={{ count, isPolling, refresh }}>
+    <ApprovalContext.Provider value={{ count, isPolling, refresh, syncCount: setCount }}>
       {children}
     </ApprovalContext.Provider>
   );

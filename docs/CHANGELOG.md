@@ -75,6 +75,13 @@ Sửa nốt phần kiểm tra sức khoẻ boxchat của v1.8.123.
 - **Dữ liệu (không nằm trong git):** số hiệu của file `QD5041BQP.pdf` lưu sai ("KHÔNG ĐƯỢC") nên không tra được theo số, đã sửa thành `5041/QĐ-BQP`.
 - **Chưa kiểm chứng:** khoảng cách điểm giữa tải 4 luồng và tải thấp (đường hầm Kaggle chết trước khi chạy lại); bộ câu tự sinh chưa được rà tay từng câu.
 
+## [v1.8.123-so-cho-duyet-tu-cap-nhat] — 2026-12-23
+
+- **Sửa lỗi menu "Phê duyệt yêu cầu" không hiện số:** `App.tsx` đặt `pollMs={0}` nên số chờ duyệt chỉ tải một lần lúc vào trang; yêu cầu gửi đến sau đó không được đếm cho tới khi tải lại. Giờ tự làm mới mỗi 30 giây, nghỉ khi tab bị ẩn, tải ngay khi mở lại tab. Số cạnh tên người dùng trên thanh đầu trang dùng chung nguồn nên cũng được sửa.
+- **Mở trang Hàng chờ phê duyệt** thì số trên menu khớp ngay với danh sách vừa tải (`syncCount` trong `ApprovalContext.tsx`).
+- Lần làm mới chạy nền gặp lỗi thì giữ số cũ, không bật thông báo.
+- **Trang đăng nhập:** in đậm dòng "Hệ Thống Quản Lý Dữ Liệu Tập Trung"; dòng của cổng đào tạo rút gọn còn "Cổng Điều Hành Giám Sát" và in đậm.
+
 ## [v1.8.122-dong-bo-tai-lieu] — 2026-12-23
 
 Chỉ sửa tài liệu, không sửa mã. Đối chiếu các commit đến `22acf542` và phần trang đăng nhập chưa commit (v1.8.119–121).

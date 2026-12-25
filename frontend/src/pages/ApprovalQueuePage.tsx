@@ -102,7 +102,7 @@ const formatPermissionName = (code: string): string => {
 
 export const ApprovalQueuePage: React.FC = () => {
   const { user } = useAuth();
-  const { refresh: refreshApprovalCount } = useApprovalContext();
+  const { refresh: refreshApprovalCount, syncCount } = useApprovalContext();
 
   const [items, setItems] = useState<ApprovalRequest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -118,6 +118,7 @@ export const ApprovalQueuePage: React.FC = () => {
     try {
       const r = await approvalService.listPending();
       setItems(r.items || []);
+      syncCount(r.items?.length || 0);
     } catch (err: any) {
       toast.error('Lỗi tải danh sách: ' + err.message);
     } finally {

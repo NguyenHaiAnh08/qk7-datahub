@@ -1,4 +1,4 @@
-import { http } from './http';
+import { http, HttpOptions } from './http';
 
 export interface ApprovalRequest {
   request_id: string;
@@ -67,8 +67,8 @@ export const approvalService = {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ reason }),
   }),
-  listPending: () => http<{ total: number; items: ApprovalRequest[] }>(
-    `/api/admin/approval-requests?status=PENDING`
+  listPending: (options?: HttpOptions) => http<{ total: number; items: ApprovalRequest[] }>(
+    `/api/admin/approval-requests?status=PENDING`, options
   ),
   listMine: (status: 'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'PENDING_REJECTED' = 'ALL') =>
    http<{ total: number; items: ApprovalRequest[] }>(

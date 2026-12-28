@@ -4,6 +4,18 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.130-huong-dan-dai-bieu] — 2026-12-28
+
+Chỉ áp dụng cho tài khoản Đại biểu; tài khoản khác không thấy và không tải phần này.
+
+- **Màn chào:** bấm "Đại biểu tham quan" ở trang đăng nhập thì hiện lời chào, rồi mời xem hướng dẫn thanh đầu trang.
+- **Bốn hướng dẫn riêng** (nội dung ở `constants/guestTours.ts`): Thanh đầu trang 11 bước, Văn bản số 21 bước (từng thẻ chỉ số, bảng thi đua, cơ cấu, xu hướng, tìm và lọc, mở văn bản), Bài giảng số 15 bước (gồm cách xem bài và một giờ dạy), Thư viện số 16 bước (gồm phòng đọc). Hướng dẫn Văn bản số không còn bước nào về thanh đầu trang.
+- **Mở lại:** nút "Khám phá hệ thống" trên ba trang, hoặc mục "Hướng dẫn sử dụng" trong bảng tài khoản. Xem xong một phần thì hiện bảng chọn phần tiếp theo.
+- **Trang cuộn tới đúng chỗ đang chỉ** (`SpotlightTour.tsx` viết lại, `utils/spotlightLayout.ts` mới): tính chỗ cuộn và chỗ đặt thẻ trước khi di chuyển, bám theo mục tiêu khi trang đổi bố cục. Hướng dẫn cũ mở lại ở bước cuối thay vì bước 1 và để thẻ che mục đang chỉ.
+- **Khung thống kê đang ẩn** thì tự hiện trong lúc hướng dẫn Văn bản số, xong trả về như cũ.
+- **Phím:** ← → chuyển bước, Esc thoát, Tab chỉ đi trong thẻ. Có chế độ giảm chuyển động.
+- **Bỏ:** hướng dẫn tự bật theo `localStorage` ở Văn bản số, khối CSS `.u197-*` trong `index.css`.
+
 ## [v1.8.129-tra-loi-gon] — 2026-12-25
 
 - **Đáp thẳng câu "ai / cơ quan nào / ngày nào"** (`backend/src/ai-dap-thang.js`, mới): văn bản có câu trùng liền mạch với lời hỏi thì trả đúng phần còn thiếu, không gọi model. Nhiều câu khớp mà khác đáp án thì để đường cũ. Đo trên 4.195 câu của kho: nhận 24 câu, đúng 23.

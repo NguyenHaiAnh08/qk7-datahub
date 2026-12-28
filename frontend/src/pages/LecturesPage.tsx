@@ -29,6 +29,7 @@ import { RejectReasonModal } from '../components/lectures/RejectReasonModal';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { TacticalEmptyState } from '../components/common/TacticalEmptyState';
 import { PaginationBar } from '../components/common/PaginationBar';
+import { GuestTourButton } from '../components/common/GuestTourButton';
 import { FilterReflowChips, useFilterReflow } from '../components/common/FilterReflowGallery';
 import { GridListToggle, useGridListMorph } from '../components/common/GridListMorph';
 import { usePageTransition } from '../components/common/PageTransitionStage';
@@ -468,7 +469,7 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
         <main className="flex-1 min-w-0 p-3.5 sm:p-5 lg:p-6 xl:p-8 pb-20 w-full max-w-[1440px] mx-auto space-y-6">
 
           {/* Hero Header trang nghiêm chuẩn Quân đội */}
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white dark:bg-[#111827] p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-white/[0.08] shadow-xs">
+          <div id="tour-lecture-hero" className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white dark:bg-[#111827] p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-white/[0.08] shadow-xs">
             <div className="flex items-center gap-3.5 min-w-0">
               <div className="w-12 h-12 rounded-2xl bg-[#166534]/15 border border-[#166534]/30 dark:bg-emerald-500/15 dark:border-emerald-500/30 flex items-center justify-center shrink-0 shadow-xs">
                 <HeroIcon className="w-6 h-6 text-[#166534] dark:text-emerald-400" />
@@ -489,6 +490,7 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
             </div>
 
             <div className="flex items-center gap-2.5 shrink-0 self-end sm:self-center">
+              <GuestTourButton tour="lectures" />
               <button
                 type="button"
                 onClick={async () => {
@@ -519,7 +521,7 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
 
           {/* Thông báo chế độ Đại biểu tham quan */}
           {(user?.user_id === 'GUEST' || !user || !user.user_id) && (
-            <div className="px-4 py-3 rounded-2xl bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/25 flex items-center justify-between gap-3 text-xs text-amber-900 dark:text-amber-300">
+            <div id="tour-lecture-scope" className="px-4 py-3 rounded-2xl bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/25 flex items-center justify-between gap-3 text-xs text-amber-900 dark:text-amber-300">
               <div className="flex items-center gap-2.5 min-w-0">
                 <Shield className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                 <span className="font-medium">
@@ -555,7 +557,7 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
             <div className="space-y-4">
               {/* Thanh công cụ tìm kiếm và bộ lọc */}
               <div className="bg-white dark:bg-[#111827] p-4 rounded-2xl border border-slate-200 dark:border-white/[0.08] flex flex-col lg:flex-row items-stretch lg:items-center gap-3 shadow-xs">
-                <div className="relative flex-1 min-w-0">
+                <div id="tour-lecture-search" className="relative flex-1 min-w-0">
                   <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                   <input
                     type="text"
@@ -592,6 +594,7 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
                   )}
 
                   <select
+                    id="tour-lecture-subject"
                     value={subjectFilter}
                     onChange={e => setSubjectFilter(e.target.value)}
                     className={`${isIPad ? 'flex-1 min-w-[140px] min-h-[44px] py-2 max-w-full sm:max-w-[220px]' : 'py-2.5 max-w-[220px]'} px-3 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-800 dark:text-slate-200 cursor-pointer truncate focus:outline-none focus:border-emerald-600`}
@@ -603,6 +606,7 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
                   </select>
 
                   {/* Nút chuyển chế độ Lưới / Danh sách (Lucian #308) */}
+                  <div id="tour-lecture-view" className="shrink-0 ml-auto lg:ml-0">
                   <GridListToggle
                     ariaLabel="Chế độ hiển thị bài giảng"
                     value={viewMode}
@@ -612,8 +616,9 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
                     listLabel="Hiển thị dạng danh sách"
                     touch={isIPad}
                     onChange={handleViewModeChange}
-                    className="shrink-0 ml-auto lg:ml-0"
+                    className="shrink-0"
                   />
+                  </div>
                 </div>
               </div>
 
@@ -645,16 +650,17 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
                   <p className="text-xs font-semibold text-slate-500">Đang đồng bộ danh mục bài giảng số...</p>
                 </div>
               ) : (
-                <div ref={morphStageRef} className="u308-stage">
+                <div id="tour-lecture-list" ref={morphStageRef} className="u308-stage">
                   <div
                     ref={lecturesListRef}
                     className={viewMode === 'grid'
                       ? (isIPad ? 'u043 grid grid-cols-1 sm:grid-cols-2 gap-4' : 'u043 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4')
                       : 'u043 space-y-2.5'}
                   >
-                    {pagedLectures.map(lec => (
+                    {pagedLectures.map((lec, idx) => (
                       <LectureCard
                         key={lec.lecture_id}
+                        tourAnchor={idx === 0}
                         lecture={lec}
                         mode={mode === 'compose' ? 'compose' : 'list'}
                         viewMode={viewMode}

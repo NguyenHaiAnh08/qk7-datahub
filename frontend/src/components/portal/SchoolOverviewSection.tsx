@@ -506,6 +506,7 @@ export const SchoolOverviewSection: React.FC<SchoolOverviewSectionProps> = ({
         >
           <div className="space-y-3">
             {/* Header + Bộ gạt lọc nhanh Tất cả / Đã nộp */}
+            <div id={isDashboard ? undefined : 'tour-ranking-head'} className="space-y-3">
             <div className="flex items-center justify-between gap-2.5 flex-wrap pb-3 border-b border-slate-100 dark:border-white/[0.06]">
               <div className="flex items-center gap-2.5 min-w-0">
                 <span className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 ring-1 ring-amber-600/20 dark:ring-amber-400/25 flex items-center justify-center shrink-0">
@@ -602,7 +603,10 @@ export const SchoolOverviewSection: React.FC<SchoolOverviewSectionProps> = ({
               })}
             </div>
 
+            </div>
+
             {/* Thanh tổng hợp tỷ trọng 3 mức tiến độ */}
+            <div id={isDashboard ? undefined : 'tour-ranking-groups'}>
             <SegmentedStackedBar
               title="Phân nhóm thi đua:"
               unitLabel="đơn vị"
@@ -633,7 +637,9 @@ export const SchoolOverviewSection: React.FC<SchoolOverviewSectionProps> = ({
                 },
               ]}
             />
+            </div>
 
+            <div id={isDashboard ? undefined : 'tour-ranking-list'} className="space-y-3">
             {/* Thước đo trục ngang + mốc Chỉ tiêu 3 Văn bản cho Bullet Chart */}
             <div className="relative px-3 pt-6 pb-0.5 text-[10.5px] font-semibold text-slate-400 dark:text-slate-500 tabular-nums select-none">
               <div className="flex items-center justify-between gap-2">
@@ -765,6 +771,7 @@ export const SchoolOverviewSection: React.FC<SchoolOverviewSectionProps> = ({
                 </div>
               )}
             </div>
+            </div>
           </div>
 
           <div className="pt-2 border-t border-slate-100 dark:border-white/[0.06] flex items-center justify-between gap-2 text-[11.5px] text-slate-500 dark:text-slate-400">
@@ -873,7 +880,10 @@ export const SchoolOverviewSection: React.FC<SchoolOverviewSectionProps> = ({
       </div>
 
       {/* ── HÀNG 3: BIỂU ĐỒ VÙNG XU HƯỚNG SỐ HÓA VĂN BẢN 6 THÁNG GẦN NHẤT ── */}
-      <section className="bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      <section
+        id={isDashboard ? undefined : 'tour-monthly-trend'}
+        className="bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+      >
         <div className="flex items-center justify-between gap-2 flex-wrap pb-3 mb-3.5 border-b border-slate-100 dark:border-white/[0.06]">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-8 h-8 rounded-xl bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 ring-1 ring-teal-600/20 dark:ring-teal-400/25 flex items-center justify-center shrink-0">
@@ -902,7 +912,10 @@ export const SchoolOverviewSection: React.FC<SchoolOverviewSectionProps> = ({
             />
           </div>
 
-          <div className={`${isIPad ? 'grid grid-cols-1 sm:grid-cols-3' : 'lg:col-span-4 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1'} gap-2.5`}>
+          <div
+            id={isDashboard ? undefined : 'tour-trend-stats'}
+            className={`${isIPad ? 'grid grid-cols-1 sm:grid-cols-3' : 'lg:col-span-4 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1'} gap-2.5`}
+          >
             <div className="rounded-xl border border-slate-100 dark:border-white/[0.06] bg-slate-50/80 dark:bg-white/[0.025] px-3.5 py-2.5 flex flex-col sm:items-start lg:flex-row lg:items-center lg:justify-between gap-1">
               <span className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">Tháng cao điểm</span>
               <span

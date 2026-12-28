@@ -61,4 +61,7 @@ async function lockedDocNotice({ pool, sql, query, salutation, realClearance, ef
   return null;
 }
 
-module.exports = { noData, docNotFound, needsUnlock, suggestCodes, lockedDocNotice, LEVEL_NAMES };
+/** Hỏi lý do mà văn bản không viết thẳng lý do: câu cố định, không để model suy diễn. */
+const NO_REASON_TEXT = 'Không đủ dữ liệu để trả lời: văn bản không nêu lý do. Đồng chí xem phần căn cứ hoặc tờ trình kèm theo.';
+
+module.exports = { NO_REASON_TEXT, noData, docNotFound, needsUnlock, suggestCodes, lockedDocNotice, LEVEL_NAMES };

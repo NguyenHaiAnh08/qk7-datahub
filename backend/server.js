@@ -878,7 +878,7 @@ app.use(require('./src/protected-admin-guard')({ sql, getPool, writeAccessLog, g
 // ============================================================
 // 2. SETUP APPROVAL WORKFLOW — NGAY SAU MIDDLEWARE JWT
 // ============================================================
-const { approvalInterceptor, enforceViewGate, isPermissionLocked } = createApprovalWorkflow({
+const { approvalInterceptor, enforceViewGate, viewScope, isPermissionLocked } = createApprovalWorkflow({
   sql, getPool, writeAccessLog, getClientIp, getAutoRequiredPermission, getUserPermissions,
 });
 viewGateRef = enforceViewGate;
@@ -4810,6 +4810,7 @@ app.use('/api/ai', requireAuth, aiLimiter, require('./src/ai-routes')({
   JWT_SECRET,
   ocrQueue,
   docViewGate,
+  viewScope,
 }));
 
 // Gắn lecture-extended-routes TRƯỚC lecture-routes để route tĩnh /schedules/monitor

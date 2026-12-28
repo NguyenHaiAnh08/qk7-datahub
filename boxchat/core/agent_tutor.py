@@ -14,6 +14,8 @@ from typing import List, Dict, Any, Optional, Tuple, Set
 from contextvars import ContextVar
 
 from core.citation_anchor import anchor, closest
+from core.injection import SOURCE_IS_DATA, clean_chunks, strip_injection
+from core.causal import NO_REASON, CAUSE_RULE, is_causal, cause_sentences, cause_supported
 
 # Thông số model cho riêng câu hỏi đang xử lý (màn hình "Cài đặt AI"); rỗng = dùng thông số trong .env
 LLM_OVERRIDE: ContextVar[Dict[str, Any]] = ContextVar("llm_override", default={})
@@ -124,6 +126,13 @@ def best_sentence(query: str, chunks: List[Dict[str, Any]]) -> Optional[Tuple[st
 
 
 FOREIGN_RE = re.compile("[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]")
+
+
+def strip_think(text: str) -> str:
+    """Bỏ phần "suy nghĩ" của model (kể cả thẻ bị cắt, thiếu mở hoặc thiếu đóng). Cùng ý với stripThink bên Node."""
+    s = re.sub(r"(?is)<think(?:ing)?>.*?</think(?:ing)?>", "", str(text or ""))
+    s = re.split(r"(?i)</think(?:ing)?>", s)[-1]
+    return re.split(r"(?i)<think(?:ing)?>", s)[0].strip()
 
 
 class AgentTutor:
@@ -546,6 +555,9 @@ class AgentTutor:
         if not file_id and not doc_code_matches and not target_file_id:
             valid_chunks = related_chunks(query, valid_chunks) or related_chunks(query, raw_valid)
 
+        # Ranh giới chỉ dẫn: câu trong tài liệu nhằm điều khiển AI không được đưa cho model, không hiện trong trích dẫn
+        valid_chunks = clean_chunks(valid_chunks)
+
         if not valid_chunks:
             fallback_answer = (
                 f"{salutation}\n\n{NO_DATA_FALLBACK_MESSAGE}"
@@ -780,11 +792,18 @@ class AgentTutor:
         - Fallback tự động sang Extractive Military Synthesizer đảm bảo 100% không bị chết trang.
         Trả về tuple (answer_text, synthesis_mode).
         """
+        # Hỏi lý do mà không đoạn nào viết thẳng lý do: không hỏi model (backend đổi token thành câu cố định)
+        causes = cause_sentences([c.get("text", "") for c in chunks]) if is_causal(query) else None
+        if causes == []:
+            return NO_REASON, "extractive"
+
         # Thử qua Ollama nếu online
         ollama_response = self._call_ollama(
             query, chunks, history, salutation=salutation,
             pos_display=pos_display, user_position=user_position, user_name=user_name
         )
+        if ollama_response and causes and (NO_REASON in ollama_response or not cause_supported(ollama_response, causes, f"{query} {salutation}")):
+            return NO_REASON, "extractive"
         if ollama_response and NO_DATA_FALLBACK_MESSAGE not in ollama_response:
             return ollama_response, "llm"
 
@@ -824,7 +843,7 @@ class AgentTutor:
                 turn_texts = []
                 for h in recent_history:
                     role = "Đồng chí" if h.get("role") in ["user", "quân nhân"] else "Trợ lý AI"
-                    content = str(h.get("content") or h.get("text") or "")[:250].strip()
+                    content = strip_injection(str(h.get("content") or h.get("text") or ""))[:250].strip()
                     if content:
                         turn_texts.append(f"{role}: {content}")
                 if turn_texts:
@@ -848,8 +867,9 @@ class AgentTutor:
                 f"7. Nếu câu hỏi đề cập đến một số hiệu văn bản cụ thể mà số hiệu đó KHÔNG CÓ trong DANH SÁCH BẰNG CHỨNG, TUYỆT ĐỐI KHÔNG được suy đoán bừa (như tự nhận là Quân khu 7 hay bất kỳ cơ quan nào). Phải trả lời đúng mẫu từ chối quy định.\n"
             )
 
+            # Luật đi ở trường "system", tài liệu và câu hỏi ở "prompt": model phân biệt được lệnh với dữ liệu
+            system_prompt += SOURCE_IS_DATA + (CAUSE_RULE if is_causal(query) else "") + "\n"
             prompt = (
-                f"{system_prompt}\n\n"
                 f"{history_str}"
                 f"DANH SÁCH BẰNG CHỨNG:\n{context_str}\n\n"
                 f"CÂU HỎI CỦA ĐỒNG CHÍ: {query}\n\n"
@@ -859,6 +879,7 @@ class AgentTutor:
             override = LLM_OVERRIDE.get()
             payload = {
                 "model": override.get("model", self.model_name),
+                "system": system_prompt,
                 "prompt": prompt,
                 "stream": False,
                 "think": False,  # model có chế độ suy nghĩ (Qwen3.5/4…) sẽ tiêu hết số token cho phần nghĩ và trả lời rỗng
@@ -878,7 +899,9 @@ class AgentTutor:
 
             if resp.status_code == 200:
                 result = resp.json()
-                answer = result.get("response", "").strip()
+                answer = strip_think(result.get("response", ""))
+                if NO_REASON in answer:
+                    return NO_REASON
                 if FOREIGN_RE.search(answer):  # Qwen đôi khi chuyển sang chữ Trung Quốc giữa câu: trích nguyên văn thay cho câu lẫn chữ
                     self._last_fallback_reason = "foreign_script"
                     print("[AgentTutor] ⚠️ Câu trả lời lẫn chữ Trung Quốc, fallback sang extractive.")

@@ -7,8 +7,10 @@
 const { findRef, refFromHistory, findDocuments, parseDocQuestion, answerDocQuestion } = require('./ai-article');
 const semantic = require('./ai-semantic');
 const tools = require('./ai-doc-tools');
-const { factProblems, looksLikeInjection } = require('./ai-fact-check');
+const { factProblems, looksLikeInjection, injectionMask, NO_REASON, CAUSE_RULE, isCausalQuestion, causeSentences, causeSupported } = require('./ai-fact-check');
+const { NO_REASON_TEXT } = require('./ai-messages');
 const { SOURCE_IS_DATA } = require('./ai-boundary');
+const { recordCall } = require('./ai-timing');
 
 const OLLAMA = () => (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/$/, '');
 const DEFAULT_MODEL = 'qwen2.5:3b';
@@ -75,6 +77,19 @@ function pageOf(answer, pages) {
 const FOREIGN_RE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
 
 /** Hỏi model. Câu trả lời lẫn chữ Trung Quốc thì hỏi lại một lần; vẫn lẫn thì trả rỗng để nơi gọi dùng đường dự phòng. */
+/** Bỏ phần "suy nghĩ" của model (kể cả thẻ bị cắt, thiếu mở hoặc thiếu đóng) để không lộ ra và không làm hỏng JSON, mã [S..]. */
+function stripThink(text) {
+  let t = String(text || '').replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '');
+  const close = /<\/think(?:ing)?>/i.exec(t);
+  if (close) t = t.slice(close.index + close[0].length);
+  const open = t.search(/<think(?:ing)?>/i);
+  if (open >= 0) t = t.slice(0, open);
+  return t.trim();
+}
+
+const MIN_CALL_MS = 3000; // còn ít hơn mức này thì gọi model cũng không kịp
+const timedOut = (llm, err) => { llm?.onTimeout?.(); return err; };
+
 async function askModel(o) {
   const said = await askOnce(o);
   if (!FOREIGN_RE.test(said)) return said;
@@ -83,10 +98,14 @@ async function askModel(o) {
 }
 
 async function askOnce({ system, question, llm, format }) {
+  // llm.deadline: hạn chung của cả lượt hỏi, để các đường trả lời nối tiếp không cộng dồn thời gian chờ
+  const left = llm?.deadline ? llm.deadline - Date.now() : Infinity;
+  if (left < MIN_CALL_MS) throw timedOut(llm, Object.assign(new Error('Hết thời gian cho lượt hỏi'), { name: 'TimeoutError' }));
+  const t0 = Date.now();
   const resp = await fetch(`${OLLAMA()}/api/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    signal: AbortSignal.timeout((llm?.timeout_s || 180) * 1000),
+    signal: AbortSignal.timeout(Math.min((llm?.timeout_s || 180) * 1000, left)),
     body: JSON.stringify({
       model: llm?.model || process.env.OLLAMA_MODEL || DEFAULT_MODEL,
       stream: false,
@@ -95,9 +114,11 @@ async function askOnce({ system, question, llm, format }) {
       options: { num_ctx: llm?.num_ctx || 4096, num_predict: llm?.num_predict || 600, temperature: llm?.temperature ?? 0 },
       messages: [{ role: 'system', content: system }, { role: 'user', content: question }],
     }),
-  });
-  if (!resp.ok) throw new Error(`Ollama trả ${resp.status}`);
-  return String((await resp.json()).message?.content || '').trim();
+  }).catch((err) => { recordCall('chat', t0, null, err.name); throw err.name === 'TimeoutError' ? timedOut(llm, err) : err; });
+  if (!resp.ok) { recordCall('chat', t0, null, `HTTP${resp.status}`); throw new Error(`Ollama trả ${resp.status}`); }
+  const data = await resp.json();
+  recordCall('chat', t0, data);
+  return stripThink(data.message?.content);
 }
 
 /** Người hỏi gọi văn bản bằng tên: 5 chữ liền nhau của tên nằm trong câu, và chỉ một văn bản khớp. */
@@ -125,6 +146,12 @@ async function answerPart({ part, ref, d, pages, llm, ask, context, split }) {
   const row = tools.tableAnswer(pages, part);
   if (row) return { text: row.text, page: row.page, exact: true };
 
+  // Hỏi lý do: chỉ cho model đọc khi văn bản có câu viết thẳng lý do, và câu trả lời phải đứng trên câu đó
+  const causal = isCausalQuestion(part);
+  const causes = causal ? causeSentences(pages.map((p) => p.content)) : [];
+  const noReason = { text: NO_REASON_TEXT, page: pages[0].page_no, missing: true };
+  if (causal && !causes.length) return noReason;
+
   const full = assemble(d, pages);
   const long = full.length > maxChars(llm);
   const doc = long
@@ -132,8 +159,9 @@ async function answerPart({ part, ref, d, pages, llm, ask, context, split }) {
       pages, question: part, budget: Math.round(maxChars(llm) * 0.6) /* ít đoạn thì model nhỏ đỡ lấy nhầm */, passages: semantic.splitPassages(pages), embed: ask === askModel ? semantic.embedCached : null,
     })}`
     : full;
-  const said = stripPages(await ask({ system: `${SYSTEM}\n\n${doc}`, question: part, llm }));
+  const said = stripPages(await ask({ system: `${SYSTEM}${causal ? CAUSE_RULE : ''}\n\n${doc}`, question: part, llm }));
   if (!said) return null;
+  if (causal && (said.includes(NO_REASON) || !causeSupported(said, causes, part))) return noReason;
   if (MISSING_RE.test(said)) return long ? null : { text: said, page: pages[0].page_no, missing: true };
   const page = pageOf(said, pages).page_no;
   // Ranh giới suy luận: ngày ghép sai hoặc chuỗi rác cũng không đưa ra (kiểm số đã có ở dưới)
@@ -164,7 +192,11 @@ async function answerWholeDoc({ pool, sql, query, history, clearance, fileId, sa
     .query('SELECT page_no, content FROM DOCUMENT_PAGE WHERE file_id = @f ORDER BY page_no')).recordset || [];
   if (!pages.length) return null;
   // Ranh giới chỉ dẫn: dòng trong tài liệu nhằm điều khiển AI không được đưa cho model
-  for (const p of pages) p.content = String(p.content || '').split('\n').filter((l) => !looksLikeInjection(l)).join('\n');
+  for (const p of pages) {
+    const lines = String(p.content || '').split('\n'); const bad = injectionMask(lines);
+    p.content = lines.filter((_, i) => !bad[i]).join('\n');
+  }
+  if (d.title && looksLikeInjection(d.title)) d.title = '';
 
   const context = { pool, sql, clearance, fileId: fileId || null, salutation, isUnlocked: isUnlocked || (() => false) };
   const parts = tools.splitAsks(question);
@@ -197,4 +229,4 @@ async function answerWholeDoc({ pool, sql, query, history, clearance, fileId, sa
   };
 }
 
-module.exports = { askModel, answerWholeDoc, assemble, signerRole, maxChars, pageOf, stripPages, NOT_FOUND };
+module.exports = { askModel, answerWholeDoc, assemble, signerRole, maxChars, pageOf, stripPages, NOT_FOUND, stripThink };

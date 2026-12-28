@@ -7,6 +7,7 @@
 const crypto = require('crypto');
 const INTENTS = require('./ai-intents.json');
 const { foldText } = require('./doc-code');
+const { recordCall } = require('./ai-timing');
 
 const OLLAMA = () => (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/$/, '');
 const MODEL = () => process.env.AI_EMBED_MODEL || 'bge-m3';
@@ -21,12 +22,15 @@ const cache = new Map(); // khoá nội dung -> vectơ
 const EMBED_NUM_CTX = () => Number(process.env.OLLAMA_EMBED_NUM_CTX) || 2048;
 
 async function embed(texts) {
+  const t0 = Date.now();
   const resp = await fetch(`${OLLAMA()}/api/embed`, {
     method: 'POST', body: JSON.stringify({ model: MODEL(), input: texts, keep_alive: '30m', options: { num_ctx: EMBED_NUM_CTX() } }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
-  if (!resp.ok) throw new Error(`Ollama embed ${resp.status}`);
-  return (await resp.json()).embeddings;
+  }).catch((err) => { recordCall('embed', t0, null, err.name); throw err; });
+  if (!resp.ok) { recordCall('embed', t0, null, `HTTP${resp.status}`); throw new Error(`Ollama embed ${resp.status}`); }
+  const data = await resp.json();
+  recordCall('embed', t0, data);
+  return data.embeddings;
 }
 
 async function embedCached(texts) {

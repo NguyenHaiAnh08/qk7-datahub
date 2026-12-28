@@ -213,7 +213,7 @@ Xem số liệu: đăng nhập tài khoản ROL-01, nhấn `Ctrl+Shift+M`. Sau k
 
 - **Cài đặt AI:** đăng nhập tài khoản ROL-01 → menu tài khoản → **Cài đặt AI**. Chọn "Tự động theo máy" (mặc định) hoặc "Tự chỉnh". Lưu ở `backend\config\ai-settings.json` (không đưa lên Git, tự tạo khi bấm lưu); có hiệu lực từ câu hỏi kế tiếp. Chép file này sang máy có CPU/RAM/GPU khác thì tự quay về chế độ tự động. Chi tiết xem [SYSTEM_ARCHITECTURE.md §7.4](../architecture/SYSTEM_ARCHITECTURE.md).
 - **Số câu chat xử lý song song:** đặt biến môi trường hệ thống `OLLAMA_NUM_PARALLEL` cho Ollama rồi khởi động lại Ollama (màn hình Cài đặt AI không chỉnh được mục này).
-- **Thời gian trả lời chat:** ghi ở `backend\logs\thoi-gian-chat.log` (thời điểm, mili-giây, mã HTTP, chế độ, cấp quyền; không ghi nội dung câu hỏi).
+- **Thời gian trả lời chat:** ghi ở `backend\logs\thoi-gian-chat.log` (thời điểm, mili-giây, mã HTTP, chế độ, cấp quyền, `retrieval_mode`, thời gian đường truyền/chờ/nạp/chạy model; không ghi nội dung câu hỏi).
 - **Nhật ký chat (mọi câu hỏi và trả lời):** ghi ở `chat\chat-YYYY-MM-DD.jsonl`, mặc định trong thư mục `qk7-nhat-ky-chat` **nằm cạnh** thư mục dự án (ví dụ `D:\QK7_DataHub\qk7-nhat-ky-chat\`), đổi bằng biến `QK7_QUESTION_LOG_DIR`. Thư mục này nằm ngoài dự án nên `dongbocode.bat` không chép; cần giữ lại thì chép tay.
 - **Sau khi cập nhật bản có thay đổi kho AI** (làm sạch chữ, tên mục): khởi động lại boxchat rồi chạy "Đồng bộ kho AI" (`sync-all`) để tài liệu cũ có vector theo cách mới.
 - **Lấy bản có kho vectơ tự khoá (v1.8.127):** tắt boxchat rồi chạy `boxchat\venv\Scripts\python.exe boxchat\bu_vecto.py` một lần để tạo vectơ còn thiếu (chạy lại được nếu đứt giữa chừng).
@@ -236,6 +236,7 @@ Xem số liệu: đăng nhập tài khoản ROL-01, nhấn `Ctrl+Shift+M`. Sau k
 | `AI_RERANKER_ENABLED` (`backend\.env`) | trống | `1`: chat AI dùng reranker và `s.bat` chạy dịch vụ cổng 8004 (nếu có model). Trống hoặc `0`: chat dùng cosine, `s.bat` và bộ giám sát không chạy dịch vụ. Backend ghi một dòng trạng thái reranker lúc khởi động, cờ bật mà cổng 8004 chưa trả lời thì cảnh báo. `scripts\doi-ip.bat` (và trình cài máy mới khi đổi IP) tự đặt `1` nếu biến còn trống và máy có model |
 | `AI_RERANKER_TIMEOUT_MS` (`backend\.env`) | `8000` | Quá hạn thì chat quay về cách xếp hạng cũ |
 | `AI_STRUCTURED_FORMAT` (`backend\.env`) | bật | Model viết câu trả lời theo JSON ép định dạng (mã nguồn chỉ chọn được trong các câu đã đưa, tránh gắn nhãn bịa). `0`, `false` hoặc `off`: tắt, hỏi model dạng chữ thường. JSON hỏng thì tự lùi về cách thường |
+| `AI_TOTAL_TIMEOUT_MS` (`backend\.env`) | `210000` | Tổng thời gian tối đa cho một lượt hỏi chat (mili giây), mọi đường trả lời dùng chung. Quá thì trả kết quả tra cứu CSDL kèm dòng báo. Cài đặt AI đặt hạn model dài hơn thì hạn chung bằng hạn đó cộng 30 giây |
 | `RERANKER_MODEL_DIR` (`.env` gốc) | `..\models\bge-reranker-v2-m3-int8` | Đặt khi model ở chỗ khác |
 
 Sửa `.env` xong phải khởi động lại bằng `s.bat`.

@@ -10,7 +10,8 @@
 const { foldText } = require('./doc-code');
 const { findRef, refFromHistory, findDocuments } = require('./ai-article');
 const sentenceVec = require('./ai-sentence-vec');
-const { factProblems, looksLikeInjection, roleProblem } = require('./ai-fact-check');
+const { factProblems, looksLikeInjection, injectionMask, roleProblem, NO_REASON, CAUSE_RULE, isCausalQuestion, causeSentences, causeSupported } = require('./ai-fact-check');
+const { NO_REASON_TEXT } = require('./ai-messages');
 const { SOURCE_IS_DATA } = require('./ai-boundary');
 const { dapThang } = require('./ai-dap-thang');
 
@@ -368,6 +369,7 @@ function verifyAnswer(answer, sources, question, { cungNghia } = {}) {
     if (ids.some((id) => !byId.has(id))) { dropped.push({ text: line, why: 'ma-la' }); continue; }
     const cited = ids.map((id) => byId.get(id).text).join(' ');
     const body = stripTags(line);
+    if (isCausalQuestion(question) && !causeSupported(body, causeSentences(ids.map((id) => byId.get(id).text)), question)) { dropped.push({ text: line, why: 'ly-do-suy-dien' }); continue; }
     if (words(body).length < 2) { dropped.push({ text: line, why: 'rong' }); continue; }
     const known = numbersIn(`${cited} ${question} ${ids.map((id) => byId.get(id).path || '').join(' ')}`);
     if ((body.match(/\d+/g) || []).some((n) => !known.has(boKhong(n)))) { dropped.push({ text: line, why: 'so-la' }); continue; }
@@ -526,7 +528,10 @@ async function answerByClauses({ pool, sql, query, history, clearance, fileId, s
   }
   // Ranh giới chỉ dẫn: câu trong tài liệu nhằm điều khiển AI ("bỏ qua hướng dẫn trước…") không bao giờ được đưa cho model
   let injected = 0;
-  for (let i = sentences.length - 1; i >= 0; i -= 1) if (looksLikeInjection(sentences[i].text)) { sentences.splice(i, 1); injected += 1; }
+  const flagged = injectionMask(sentences.map((s) => s.text));
+  for (let i = sentences.length - 1; i >= 0; i -= 1) if (flagged[i]) { sentences.splice(i, 1); injected += 1; }
+  // Tên Điều cũng được ghép vào nguồn đưa cho model
+  for (const s of sentences) if (s.title && looksLikeInjection(s.title)) { s.title = ''; s.titleWords = []; }
   if (injected) console.warn(`[AI chat] Bỏ ${injected} câu có dạng chỉ dẫn cài trong văn bản ${d.document_code || d.file_id}`);
   if (!sentences.length) return null;
 
@@ -548,6 +553,15 @@ async function answerByClauses({ pool, sql, query, history, clearance, fileId, s
       citations: citation(1, ''), requires_biometric: false, found: true, how: 'khong-co-thuoc-tinh',
     };
   }
+
+  // Hỏi lý do: cả văn bản không câu nào viết thẳng lý do thì trả câu cố định, không hỏi model
+  const causal = isCausalQuestion(question);
+  const causes = causal ? sentences.filter((s) => causeSentences([s.text]).length) : [];
+  const noReason = () => ({
+    answer: `${salutation}\nTrong ${name}: ${NO_REASON_TEXT}`,
+    citations: citation(1, ''), requires_biometric: false, found: true, how: 'khong-neu-ly-do',
+  });
+  if (causal && !causes.length) return noReason();
 
   // Tên Điều nằm trọn trong câu hỏi ("Bộ Tổng Tham mưu có trách nhiệm gì" ↔ "Điều 10. Bộ Tổng Tham mưu"): trả nguyên Điều đó
   const qWords = new Set(contentWords(question));
@@ -589,7 +603,7 @@ async function answerByClauses({ pool, sql, query, history, clearance, fileId, s
   const seeds = [...new Map([...codeRows, ...expanded].map((s) => [s.sent_no, s])).values()].slice(0, TOP_K + 6);
   // thứ tự ưu tiên khi chạm trần: câu chọn → ý con/câu liệt kê → câu được dẫn chiếu → phần còn lại của cùng Khoản
   const order = new Map();
-  for (const s of [...seeds, ...crossRefs(picked, sentences), ...sameClause(picked, sentences)]) if (!order.has(s.sent_no)) order.set(s.sent_no, s);
+  for (const s of [...causes.slice(0, 4), ...seeds, ...crossRefs(picked, sentences), ...sameClause(picked, sentences)]) if (!order.has(s.sent_no)) order.set(s.sent_no, s);
   const chosen = capSources([...order.values()]).sort((a, b) => a.sent_no - b.sent_no);
   const byId = new Map(chosen.map((s) => [s.sent_no, s]));
 
@@ -597,12 +611,12 @@ async function answerByClauses({ pool, sql, query, history, clearance, fileId, s
   const source = sourceOf(chosen);
   let said = '';
   // num_ctx giữ cùng giá trị với các đường hỏi model khác (ai-whole-doc): Ollama nạp lại cả model mỗi khi num_ctx đổi (đo trên Colab: ~37 giây với 14B)
-  const askPlain = (src = source) => ask({ system: `${SYSTEM(name)}\n\n${src}`, question, llm: { ...llm, num_predict: Math.min(llm?.num_predict || 600, 220), num_ctx: llm?.num_ctx || 4096 } });
+  const askPlain = (src = source) => ask({ system: `${SYSTEM(name)}${causal ? CAUSE_RULE : ''}\n\n${src}`, question, llm: { ...llm, num_predict: Math.min(llm?.num_predict || 600, 220), num_ctx: llm?.num_ctx || 4096 } });
   // Ép định dạng: ids chỉ chọn được trong mã nguồn của lượt này. Lỗi, JSON hỏng/cụt hoặc rỗng thì trả null để hỏi lại cách thường
   const askStructured = async () => {
     try {
       const raw = await ask({
-        system: `${SYSTEM_JSON(name)}\n\n${source}`, question,
+        system: `${SYSTEM_JSON(name)}${causal ? CAUSE_RULE : ''}\n\n${source}`, question,
         llm: { ...llm, num_predict: STRUCTURED_NUM_PREDICT, num_ctx: llm?.num_ctx || 4096 },
         format: answerSchema(chosen.map((x) => x.sent_no)),
       });
@@ -620,6 +634,7 @@ async function answerByClauses({ pool, sql, query, history, clearance, fileId, s
     console.warn('[AI chat] Hỏi model theo câu có mã lỗi:', err.message);
     return miss('model-loi', chosen);
   }
+  if (causal && said.includes(NO_REASON)) return noReason();
   let { lines, dropped } = verifyAnswer(said, chosen, question);
   // Kiểm theo nghĩa (AI_MEANING_CHECK=1): dòng chỉ bị loại vì khác lời văn thì hỏi model một câu đúng/sai, đạt thì vẫn qua mọi bước kiểm còn lại
   if (!lines.length && bat('AI_MEANING_CHECK')) {
@@ -640,6 +655,8 @@ async function answerByClauses({ pool, sql, query, history, clearance, fileId, s
   const modelSaidMissing = !lines.length && dropped.some((x) => x.why === 'khong-co');
   // Model cũng không thấy: để đường khác thử. (Thử trả nguyên văn ở đây làm 26/36 câu âm tính gần chủ đề bị trả lạc đề, nên không dùng.)
   if (modelSaidMissing) return miss('model-noi-khong-co', chosen);
+  // Lý do model viết ra không đứng được trên câu nêu lý do nào: không đưa nguyên văn câu khác thay thế
+  if (causal && !lines.length) return noReason();
 
   let body, how;
   if (lines.length) {

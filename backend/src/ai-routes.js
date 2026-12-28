@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const jwt = require('jsonwebtoken');
 const { sql, getPool } = require('./db');
-const { findBlockedCitations, unlockedLevelFromToken, effectiveClearance } = require('./ai-guard');
+const { findBlockedCitations, unlockedLevelFromToken, effectiveClearance, applyViewScope } = require('./ai-guard');
 const { authorityRequest, authorityReply } = require('./ai-boundary');
 const { aiHeaders } = require('./ai-internal-key');
 const { rerankCandidates, logStartup: logRerankerStartup } = require('./ai-reranker');
@@ -23,7 +23,8 @@ const { parseSwitchQuestion, answerSignerList } = require('./ai-followup');
 const { tachVe, ghepTraLoi, noiLichSu, chayMotVe, coVanBan } = require('./ai-tach-ve');
 const { restoreDiacritics } = require('./ai-khoi-phuc-dau');
 const { expandTypeAbbr } = require('./doc-code');
-const { logChatTime } = require('./ai-timing');
+const { logChatTime, recordCall } = require('./ai-timing');
+const { NO_REASON } = require('./ai-fact-check');
 const chatLog = require('./ai-chat-log');
 const msg = require('./ai-messages');
 const pageQuality = require('./page-quality');
@@ -38,7 +39,7 @@ const { parseStatsQuestion, queryStats, formatStats, extractKeywords, isNoAnswer
 const { replaceLine, overlayOnly, setCell, moveIntoCell } = require('./ocr-edit');
 const soLoi = require('./ocr-so-loi');
 
-module.exports = function createAIRoutes({ requirePermission, writeAccessLog, getClientIp, JWT_SECRET: passedSecret, ocrQueue, docViewGate }) {
+module.exports = function createAIRoutes({ requirePermission, writeAccessLog, getClientIp, JWT_SECRET: passedSecret, ocrQueue, docViewGate, viewScope }) {
   // ✅ BẮT BUỘC truyền secret, fail-fast nếu thiếu
   if (!passedSecret || typeof passedSecret !== 'string' || passedSecret.length < 32) {
     throw new Error(
@@ -57,6 +58,11 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
   const AI_CHAT_TIMEOUT_MS = parseInt(process.env.AI_CHAT_TIMEOUT_MS || '150000', 10);
   const AI_STUDY_BOOK_TIMEOUT_MS = parseInt(process.env.AI_STUDY_BOOK_TIMEOUT_MS || '20000', 10);
   const AI_SYNC_TIMEOUT_MS = parseInt(process.env.AI_SYNC_TIMEOUT_MS || '300000', 10);
+  // Tổng thời gian cho MỘT lượt hỏi, mọi đường trả lời dùng chung; quá thì trả kết quả tra cứu CSDL
+  const AI_TOTAL_TIMEOUT_MS = parseInt(process.env.AI_TOTAL_TIMEOUT_MS || '210000', 10);
+  const BOXCHAT_MIN_MS = 35000; // boxchat nhận hạn từ 30 giây, còn ít hơn thì không gọi
+  const TIMEOUT_NOTE = 'Trợ lý AI chưa trả lời được lúc này vì quá thời gian cho phép; dưới đây chỉ là kết quả tra cứu trong cơ sở dữ liệu.';
+  const FALLBACK_FOOTER = '(Trợ lý AI chưa trả lời được lúc này; trên đây là kết quả tra cứu trong cơ sở dữ liệu.)';
 
   // ✅ Trích xuất file_id từ JWT token vân tay (chỉ chấp nhận purpose='file_access')
   async function getBiometricTokenFileId(req) {
@@ -320,6 +326,33 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
         logChatTime(res, user_clearance);
         chatLog.attach(req, res, { effectiveClearance: user_clearance, fileId: file_id });
       }
+      // Câu nhiều vế: các vế thừa hưởng hạn của lượt gốc (req con kế thừa req)
+      if (!req.deadline) { req.startedAt = Date.now(); req.deadline = req.startedAt + AI_TOTAL_TIMEOUT_MS; }
+      const llmFor = async () => {
+        const llm = aiSettings.effective(aiSettings.load(), await aiHardware());
+        // Quản trị đặt hạn model dài hơn (máy chậm) thì hạn tổng dài theo
+        if (llm?.timeout_s) req.deadline = Math.max(req.deadline, req.startedAt + (llm.timeout_s + 30) * 1000);
+        return { ...llm, deadline: req.deadline, onTimeout: () => { req.aiTimedOut = true; } };
+      };
+      // Model quá giờ và phải lùi về tra cứu CSDL: nói rõ để người hỏi không tưởng đó là câu trả lời của AI.
+      // Gắn TRƯỚC bộ lọc quyền xem để bộ lọc xét câu trả lời gốc.
+      const sendRaw = res.json.bind(res);
+      res.json = (body) => {
+        if (!req.aiTimedOut || !req.inFallback || typeof body?.answer !== 'string' || body.retrieval_mode === 'view_locked') return sendRaw(body);
+        // Chỉ giữ một dòng báo: bỏ dòng cuối của nhánh tra cứu, giữ dòng nói rõ là quá giờ
+        const [head, ...rest] = body.answer.replace(FALLBACK_FOOTER, '').trimEnd().split('\n');
+        return sendRaw({ ...body, answer: [head, TIMEOUT_NOTE, ...rest].join('\n'), synthesis_mode: 'ai_timeout' });
+      };
+      // Quyền xem văn bản đang bị khoá: lọc MỌI câu trả lời ở một chỗ (mọi đường đều trả qua res.json). Gắn sau nhật ký để nhật ký ghi đúng câu đã lọc.
+      const scope = viewScope ? await viewScope(req.user) : null;
+      if (scope) {
+        const send = res.json.bind(res);
+        res.json = (body) => {
+          const shown = applyViewScope({ body, scope, contextFiles: req.chatContextFiles, isNoAnswer });
+          if (shown !== body) logAudit(req, 'AI_ANSWER_BLOCKED', 'Bỏ câu trả lời AI: quyền xem văn bản đang khoá, chưa được duyệt', file_id || null);
+          return send(shown);
+        };
+      }
 
       let user_name = req.user.full_name || '';
       let user_position = req.user.position || '';
@@ -422,13 +455,12 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
           ...base, query, history, fileId: file_id || null, salutation,
           findRef, refFromHistory, findDocuments, articleFromTree,
           answerOne: async (q, fid) => {
-            const llm = aiSettings.effective(aiSettings.load(), await aiHardware());
+            const llm = await llmFor();
             return answerByClauses({ ...base, query: q, history: [], fileId: fid, salutation: '', llm, ask: askModel,
               embed: semantic.embedCached, rerankFn: rerankCandidates });
           },
         });
         if (st) {
-          if (st.citations.length && docViewGate && !(await docViewGate(req, res, 'DOC_VIEW'))) return;
           const { how, ...body } = st;
           return res.json({
             ...body, retrieval_mode: 'sql_structured', synthesis_mode: how,
@@ -444,7 +476,6 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
         const list = await answerSignerList({ pool: await getPool(), sql, query, history, clearance: user_clearance,
           salutation, isUnlocked: isBiometricTrustedForDoc });
         if (list) {
-          if (docViewGate && !(await docViewGate(req, res, 'DOC_VIEW'))) return;
           return res.json({
             ...list,
             retrieval_mode: 'sql_signer',
@@ -462,8 +493,6 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
       const stats = file_id ? null : parseStatsQuestion(query);
       if (stats) {
         const modules = stats.module ? [stats.module] : ['vanban', 'sach'];
-        // Văn bản số dùng chung khoá xem với trang danh sách
-        if (modules.includes('vanban') && docViewGate && !(await docViewGate(req, res, 'DOC_VIEW'))) return;
         const results = await queryStats({ pool: await getPool(), sql, parsed: stats, clearance: user_clearance, modules });
         return res.json({
           answer: formatStats({ parsed: stats, results, salutation }),
@@ -481,7 +510,6 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
 
       // Câu hỏi về một văn bản: trích thẳng từ CSDL, không cần model sinh chữ
       const sendDoc = async (reply, think) => {
-        if (reply.citations.length && docViewGate && !(await docViewGate(req, res, 'DOC_VIEW'))) return;
         const { found, ...body } = reply;
         res.json({
           ...body,
@@ -496,13 +524,12 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
       const sendWholeDoc = async () => {
         let reply = null;
         try {
-          const llm = aiSettings.effective(aiSettings.load(), await aiHardware());
+          const llm = await llmFor();
           reply = await answerWholeDoc({ ...asker, pool: await getPool(), query, history, llm });
         } catch (wholeErr) {
           console.warn('[AI chat] Đọc cả tài liệu lỗi:', wholeErr.message);
         }
         if (!reply) return false;
-        if (reply.citations.length && docViewGate && !(await docViewGate(req, res, 'DOC_VIEW'))) return true;
         const { found, ...body } = reply;
         res.json({
           ...body,
@@ -579,7 +606,6 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
         const about = found.items.length ? null : await trySemantic(true);
         if (about) return await sendDoc(about, think);
         if (found.items.length || lookup.strict) {
-          if (found.items.length && docViewGate && !(await docViewGate(req, res, 'DOC_VIEW'))) return;
           const citations = found.items.map((d) => {
             const blocked = d.security_level_id >= 3 && !isBiometricTrustedForDoc(d);
             return {
@@ -614,11 +640,10 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
 
       // Câu hỏi mở về một văn bản đã có cây điều khoản: chọn các câu có mã, model chỉ tóm tắt và gắn mã, mã kiểm lại từng dòng
       try {
-        const llm = aiSettings.effective(aiSettings.load(), await aiHardware());
+        const llm = await llmFor();
         const byClause = await answerByClauses({ ...asker, pool: await getPool(), query, history, llm, ask: askModel, embed: semantic.embedCached, rerankFn: rerankCandidates, onMiss: (m) => tier2Log.record({ ...m, query }) });
         if (byClause) {
           const { found, how, ...clauseBody } = byClause;
-          if (clauseBody.citations.length && docViewGate && !(await docViewGate(req, res, 'DOC_VIEW'))) return;
           // Nhãn mức chắc chắn lấy từ chất lượng trang đã lưu: thiếu trang khác với đủ trang nhưng vài trang cần kiểm
           const coverage = await pageQuality.noticeFor({ pool: await getPool(), sql }, clauseBody.citations.map((c) => c.file_id));
           if (coverage) clauseBody.answer = `${clauseBody.answer}\n\n${coverage}`;
@@ -643,11 +668,18 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
 
       // Thông số model theo màn hình Cài đặt AI; thời hạn chờ phải dài hơn hạn của model
       const llm = isMicroserviceAlive ? aiSettings.effective(aiSettings.load(), await aiHardware()) : null;
-      const chatTimeoutMs = Math.max(AI_CHAT_TIMEOUT_MS, llm?.timeout_s ? (llm.timeout_s + 60) * 1000 : 0);
+      if (llm?.timeout_s) req.deadline = Math.max(req.deadline, req.startedAt + (llm.timeout_s + 30) * 1000);
+      const timeLeft = req.deadline - Date.now();
+      const chatTimeoutMs = Math.min(timeLeft, Math.max(AI_CHAT_TIMEOUT_MS, llm?.timeout_s ? (llm.timeout_s + 60) * 1000 : 0));
+      // Hạn của model bên boxchat không được dài hơn thời gian còn lại
+      if (llm?.timeout_s) llm.timeout_s = Math.max(30, Math.min(llm.timeout_s, Math.floor(timeLeft / 1000) - 5));
 
       // Bước 2: Nếu :8001 còn sống, thử gọi LLM. Hạn chờ phải dài hơn hạn của boxchat (OLLAMA_TIMEOUT 70s) cộng phần tìm đoạn
       let aiRes = null;
-      if (isMicroserviceAlive) {
+      if (isMicroserviceAlive && timeLeft < BOXCHAT_MIN_MS) {
+        req.aiTimedOut = true;
+      } else if (isMicroserviceAlive) {
+        const boxStart = Date.now();
         try {
           aiRes = await callAI('/ai/chat', 'POST', {
             query: query.trim(),
@@ -662,13 +694,12 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
             biometric_verified: biometric_verified || (!file_id && unlocked_level >= 3),
             ...(llm ? { llm } : {}),
           }, chatTimeoutMs);
+          recordCall('boxchat', boxStart);
         } catch (chatErr) {
+          recordCall('boxchat', boxStart, null, chatErr.name);
           if (chatErr.name === 'AbortError') {
-            console.error(`[AI chat] Quá thời gian chờ phản hồi LLM (${chatTimeoutMs / 1000}s), từ chối fallback do chậm.`);
-            return res.status(504).json({
-              error: 'AI_TIMEOUT',
-              message: `Trợ lý AI đang xử lý câu hỏi phức tạp vượt quá thời gian quy định (${chatTimeoutMs / 1000}s). Vui lòng thử lại với câu hỏi ngắn gọn hoặc cụ thể hơn.`,
-            });
+            console.warn(`[AI chat] Quá thời gian chờ phản hồi LLM (${Math.round(chatTimeoutMs / 1000)}s), lùi về tra cứu CSDL.`);
+            req.aiTimedOut = true;
           }
           console.warn('[AI chat] Microservice :8001 lỗi thực thi hoặc ngắt kết nối:', chatErr.message);
         }
@@ -679,7 +710,10 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
       if (aiRes) {
         // Kiểm quyền trên cả đoạn đã đưa cho model dù không được trích dẫn; danh sách này không gửi ra trình duyệt
         const contextSources = (Array.isArray(aiRes.context_sources) ? aiRes.context_sources : []).map((id) => ({ file_id: id }));
+        req.chatContextFiles = contextSources.map((c) => c.file_id);
         delete aiRes.context_sources;
+        // Kho AI báo văn bản không nêu lý do: dùng câu cố định, không kèm trích dẫn
+        if (String(aiRes.answer || '').includes(NO_REASON)) Object.assign(aiRes, { answer: `${salutation}\n${msg.NO_REASON_TEXT}`, citations: [] });
         // Máy bận có thể làm câu kiểm tra quyền quá hạn: thử lại một lần, vẫn lỗi thì không hiển thị câu trả lời
         let blocked = null;
         for (let attempt = 1; attempt <= 2 && !blocked; attempt++) {
@@ -715,6 +749,8 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
       }
 
       // 3. SMART SQL FALLBACK
+      req.inFallback = true;
+      if (req.aiTimedOut) logAudit(req, 'AI_TIMEOUT', 'Chat AI quá thời gian, trả kết quả tra cứu CSDL', file_id || null);
       const pool = await getPool();
 
       // Tra cứu theo từ khoá, không đem cả câu hỏi đi so khớp
@@ -903,7 +939,7 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
       });
 
       res.json({
-        answer: `${answer}\n\n(Trợ lý AI chưa trả lời được lúc này; trên đây là kết quả tra cứu trong cơ sở dữ liệu.)`,
+        answer: `${answer}\n\n${FALLBACK_FOOTER}`,
         citations,
         requires_biometric: requiresBiometric,
         reasoning: {

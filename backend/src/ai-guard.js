@@ -69,4 +69,33 @@ function effectiveClearance({ realClearance, unlockedLevel, hasFileId }) {
   return Math.min(realClearance, Math.max(2, unlockedLevel || 0));
 }
 
-module.exports = { findBlockedCitations, unlockedLevelFromToken, unlockTokenTerms, effectiveClearance };
+// Câu trả lời không chứa nội dung hay tên văn bản nào, nên không cần phê duyệt xem
+const NO_CONTENT_MODES = new Set(['boundary', 'hoi_lai', 'sql_locked', 'verify_failed']);
+const VIEW_APPROVAL_TEXT = 'Quyền xem văn bản đang được khoá bảo vệ nên chưa thể trả lời nội dung này. Đồng chí mở văn bản cần hỏi ở trang Văn bản số để gửi yêu cầu xem, được cấp trên duyệt rồi hỏi lại.';
+
+/**
+ * Lọc câu trả lời chat khi quyền xem văn bản đang bị khoá (scope từ viewScope; null = không hạn chế).
+ * Mọi văn bản được trích hoặc đã đưa cho model phải đã được duyệt xem; một cái không đạt thì bỏ cả câu trả lời.
+ * Trả lời không kèm văn bản nào (danh sách, thống kê, gợi ý số hiệu) thì cần được duyệt xem trang danh sách.
+ * Sách thư viện (LIB-) mở cho mọi người, giống đường mở tệp.
+ */
+function applyViewScope({ body, scope, contextFiles = [], isNoAnswer }) {
+  if (!scope || !body || typeof body.answer !== 'string') return body;
+  // Câu nhiều vế: từng vế đã đi qua bộ lọc này
+  if (body.retrieval_mode === 'nhieu_ve') return body;
+  const ids = [...(Array.isArray(body.citations) ? body.citations.map((c) => c?.file_id) : []), ...contextFiles]
+    .map((id) => String(id || '')).filter(Boolean);
+  if (ids.length) {
+    if (ids.every((id) => /^LIB-/i.test(id) || scope.files.has(id))) return body;
+  } else if (scope.list || NO_CONTENT_MODES.has(body.retrieval_mode) || isNoAnswer(body.answer)) {
+    return body;
+  }
+  const first = body.answer.split('\n')[0];
+  return {
+    answer: `${/^Báo cáo/u.test(first) ? `${first.replace(/[,:]\s*$/, '.')}\n` : ''}${VIEW_APPROVAL_TEXT}`,
+    citations: [], requires_biometric: false,
+    retrieval_mode: 'view_locked', synthesis_mode: 'view_locked',
+  };
+}
+
+module.exports = { applyViewScope, VIEW_APPROVAL_TEXT, findBlockedCitations, unlockedLevelFromToken, unlockTokenTerms, effectiveClearance };

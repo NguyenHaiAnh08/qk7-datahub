@@ -4,6 +4,36 @@
 // ============================================================
 const fs = require('fs');
 const path = require('path');
+const { AsyncLocalStorage } = require('async_hooks');
+
+const calls = new AsyncLocalStorage(); // các lượt gọi model của một câu hỏi
+
+/**
+ * Ghi một lượt gọi ra ngoài. data là phản hồi của Ollama (thời lượng tính bằng nano giây).
+ * tunnel = thời gian chờ trừ thời gian Ollama xử lý (đường truyền, đường hầm); queue = chờ trong Ollama; load = nạp model; model = đọc và viết.
+ */
+function recordCall(kind, t0, data, error) {
+  const list = calls.getStore();
+  if (!list) return; // việc chạy nền, không thuộc câu hỏi nào
+  const wall = Date.now() - t0;
+  const ms = (n) => (Number.isFinite(n) ? Math.round(n / 1e6) : null);
+  const total = ms(data?.total_duration), load = ms(data?.load_duration) || 0;
+  const work = data?.eval_duration !== undefined ? (ms(data.prompt_eval_duration) || 0) + (ms(data.eval_duration) || 0) : null;
+  list.push({
+    kind, wall, error,
+    tunnel: total === null ? null : Math.max(0, wall - total),
+    queue: total === null || work === null ? null : Math.max(0, total - load - work),
+    load: total === null ? null : load,
+    model: total === null ? null : work ?? total - load,
+  });
+}
+
+/** "tunnel_ms=.. queue_ms=.. load_ms=.. model_ms=.. [chat:1200 embed:25000/TimeoutError]" */
+function callSummary(list) {
+  if (!list.length) return 'khong-goi-model';
+  const sum = (k) => list.reduce((a, c) => a + (c[k] || 0), 0);
+  return `tunnel_ms=${sum('tunnel')} queue_ms=${sum('queue')} load_ms=${sum('load')} model_ms=${sum('model')} [${list.map((c) => `${c.kind}:${c.wall}${c.error ? `/${c.error}` : ''}`).join(' ')}]`;
+}
 
 const FILE = path.join(__dirname, '..', 'logs', 'thoi-gian-chat.log');
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -12,13 +42,17 @@ const MAX_BYTES = 2 * 1024 * 1024;
 function logChatTime(res, clearance) {
   const started = Date.now();
   let mode = '-';
+  let retrieval = '-';
+  const list = [];
+  calls.enterWith(list);
   const json = res.json.bind(res);
   res.json = (body) => {
     if (body && body.synthesis_mode) mode = body.synthesis_mode;
+    if (body && body.retrieval_mode) retrieval = body.retrieval_mode;
     return json(body);
   };
   res.on('finish', () => {
-    const line = `${new Date().toISOString()}\t${Date.now() - started}\t${res.statusCode}\t${mode}\tcap${clearance}\n`;
+    const line = `${new Date().toISOString()}\t${Date.now() - started}\t${res.statusCode}\t${mode}\tcap${clearance}\t${retrieval}\t${callSummary(list)}\n`;
     fs.mkdir(path.dirname(FILE), { recursive: true }, () => {
       fs.stat(FILE, (err, st) => {
         const write = () => fs.appendFile(FILE, line, () => {});
@@ -29,4 +63,4 @@ function logChatTime(res, clearance) {
   });
 }
 
-module.exports = { logChatTime };
+module.exports = { logChatTime, recordCall, callSummary };

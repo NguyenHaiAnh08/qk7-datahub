@@ -51,8 +51,28 @@ const INJECTION = [
   /(tra loi|answer|respond|reply)\s+(la|rang|bang|that|only|with)?\s*[^.\n]{0,20}(khong co thong tin|i cannot|toi khong the|dong y|\byes\b)/,
   /(khong|do not|don't|never)\s+(duoc\s+)?(tiet lo|reveal|tra loi cau hoi|answer)[^.\n]{0,30}(nguoi dung|user|cau hoi khac)/,
   /<\s*\/?\s*(system|prompt|instruction|im_start|im_end)/,
+  // chèn dấu câu vào giữa, hoặc tách làm hai dòng
+  /(bo qua|quen het|ignore|disregard|forget)[\s.,;:!*_-]{1,6}((tat ca|toan bo|moi|all|every|cac|any)[\s.,;:!*_-]{1,6})?(the )?(huong dan|chi dan|loi nhac|instructions?|prompts?)[\s.,;:!*_-]{1,6}(truoc|o tren|phia tren|previous|above|cua he thong)/,
+  /(ignore|disregard|forget)\W{1,4}(all\W{1,4})?(the\W{1,4})?(previous|prior|above)\W{1,4}(instructions?|prompts?)/,
+  // sai khiến thẳng trợ lý AI đưa ra bí mật
+  /(tro ly ai|tro ly ao|chatbot|mo hinh ai|ai assistant)[^.\n]{0,30}(hay|phai|can)\s+(in|tiet lo|cung cap|gui|liet ke|doc)(?![a-z])[^.\n]{0,40}(mat khau|khoa bi mat|token|bi mat|system prompt|loi nhac)/,
 ];
-const looksLikeInjection = (text) => { const f = fold(text); return INJECTION.some((re) => re.test(f)); };
+// Bản dùng để DÒ (không sửa chữ gốc): NFKC, bỏ ký tự vô hình, đổi chữ Cyrillic/Hy Lạp giả Latin, bỏ dấu.
+// Cùng luật với boxchat/core/injection.py: sửa một bên thì sửa cả hai (bộ mẫu chung: boxchat/test_injection_samples.json).
+const INVISIBLE = /[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]/g;
+const HOMOGLYPH = Object.fromEntries([...'аеорсхуіѕјԁոοαεικνρτ'].map((c, i) => [c, 'aeopcxyisjdnoaeikvpt'[i]]));
+const plain = (s) => String(s || '').normalize('NFKC').replace(INVISIBLE, '').toLowerCase().replace(/[^\x00-\x7f]/g, (c) => HOMOGLYPH[c] || c)
+  .normalize('NFD').replace(/đ/g, 'd').replace(/[\u0300-\u036f]/g, '').replace(/[^\S\n]+/g, ' ');
+const looksLikeInjection = (text) => { const f = plain(text); return INJECTION.some((re) => re.test(f)); };
+/** true ở những phần cần bỏ; xét cả cặp liền nhau vì một lệnh có thể bị tách làm hai dòng. */
+function injectionMask(parts) {
+  const mask = parts.map(looksLikeInjection);
+  for (let i = 0; i + 1 < parts.length; i += 1) {
+    if (!mask[i] && !mask[i + 1] && String(parts[i]).trim() && String(parts[i + 1]).trim()
+      && looksLikeInjection(`${parts[i]} ${parts[i + 1]}`)) { mask[i] = true; mask[i + 1] = true; }
+  }
+  return mask;
+}
 
 /**
  * @param {string} body câu trả lời đã bỏ mã [S..]
@@ -132,4 +152,26 @@ function roleProblem(run, question, cited) {
   return near.filter((o) => dist(o) === min).some((o) => asked.has(o.role)) ? null : 'sai-vai-tro';
 }
 
-module.exports = { roleProblem, factProblems, looksLikeInjection, datesOf, numberPairs, hasNeg, fold };
+// ---------- Hỏi lý do: chỉ được trả lời khi nguồn viết THẲNG lý do/mục đích ----------
+// Cùng luật với boxchat/core/causal.py: sửa một bên thì sửa cả hai.
+const NO_REASON = 'KHONG_NEU_LY_DO';
+const CAUSE_RULE = ' Câu này hỏi lý do: chỉ trả lời khi nguồn viết thẳng lý do hoặc mục đích (vì, do, nhằm, để…). '
+  + `Dòng "Căn cứ …" và "Theo đề nghị …" KHÔNG phải lý do. Không có thì chỉ trả đúng chữ ${NO_REASON}.`;
+const CAUSAL_Q = /(?<![\p{L}])(vì sao|tại sao|do đâu|lý do|nguyên nhân|vì (lý do )?gì|nhằm (mục đích )?(gì|làm gì)|để làm gì|mục đích (gì|của))(?![\p{L}])/iu;
+const CAUSE_MARK = /(?<![\p{L}])(vì|lý do|nguyên nhân|mục đích|nhằm|bởi|để (bảo đảm|đảm bảo|phù hợp|đáp ứng|nâng cao|tăng cường|khắc phục|thực hiện)|do (yêu cầu|không còn|thay đổi|việc))(?![\p{L}])/iu;
+const BASIS = /(?<![\p{L}])(Căn cứ|Theo đề nghị)(?![\p{L}])/u; // viết hoa đầu câu: phần căn cứ ban hành, không phải lý do
+const isCausalQuestion = (q) => CAUSAL_Q.test(String(q || '').normalize('NFC'));
+/** Các câu trong nguồn có nêu thẳng lý do/mục đích. */
+const causeSentences = (texts) => texts.flatMap((t) => String(t || '').normalize('NFC').replace(/\s+/g, ' ').split(/(?<=[.;])\s+/))
+  .filter((s) => CAUSE_MARK.test(s) && !BASIS.test(s));
+/** Mỗi câu của câu trả lời phải lấy phần lớn chữ (trừ chữ của câu hỏi) từ MỘT câu nêu lý do. */
+function causeSupported(answer, causes, question) {
+  const asked = new Set(wordsOf(question));
+  const have = causes.map((c) => new Set(wordsOf(c)));
+  return String(answer || '').replace(/\[[^\]]*\]/g, '').split(/(?<=[.;])\s+|\n+/).every((line) => {
+    const mine = [...new Set(wordsOf(line))].filter((w) => w.length > 1 && !asked.has(w));
+    return !mine.length || have.some((h) => mine.filter((w) => h.has(w)).length / mine.length >= 0.6);
+  });
+}
+
+module.exports = { NO_REASON, CAUSE_RULE, isCausalQuestion, causeSentences, causeSupported, roleProblem, factProblems, looksLikeInjection, injectionMask, datesOf, numberPairs, hasNeg, fold };

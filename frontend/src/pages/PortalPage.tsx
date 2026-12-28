@@ -18,10 +18,10 @@ import { DocumentPreviewModal } from '../components/document-desk/DocumentPrevie
 import { DateRangePicker } from '../components/common/DateRangePicker';
 import { FilterReflowChips } from '../components/common/FilterReflowGallery';
 import { GridListToggle, useGridListMorph } from '../components/common/GridListMorph';
-import { SpotlightTour } from '../components/common/SpotlightTour';
 import { documentsApi } from '../services/documentsApi';
 import { dashboardApi } from '../services/dashboardApi';
 import { useAuth } from '../hooks/useAuth';
+import { useGuestTour } from '../contexts/GuestTourContext';
 import { DocumentItem, MetaData } from '../types';
 import { getMainIssuingUnits, getSchoolDepartmentsTree, isSchoolUnitId, findSchoolUnit } from '../utils/unitTree';
 import { useDebounce } from '../hooks/useDebounce';
@@ -70,21 +70,9 @@ export const PortalPage: React.FC = () => {
   // Modals
   const [previewDoc, setPreviewDoc] = useState<DocumentItem | null>(null);
   const [showSecurityPolicy, setShowSecurityPolicy] = useState(false);
-  const [isTourOpen, setIsTourOpen] = useState(false);
-
-  // Tự động kích hoạt tour hướng dẫn cho khách vãng lai lần đầu truy cập (First-time Guest)
-  useEffect(() => {
-    const isGuest = !user || user.user_id === 'GUEST';
-    if (isGuest) {
-      const tourSeen = localStorage.getItem('qk7_guest_tour_seen');
-      if (!tourSeen) {
-        const timer = setTimeout(() => {
-          setIsTourOpen(true);
-        }, 800);
-        return () => clearTimeout(timer);
-      }
-    }
-  }, [user]);
+  // Hướng dẫn Văn bản số cần khung thống kê hiện sẵn; xong thì trả về lựa chọn của người dùng
+  const { activeTour } = useGuestTour();
+  const statsVisible = showStats || activeTour === 'portal';
 
   const showToast = (message: string, type: 'success' | 'error' | 'info' = 'success') => {
     if (type === 'error') toast.error(message);
@@ -331,14 +319,13 @@ export const PortalPage: React.FC = () => {
         <SecurityBanner
           user={user}
           onOpenPolicy={() => setShowSecurityPolicy(true)}
-          onStartTour={() => setIsTourOpen(true)}
-          showStats={showStats}
+          showStats={statsVisible}
           onToggleStats={() => setShowStats((prev) => !prev)}
         />
 
         {/* Hệ Thống KPI Toàn Trường & Radar Tiến Độ Phòng Ban */}
         <AnimatePresence initial={false}>
-          {showStats && (
+          {statsVisible && (
             <motion.div
               key="school-overview-section"
               initial={{ opacity: 0, height: 0, y: -8 }}
@@ -485,7 +472,7 @@ export const PortalPage: React.FC = () => {
               </div>
 
               {/* Nút điều khiển & chuyển chế độ xem (Lucian #308) */}
-              <div className="flex items-center gap-2 justify-end shrink-0 ml-auto">
+              <div id="tour-view-tools" className="flex items-center gap-2 justify-end shrink-0 ml-auto">
                 <GridListToggle
                   ariaLabel="Chế độ hiển thị văn bản"
                   value={viewMode}
@@ -519,7 +506,7 @@ export const PortalPage: React.FC = () => {
 
           {/* Dải chip lọc nhanh theo cấp độ bảo mật chuẩn Lucian #292 + số đếm cuộn luôn cố định */}
           {meta.levels.length > 0 && (
-            <div className="pt-2.5 border-t border-slate-100 dark:border-white/[0.05]">
+            <div id="tour-level-chips" className="pt-2.5 border-t border-slate-100 dark:border-white/[0.05]">
               <FilterReflowChips<string>
                 ariaLabel="Lọc nhanh văn bản theo mức bảo mật"
                 labelPrefix="Mức bảo mật:"
@@ -731,14 +718,6 @@ export const PortalPage: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* Spotlight Tour tự động kích hoạt cho khách vãng lai */}
-      <SpotlightTour
-        isOpen={isTourOpen}
-        onClose={() => {
-          setIsTourOpen(false);
-          localStorage.setItem('qk7_guest_tour_seen', 'true');
-        }}
-      />
     </div>
   );
 };

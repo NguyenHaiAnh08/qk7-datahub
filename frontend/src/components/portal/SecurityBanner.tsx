@@ -1,14 +1,14 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ShieldCheck, Lock, AlertTriangle, Compass, BarChart2, ChevronDown } from 'lucide-react';
+import { ShieldCheck, Lock, AlertTriangle, BarChart2, ChevronDown } from 'lucide-react';
 import { User } from '../../types';
 import { ROUTE_PATHS } from '../../routes/routePaths';
 import { useDeviceMode } from '../../contexts/DeviceModeContext';
+import { GuestTourButton } from '../common/GuestTourButton';
 
 export interface SecurityBannerProps {
   user: User | null;
   onOpenPolicy?: () => void;
-  onStartTour?: () => void;
   showStats?: boolean;
   onToggleStats?: () => void;
 }
@@ -16,7 +16,6 @@ export interface SecurityBannerProps {
 export const SecurityBanner: React.FC<SecurityBannerProps> = ({
   user,
   onOpenPolicy,
-  onStartTour,
   showStats,
   onToggleStats,
 }) => {
@@ -111,6 +110,7 @@ export const SecurityBanner: React.FC<SecurityBannerProps> = ({
       >
         {onToggleStats && (
           <button
+            id="tour-stats-toggle"
             type="button"
             onClick={onToggleStats}
             className={`${actionBtnSize} rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] hover:bg-slate-100 dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-300 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer select-none shrink-0 group`}
@@ -121,17 +121,7 @@ export const SecurityBanner: React.FC<SecurityBannerProps> = ({
             <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-300 ${showStats ? 'rotate-180' : ''}`} />
           </button>
         )}
-        {onStartTour && (
-          <button
-            type="button"
-            onClick={onStartTour}
-            className={`${actionBtnSize} rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/30 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer select-none shrink-0`}
-            title="Xem hướng dẫn nhanh hệ thống"
-          >
-            <Compass className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-            <span>Khám phá hệ thống</span>
-          </button>
-        )}
+        <GuestTourButton tour="portal" />
         {isGuest ? (
           <Link
             id="tour-upgrade-btn"

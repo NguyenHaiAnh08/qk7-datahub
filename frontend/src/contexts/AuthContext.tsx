@@ -6,6 +6,7 @@ import { DefaultPasswordPrompt } from '../components/auth/DefaultPasswordPrompt'
 import { http } from '../services/http';
 import { ROUTE_PATHS } from '../routes/routePaths';
 import { setScreenshotAdmin } from '../utils/screenshotSwitch';
+import { requestGuestWelcome } from '../utils/guestWelcome';
 
 interface AuthContextType {
   user: User | null;
@@ -232,6 +233,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     try {
       sessionStorage.setItem('qk7_guest_mode', 'true');
     } catch (_) {}
+    requestGuestWelcome();
     const guest: User = {
       user_id: 'GUEST',
       full_name: 'Đại biểu',

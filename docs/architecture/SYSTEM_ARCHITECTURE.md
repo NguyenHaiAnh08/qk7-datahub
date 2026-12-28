@@ -1252,9 +1252,14 @@ Nhằm hỗ trợ thủ trưởng và cán bộ tác chiến tra cứu nhanh đi
 - **Gợi ý tác chiến nhanh (Quick Prompts):** Cung cấp sẵn các nút bấm câu hỏi thông dụng về phương án tác chiến, bảo mật tài liệu và hướng dẫn nghiệp vụ.
 
 ### 20.2. Cơ Chế Khám Phá Hệ Thống Tự Động (Guided Tour Engine)
-- **Tự động kích hoạt cho Khách vãng lai (Guest):** Đối với các tài khoản dùng thử, khách tham quan hoặc cán bộ đăng nhập lần đầu, hệ thống tự động kích hoạt chuỗi hướng dẫn trực quan (Step-by-step Spotlight Tour) giới thiệu từng khu vực trọng yếu: Thanh tìm kiếm tài liệu, Bộ lọc độ mật, Bàn làm việc văn thư và Trợ lý AI.
-- **Nút khám phá La bàn (`Compass` button) trên `SecurityBanner`:** Cán bộ có thể chủ động bấm nút La bàn tác chiến trên biểu ngữ an ninh bất kỳ lúc nào để kích hoạt lại tour hướng dẫn.
-- **Tinh giản giao diện Header:** Loại bỏ nút hướng dẫn nhanh thừa thãi trên Header bar để nhường không gian cho các công cụ điều khiển trọng yếu (`DeviceModeSwitch`, `ThemeToggle`, `User Profile`), chuyển toàn bộ điểm nhấn khám phá về đúng ngữ cảnh của Banner tác chiến.
+Chỉ dành cho phiên Đại biểu (`isGuest`). Tài khoản khác không thấy nút, mục hướng dẫn và không tải mã phần này (`GuestTourLayer` nạp trễ).
+
+- **Màn chào:** `continueAsGuest` đặt cờ trong `sessionStorage`; vào trang xong thì `GuestWelcome` hiện lời chào và mời xem hướng dẫn thanh đầu trang. Cờ chỉ dùng một lần cho mỗi lần vào.
+- **Bốn hướng dẫn riêng:** Thanh đầu trang, Văn bản số, Bài giảng số, Thư viện số. Nội dung và bộ chọn mục tiêu nằm ở `constants/guestTours.ts`; sửa lời hướng dẫn chỉ cần sửa tệp này.
+- **Mở lại:** nút "Khám phá hệ thống" (`GuestTourButton`) trên ba trang, hoặc mục "Hướng dẫn sử dụng" trong bảng tài khoản.
+- **Di chuyển:** `SpotlightTour` chờ mục tiêu xuất hiện và đứng yên, sau đó cuộn trang và trượt khung sáng trong cùng một vòng lặp. `utils/spotlightLayout.ts` (hàm thuần) chọn chỗ cuộn và bên đặt thẻ để không che mục tiêu; màn hình quá thấp thì thẻ dạt sang mép che ít nhất.
+- **Phòng đọc, trình xem bài giảng, giờ dạy** được giới thiệu bằng hình minh hoạ (`GuestTourFigure`), không mở tài liệu thật để khỏi tăng lượt xem và ghi nhật ký truy cập.
+- **Khi đổi giao diện:** giữ các `id` và `data-tour` bắt đầu bằng `tour-`, `lecture-`, `library-`; mất mục tiêu thì thẻ hiện ở giữa màn hình.
 
 ---
 ---

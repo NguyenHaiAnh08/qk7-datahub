@@ -62,11 +62,13 @@ export interface LectureCardProps {
   onView: () => void;
   onRead?: () => void;
   onStartSession: () => void;
+  /** Thẻ đầu danh sách: gắn mốc cho hướng dẫn Đại biểu */
+  tourAnchor?: boolean;
 }
 
 export const LectureCard: React.FC<LectureCardProps> = ({
   lecture, mode, viewMode, currentUserId, isAdmin, canApprove, isFinalApprover = true, canArchive, canDelete, canStartSchedule, canEdit,
-  onSubmit, onApprove, onReject, onSoftDelete, onEdit, onView, onRead, onStartSession,
+  onSubmit, onApprove, onReject, onSoftDelete, onEdit, onView, onRead, onStartSession, tourAnchor = false,
 }) => {
   const { deviceMode } = useDeviceMode();
   const isIPad = deviceMode === 'ipad';
@@ -102,7 +104,7 @@ export const LectureCard: React.FC<LectureCardProps> = ({
     </span>
   ) : null;
 
-  type Action = { label: string; icon: typeof FileText; onClick: () => void; cls: string };
+  type Action = { label: string; icon: typeof FileText; onClick: () => void; cls: string; tour?: string };
   const actions: Action[] = [];
   const allowTeach = mode !== 'compose';
   const allowManage = mode !== 'list';
@@ -113,6 +115,7 @@ export const LectureCard: React.FC<LectureCardProps> = ({
       label: 'Đọc bài giảng',
       icon: BookOpen,
       onClick: onRead,
+      tour: 'lecture-read',
       cls: 'bg-[#166534] hover:bg-[#14532d] text-white font-bold border border-emerald-600 shadow-xs'
     });
   }
@@ -175,6 +178,7 @@ export const LectureCard: React.FC<LectureCardProps> = ({
     label: 'Xem chi tiết',
     icon: Eye,
     onClick: onView,
+    tour: 'lecture-detail',
     cls: 'bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
   });
 
@@ -197,6 +201,7 @@ export const LectureCard: React.FC<LectureCardProps> = ({
       <div
         data-u292-id={lecture.lecture_id}
         data-u308-card={lecture.lecture_id}
+        data-tour={tourAnchor ? 'lecture-card' : undefined}
         className="bg-white dark:bg-[#111827] p-3 sm:p-3.5 rounded-xl border border-slate-200 dark:border-white/[0.08] flex flex-col md:flex-row md:items-center justify-between gap-3 hover:border-emerald-500/40 hover:shadow-xs transition-colors"
       >
         <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
@@ -261,6 +266,7 @@ export const LectureCard: React.FC<LectureCardProps> = ({
             return (
               <button
                 key={i}
+                data-tour={tourAnchor ? a.tour : undefined}
                 type="button"
                 onClick={a.onClick}
                 className={`qk7-ipad-touch-btn text-[11px] font-semibold px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 transition active:scale-95 cursor-pointer shadow-2xs ${a.cls}`}
@@ -280,6 +286,7 @@ export const LectureCard: React.FC<LectureCardProps> = ({
     <div
       data-u292-id={lecture.lecture_id}
       data-u308-card={lecture.lecture_id}
+      data-tour={tourAnchor ? 'lecture-card' : undefined}
       className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-white/[0.08] p-4 flex flex-col gap-3 hover:border-emerald-500/40 hover:shadow-md transition-colors h-full relative group min-w-0 overflow-hidden"
     >
       
@@ -396,6 +403,7 @@ export const LectureCard: React.FC<LectureCardProps> = ({
             return (
               <button
                 key={key}
+                data-tour={tourAnchor ? a.tour : undefined}
                 type="button"
                 onClick={a.onClick}
                 className={`min-h-[38px] px-3 py-2 text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5 whitespace-nowrap transition active:scale-95 cursor-pointer shadow-2xs ${a.cls} ${extraCls}`}
@@ -439,6 +447,7 @@ export const LectureCard: React.FC<LectureCardProps> = ({
           return (
             <button
               key={key}
+              data-tour={tourAnchor ? a.tour : undefined}
               type="button"
               onClick={a.onClick}
               className={`flex-1 ${minWClass} text-[11px] font-semibold px-2.5 py-1.5 rounded-lg flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-95 cursor-pointer shadow-2xs ${a.cls}`}

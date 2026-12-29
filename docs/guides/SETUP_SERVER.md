@@ -227,6 +227,7 @@ Xem số liệu: đăng nhập tài khoản ROL-01, nhấn `Ctrl+Shift+M`. Sau k
 | `PADDLE_DEVICE` / `VIETOCR_DEVICE` | `auto` / `cpu` | Thiết bị chạy PaddleOCR / VietOCR |
 | `OCR_DEFAULT_DPI` / `OCR_MAX_DPI` | `150` / `300` | Độ phân giải render trang |
 | `OCR_NC_URL` | `http://127.0.0.1:8003` | Địa chỉ ocr-nang-cao |
+| `OCR_BG_BOOK_HOURS` | (trống) | Giờ được đọc sách Thư viện số, dạng `18-6` (từ 18h đến trước 6h). Trống = lúc nào cũng được. Văn bản số không bị giới hạn |
 | `OCR_NC_HEALTH_TIMEOUT` | `5` | Giây chờ `/health` của ocr-nang-cao; quá hạn lúc đang bận thì giữ trạng thái lần trước |
 
 **Reranker (`reranker-service/`, cổng `8004`, chỉ nghe `127.0.0.1`, tùy chọn):** xếp lại câu nguồn cho chat AI. `scripts\s.bat` tự chạy khi `AI_RERANKER_ENABLED=1` **và** có model ở `models\bge-reranker-v2-m3-int8` cạnh thư mục dự án; bộ giám sát tự bật lại khi sập. Dịch vụ dùng khoảng 1 GB RAM.
@@ -236,6 +237,7 @@ Xem số liệu: đăng nhập tài khoản ROL-01, nhấn `Ctrl+Shift+M`. Sau k
 | `AI_RERANKER_ENABLED` (`backend\.env`) | trống | `1`: chat AI dùng reranker và `s.bat` chạy dịch vụ cổng 8004 (nếu có model). Trống hoặc `0`: chat dùng cosine, `s.bat` và bộ giám sát không chạy dịch vụ. Backend ghi một dòng trạng thái reranker lúc khởi động, cờ bật mà cổng 8004 chưa trả lời thì cảnh báo. `scripts\doi-ip.bat` (và trình cài máy mới khi đổi IP) tự đặt `1` nếu biến còn trống và máy có model |
 | `AI_RERANKER_TIMEOUT_MS` (`backend\.env`) | `8000` | Quá hạn thì chat quay về cách xếp hạng cũ |
 | `AI_STRUCTURED_FORMAT` (`backend\.env`) | bật | Model viết câu trả lời theo JSON ép định dạng (mã nguồn chỉ chọn được trong các câu đã đưa, tránh gắn nhãn bịa). `0`, `false` hoặc `off`: tắt, hỏi model dạng chữ thường. JSON hỏng thì tự lùi về cách thường |
+| `AI_BO_LUAT` (`backend\.env` và `boxchat\.env`) | trống | `moi`: dùng bộ luật trả lời mới, hậu kiểm không xoá dòng, chỉ nhắc con số chưa đối chiếu được (`AI_STRUCTURED_FORMAT` khi đó không dùng). Trống: luật cũ |
 | `AI_TOTAL_TIMEOUT_MS` (`backend\.env`) | `210000` | Tổng thời gian tối đa cho một lượt hỏi chat (mili giây), mọi đường trả lời dùng chung. Quá thì trả kết quả tra cứu CSDL kèm dòng báo. Cài đặt AI đặt hạn model dài hơn thì hạn chung bằng hạn đó cộng 30 giây |
 | `RERANKER_MODEL_DIR` (`.env` gốc) | `..\models\bge-reranker-v2-m3-int8` | Đặt khi model ở chỗ khác |
 

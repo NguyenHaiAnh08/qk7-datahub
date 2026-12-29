@@ -202,3 +202,28 @@ test('mã thủ tục: nhận đúng dạng 1.013646, không nhận số thập 
   assert.equal(await fileOfProcCode(fakePool([{ file_id: 'DOC-A' }]), sql, [], 2), null);
   assert.ok(seen.some(([n, v]) => n === 'c0' && v === '%1.013646%'));
 });
+
+test('thời hạn nhiều bước: nhận số bằng tổng cùng đơn vị, loại số cộng sai', () => {
+  const steps = [
+    { sent_no: 42, page_no: 2, path: 'Điều 3', text: 'Trong thời hạn 01 ngày làm việc kể từ ngày nhận được hồ sơ, cơ quan có thẩm quyền gửi thông báo.' },
+    { sent_no: 44, page_no: 2, path: 'Điều 3', text: 'Trong thời hạn 11 ngày làm việc, cơ quan có thẩm quyền đánh giá hồ sơ.' },
+    { sent_no: 46, page_no: 3, path: 'Điều 3', text: 'Trong thời hạn 04 ngày làm việc, người có thẩm quyền phê duyệt hồ sơ.' },
+  ];
+  const q = 'phê duyệt hồ sơ chậm nhất bao nhiêu ngày làm việc';
+  const ok = verifyAnswer('Chậm nhất là 16 ngày làm việc để phê duyệt hồ sơ [S42] [S44] [S46]', steps, q);
+  assert.equal(ok.lines.length, 1);
+  assert.deepEqual(ok.lines[0].sums, [{ n: 16, unit: 'ngày làm việc', parts: ['01', '11', '04'] }]);
+  for (const bad of [
+    'Chậm nhất là 17 ngày làm việc để phê duyệt hồ sơ [S42] [S44] [S46]', // cộng sai
+    'Chậm nhất là 16 tháng để phê duyệt hồ sơ [S42] [S44] [S46]',         // sai đơn vị
+    'Chậm nhất là 16 ngày làm việc để phê duyệt hồ sơ [S44] [S46]',       // thiếu câu nguồn của một bước
+  ]) assert.equal(verifyAnswer(bad, steps, q).lines.length, 0, bad);
+});
+
+test('số đánh thứ tự ý (1) (2) không bị coi là số bịa; số lẻ trong ngoặc vẫn bị kiểm', () => {
+  const s = [{ sent_no: 1, page_no: 1, path: 'Điều 3', text: 'Cơ quan gửi thông báo trong 05 ngày. Hội đồng đánh giá hồ sơ trong 07 ngày.' }];
+  const q = 'thời hạn xử lý hồ sơ';
+  assert.equal(verifyAnswer('Trình tự: (1) Trong 05 ngày cơ quan gửi thông báo; (2) Trong 07 ngày hội đồng đánh giá hồ sơ [S1]', s, q).lines.length, 1);
+  assert.equal(verifyAnswer('Hội đồng đánh giá hồ sơ: (30) ngày cơ quan gửi thông báo [S1]', s, q).lines.length, 0);
+  assert.equal(verifyAnswer('Cơ quan gửi thông báo một (1) ngày, hội đồng đánh giá hồ sơ hai (2) ngày [S1]', s, q).lines.length, 0);
+});

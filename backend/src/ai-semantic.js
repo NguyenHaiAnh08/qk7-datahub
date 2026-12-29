@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const INTENTS = require('./ai-intents.json');
 const { foldText } = require('./doc-code');
 const { recordCall } = require('./ai-timing');
+const { catDoan } = require('./bang-markdown');
 
 const OLLAMA = () => (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/$/, '');
 const MODEL = () => process.env.AI_EMBED_MODEL || 'bge-m3';
@@ -130,7 +131,8 @@ async function findPassages({ pages, question, minScore }) {
   return ranked.filter((p, i) => i === 0 || (i === 1 && p.score >= ranked[0].score - 0.03 && p.score >= minScore))
     .map((p) => {
       const text = p.label === TABLE_LABEL ? tableRowsFor(p.text, question) : p.text;
-      return { ...p, shown: text.length > PASSAGE_SHOWN ? `${text.slice(0, PASSAGE_SHOWN)}…` : text };
+      const shown = catDoan(text, PASSAGE_SHOWN);
+      return { ...p, shown: shown.length < text.length ? `${shown}…` : text };
     });
 }
 

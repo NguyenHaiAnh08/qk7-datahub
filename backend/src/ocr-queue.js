@@ -55,7 +55,21 @@ const FOREGROUND_POLL_MS = 2000;
 const DPI = String(process.env.OCR_BG_DPI || '150');
 const DOC_PREFIX = 'uploads/van-ban-so/';
 const BOOK_PREFIX = 'uploads/thu-vien-so/';
+const BOOK_RECHECK_MS = 10 * 60 * 1000;
 const BOOK_PRIORITY = 7; // sách xếp sau văn bản (mặc định 5) để sách dày không chặn văn bản gấp
+const isBook = (stored) => String(stored || '').replace(/\\/g, '/').startsWith(BOOK_PREFIX);
+
+/**
+ * Giờ được đọc sách, đặt bằng OCR_BG_BOOK_HOURS dạng "18-6" (từ 18h đến trước 6h). Trống hoặc sai dạng = lúc nào cũng được.
+ * Văn bản số không bị giới hạn.
+ */
+function bookHoursOpen(spec = process.env.OCR_BG_BOOK_HOURS, hour = new Date().getHours()) {
+  const m = /^\s*(\d{1,2})\s*-\s*(\d{1,2})\s*$/.exec(String(spec || ''));
+  if (!m) return true;
+  const [from, to] = [Number(m[1]), Number(m[2])];
+  if (from === to || from > 23 || to > 24) return true;
+  return from < to ? hour >= from && hour < to : hour >= from || hour < to;
+}
 const readable = (stored) => stored.startsWith(DOC_PREFIX) || stored.startsWith(BOOK_PREFIX);
 const WORKER = `${os.hostname()}:${process.pid}`;
 
@@ -470,6 +484,7 @@ async function tick() {
       if (!job) {
         // rảnh hẳn: bổ sung tọa độ, mỗi vòng một trang rồi xem lại hàng đợi
         if (!activeJobs.size && await fillLayout()) continue;
+        if (!bookHoursOpen()) schedule(BOOK_RECHECK_MS); // ngoài giờ đọc sách: lát nữa xem lại
         return;
       }
       startJob(job);
@@ -559,10 +574,12 @@ async function takeJob() {
   const taken = await pool.request()
     .input('w', sql.VarChar(100), WORKER)
     .input('aging', sql.Int, LOW_AGING_HOURS)
+    .input('books', sql.Int, bookHoursOpen() ? 1 : 0)
     .query(`/*OCRQ:take*/ ;WITH next_job AS (
               SELECT TOP (1) j.* FROM dbo.OCR_JOB j WITH (UPDLOCK, READPAST, ROWLOCK)
               WHERE j.status = 'queued'
-                AND EXISTS (SELECT 1 FROM dbo.DOCUMENT d WHERE d.file_id = j.file_id AND d.deleted_at IS NULL)
+                AND EXISTS (SELECT 1 FROM dbo.DOCUMENT d WHERE d.file_id = j.file_id AND d.deleted_at IS NULL
+                            AND (@books = 1 OR REPLACE(d.stored_path, '\\', '/') NOT LIKE '${BOOK_PREFIX}%'))
                 -- tệp giống hệt đang được đọc, hoặc xếp trước: đợi nó xong rồi chép chữ sang, khỏi đọc hai lần
                 AND NOT (j.done_pages = 0 AND j.force_read = 0 AND EXISTS (
                       SELECT 1 FROM dbo.DOCUMENT me
@@ -581,12 +598,13 @@ async function takeJob() {
   return taken.recordset[0] || null;
 }
 
-async function ocrPages(buffer, pages, budgetSeconds) {
+async function ocrPages(buffer, pages, budgetSeconds, book = false) {
   const form = new FormData();
   form.append('file', new Blob([buffer], { type: 'application/pdf' }), 'doc.pdf');
   form.append('pages', JSON.stringify(pages));
   form.append('dpi', DPI);
   form.append('budget_seconds', String(budgetSeconds));
+  if (book) form.append('profile', 'book'); // sách số hóa: đọc nhanh, không soát số và bảng
   const timeoutS = pageTimeoutS();
   form.append('timeout_seconds', String(timeoutS));
   // Không để động cơ cũ đọc thay khi động cơ mới chưa sẵn sàng (chữ kém, không có tọa độ). Máy không cài ocr-nang-cao: đặt OCR_QUEUE_ALLOW_OLD=1
@@ -775,6 +793,7 @@ async function runJob(job) {
       throw Object.assign(new Error('đường dẫn tệp không hợp lệ'), { final: true });
     }
     const buffer = await fs.promises.readFile(abs);
+    const book = isBook(doc.stored_path);
 
     while (!total || page <= total) {
       if (activeMs >= SLICE_MS) { sliceOver = true; break; }
@@ -785,7 +804,7 @@ async function runJob(job) {
       const budget = Math.max(1, Math.min(BATCH_BUDGET_S, (SLICE_MS - activeMs) / 1000));
 
       const t0 = Date.now();
-      const data = await ocrPages(buffer, wanted, budget);
+      const data = await ocrPages(buffer, wanted, budget, book);
       activeMs += Date.now() - t0;
       total = data.total_pages || total;
       if (!data.results?.length) throw new Error('dịch vụ OCR không trả trang nào');
@@ -817,7 +836,7 @@ async function runJob(job) {
 
     const busyAdd = Math.round(activeMs / 1000);
     if (!sliceOver) return await finishJob(job, label, total, busyAdd);
-    return await endSlice(job, label, { total, startDone, doneNow: page - 1, ocrCount, busyAdd });
+    return await endSlice(job, label, { total, startDone, doneNow: page - 1, ocrCount, busyAdd, book: isBook(doc.stored_path) });
   } catch (err) {
     let waitForOcr = false;
     if (err.lostLink && !(await ocrReady())) {
@@ -877,7 +896,7 @@ async function finishJob(job, label, total, busyAdd) {
 }
 
 /** Hết lượt 5 phút mà chưa xong: xuống cuối hàng, gắn cờ đỏ, hạ hàng thấp nếu chậm quá 1/4 mốc. */
-async function endSlice(job, label, { total, startDone, doneNow, ocrCount, busyAdd }) {
+async function endSlice(job, label, { total, startDone, doneNow, ocrCount, busyAdd, book }) {
   const { sql, getPool } = deps;
   const first = !job.slices;
   const base = first ? Math.max(1, ocrCount) : Math.max(1, job.base_pages || ocrCount);
@@ -900,7 +919,8 @@ async function endSlice(job, label, { total, startDone, doneNow, ocrCount, busyA
   const row = res.recordset[0] || {};
   console.log(`[OCR ngầm] ${label}: hết lượt ${first ? 1 : job.slices + 1}, đọc ${ocrCount} trang quét (${doneNow}/${total}), `
     + (slow ? `chậm hơn 1/${FLOOR_DIVISOR} mốc (${floor} trang) nên xuống hàng thấp` : 'xuống cuối hàng'));
-  if (!row.needs_admin && row.red_flags >= ADMIN_FLAGS && row.busy_seconds >= ADMIN_AFTER_S) {
+  // Sách dày đọc lâu là bình thường, không báo quản trị
+  if (!book && !row.needs_admin && row.red_flags >= ADMIN_FLAGS && row.busy_seconds >= ADMIN_AFTER_S) {
     await notifyAdmin(job, label, `đã đọc ${fmtDuration(row.busy_seconds * 1000)}, ${doneNow}/${total} trang, cờ đỏ ${row.red_flags} lần`);
   }
   return true;
@@ -1063,4 +1083,4 @@ async function sweepAI() {
   }
 }
 
-module.exports = { onTextEdited, init, stop, isEnabled, enqueue, onDocumentChanged, backfill, cancel, recheck, recheckAll, reread, serviceStatus, holdForeground, pushToAI, sweepAI };
+module.exports = { bookHoursOpen, isBook, onTextEdited, init, stop, isEnabled, enqueue, onDocumentChanged, backfill, cancel, recheck, recheckAll, reread, serviceStatus, holdForeground, pushToAI, sweepAI };

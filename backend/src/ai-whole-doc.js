@@ -11,6 +11,8 @@ const { factProblems, looksLikeInjection, injectionMask, NO_REASON, CAUSE_RULE, 
 const { NO_REASON_TEXT } = require('./ai-messages');
 const { SOURCE_IS_DATA } = require('./ai-boundary');
 const { recordCall } = require('./ai-timing');
+const { doDaiHoiToiDa, boLuatMoi, loiDanMoi, soChuaDoiChieu, nhacSo } = require('./ai-bo-luat');
+const { nhacO, O_NGHI_NGO } = require('./bang-markdown');
 
 const OLLAMA = () => (process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/$/, '');
 const DEFAULT_MODEL = 'qwen2.5:3b';
@@ -144,7 +146,7 @@ async function answerPart({ part, ref, d, pages, llm, ask, context, split }) {
     }
   }
   const row = tools.tableAnswer(pages, part);
-  if (row) return { text: row.text, page: row.page, exact: true };
+  if (row) return { text: row.doubt || row.text.includes(O_NGHI_NGO) ? `${row.text}\n${nhacO([row.page])}` : row.text, page: row.page, exact: true };
 
   // Hỏi lý do: chỉ cho model đọc khi văn bản có câu viết thẳng lý do, và câu trả lời phải đứng trên câu đó
   const causal = isCausalQuestion(part);
@@ -159,11 +161,15 @@ async function answerPart({ part, ref, d, pages, llm, ask, context, split }) {
       pages, question: part, budget: Math.round(maxChars(llm) * 0.6) /* ít đoạn thì model nhỏ đỡ lấy nhầm */, passages: semantic.splitPassages(pages), embed: ask === askModel ? semantic.embedCached : null,
     })}`
     : full;
-  const said = stripPages(await ask({ system: `${SYSTEM}${causal ? CAUSE_RULE : ''}\n\n${doc}`, question: part, llm }));
+  const said = stripPages(await ask({ system: `${boLuatMoi() ? loiDanMoi(d.document_code || 'văn bản', false) : SYSTEM}${causal ? CAUSE_RULE : ''}\n\n${doc}`, question: part, llm }));
   if (!said) return null;
   if (causal && (said.includes(NO_REASON) || !causeSupported(said, causes, part))) return noReason;
   if (MISSING_RE.test(said)) return long ? null : { text: said, page: pages[0].page_no, missing: true };
   const page = pageOf(said, pages).page_no;
+  if (boLuatMoi()) {
+    const nhac = nhacSo(soChuaDoiChieu(said, `${doc} ${part} ${d.document_code || ''}`));
+    return { text: nhac ? `${said} [p.${page}]\n${nhac}` : said, page, unsure: !!nhac };
+  }
   // Ranh giới suy luận: ngày ghép sai hoặc chuỗi rác cũng không đưa ra (kiểm số đã có ở dưới)
   const bad = factProblems(said, `${doc} ${part}`, part, { only: ['ngay', 'rac'] });
   // Số không có trong tài liệu là số model tự đặt ra: không đưa câu trả lời đó ra
@@ -177,7 +183,7 @@ async function answerPart({ part, ref, d, pages, llm, ask, context, split }) {
 async function answerWholeDoc({ pool, sql, query, history, clearance, fileId, salutation, llm, isUnlocked, ask = askModel }) {
   const question = String(query || '').normalize('NFC').replace(/\s+/g, ' ').trim();
   const text = question.toLowerCase();
-  if (text.length < 6 || text.length > 300 || WHOLE_STORE_RE.test(text)) return null;
+  if (text.length < 6 || text.length > doDaiHoiToiDa() || WHOLE_STORE_RE.test(text)) return null;
 
   let named = findRef(` ${text} `).ref;
   if (!named && !fileId) named = await refByTitle({ pool, sql, text, clearance });

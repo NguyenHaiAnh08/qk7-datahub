@@ -209,13 +209,13 @@ def red_marks(rgb):
     return found
 
 
-def read(page, dpi):
+def read(page, dpi, with_tables=True):
     """Một lượt đọc: chữ ngoài bảng theo dòng, bảng theo ô.
 
     Trả về (các khối theo thứ tự, các mục chữ kèm vị trí, số bảng, các từ ngoài bảng kèm vị trí).
     """
     gray = bang.render(page, dpi)
-    tables = bang.find_tables(gray, dpi)
+    tables = bang.find_tables(gray, dpi) if with_tables else []
     scale = 72 / dpi
     areas = [pymupdf.Rect(x, y, x + w, y + h) * scale for (x, y, w, h), _ in tables]
     with loc_canh_bao():
@@ -505,20 +505,42 @@ def clean_headings(text):
     return HEADING_HEAD.sub("", HEADING_TAIL.sub(r"\1", text))
 
 
-def run(page, dpi=300, beams=4, min_left=0.0):
+PICTURE_SHARE = 0.45  # trang chữ thường phủ dưới 0,2 (đo trên một sách 435 trang), bìa trên 0,6
+
+
+def picture_share(page):
+    """Phần trang có màu đậm hoặc tối. Cao là bìa, ảnh minh họa kín trang; giấy ngả vàng không tính."""
+    pix = page.get_pixmap(dpi=40, colorspace=pymupdf.csRGB)
+    a = np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width, 3).astype(np.int16)
+    return float(((a.mean(2) < 140) | (a.max(2) - a.min(2) > 70)).mean())
+
+
+def run(page, dpi=300, beams=4, min_left=0.0, book=False):
     """Trả về {"text", "source": "text" | "ocr", "grade", "valid" (0-100), "marks", "issues", "review", "items", "size"}.
 
     min_left > 0: chỉ xử lý dòng bắt đầu từ tỉ lệ bề ngang này trở sang phải (khối chữ ký).
     "items": từng dòng hoặc ô kèm khung, tính theo point của trang cỡ "size" (chỉ có khi OCR).
 
+    book: chế độ sách số hóa. Cần đọc được ý và nhanh, không cần soát từng số: dùng lớp chữ sẵn có nếu tốt;
+    bỏ dò bảng, dấu đỏ, khối "Nơi nhận" và đối chiếu số; chỉ đánh dấu đoạn đọc kém.
+
     Không an toàn khi gọi song song: bên gọi phải cho chạy lần lượt.
     """
     digital, issues = inspect(page)
+    if book and not digital:
+        # sách quét đã có lớp chữ ẩn đủ dấu và gần như toàn âm tiết hợp lệ: dùng luôn, khỏi OCR
+        layer = page.get_text("text").strip()
+        if len(layer) >= 200 and ratio(layer) >= 0.95 and not broken_layer(layer) and not lost_marks(layer):
+            digital, issues = True, ["dùng lớp chữ có sẵn trong tệp"]
+    if book and not digital and picture_share(page) > PICTURE_SHARE:
+        # bìa, ảnh minh họa: chữ nghệ thuật trên nền ảnh đọc ra rác, giữ nguyên ảnh gốc
+        return {"text": "", "source": "image", "grade": None, "valid": 0.0, "marks": [], "issues": [], "review": [],
+                "size": (page.rect.width, page.rect.height), "turn": 0, "items": []}
     if digital:
         text = page.get_text("text", sort=True).strip()
         lines = [{"b": ln["bbox"], "t": "".join(sp["text"] for sp in ln["spans"])}
                  for blk in page.get_text("dict", sort=True)["blocks"] if blk.get("type") == 0 for ln in blk["lines"]]
-        gone = distribution_drop(lines, page.rect.width) if lines else set()
+        gone = distribution_drop(lines, page.rect.width) if lines and not book else set()
         if gone:  # lớp chữ cũng bỏ khối Nơi nhận; trang không có khối này thì giữ nguyên
             text = "\n".join(e["t"] for e in lines if id(e) not in gone).strip()
             log.info("đã bỏ khối Nơi nhận (%d dòng) khỏi lớp chữ", len(gone))
@@ -528,7 +550,7 @@ def run(page, dpi=300, beams=4, min_left=0.0):
     rgb = tien_xu_ly.render(page, dpi)
     if cv2.Laplacian(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY), cv2.CV_64F).var() < 300:
         issues.append("ảnh mờ")
-    marks = red_marks(rgb)
+    marks = [] if book else red_marks(rgb)
     hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
     follow = [(((hsv[:, :, 0] > 95) & (hsv[:, :, 0] < 140) & (hsv[:, :, 1] > 60)) * 255).astype(np.uint8)]
     cleaned, done = tien_xu_ly.clean(page, dpi, TESSDATA, follow)
@@ -537,10 +559,10 @@ def run(page, dpi=300, beams=4, min_left=0.0):
         issues += [part for part in done.split(", ") if not part.startswith("xóa") or int(part.split()[1]) > 200]
 
     target = cleaned[0]
-    blocks, items, _, words = read(target, dpi)
+    blocks, items, _, words = read(target, dpi, not book)
     text = markdown(blocks, dpi)
     if ratio(text) < 0.8 and done != "ảnh không cần chỉnh":  # đọc kém: thử lại trên ảnh gốc
-        other = read(page, dpi)
+        other = read(page, dpi, not book)
         if validity(markdown(other[0], dpi))[0] > validity(text)[0]:
             target, (blocks, items, _, words) = page, other
             blue = (hsv[:, :, 0] > 95) & (hsv[:, :, 0] < 140) & (hsv[:, :, 1] > 60)
@@ -555,7 +577,7 @@ def run(page, dpi=300, beams=4, min_left=0.0):
                   for kind, value in blocks]
         blocks = [b for b in blocks if b[0] == "lines" or b[1][0]]
     # Bỏ khối "Nơi nhận" và vết con dấu: chữ lưu chỉ gồm nội dung văn bản và khối ký
-    gone = distribution_drop(items, target.rect.width)
+    gone = set() if book else distribution_drop(items, target.rect.width)
     if gone:
         items = [e for e in items if id(e) not in gone]
         wanted = {id(e) for e in items}
@@ -564,9 +586,10 @@ def run(page, dpi=300, beams=4, min_left=0.0):
                   for kind, value in blocks]
         blocks = [b for b in blocks if b[0] == "lines" or b[1][0]]
         log.info("đã bỏ khối Nơi nhận và vết con dấu (%d mục)", len(gone))
-    reread(bang.render(target, dpi), items, dpi)
-    if check_numbers(bang.render(target, dpi), items, words, blue, dpi) >= MAX_CHECKS:
-        issues.append(f"trang nhiều số: chỉ đối chiếu {MAX_CHECKS} chỗ đầu")
+    reread(bang.render(target, dpi), items, dpi)  # rẻ, trả lại dấu cho dòng đọc hỏng: sách cũng cần
+    if not book:
+        if check_numbers(bang.render(target, dpi), items, words, blue, dpi) >= MAX_CHECKS:
+            issues.append(f"trang nhiều số: chỉ đối chiếu {MAX_CHECKS} chỗ đầu")
 
     model = corrector()
     model.rejected.clear()
@@ -580,7 +603,7 @@ def run(page, dpi=300, beams=4, min_left=0.0):
     # lớp chữ ẩn có sẵn trong PDF scan: chỗ hai bên đọc khác nhau thì đánh dấu để người kiểm tra
     turned = target is not page and any(part.startswith("xoay ") for part in done.split(", "))
     layer_notes = lop_chu.compare([e.get("f", e["t"]) for e in items], [e["b"] for e in items],
-                                  lop_chu.layer_words(page), use_y=not turned)
+                                  lop_chu.layer_words(page), use_y=not turned) if not book else {}
     if layer_notes:
         issues.append(f"lớp chữ trong PDF khác OCR ở {sum(len(v) for v in layer_notes.values())} chỗ")
 
@@ -612,6 +635,9 @@ def run(page, dpi=300, beams=4, min_left=0.0):
         good, total = validity(final)
         if total >= 3 and good / total < 0.6:
             reasons.append("đoạn đọc kém (nhiều chữ vô nghĩa, có thể là con dấu, chữ ký, công thức hoặc tiếng nước ngoài)")
+        if book:  # sách chỉ cần soát đoạn đọc kém, không soát từng số, từng dấu
+            reasons = [r for r in reasons if r.startswith("đoạn đọc kém")]
+            entry.pop("k", None)
         if reasons:
             entry["k"] = "; ".join(reasons)
             review.append({"text": final, "read": entry["t"], "reason": entry["k"], "y": entry["b"][1]})

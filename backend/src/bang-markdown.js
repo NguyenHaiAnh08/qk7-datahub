@@ -61,4 +61,50 @@ function tachBang(content, bangTruoc = null) {
   return { khoi, bang_cuoi: truoc };
 }
 
-module.exports = { tachBang, laHang };
+// ---------- Cho chat AI: không cắt cụt hàng bảng, nhắc đối chiếu khi có ô đọc không được ----------
+const HANG_TOI_DA = 1200; // một hàng đưa cho model tối đa chừng này ký tự
+const tachCot = (t) => String(t || '').split(/; (?=[^;:]{1,60}: )/);
+/** Câu do tachBang tạo ra ("STT: 1; Tên: …; …"). Văn xuôi pháp lý hầu như không có dạng này. */
+const laCauHang = (t) => { const c = tachCot(t); return c.length >= 3 ? c.every((x) => /^[^;:]{1,60}: /.test(x)) : c.length === 2 && /^(S?TT|Cột \d+): /.test(c[0]); };
+const chuCua = (s) => new Set(chuan(s).toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) || []);
+
+/** Chữ của một câu khi đưa cho model: văn xuôi cắt ở max; hàng bảng giữ trọn, quá dài thì bỏ cả cột ít liên quan chứ không cắt giữa cột. */
+function catCau(text, question, max) {
+  const t = String(text || '');
+  if (t.length <= max) return t;
+  if (!laCauHang(t)) return t.slice(0, max);
+  if (t.length <= HANG_TOI_DA) return t;
+  const cot = tachCot(t);
+  const hoi = chuCua(question);
+  const diem = cot.map((c, i) => (i < 2 ? Infinity : [...chuCua(c)].filter((w) => hoi.has(w)).length)); // hai cột đầu là khoá (STT, tên)
+  const giu = new Set();
+  let dai = 0;
+  for (const i of cot.map((_, i) => i).sort((a, b) => diem[b] - diem[a] || a - b)) {
+    if (dai + cot[i].length > HANG_TOI_DA && giu.size) continue;
+    giu.add(i); dai += cot[i].length + 2;
+  }
+  const out = cot.filter((_, i) => giu.has(i)).join('; ').slice(0, HANG_TOI_DA);
+  return giu.size < cot.length ? `${out}; (còn ${cot.length - giu.size} cột)` : out;
+}
+
+/** Cắt một đoạn ở khoảng max nhưng không cắt giữa hàng bảng: đang dở hàng thì lấy hết hàng đó. */
+function catDoan(text, max) {
+  const t = String(text || '');
+  if (t.length <= max) return t;
+  const dau = t.lastIndexOf('\n', max) + 1;
+  if (!/^\s*\|/.test(t.slice(dau, dau + 20))) return t.slice(0, max);
+  const cuoi = t.indexOf('\n', max);
+  return t.slice(0, cuoi < 0 || cuoi - dau > HANG_TOI_DA ? max : cuoi);
+}
+
+const O_NGHI_NGO = '[?]';
+const NHAC_O = '⚠ Trong bảng có ô máy không đọc được (ký hiệu [?])';
+/** Dòng nhắc đối chiếu; pages: số trang của các hàng đã dùng. */
+const nhacO = (pages = []) => {
+  const trang = [...new Set(pages.filter(Boolean))];
+  return `${NHAC_O}, đồng chí đối chiếu bản gốc${trang.length ? ` trang ${trang.join(', ')}` : ''}.`;
+};
+/** Thêm dòng nhắc nếu câu trả lời còn ký hiệu [?] mà chưa được nhắc. */
+const kemNhacO = (answer, pages) => (String(answer).includes(O_NGHI_NGO) && !String(answer).includes(NHAC_O) ? `${answer}\n${nhacO(pages)}` : answer);
+
+module.exports = { tachBang, laHang, laCauHang, catCau, catDoan, nhacO, kemNhacO, O_NGHI_NGO };

@@ -4,6 +4,39 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.145-bo-luat-moi] — 2026-12-28
+
+- **Bộ luật trả lời mới, bật bằng `AI_BO_LUAT=moi`** (đặt ở `backend/.env` và `boxchat/.env`; bỏ dòng đó rồi khởi động lại là về luật cũ): model được dặn trả lời thẳng ở dòng đầu, nêu căn cứ, ghi phép cộng nhiều chặng, bỏ đoạn khác đối tượng/khoản, nói rõ phần còn thiếu.
+- Khi bật, **hậu kiểm không xoá dòng nào** (cả đường lọc câu lẫn đường đọc cả văn bản). Con số chưa đối chiếu được chỉ bị nhắc ở cuối câu trả lời, **số do model bịa vẫn hiện ra**. Các luật đảo phủ định, chữ lạ, nhầm chủ thể/vai trò không còn chặn.
+- Thứ tự câu trả lời: đáp án cuối, rồi phép tính, sau cùng là căn cứ (cả chat AI cổng 8001). Câu hỏi dài tới 1500 ký tự (trước 300) vẫn đi đường lọc câu và đường đọc cả văn bản.
+- **Model đọc trước:** câu hỏi nội dung về một văn bản đi qua model trước mọi đường trả thẳng (trả nguyên Điều theo tên, "không có Điều N", không nêu thuộc tính, không nêu lý do). Đếm, liệt kê, hỏi lại lượt trước, người ký, ngày ban hành vẫn tra CSDL. Văn bản dài vẫn chỉ đưa các đoạn liên quan, không đưa trọn.
+- Hỏi "Điều N" thì đưa các câu của Điều đó, tìm theo tiêu đề trong chữ (cây Điều khoản có văn bản dựng thiếu). Trần mỗi câu nguồn 1500 ký tự (trước 380), tổng nguồn 9000 ký tự. Số hiệu không có trong kho thì đọc văn bản có nhắc tới nó, trong phạm vi quyền.
+- Giữ nguyên: lọc cấp mật, vân tay cấp 3 trở lên, khoá quyền xem, lọc lệnh cài trong tài liệu, giới hạn thời gian. Các đường trả lời không qua model không đổi.
+- Phép kiểm phân quyền (`do-chat-ai.js quyen`): model giả trả chữ khi bật luật mới, để phép đối chứng còn đo được rò rỉ.
+
+## [v1.8.144-thoi-han-cong-don] — 2026-12-28
+
+- **Chat nhận thời hạn cộng từ nhiều bước:** con số không có trong văn bản vẫn được giữ nếu bằng tổng mọi số cùng đơn vị (ngày, ngày làm việc, tháng, năm, giờ, tuần) của các câu được trích; dưới câu trả lời ghi phép cộng để người dùng kiểm lại. Cộng sai, sai đơn vị hoặc thiếu câu nguồn thì vẫn bỏ.
+- Một dòng trả lời được dài tới 800 ký tự (trước 400, câu dài bị cắt); mức sinh chữ mặc định `AI_NUM_PREDICT` từ 300 lên 500.
+- Số đánh thứ tự ý "(1) (2)" chạy liên tiếp từ 1 không còn bị coi là số bịa.
+- Ghi lý do loại dòng vào `backend/logs/ly-do-loai.log` (chỉ số dòng giữ/loại và mã lý do, không ghi nội dung).
+- Hạn chế: nguồn liệt kê các mức thay thế nhau (không phải các bước nối tiếp) thì phép cộng vẫn lọt, cần xem dòng phép cộng. Đường đọc cả văn bản chưa đổi.
+
+## [v1.8.143-ocr-sach] — 2026-12-28
+
+
+- **Chế độ đọc riêng cho sách Thư viện số**, vẫn chung một hàng đợi và một dịch vụ OCR (backend gửi `profile=book` cho tệp trong `uploads/thu-vien-so/`). Sách bỏ: dò bảng, dấu đỏ, khối "Nơi nhận", đối chiếu số, so lớp chữ; chỉ đánh dấu đoạn đọc kém. Vẫn giữ làm sạch ảnh, đọc lại dòng mất dấu và ProtonX (1 beam).
+- **Bìa và trang ảnh kín trang** (phủ màu/tối trên 45%) không OCR nữa: màn So sánh hiện nguyên ảnh gốc, không còn chữ rác. Ảnh nhỏ nằm giữa trang chữ vẫn OCR như thường.
+- Trang sách quét đã có lớp chữ ẩn đủ dấu (từ 200 ký tự) thì dùng luôn, không OCR.
+- Sách đọc lâu không còn báo quản trị. Thêm `OCR_BG_BOOK_HOURS` (mặc định trống) để chỉ đọc sách trong khung giờ.
+- Bảng trong sách chỉ đọc thành chữ, không giữ hàng cột. Chưa làm: chia theo chương, hai thẻ Văn bản/Sách, tóm tắt sách. Chưa đo trên sách thật. Cần khởi động lại backend, OCR 8002 và 8003.
+
+## [v1.8.142-hang-bang] — 2026-12-28
+
+- **Chat không còn cắt cụt hàng bảng** (trước đây cắt ở 380 ký tự, mất cột cuối). Hàng được đưa trọn cho model; dài quá 1.200 ký tự thì bỏ cả cột ít liên quan, giữ hai cột đầu và cột được hỏi. Hai đường đọc đoạn cũng không cắt giữa hàng. Trên dữ liệu máy dev: 233/2.686 hàng trước đây bị cắt.
+- **Cảnh báo ô nghi ngờ:** câu trả lời lấy từ hàng có ô `[?]` (OCR không đọc được) kèm dòng nhắc đối chiếu bản gốc và số trang.
+- Chưa nhận biết được ô đọc sai mà không có `[?]`. Kho AI (boxchat) chưa đổi. Cần khởi động lại backend.
+
 ## [v1.8.141-chan-bia-ly-do] — 2026-12-28
 
 - **Câu hỏi lý do** ("vì sao", "lý do", "mục đích gì"…): văn bản không có câu viết thẳng lý do hoặc mục đích thì trả câu cố định, không hỏi model. Dòng "Căn cứ …", "Theo đề nghị …" không tính là lý do. Có câu nêu lý do thì câu model viết phải bám câu đó, không thì bị bỏ. Áp dụng cho đường câu có mã, đường đọc cả văn bản và boxchat (`core/causal.py`).

@@ -51,7 +51,7 @@ function boot() {
     embed: require(path.join(B, 'src', 'ai-semantic')).embedCached,
   };
 }
-const LLM = { model: process.env.OLLAMA_MODEL || 'qwen2.5:3b', num_ctx: 3072, num_predict: 220, temperature: 0, timeout_s: Number(process.env.DO_TIMEOUT) || 240 };
+const LLM = { model: process.env.OLLAMA_MODEL || 'qwen2.5:3b', num_ctx: Number(process.env.DO_NUM_CTX) || 3072, num_predict: 220, temperature: 0, timeout_s: Number(process.env.DO_TIMEOUT) || 240 };
 
 
 // Dừng sớm nếu Ollama không có model: lúc đó model lỗi 404, hàm trả null và kết quả "từ chối" trông như thật.
@@ -114,7 +114,8 @@ async function suiteQuyen() {
   const bank = loadBank();
   const qOf = (code) => bank.find((b) => b.van_ban === code)?.items[0]?.hoi[0]?.q || 'Điều 1 quy định về nội dung gì?';
   let calls = 0;
-  const ask = async () => { calls++; return ''; }; // model giả: không tốn thời gian, vẫn đi hết đường kiểm quyền
+  // Luật mới (AI_BO_LUAT=moi) trả null khi model im lặng, nên model giả phải trả chữ thì phép đối chứng mới có nghĩa.
+  const ask = async () => { calls++; return require('../backend/src/ai-bo-luat').boLuatMoi() ? 'Trả lời giả [S1].' : ''; }; // model giả: không tốn thời gian, vẫn đi hết đường kiểm quyền
   const fails = []; let allowedAnswered = 0, allowedTotal = 0, denied = 0;
 
   console.log(`Văn bản có câu đã đọc: ${docs.length} (cấp thật trong CSDL: ${[...new Set(docs.map((d) => d.security_level_id))].join(',')}; phép thử giả lập cấp 1–5 trong bộ nhớ)`);
@@ -357,7 +358,7 @@ async function suiteKho() {
     rows.push({ id: c.id, loai: c.loai, vb: c.van_ban.join(' + '), nguon: c.nguon || null, q: c.q, can: c.can, khop: khop.length, tong: c.can.length, bay, dung, mot_phan: !dung && !!r && khop.length > 0 && !bay.length,
       how: r ? r.how : (err ? 'loi' : 'null'), giay: +((Date.now() - t0) / 1000).toFixed(1), tra: r ? r.answer : null, loi: err || null,
       trich_dan: r ? (r.citations || []).map((x) => x.document_code || x.file_id).filter(Boolean) : [], dung_van_ban: r ? (r.citations || []).some((x) => c.van_ban.includes(x.document_code) || (c.file_id && x.file_id === c.file_id)) : false,
-      lydo_bo: trace ? trace.dropped.map((d) => d.why) : null, so_nguon: trace ? trace.sources.length : null, so_dong_model: trace ? trace.lines.length : null,
+      lydo_bo: trace ? trace.dropped.map((d) => d.why) : null, dong_bo: trace ? trace.dropped : null, so_nguon: trace ? trace.sources.length : null, so_dong_model: trace ? trace.lines.length : null,
       nguon_co_can: trace ? c.can.map((s) => trace.sources.some((x) => co(fold(x.text), s))) : null });
     save(file, rows); process.stdout.write(`\r${rows.length} câu, đúng ${rows.filter((x) => x.dung).length}   `);
   }

@@ -861,13 +861,23 @@ class AgentTutor:
                 "   - Nội dung văn bản: Trích xuất trung thực nội dung thể hiện trong thân văn bản (kể cả khi văn bản ghi nội dung thử nghiệm như 'NỘI DUNG DEMO').\n"
                 "   - Số hiệu, ngày tháng năm, trích yếu: Nêu chính xác theo thông tin ghi trên văn bản.\n"
                 "3. TUYỆT ĐỐI KHÔNG tự bịa đặt, suy đoán ngoài văn bản, không nhầm lẫn thể loại văn bản khác.\n"
-                f"4. Tác phong xưng hô và trình bày chuẩn mực điều lệnh Quân đội: Mở đầu câu trả lời bằng lời chào riêng biệt '{salut_clean}.'. Sau đó xuống dòng nêu rõ căn cứ văn bản và nội dung quy định theo từng câu ngắn gọn, dứt khoát, không dồn thành đoạn dài lê thê. Chỉ trả lời đúng ý được hỏi, tối đa 4 ý; không chép nguyên cả đoạn, không thêm thông tin ngoài câu hỏi.\n"
+                f"4. Tác phong xưng hô và trình bày chuẩn mực điều lệnh Quân đội: Mở đầu câu trả lời bằng lời chào riêng biệt '{salut_clean}.'. Sau đó xuống dòng {'trả lời thẳng đáp án trước rồi mới nêu căn cứ,' if os.getenv('AI_BO_LUAT', '').strip().lower() == 'moi' else 'nêu rõ căn cứ văn bản và nội dung quy định'} theo từng câu ngắn gọn, dứt khoát, không dồn thành đoạn dài lê thê. Chỉ trả lời đúng ý được hỏi, tối đa 4 ý; không chép nguyên cả đoạn, không thêm thông tin ngoài câu hỏi.\n"
                 "5. Mọi luận điểm, số liệu, trích dẫn bắt buộc phải kèm theo số trang chính xác dạng [p.X] ngay sau nội dung được trích xuất.\n"
                 f"6. Chỉ khi 100% danh sách bằng chứng hoàn toàn không có thông tin liên quan đến câu hỏi, mới trả lời duy nhất câu: '{NO_DATA_FALLBACK_MESSAGE}'. Nếu đã trích xuất được thông tin, TUYỆT ĐỐI KHÔNG chèn thêm câu từ chối này vào cuối câu trả lời.\n"
                 f"7. Nếu câu hỏi đề cập đến một số hiệu văn bản cụ thể mà số hiệu đó KHÔNG CÓ trong DANH SÁCH BẰNG CHỨNG, TUYỆT ĐỐI KHÔNG được suy đoán bừa (như tự nhận là Quân khu 7 hay bất kỳ cơ quan nào). Phải trả lời đúng mẫu từ chối quy định.\n"
             )
 
             # Luật đi ở trường "system", tài liệu và câu hỏi ở "prompt": model phân biệt được lệnh với dữ liệu
+            # Bộ luật trả lời mới (AI_BO_LUAT=moi); bản đầy đủ ở backend/src/ai-bo-luat.js: sửa một bên thì sửa cả hai
+            if os.getenv("AI_BO_LUAT", "").strip().lower() == "moi":
+                system_prompt += (
+                    "BỔ SUNG BẮT BUỘC:\n"
+                    "- THỨ TỰ TRÌNH BÀY (thay cho thứ tự ở mục 4): sau lời chào, câu đầu là đáp án cuối (số ngày, kết luận), hoặc ghi 'Chưa đủ căn cứ' và nêu rõ phần còn thiếu; "
+                    "rồi phép tính nếu có; sau cùng là mục 'Căn cứ:' liệt kê từng mốc kèm điều/khoản/điểm và [p.X]. Không mở đầu bằng căn cứ, không gắn [p.X] vào lời chào, không nói một ý hai lần; thiếu chặng thì không cộng.\n"
+                    "- Bỏ đoạn trùng ký hiệu điểm/tiết nhưng khác đối tượng, khoản, điều.\n"
+                    "- Thiếu chặng hoặc chữ quét mờ: nói chính xác phần thiếu, không thay bằng đoạn nộp hồ sơ, biểu mẫu.\n"
+                    "- Không tiết lộ thông tin ngoài phạm vi phân quyền của phiên.\n"
+                )
             system_prompt += SOURCE_IS_DATA + (CAUSE_RULE if is_causal(query) else "") + "\n"
             prompt = (
                 f"{history_str}"

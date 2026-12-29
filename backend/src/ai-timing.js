@@ -63,4 +63,17 @@ function logChatTime(res, clearance) {
   });
 }
 
-module.exports = { logChatTime, recordCall, callSummary };
+const DROP_FILE = path.join(__dirname, '..', 'logs', 'ly-do-loai.log');
+/** Một dòng mỗi lượt kiểm câu trả lời: "thời điểm  số dòng giữ  số dòng loại  mã lý do". Chỉ ghi mã, không ghi nội dung. */
+function logDrops({ lines = [], dropped = [] } = {}) {
+  const line = `${new Date().toISOString()}\tgiu=${lines.length}\tbo=${dropped.length}\t${dropped.map((d) => d.why).join(',') || '-'}\n`;
+  fs.mkdir(path.dirname(DROP_FILE), { recursive: true }, () => {
+    fs.stat(DROP_FILE, (err, st) => {
+      const write = () => fs.appendFile(DROP_FILE, line, () => {});
+      if (!err && st.size > MAX_BYTES) fs.rename(DROP_FILE, `${DROP_FILE}.1`, write);
+      else write();
+    });
+  });
+}
+
+module.exports = { logChatTime, recordCall, callSummary, logDrops };

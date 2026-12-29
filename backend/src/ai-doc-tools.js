@@ -3,6 +3,7 @@
 // so khớp không dấu, lọc hàng trong bảng, tách câu hỏi hai vế, chọn đoạn cho văn bản dài, kiểm lại số trong câu trả lời.
 // Ý tưởng tham khảo dự án "Trợ lý văn thư" của đồng nghiệp (nhánh s0n9), viết lại cho bot này.
 // ============================================================
+const { catDoan, O_NGHI_NGO } = require('./bang-markdown');
 const { foldText } = require('./doc-code');
 
 /** Chữ không dấu, bỏ mọi ký tự ngăn cách: OCR sai dấu hay dính chữ ("NGUYỄNVĂN") vẫn khớp. */
@@ -100,7 +101,7 @@ function tableAnswer(pages, question) {
       // Hỏi hai ý mà bảng chỉ có một: để model trả lời, đừng trả thiếu
       if (/(?<![a-z])va(?![a-z])/.test(asked) && cols.length < 2) continue;
       const who = nameCol >= 0 ? ` của ${rows[0][nameCol]}` : '';
-      return { page: table.page, text: cols.map((c) => `${table.header[c]}${who}: ${rows[0][c]}.`).join('\n') };
+      return { page: table.page, doubt: rows[0].some((c) => String(c).includes(O_NGHI_NGO)), text: cols.map((c) => `${table.header[c]}${who}: ${rows[0][c]}.`).join('\n') };
     }
     if (nameCol >= 0 && !cols.length && LIST_RE.test(asked) && !OTHER_ASK_RE.test(asked)) {
       const list = rows.map((row, i) => `${i + 1}. ${row[nameCol]}`).join('\n');
@@ -147,7 +148,7 @@ function partNames(pages) {
  * @returns {Promise<string>} các đoạn đã chọn, theo thứ tự trang, có nhãn phần
  */
 async function selectPassages({ pages, question, budget, passages, embed }) {
-  const list = passages.map((p) => ({ ...p, text: p.text.slice(0, 1500), terms: termsOf(p.text) }));
+  const list = passages.map((p) => ({ ...p, text: catDoan(p.text, 1500), terms: termsOf(p.text) }));
   const want = [...termsOf(question)];
   const weight = new Map(want.map((w) => [w, Math.log(1 + list.length / (1 + list.filter((p) => p.terms.has(w)).length))]));
   const score = list.map(() => 0);

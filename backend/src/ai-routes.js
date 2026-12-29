@@ -16,6 +16,7 @@ const { foldText, findDocCodes } = require('./doc-code');
 const { parseDocQuestion, answerDocQuestion, answerBySemantic, refFromHistory, findRef, hoiVanBanNay, findDocuments } = require('./ai-article');
 const { answerWholeDoc, askModel } = require('./ai-whole-doc');
 const { answerByClauses, answerMoneyMissing, articleFromTree } = require('./ai-clause');
+const { modelDocTruoc } = require('./ai-bo-luat');
 const { answerStructured, traLoiNhacToi, gocHoiVeVanBan, goiTen } = require('./ai-tra-cuu');
 const tier2Log = require('./ai-tier2-log');
 const semantic = require('./ai-semantic');
@@ -23,8 +24,9 @@ const { parseSwitchQuestion, answerSignerList } = require('./ai-followup');
 const { tachVe, ghepTraLoi, noiLichSu, chayMotVe, coVanBan } = require('./ai-tach-ve');
 const { restoreDiacritics } = require('./ai-khoi-phuc-dau');
 const { expandTypeAbbr } = require('./doc-code');
-const { logChatTime, recordCall } = require('./ai-timing');
+const { logChatTime, recordCall, logDrops } = require('./ai-timing');
 const { NO_REASON } = require('./ai-fact-check');
+const { kemNhacO } = require('./bang-markdown');
 const chatLog = require('./ai-chat-log');
 const msg = require('./ai-messages');
 const pageQuality = require('./page-quality');
@@ -343,6 +345,10 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
         const [head, ...rest] = body.answer.replace(FALLBACK_FOOTER, '').trimEnd().split('\n');
         return sendRaw({ ...body, answer: [head, TIMEOUT_NOTE, ...rest].join('\n'), synthesis_mode: 'ai_timeout' });
       };
+      // Đường nào trích nguyên văn hàng bảng còn ô đọc không được cũng phải nhắc đối chiếu
+      const sendNoted = res.json.bind(res);
+      res.json = (body) => sendNoted(typeof body?.answer === 'string'
+        ? { ...body, answer: kemNhacO(body.answer, (body.citations || []).map((c) => c.page)) } : body);
       // Quyền xem văn bản đang bị khoá: lọc MỌI câu trả lời ở một chỗ (mọi đường đều trả qua res.json). Gắn sau nhật ký để nhật ký ghi đúng câu đã lọc.
       const scope = viewScope ? await viewScope(req.user) : null;
       if (scope) {
@@ -447,6 +453,26 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
         });
       }
 
+      // Bộ luật mới: câu hỏi nội dung về một văn bản cho model đọc trước, trước mọi đường trả thẳng. Không được thì đi tiếp như cũ.
+      if (modelDocTruoc(query)) {
+        try {
+          const llm = await llmFor();
+          const doc = await answerByClauses({ pool: await getPool(), sql, clearance: user_clearance, fileId: file_id || null, salutation, isUnlocked: isBiometricTrustedForDoc,
+            query, history, llm, ask: askModel, onTrace: logDrops, embed: semantic.embedCached, rerankFn: rerankCandidates });
+          if (doc) {
+            const { found, how, ...body } = doc;
+            const coverage = await pageQuality.noticeFor({ pool: await getPool(), sql }, body.citations.map((c) => c.file_id));
+            if (coverage) body.answer = `${body.answer}\n\n${coverage}`;
+            return res.json({
+              ...body, retrieval_mode: 'sql_clause', synthesis_mode: 'ai_clause',
+              reasoning: { mem: `[Model đọc trước] Cấp quyền ${user_clearance}`, think: 'Model đọc các đoạn của văn bản rồi trả lời.', tool_call: '[SQL Server] DOCUMENT_SENTENCE.' },
+            });
+          }
+        } catch (firstErr) {
+          console.warn('[AI chat] Model đọc trước lỗi, đi tiếp đường cũ:', firstErr.message);
+        }
+      }
+
       // Câu có đáp án chắc chắn từ CSDL: hội thoại, đếm Điều/khoản, Điều không tồn tại, nhiều số hiệu
       try {
         const pool = await getPool();
@@ -457,7 +483,7 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
           answerOne: async (q, fid) => {
             const llm = await llmFor();
             return answerByClauses({ ...base, query: q, history: [], fileId: fid, salutation: '', llm, ask: askModel,
-              embed: semantic.embedCached, rerankFn: rerankCandidates });
+              embed: semantic.embedCached, rerankFn: rerankCandidates, onTrace: logDrops });
           },
         });
         if (st) {
@@ -641,7 +667,7 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
       // Câu hỏi mở về một văn bản đã có cây điều khoản: chọn các câu có mã, model chỉ tóm tắt và gắn mã, mã kiểm lại từng dòng
       try {
         const llm = await llmFor();
-        const byClause = await answerByClauses({ ...asker, pool: await getPool(), query, history, llm, ask: askModel, embed: semantic.embedCached, rerankFn: rerankCandidates, onMiss: (m) => tier2Log.record({ ...m, query }) });
+        const byClause = await answerByClauses({ ...asker, pool: await getPool(), query, history, llm, ask: askModel, onTrace: logDrops, embed: semantic.embedCached, rerankFn: rerankCandidates, onMiss: (m) => tier2Log.record({ ...m, query }) });
         if (byClause) {
           const { found, how, ...clauseBody } = byClause;
           // Nhãn mức chắc chắn lấy từ chất lượng trang đã lưu: thiếu trang khác với đủ trang nhưng vài trang cần kiểm

@@ -184,6 +184,9 @@ def layout_of(page, result):
                   **({"n": e["n"]} if e.get("n") else {}),  # số ký tự mỗi dòng trong ô bảng
                   **({"k": e["why"]} if e.get("why") else {}), **({"x": e["odd"]} if e.get("odd") else {})}
                  for e in result["items"] if e["t"].strip() or e.get("cell")]
+    elif result["source"] == "image":  # bìa, ảnh trong sách: cả trang hiện bằng ảnh gốc
+        w, h = result["size"]
+        items = [{"b": [0, 0, round(w, 1), round(h, 1)], "t": "", "img": True}]
     else:
         w, h = page.rect.width, page.rect.height
         items = []
@@ -196,9 +199,9 @@ def layout_of(page, result):
     return {"w": round(w, 1), "h": round(h, 1), "turn": result.get("turn", 0), "items": items}
 
 
-def read_one(doc, number):
+def read_one(doc, number, book=False):
     started = time.time()
-    result = quy_trinh.run(doc[number - 1], DPI, BEAMS)
+    result = quy_trinh.run(doc[number - 1], DPI, 1 if book else BEAMS, book=book)
     text = result["text"]
     if result["marks"]:  # mực đỏ bị bỏ khỏi ảnh, nên ghi lại dấu độ mật, độ khẩn đọc được
         text = f"[Dấu đỏ: {', '.join(result['marks'])}]\n{text}"
@@ -212,7 +215,7 @@ def read_one(doc, number):
             "review_count": len(result.get("review") or [])}
 
 
-def read_pages(content, wanted, budget):
+def read_pages(content, wanted, budget, book=False):
     started, out = time.time(), []
     with ONE_AT_A_TIME, pymupdf.open(stream=content, filetype="pdf") as doc:
         total = doc.page_count
@@ -220,7 +223,7 @@ def read_pages(content, wanted, budget):
             if out and budget > 0 and time.time() - started >= budget:
                 break
             try:
-                out.append(read_one(doc, number))
+                out.append(read_one(doc, number, book))
             except Exception:
                 log.exception("lỗi khi đọc trang %d", number)
                 if not out:
@@ -232,7 +235,7 @@ def read_pages(content, wanted, budget):
 
 @app.post("/api/ocr/pages")
 async def pages(file: UploadFile = File(...), pages: str = Form("[1]"), dpi: int = Form(0),
-                budget_seconds: float = Form(0.0)):
+                budget_seconds: float = Form(0.0), profile: str = Form("")):
     started = time.time()
 
     def reply(success, total=0, results=(), error=None):
@@ -246,7 +249,7 @@ async def pages(file: UploadFile = File(...), pages: str = Form("[1]"), dpi: int
         return JSONResponse(reply(False, error="tệp rỗng hoặc quá lớn"), status_code=400)
     try:
         wanted = [int(n) for n in json.loads(pages)]
-        total, results = await run_in_threadpool(chay, read_pages, content, wanted, budget_seconds)
+        total, results = await run_in_threadpool(chay, read_pages, content, wanted, budget_seconds, profile == "book")
         return reply(True, total, results)
     except Exception:
         log.exception("không đọc được tệp")  # chi tiết chỉ ghi ở log máy chủ

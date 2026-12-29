@@ -237,8 +237,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const guest: User = {
       user_id: 'GUEST',
       full_name: 'Đại biểu',
-      clearance_level_id: 2, // Công khai và Nội bộ
-      clearance_name: 'Nội bộ',
+      clearance_level_id: 1, // Chỉ Công khai
+      clearance_name: 'Công khai',
       roles: ['DELEGATE'],
       role_names: ['Đại biểu'],
       permissions: ['DOC_VIEW', 'DOC_DOWNLOAD', 'LECTURE_VIEW'],

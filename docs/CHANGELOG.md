@@ -4,6 +4,20 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.147-nhan-o-dang-nhap] — 2026-12-28
+
+- **Ô Tài khoản quân nhân và Mật khẩu:** khi nhãn đã nhảy lên viền thì ô bỏ nền trắng, chữ không còn bị mảng trắng cắt ngang; viền của ô đã điền đậm hơn. Ô còn trống giữ nguyên. Áp dụng cho cả hai tab đăng nhập.
+
+---
+
+## [v1.8.146-dai-bieu-cong-khai] — 2026-12-28
+
+- **Đại biểu chỉ còn quyền Cấp 1 – Công khai** (trước là Cấp 2 – Nội bộ). Đổi cả quyền thật ở backend (`GUEST_CLEARANCE_LEVEL = 1`), nhãn trên giao diện và lời hướng dẫn tham quan. Văn bản, tìm kiếm và trợ lý AI đều lọc theo quyền này.
+- **Thêm ô chọn nhanh "Giáo viên"** (USR-013, Cấp 2) ở trang đăng nhập Trung tâm Dữ liệu số; chỉ hiện khi `APP_MODE=dev`. Mật khẩu USR-013 đã đặt về mật khẩu demo trong CSDL.
+- **Thẻ đăng nhập thu gọn ở màn cao tới 860px** (trước là 780px) để hàng mới không đẩy nút "Đại biểu tham quan" xuống sau thanh bản quyền.
+
+---
+
 ## [v1.8.145-bo-luat-moi] — 2026-12-28
 
 - **Bộ luật trả lời mới, bật bằng `AI_BO_LUAT=moi`** (đặt ở `backend/.env` và `boxchat/.env`; bỏ dòng đó rồi khởi động lại là về luật cũ): model được dặn trả lời thẳng ở dòng đầu, nêu căn cứ, ghi phép cộng nhiều chặng, bỏ đoạn khác đối tượng/khoản, nói rõ phần còn thiếu.

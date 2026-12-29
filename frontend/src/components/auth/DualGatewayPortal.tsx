@@ -116,7 +116,7 @@ export const DualGatewayPortal: React.FC<DualGatewayPortalProps> = ({
 
   const isTraining = activePortal === 'training';
   const subtitle =
-    'mb-4 [@media(max-height:780px)]:mb-2 text-center text-[11px] font-bold text-slate-500 dark:text-slate-400';
+    'mb-4 [@media(max-height:860px)]:mb-2 text-center text-[11px] font-bold text-slate-500 dark:text-slate-400';
 
   return (
     <div ref={slotRef} className="w-full max-w-[460px] my-auto shrink-0">
@@ -131,12 +131,12 @@ export const DualGatewayPortal: React.FC<DualGatewayPortalProps> = ({
           }`}
         />
 
-        <div ref={bodyRef} className="p-5 sm:px-7 sm:py-6 [@media(max-height:780px)]:py-3">
+        <div ref={bodyRef} className="p-5 sm:px-7 sm:py-6 [@media(max-height:860px)]:py-3">
           <img
             src="/Logo_QSQK7.png"
             alt="Logo Trường Quân Sự Quân Khu 7"
             style={{ aspectRatio: '1074 / 1465' }}
-            className="h-20 sm:h-[84px] [@media(min-height:741px)_and_(max-height:780px)]:h-[68px] [@media(max-height:740px)]:h-[58px] w-auto mx-auto mb-3.5 [@media(max-height:780px)]:mb-2 object-contain drop-shadow-md"
+            className="h-20 sm:h-[84px] [@media(min-height:741px)_and_(max-height:860px)]:h-[68px] [@media(max-height:740px)]:h-[58px] w-auto mx-auto mb-3.5 [@media(max-height:860px)]:mb-2 object-contain drop-shadow-md"
           />
           <h1 className="sr-only">Đăng nhập {PORTALS[isTraining ? 1 : 0].label}</h1>
 
@@ -148,7 +148,7 @@ export const DualGatewayPortal: React.FC<DualGatewayPortalProps> = ({
           />
 
           {/* Cả hai biểu mẫu luôn được giữ, nên chữ đã gõ không mất khi chuyển qua lại */}
-          <div ref={panelsRef} className="u039-panels mt-3 [@media(max-height:780px)]:mt-2">
+          <div ref={panelsRef} className="u039-panels mt-3 [@media(max-height:860px)]:mt-2">
             <div
               id="portal-panel-datahub"
               role="tabpanel"

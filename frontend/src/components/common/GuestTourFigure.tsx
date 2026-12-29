@@ -35,8 +35,8 @@ const FIGURES: Record<FigureName, React.ReactNode> = {
   clearance: (
     <div className="gf-levels">
       {['Công khai', 'Nội bộ', 'Mật', 'Tối mật', 'Tuyệt mật'].map((name, i) => (
-        <div key={name} className={`gf-level ${i < 2 ? 'is-open' : 'is-shut'}`}>
-          {i < 2 ? <Unlock /> : <Lock />}
+        <div key={name} className={`gf-level ${i < 1 ? 'is-open' : 'is-shut'}`}>
+          {i < 1 ? <Unlock /> : <Lock />}
           <div>Cấp {i + 1}</div>
           <div>{name}</div>
         </div>

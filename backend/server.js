@@ -616,9 +616,9 @@ console.log(`[Session] ⏰ Idle timeout: ${SESSION_IDLE_TIMEOUT_MINUTES} phút (
 // ═══════════════════════════════════════════════════════════════
 // ✅ GUEST SESSION (cho Đại biểu tham quan Thư viện số) — P1-2
 // ═══════════════════════════════════════════════════════════════
-// Đại biểu (không đăng nhập) được xem và tải văn bản đến Cấp 2 – Nội bộ. Bài giảng vẫn chỉ Cấp 1
-// (các route bài giảng tự kiểm tra; tệp bài giảng lưu dạng DOC-LEC-… cũng giữ Cấp 1 ở dưới).
-const GUEST_CLEARANCE_LEVEL = 2;
+// Đại biểu (không đăng nhập) chỉ được xem và tải nội dung Cấp 1 – Công khai.
+// (tệp bài giảng lưu dạng DOC-LEC-… luôn giữ Cấp 1 ở dưới, kể cả khi nâng hằng số này).
+const GUEST_CLEARANCE_LEVEL = 1;
 const guestAwareClearance = (user, fileId) => (
   user?.is_guest && String(fileId || '').toUpperCase().startsWith('DOC-LEC-') ? 1 : (user?.clearance_level_id || 1)
 );
@@ -709,7 +709,7 @@ function requireGuestOrAuth(req, res, next) {
     });
   }
 
-  // Gán quyền Guest — đến Cấp 2, KHÔNG download
+  // Gán quyền Guest — chỉ Cấp 1, KHÔNG download
   req.user = {
     user_id: 'GUEST',
     full_name: 'Đại biểu',
@@ -762,7 +762,7 @@ app.use('/api', async function xacThucPhien(req, res, next) {
     }
   }
 
-  // Helper gán người dùng Khách / Đại biểu vãng lai an toàn (Công khai và Nội bộ)
+  // Helper gán người dùng Khách / Đại biểu vãng lai an toàn (chỉ Công khai)
   const assignGuestUser = () => {
     req.user = {
       user_id: 'GUEST',

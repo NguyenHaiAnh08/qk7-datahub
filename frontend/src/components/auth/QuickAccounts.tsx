@@ -1,6 +1,6 @@
 /* Chọn nhanh tài khoản thử nghiệm. Chỉ hiện khi máy chủ bật QUICK_LOGIN trong .env. */
 import React, { useEffect, useState } from 'react';
-import { UserCheck, KeyRound, FileEdit, FileText, Monitor, ShieldAlert } from 'lucide-react';
+import { UserCheck, KeyRound, FileEdit, FileText, Monitor, ShieldAlert, GraduationCap } from 'lucide-react';
 import { http } from '../../services/http';
 
 export interface QuickAccount {
@@ -39,6 +39,7 @@ const STYLE: Record<string, { Icon: typeof UserCheck; icon: string; active: stri
   vanthu: { Icon: FileText, icon: 'text-emerald-500 dark:text-emerald-400', active: 'bg-emerald-50 dark:bg-emerald-950/70 border-emerald-500/60 text-emerald-800 dark:text-emerald-200' },
   it: { Icon: Monitor, icon: 'text-cyan-500 dark:text-cyan-400', active: 'bg-cyan-50 dark:bg-cyan-950/70 border-cyan-500/60 text-cyan-800 dark:text-cyan-200' },
   admin: { Icon: ShieldAlert, icon: 'text-amber-500 dark:text-amber-400', active: 'bg-amber-50 dark:bg-amber-950/70 border-amber-500/60 text-amber-800 dark:text-amber-200' },
+  giaovien: { Icon: GraduationCap, icon: 'text-indigo-500 dark:text-indigo-400', active: 'bg-indigo-50 dark:bg-indigo-950/70 border-indigo-500/60 text-indigo-800 dark:text-indigo-200' },
 };
 
 const IDLE = 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700 dark:bg-slate-800/60 dark:hover:bg-slate-800 dark:border-slate-700/80 dark:text-slate-200';
@@ -69,7 +70,7 @@ export const QuickAccounts: React.FC<{
             type="button"
             onClick={() => onPick(a.username, password)}
             title={a.full_name}
-            className={`w-full p-1.5 sm:p-2 rounded-xl border text-left transition flex items-center justify-between cursor-pointer ${wide ? 'col-span-2' : ''} ${selected ? active : IDLE}`}
+            className={`w-full p-1.5 sm:p-2 [@media(max-height:860px)]:!py-1 rounded-xl border text-left transition flex items-center justify-between cursor-pointer ${wide ? 'col-span-2' : ''} ${selected ? active : IDLE}`}
           >
             <div className="min-w-0 pr-1">
               <div className="font-bold text-xs flex items-center gap-1">

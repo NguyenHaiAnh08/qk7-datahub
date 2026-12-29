@@ -4,6 +4,13 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.148-suc-khoe-he-thong] — 2026-12-29
+
+- Trang **Sức khoẻ hệ thống** (menu Hệ thống & Bảo mật, giữa Nhật ký và Phiên online): đánh giá chung, CPU, RAM, ổ đĩa, câu chat đang xử lý, tài liệu chờ đọc chữ, trạng thái, RAM và CPU từng thành phần; tự làm mới 15 giây. Số liệu máy chủ chỉ Quản trị viên tối cao (ROL-01) xem được.
+- Báo cáo `/api/admin/perf/system` gắn tên thành phần cho tiến trình (theo cổng nghe, chỉ Windows) và thêm `chat_active`.
+- Bảng **Tình trạng dịch vụ** (bộ giám sát, nút Thử lại, lịch sử) chuyển từ trang Tiến độ đọc toàn văn sang trang này; liên kết "Xem tình trạng" trên dải đỏ trỏ về đây.
+- Chưa có: lưu số liệu theo giờ, biểu đồ 24 giờ, số câu chat đang chờ.
+
 ## [v1.8.145-bo-luat-moi] — 2026-12-28
 
 - **Bộ luật trả lời mới, bật bằng `AI_BO_LUAT=moi`** (đặt ở `backend/.env` và `boxchat/.env`; bỏ dòng đó rồi khởi động lại là về luật cũ): model được dặn trả lời thẳng ở dòng đầu, nêu căn cứ, ghi phép cộng nhiều chặng, bỏ đoạn khác đối tượng/khoản, nói rõ phần còn thiếu.

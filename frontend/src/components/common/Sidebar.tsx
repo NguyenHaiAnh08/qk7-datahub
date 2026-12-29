@@ -27,6 +27,7 @@ import {
   Clock,
   Tags,
   X,
+  HeartPulse,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../../hooks/useAuth';
@@ -46,6 +47,7 @@ export type AdminTab =
   | 'positions'
   | 'logs'
   | 'sessions'
+  | 'health'
   | 'trash'
   | 'protection_config'
   | 'approvals'
@@ -120,6 +122,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
       { id: 'ranks',             label: 'Cấp bậc',       icon: Award,       permission: 'RANK_VIEW' },
       { id: 'positions',         label: 'Chức vụ',       icon: Briefcase,   permission: 'POSITION_VIEW' },
       { id: 'logs',              label: 'Nhật ký',       icon: Activity,    permission: 'AUDIT_VIEW' },
+      { id: 'health',            label: 'Sức khoẻ hệ thống', icon: HeartPulse, permission: 'AI_SYNC' },
       { id: 'sessions',          label: 'Phiên online',  icon: Monitor,     permission: 'SESSION_VIEW' },
       { id: 'trash',             label: 'Thùng rác',     icon: Trash2,      permission: 'DOC_TRASH_VIEW' },
     ],

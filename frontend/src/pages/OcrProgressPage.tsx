@@ -6,7 +6,6 @@ import { toast } from '../components/common/Toast';
 import { http } from '../services/http';
 import { OcrCompareModal } from '../components/ocr/OcrCompareModal';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
-import { ServicePanel } from '../components/common/ServiceStatus';
 import { OcrSettingsModal } from '../components/common/OcrSettingsModal';
 import { useAuth } from '../hooks/useAuth';
 
@@ -349,8 +348,6 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
           </button>
           </div>
         </div>
-
-        <ServicePanel />
 
         {data && !data.enabled && (
           <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-800 dark:text-amber-300 flex gap-2">

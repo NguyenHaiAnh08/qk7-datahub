@@ -1727,6 +1727,7 @@ PerfMonitorPopup (chỉ ROL-01)             perf-system.js: lấy mẫu CPU/RAM/
 - CPU và bộ nhớ của một bước là mức thay đổi của **cả tiến trình** trong lúc bước chạy; khi nhiều request chạy cùng lúc thì lẫn phần của nhau. Trên Windows, thời gian CPU có độ mịn khoảng 15 ms.
 - Chi phí đo trên máy phát triển (6000 request thử): thêm khoảng 0,1–0,25 ms mỗi request và khoảng 40–50 MB bộ nhớ.
 - Dịch vụ AI, OCR và agent vân tay chỉ được đo từ phía Gateway (thời gian gọi, trạng thái kết nối), chưa đo từng bước bên trong.
+- Trang **Sức khoẻ hệ thống** (`SystemHealthPage.tsx`, menu Quản trị, từ v1.8.148) đọc lại `GET /api/admin/perf/system` (chỉ ROL-01), `GET /api/system/services` (bộ giám sát, chuyển từ trang Tiến độ đọc toàn văn sang đây) và `GET /api/ai/ocr-progress`; tự làm mới 15 giây, không lưu lịch sử số liệu.
 
 ## 37. Kiến Trúc Phân Hệ Thư Viện Số, Phòng Đọc 3D & Tương Tác Độc Giả (v1.8.21 – v1.8.27)
 

@@ -88,7 +88,7 @@ Số tệp: 99 · Số route trích được: 242 · Dòng có route nhưng vi�
 | `src/password-routes.js` | 67 | 2 | backend/src/password-routes.js — Nhắc đổi mật khẩu mặc định (người dùng được bỏ qua) Đặt dưới /api/auth/ nên không đi qua bộ chặn duyệt; mỗi người chỉ đổi được mật khẩ... |
 | `src/pdf-router.js` | 466 |  | QK7 DataHub - PDF Router & Security Module Version: 2026.11 |
 | `src/pdfWatermarkServer.js` | 136 |  | _(chưa có mô tả)_ |
-| `src/perf-system.js` | 261 |  | Tài nguyên của máy chủ cho bảng đo hiệu năng (chỉ đọc). - Lấy mẫu định kỳ: CPU máy và tiến trình Node, bộ nhớ, độ trễ vòng lặp, số request đang chạy, pool SQL. |
+| `src/perf-system.js` | 299 |  | Tài nguyên của máy chủ cho bảng đo hiệu năng (chỉ đọc). - Lấy mẫu định kỳ: CPU máy và tiến trình Node, bộ nhớ, độ trễ vòng lặp, số request đang chạy, pool SQL. |
 | `src/perf-timing.js` | 369 | 5 | Đo thời gian phản hồi để tìm tác vụ nặng / tốn thời gian. Ghi ra file backend/logs/perf-YYYY-MM-DD.log (mỗi dòng 1 JSON): |
 | `src/perf-trace.js` | 400 |  | Dấu vết từng bước của mỗi tác vụ trên máy chủ (giữ trong bộ nhớ, không ghi đĩa). Mỗi request /api tạo một "trace"; mỗi việc bên trong là một "step": lớp trung gian, xử... |
 | `src/permissions.js` | 127 |  | Permission-Based RBAC Engine Cache 5 phút, admin ROL-01 bypass tự động. |

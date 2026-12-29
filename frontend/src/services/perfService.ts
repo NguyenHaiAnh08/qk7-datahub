@@ -95,6 +95,7 @@ export interface SystemReport {
   database: Failed | { files: { type: string; mb: number }[]; connections: number | null };
   services: Failed | { name: string; address: string; up: boolean; ms: number | null }[];
   gpu: Failed | { name: string; util_pct: number; memory_used_mb: number; memory_total_mb: number }[];
+  chat_active?: number;
 }
 
 const get = <T,>(path: string) =>

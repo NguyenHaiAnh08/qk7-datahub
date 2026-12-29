@@ -979,7 +979,7 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
       res.status(500).json({ error: err.message });
     }
   };
-  router.post('/chat', requirePermission('AI_QUERY'), handleChat);
+  router.post('/chat', requirePermission('AI_QUERY'), require('./perf-system').trackChat, handleChat);
 
   // Người dùng báo câu trả lời sai: lưu để đưa vào bộ hỏi thử
   router.post('/feedback', requirePermission('AI_QUERY'), (req, res) => {

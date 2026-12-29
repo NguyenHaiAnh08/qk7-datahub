@@ -45,6 +45,7 @@ import {
 
 import { TrashPage } from './TrashPage';
 import { SessionsPage } from './SessionsPage';
+import { SystemHealthPage } from './SystemHealthPage';
 import { OcrProgressPage } from './OcrProgressPage';
 import { useAuth } from '../hooks/useAuth';
 import { useDeviceMode } from '../contexts/DeviceModeContext';
@@ -917,6 +918,7 @@ const pinPendingCount = useMemo(
       case 'positions':   loadPositions();   break;
       case 'logs':
       case 'sessions':
+      case 'health':
       case 'trash':
       case 'ocr-progress':
         break;
@@ -3111,6 +3113,7 @@ const pinPendingCount = useMemo(
 
           {activeTab === 'logs' && (<SecurityAuditLog showToast={showToast} />)}
           {activeTab === 'sessions' && <SessionsPage embedded />}
+          {activeTab === 'health' && <SystemHealthPage />}
           {activeTab === 'ocr-progress' && <OcrProgressPage embedded />}
           {activeTab === 'trash' && <TrashPage embedded />}
           {activeTab === 'approvals' && (

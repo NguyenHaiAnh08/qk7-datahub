@@ -66,12 +66,12 @@ export const ServiceAlert: React.FC = () => {
           ? `Dịch vụ cần xử lý: ${broken.join(', ')}. Tự khởi động lại nhiều lần không được.`
           : 'Bộ giám sát dịch vụ đã ngừng. Kiểm tra trên máy chủ.'}
       </span>
-      <Link to="/admin-dashboard?tab=ocr-progress" className="underline">Xem tình trạng</Link>
+      <Link to="/admin-dashboard?tab=health" className="underline">Xem tình trạng</Link>
     </div>
   );
 };
 
-/** Bảng tình trạng dịch vụ trên trang Tiến độ đọc toàn văn. */
+/** Bảng tình trạng dịch vụ trên trang Sức khoẻ hệ thống. */
 export const ServicePanel: React.FC = () => {
   const { hasRole } = useAuth();
   const isAdmin = hasRole('ROL-01');

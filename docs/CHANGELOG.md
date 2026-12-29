@@ -37,6 +37,19 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 - **Cảnh báo ô nghi ngờ:** câu trả lời lấy từ hàng có ô `[?]` (OCR không đọc được) kèm dòng nhắc đối chiếu bản gốc và số trang.
 - Chưa nhận biết được ô đọc sai mà không có `[?]`. Kho AI (boxchat) chưa đổi. Cần khởi động lại backend.
 
+## [v1.8.142-huong-dan-dai-bieu] — 2026-12-28
+
+Chỉ áp dụng cho tài khoản Đại biểu; tài khoản khác không thấy và không tải phần này.
+
+- **Màn chào:** bấm "Đại biểu tham quan" ở trang đăng nhập thì hiện lời chào, rồi mời xem hướng dẫn thanh đầu trang.
+- **Bốn hướng dẫn riêng** (nội dung ở `constants/guestTours.ts`): Thanh đầu trang 11 bước, Văn bản số 21 bước (từng thẻ chỉ số, bảng thi đua, cơ cấu, xu hướng, tìm và lọc, mở văn bản), Bài giảng số 15 bước (gồm cách xem bài và một giờ dạy), Thư viện số 16 bước (gồm phòng đọc). Hướng dẫn Văn bản số không còn bước nào về thanh đầu trang.
+- **Mở lại:** nút "Khám phá hệ thống" trên ba trang, hoặc mục "Hướng dẫn sử dụng" trong bảng tài khoản. Xem xong một phần thì hiện bảng chọn phần tiếp theo.
+- **Trang cuộn tới đúng chỗ đang chỉ** (`SpotlightTour.tsx` viết lại, `utils/spotlightLayout.ts` mới): tính chỗ cuộn và chỗ đặt thẻ trước khi di chuyển, bám theo mục tiêu khi trang đổi bố cục. Hướng dẫn cũ mở lại ở bước cuối thay vì bước 1 và để thẻ che mục đang chỉ.
+- **Khung thống kê đang ẩn** thì tự hiện trong lúc hướng dẫn Văn bản số, xong trả về như cũ.
+- **Phím:** ← → chuyển bước, Esc thoát, Tab chỉ đi trong thẻ. Có chế độ giảm chuyển động.
+- **Bỏ:** hướng dẫn tự bật theo `localStorage` ở Văn bản số, khối CSS `.u197-*` trong `index.css`.
+
+
 ## [v1.8.141-chan-bia-ly-do] — 2026-12-28
 
 - **Câu hỏi lý do** ("vì sao", "lý do", "mục đích gì"…): văn bản không có câu viết thẳng lý do hoặc mục đích thì trả câu cố định, không hỏi model. Dòng "Căn cứ …", "Theo đề nghị …" không tính là lý do. Có câu nêu lý do thì câu model viết phải bám câu đó, không thì bị bỏ. Áp dụng cho đường câu có mã, đường đọc cả văn bản và boxchat (`core/causal.py`).

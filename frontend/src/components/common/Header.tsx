@@ -5,6 +5,7 @@ import { Popover, Tooltip } from 'antd';
 import {
   Building,
   Clock,
+  Compass,
   ShieldAlert,
   UploadCloud,
   BookOpen,
@@ -35,6 +36,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useDeviceMode } from '../../contexts/DeviceModeContext';
 import { useNetworkStatus } from '../../contexts/NetworkStatusContext';
 import { useAIChat } from '../../contexts/AIChatContext';
+import { useGuestTour } from '../../contexts/GuestTourContext';
 import { ThemeToggle } from './ThemeToggle';
 import { ServiceAlert } from './ServiceStatus';
 import { MainNavBar } from './MainNavBar';
@@ -175,6 +177,7 @@ export const Header: React.FC<HeaderProps> = ({
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [userPopoverOpen, setUserPopoverOpen] = useState(false);
   const { isChatOpen, toggleChat, aiStatus } = useAIChat();
+  const { available: canOpenGuide, accountMenuOpen: guideOpensAccount, openMenu: openGuide } = useGuestTour();
 
   useEffect(() => {
     if (!showClock) return;
@@ -285,7 +288,7 @@ export const Header: React.FC<HeaderProps> = ({
   void liveClock;
 
   const userPopoverContent = (
-    <div className="w-[380px] max-w-[92vw] max-h-[calc(100dvh-96px)] overflow-y-auto overscroll-contain p-1 text-slate-800 dark:text-slate-200 text-xs">
+    <div id="tour-account-menu" className="w-[380px] max-w-[92vw] max-h-[calc(100dvh-96px)] overflow-y-auto overscroll-contain p-1 text-slate-800 dark:text-slate-200 text-xs">
       <div className="px-3.5 py-2.5 border-b border-slate-100 dark:border-slate-800">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0">
@@ -633,8 +636,26 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       )}
 
+      {canOpenGuide && (
+        <div className="border-t border-slate-100 dark:border-slate-800 py-1">
+          <button
+            type="button"
+            onClick={() => {
+              setUserPopoverOpen(false);
+              setDropdownOpen(false);
+              openGuide();
+            }}
+            className="w-full flex items-center px-3 py-1.5 qk7-ipad-touch-row hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition text-left cursor-pointer"
+          >
+            <Compass className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 mr-2" />
+            <span>Hướng dẫn sử dụng</span>
+          </button>
+        </div>
+      )}
+
       <div className="border-t border-slate-100 dark:border-slate-800 pt-1">
         <button
+          id="tour-account-logout"
           onClick={() => {
             setUserPopoverOpen(false);
             setDropdownOpen(false);
@@ -712,7 +733,7 @@ export const Header: React.FC<HeaderProps> = ({
     return (
       <>
         {/* Khung Header + Nav gộp thành một khối dính nguyên khối để không bị rời/hở mép trên iPad Safari */}
-        <div className="sticky top-0 z-40 shrink-0 w-full max-w-full bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shadow-xs transition-colors duration-200 select-none">
+        <div id="tour-app-header" className="sticky top-0 z-40 shrink-0 w-full max-w-full bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shadow-xs transition-colors duration-200 select-none">
           <header className="w-full max-w-full overflow-hidden px-2.5 sm:px-3.5 lg:px-6 min-h-[3.75rem] sm:min-h-[4rem] pt-[env(safe-area-inset-top,0px)] flex items-center justify-between gap-1.5 sm:gap-2.5 lg:gap-4 text-slate-900 dark:text-white">
             {/* Cụm Trái: Nút mở Danh mục Quản trị (44×44) + Logo & Tên trường gọn sắc nét không cắt chữ "Quân Khu 7" */}
             <div className="min-w-0 flex items-center gap-1.5 sm:gap-2">
@@ -803,14 +824,19 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             )}
 
-            <DeviceModeSwitch compact />
-            <ThemeToggle size="lg" />
+            <div id="tour-device-switch" className="shrink-0">
+              <DeviceModeSwitch compact />
+            </div>
+            <div id="tour-theme-toggle" className="shrink-0">
+              <ThemeToggle size="lg" />
+            </div>
 
             {/* ✅ Chuông thông báo PIN — iPad (44×44px) */}
             {renderPinBell('lg')}
 
             {/* Nút Mở Trợ Lý AI - iPad (44×44px) */}
             <button
+              id="tour-ai-button"
               type="button"
               onClick={() => {
                 setUserPopoverOpen(false);
@@ -844,7 +870,7 @@ export const Header: React.FC<HeaderProps> = ({
             <Popover
               content={userPopoverContent}
               trigger="click"
-              open={userPopoverOpen}
+              open={userPopoverOpen || guideOpensAccount}
               onOpenChange={setUserPopoverOpen}
               placement="bottomRight"
               zIndex={45}
@@ -855,6 +881,7 @@ export const Header: React.FC<HeaderProps> = ({
               }}
             >
               <button
+                id="tour-account-button"
                 type="button"
                 className="flex items-center gap-1.5 h-11 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700/80 text-slate-800 dark:text-slate-200 px-2 sm:px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 transition cursor-pointer shrink-0"
               >
@@ -932,7 +959,7 @@ export const Header: React.FC<HeaderProps> = ({
   // ══════════════════════════════════════════════════════════════════════
   return (
     <>
-      <div className="sticky top-0 z-40 shrink-0 w-full max-w-full bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shadow-sm transition-colors duration-200 select-none">
+      <div id="tour-app-header" className="sticky top-0 z-40 shrink-0 w-full max-w-full bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shadow-sm transition-colors duration-200 select-none">
         <header className="w-full max-w-full overflow-hidden px-3 sm:px-4 lg:px-6 min-h-[4rem] pt-[env(safe-area-inset-top,0px)] flex items-center justify-between gap-2 sm:gap-4 text-slate-900 dark:text-white">
         {/* Vùng Trái: Brand & Optional Drawer Hamburger Button */}
         <div className="shrink-0 z-20 flex items-center space-x-2 sm:space-x-3">
@@ -1010,6 +1037,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Nút Mở Trợ Lý AI - PC */}
           <div className="shrink-0">
             <button
+              id="tour-ai-button"
               type="button"
               onClick={() => {
                 setDropdownOpen(false);
@@ -1045,7 +1073,7 @@ export const Header: React.FC<HeaderProps> = ({
             <Popover
               content={userPopoverContent}
               trigger="click"
-              open={dropdownOpen}
+              open={dropdownOpen || guideOpensAccount}
               onOpenChange={setDropdownOpen}
               placement="bottomRight"
               zIndex={45}
@@ -1056,6 +1084,7 @@ export const Header: React.FC<HeaderProps> = ({
               }}
             >
               <button
+                id="tour-account-button"
                 type="button"
                 className="flex items-center space-x-1.5 sm:space-x-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700/80 text-slate-800 dark:text-slate-200 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 transition cursor-pointer shrink-0"
               >

@@ -171,6 +171,7 @@ export const LibraryCategoryShelf: React.FC<LibraryCategoryShelfProps> = ({
 
   return (
     <div
+      id="tour-library-categories"
       className="u292 px-3 py-2.5 border-b border-slate-200/80 dark:border-white/[0.06] bg-slate-50/90 dark:bg-slate-900/50 flex items-center gap-2 flex-wrap sm:flex-nowrap"
       role="group"
       aria-label="Lọc nhanh theo thể loại sách"
@@ -372,7 +373,7 @@ export const LibraryShelfGrid: React.FC<LibraryShelfGridProps> = ({
         aria-live="polite"
         className={`u043 grid ${touch ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'} gap-4`}
       >
-        {items.map((item) => {
+        {items.map((item, idx) => {
           const progress = readingByFileId?.get(item.file_id);
           const pct = progress
             ? progress.completed
@@ -388,6 +389,7 @@ export const LibraryShelfGrid: React.FC<LibraryShelfGridProps> = ({
               key={item.file_id}
               data-u292-id={item.file_id}
               data-u308-card={item.file_id}
+              data-tour={idx === 0 ? 'library-card' : undefined}
               onClick={() => onSelect(item)}
               role="button"
               tabIndex={0}
@@ -539,6 +541,7 @@ export const LibraryShelfGrid: React.FC<LibraryShelfGridProps> = ({
 
                 {/* Hàng chân thẻ: Tiến độ / Đọc nhanh + Thao tác phụ */}
                 <div
+                  data-tour={idx === 0 ? 'library-actions' : undefined}
                   className="pt-2 border-t border-slate-100 dark:border-white/[0.06] flex items-center justify-between gap-1.5"
                   onClick={(e) => e.stopPropagation()}
                 >

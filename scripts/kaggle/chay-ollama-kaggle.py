@@ -1,10 +1,11 @@
-# Chạy Ollama trên Kaggle hoặc Google Colab, mở đường hầm cho máy dev. Dán từng khối "# --- CELL" vào một ô, chạy lần lượt 1 -> 2 -> 3.
-# Kaggle: Accelerator = GPU T4 x2, Internet = On.   Colab: Runtime > Change runtime type > T4 GPU.
-# Tự nhận số GPU: mỗi GPU một Ollama riêng và một địa chỉ riêng (Kaggle 2 địa chỉ, Colab 1).
+# Chạy Ollama trên Kaggle, mở đường hầm cho máy dev. Dán từng khối "# --- CELL" vào một ô, chạy lần lượt 1 -> 2 -> 3.
+# Kaggle: Accelerator = GPU T4 x2, Internet = On.
+# qwen4:35b-a3b cần khoảng 22,5GB VRAM ở num_ctx 8192: MỘT Ollama trải trên cả 2 GPU, một địa chỉ.
+# Máy một GPU 16GB (Colab T4) không đủ: model tràn sang CPU và rất chậm, khi đó đổi MODEL sang cỡ nhỏ hơn.
 # Chỉ dùng với tài liệu thử KHÔNG nội bộ/mật: câu hỏi và các câu nguồn đi qua máy Kaggle/Google, và địa chỉ này ai biết cũng gọi được.
 
 # --- CELL 1: cài Ollama + cloudflared (khoảng 2 phút)
-import subprocess, os, re, time, urllib.request
+import subprocess, os, re, time, json, urllib.request
 def sh(c):
     r = subprocess.run(c, shell=True, capture_output=True, text=True); print((r.stdout + r.stderr)[-800:]); return r.returncode
 sh("apt-get update -qq && apt-get install -y -qq zstd pciutils lshw")
@@ -13,22 +14,30 @@ sh("curl -fsSL -o /usr/local/bin/cloudflared https://github.com/cloudflare/cloud
 GPUS = subprocess.run("nvidia-smi --query-gpu=index --format=csv,noheader", shell=True, capture_output=True, text=True).stdout.split()
 print("Số GPU:", len(GPUS), "" if GPUS else "=> CHƯA BẬT GPU, đổi trong cài đặt notebook rồi chạy lại")
 
-# --- CELL 2: chạy Ollama, tải model (khoảng 5 phút). Chạy lại ô này được: tự tắt bản cũ
-MODELS = ["bge-m3", "qwen2.5:14b"]
+# --- CELL 2: chạy Ollama, tải và NẠP SẴN model (khoảng 5-10 phút). Chạy lại ô này được: tự tắt bản cũ
+MODEL = "qwen4:35b-a3b"
+NUM_CTX = 8192          # phải bằng num_ctx ở máy dev (doi-sang-kaggle.js): khác nhau thì Ollama nạp lại cả model
 sh("pkill cloudflared; pkill ollama; sleep 2")
-for g in GPUS:
-    port = 11434 + int(g)
-    env = dict(os.environ, OLLAMA_HOST=f"0.0.0.0:{port}", CUDA_VISIBLE_DEVICES=g, OLLAMA_KEEP_ALIVE="24h", OLLAMA_NUM_PARALLEL="2",
-               OLLAMA_MAX_LOADED_MODELS="2", OLLAMA_FLASH_ATTENTION="1")
-    subprocess.Popen(["ollama", "serve"], env=env, stdout=open(f"/tmp/ollama{g}.log", "w"), stderr=subprocess.STDOUT)
+env = dict(os.environ, OLLAMA_HOST="0.0.0.0:11434", OLLAMA_SCHED_SPREAD="1", OLLAMA_KEEP_ALIVE="24h",
+           OLLAMA_NUM_PARALLEL="1", OLLAMA_MAX_LOADED_MODELS="2", OLLAMA_FLASH_ATTENTION="1")
+subprocess.Popen(["ollama", "serve"], env=env, stdout=open("/tmp/ollama.log", "w"), stderr=subprocess.STDOUT)
 time.sleep(8)
-for m in MODELS: sh(f"OLLAMA_HOST=127.0.0.1:11434 ollama pull {m} 2>&1 | tail -1")
-sh("OLLAMA_HOST=127.0.0.1:11434 ollama list")
+for m in ["bge-m3", MODEL]: sh(f"OLLAMA_HOST=127.0.0.1:11434 ollama pull {m} 2>&1 | tail -1")
+
+def goi(route, body):     # gọi ngay trên máy Kaggle: không bị đường hầm cắt ở 100 giây
+    req = urllib.request.Request(f"http://127.0.0.1:11434{route}", json.dumps(body).encode(), {"Content-Type": "application/json"})
+    return urllib.request.urlopen(req, timeout=900).read()
+t = time.time()
+goi("/api/chat", {"model": MODEL, "messages": [{"role": "user", "content": "1+1?"}], "stream": False, "think": False,
+                  "keep_alive": "24h", "options": {"num_ctx": NUM_CTX, "num_predict": 1}})
+goi("/api/embed", {"model": "bge-m3", "input": ["thử"], "keep_alive": "24h", "options": {"num_ctx": 2048}})
+print(f"Đã nạp sẵn model sau {time.time() - t:.0f} giây")
+sh("OLLAMA_HOST=127.0.0.1:11434 ollama ps")     # cột PROCESSOR phải là 100% GPU
 
 # --- CELL 3: mở đường hầm, in địa chỉ rồi theo dõi. ĐỂ Ô NÀY CHẠY, đừng bấm dừng
-def tunnel(g):
-    log = f"/tmp/cf{g}.log"                       # ghi ra tệp: để trong PIPE không ai đọc thì cloudflared treo khi bộ đệm đầy
-    p = subprocess.Popen(["cloudflared", "tunnel", "--url", f"http://127.0.0.1:{11434 + int(g)}", "--no-autoupdate"],
+def tunnel():
+    log = "/tmp/cf.log"                       # ghi ra tệp: để trong PIPE không ai đọc thì cloudflared treo khi bộ đệm đầy
+    p = subprocess.Popen(["cloudflared", "tunnel", "--url", "http://127.0.0.1:11434", "--no-autoupdate"],
                          stdout=open(log, "w"), stderr=subprocess.STDOUT)
     for _ in range(60):
         m = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com", open(log).read())
@@ -36,14 +45,12 @@ def tunnel(g):
         time.sleep(1)
     return p, None
 sh("pkill cloudflared; sleep 1")
-T = {g: tunnel(g) for g in GPUS}
-for g, (p, url) in T.items(): print(f"ĐỊA CHỈ GPU {g} = {url or 'KHÔNG MỞ ĐƯỢC, xem /tmp/cf' + g + '.log'}", flush=True)
+p, url = tunnel()
+print(f"ĐỊA CHỈ = {url or 'KHÔNG MỞ ĐƯỢC, xem /tmp/cf.log'}", flush=True)
 while True:
-    time.sleep(300); out = []
-    for g, (p, url) in list(T.items()):
-        if p.poll() is not None:                  # đường hầm chết: mở lại, địa chỉ sẽ khác
-            T[g] = tunnel(g); print(f"!!! ĐỊA CHỈ MỚI GPU {g} = {T[g][1]}", flush=True)
-        try: urllib.request.urlopen(f"http://127.0.0.1:{11434 + int(g)}/api/tags", timeout=20); ok = "sống"
-        except Exception as e: ok = f"LỖI {e}"
-        out.append(f"GPU {g}: Ollama {ok}")
-    print(time.strftime("%H:%M"), " | ".join(out), flush=True)
+    time.sleep(300)
+    if p.poll() is not None:                  # đường hầm chết: mở lại, địa chỉ sẽ khác
+        p, url = tunnel(); print(f"!!! ĐỊA CHỈ MỚI = {url}", flush=True)
+    try: urllib.request.urlopen("http://127.0.0.1:11434/api/tags", timeout=20); ok = "sống"
+    except Exception as e: ok = f"LỖI {e}"
+    print(time.strftime("%H:%M"), "Ollama", ok, flush=True)

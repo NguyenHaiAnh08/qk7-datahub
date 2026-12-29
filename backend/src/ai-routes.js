@@ -437,6 +437,28 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
         }
       }
 
+      // Bộ luật mới: câu hỏi nội dung về một văn bản cho model đọc trước, trước mọi đường trả thẳng và trước khi tách vế
+      // (model đọc cả văn bản thì trả được câu nhiều ý một lượt, tách ra dễ mất chủ ngữ). Không được thì đi tiếp như cũ.
+      const daDocTruoc = modelDocTruoc(query);
+      if (daDocTruoc) {
+        try {
+          const llm = await llmFor();
+          const doc = await answerByClauses({ pool: await getPool(), sql, clearance: user_clearance, fileId: file_id || null, salutation, isUnlocked: isBiometricTrustedForDoc,
+            query, history, llm, ask: askModel, onTrace: logDrops, embed: semantic.embedCached, rerankFn: rerankCandidates, onMiss: (m) => tier2Log.record({ ...m, query }) });
+          if (doc) {
+            const { found, how, ...body } = doc;
+            const coverage = await pageQuality.noticeFor({ pool: await getPool(), sql }, body.citations.map((c) => c.file_id));
+            if (coverage) body.answer = `${body.answer}\n\n${coverage}`;
+            return res.json({
+              ...body, retrieval_mode: 'sql_clause', synthesis_mode: 'ai_clause',
+              reasoning: { mem: `[Model đọc trước] Cấp quyền ${user_clearance}`, think: 'Model đọc các đoạn của văn bản rồi trả lời.', tool_call: '[SQL Server] DOCUMENT_SENTENCE.' },
+            });
+          }
+        } catch (firstErr) {
+          console.warn('[AI chat] Model đọc trước lỗi, đi tiếp đường cũ:', firstErr.message);
+        }
+      }
+
       const nhieuVe = req.laVe || process.env.AI_TACH_VE === '0' ? null : tachVe(query);
       if (nhieuVe) {
         const ketQua = []; let lichSu = history;
@@ -451,26 +473,6 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
           retrieval_mode: 'nhieu_ve', synthesis_mode: 'nhieu_ve',
           reasoning: { mem: `[Câu nhiều vế] Cấp quyền ${user_clearance}`, think: `Tách thành ${nhieuVe.ve.length} câu, trả lời riêng từng câu rồi ghép.`, tool_call: ketQua.map((r) => r?.retrieval_mode || r?.synthesis_mode || '-').join(' | ') },
         });
-      }
-
-      // Bộ luật mới: câu hỏi nội dung về một văn bản cho model đọc trước, trước mọi đường trả thẳng. Không được thì đi tiếp như cũ.
-      if (modelDocTruoc(query)) {
-        try {
-          const llm = await llmFor();
-          const doc = await answerByClauses({ pool: await getPool(), sql, clearance: user_clearance, fileId: file_id || null, salutation, isUnlocked: isBiometricTrustedForDoc,
-            query, history, llm, ask: askModel, onTrace: logDrops, embed: semantic.embedCached, rerankFn: rerankCandidates });
-          if (doc) {
-            const { found, how, ...body } = doc;
-            const coverage = await pageQuality.noticeFor({ pool: await getPool(), sql }, body.citations.map((c) => c.file_id));
-            if (coverage) body.answer = `${body.answer}\n\n${coverage}`;
-            return res.json({
-              ...body, retrieval_mode: 'sql_clause', synthesis_mode: 'ai_clause',
-              reasoning: { mem: `[Model đọc trước] Cấp quyền ${user_clearance}`, think: 'Model đọc các đoạn của văn bản rồi trả lời.', tool_call: '[SQL Server] DOCUMENT_SENTENCE.' },
-            });
-          }
-        } catch (firstErr) {
-          console.warn('[AI chat] Model đọc trước lỗi, đi tiếp đường cũ:', firstErr.message);
-        }
       }
 
       // Câu có đáp án chắc chắn từ CSDL: hội thoại, đếm Điều/khoản, Điều không tồn tại, nhiều số hiệu
@@ -666,8 +668,9 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
 
       // Câu hỏi mở về một văn bản đã có cây điều khoản: chọn các câu có mã, model chỉ tóm tắt và gắn mã, mã kiểm lại từng dòng
       try {
-        const llm = await llmFor();
-        const byClause = await answerByClauses({ ...asker, pool: await getPool(), query, history, llm, ask: askModel, onTrace: logDrops, embed: semantic.embedCached, rerankFn: rerankCandidates, onMiss: (m) => tier2Log.record({ ...m, query }) });
+        // Bộ luật mới đã hỏi model theo đường này ở trên mà chưa được: không hỏi lại y hệt
+        const llm = daDocTruoc ? null : await llmFor();
+        const byClause = daDocTruoc ? null : await answerByClauses({ ...asker, pool: await getPool(), query, history, llm, ask: askModel, onTrace: logDrops, embed: semantic.embedCached, rerankFn: rerankCandidates, onMiss: (m) => tier2Log.record({ ...m, query }) });
         if (byClause) {
           const { found, how, ...clauseBody } = byClause;
           // Nhãn mức chắc chắn lấy từ chất lượng trang đã lưu: thiếu trang khác với đủ trang nhưng vài trang cần kiểm

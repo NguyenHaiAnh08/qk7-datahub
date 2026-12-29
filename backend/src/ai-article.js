@@ -7,6 +7,7 @@
 const { foldText, findDocCodes, realValue } = require('./doc-code');
 const { FACTS } = require('./ai-facts');
 const { romanToInt, intToRoman, findSections, sectionBody } = require('./ai-sections');
+const { ollamaNgoai } = require('./ollama-ngoai');
 
 const ARTICLE_LIMIT = 4000;
 const NOT_ENOUGH = 'Chưa tìm thấy đủ bằng chứng để trả lời câu hỏi này.';
@@ -63,12 +64,13 @@ function findRef(input) {
   let text = input;
   const code = findDocCodes(text)[0];
   if (code) return { ref: { code }, text: text.replace(code, ' ') };
-  const name = text.match(/(?<![\p{L}\p{N}])[a-zđ]{1,5}\d{2,6}[a-zđ0-9_-]*(?![\p{L}\p{N}])/iu);
-  if (name) return { ref: { name: name[0] }, text: text.replace(name[0], ' ') };
   for (const [word, mark] of TYPES) {
     const found = text.match(new RegExp(`(?<![\\p{L}])${word} (?:số )?(\\d{2,6})(?![\\p{N}])`, 'iu'));
     if (found) return { ref: { number: found[1], mark }, text: text.replace(found[0], ` ${word} `) };
   }
+  // Xét sau "quyết định 6820": chữ kèm số trong câu có thể là tên chất, tên máy (CP52, PM25) chứ không phải tên tệp
+  const name = text.match(/(?<![\p{L}\p{N}])[a-zđ]{1,5}\d{2,6}[a-zđ0-9_-]*(?![\p{L}\p{N}])/iu);
+  if (name) return { ref: { name: name[0] }, text: text.replace(name[0], ' ') };
   return { ref: null, text };
 }
 
@@ -510,7 +512,8 @@ async function answerBySemantic({ pool, sql, query, history, clearance, fileId, 
   }
   if (intentOnly || asksConfirm) return null;
 
-  if (d.security_level_id >= 3 && !isUnlocked(d)) return null; // đường AI sẽ yêu cầu vân tay
+  // đường AI sẽ yêu cầu vân tay; Ollama ở ngoài mạng thì không gửi đoạn cấp 3 trở lên sang để tìm
+  if (d.security_level_id >= 3 && (ollamaNgoai() || !isUnlocked(d))) return null;
   const pages = (await pool.request().input('f', sql.VarChar(50), d.file_id)
     .query('SELECT page_no, content FROM DOCUMENT_PAGE WHERE file_id = @f ORDER BY page_no')).recordset || [];
   let passages = await semantic.findPassages({ pages, question, minScore: named.ref ? MIN_NAMED : MIN_CONTEXT });

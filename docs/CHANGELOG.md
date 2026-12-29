@@ -4,6 +4,35 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.150-tra-loi-sai-luat-moi] — 2026-12-29
+
+**Trả lời sai khi bật `AI_BO_LUAT=moi`** — ba nguyên nhân: model chỉ nhận vài câu nguồn; chỉ mục câu của 6820/QĐ-BQP do bộ tách cũ dựng nên hàng bảng bị cắt vụn; model báo "chưa đủ căn cứ" là trả luôn.
+
+- Văn bản vừa ngữ cảnh thì gửi mọi câu; không vừa thì lấp đầy ngữ cảnh. Nguồn viết gọn hơn (nhãn Điều ghi một lần cho mỗi nhóm).
+- Chỉ gửi được một phần mà model báo thiếu thì chuyển sang đường trả lời khác; không gọi model lần thứ hai cho cùng câu hỏi.
+- Đã dựng lại chỉ mục câu của 6820 (`scripts/dung-cay-dieu-khoan.js --file ...`).
+- Câu có "quyết định 6820" kèm tên chất như CP52 không còn bị hiểu CP52 là tên tệp.
+- Câu nhiều ý: model đọc nguyên câu trước, không được mới tách vế (tách trước làm vế sau mất chủ ngữ).
+- `doi-sang-kaggle.js` tự bật `AI_BO_LUAT=moi` ở backend và boxchat khi sang Kaggle.
+
+**Ollama ở máy ngoài (Kaggle)**
+
+- Văn bản Cấp 3–5 không còn gửi ra ngoài (trả lời, nhúng vectơ, lịch sử chat), kể cả đã xác thực vân tay; khi đó chỉ trích nguyên văn, không có AI. Máy chủ trong mạng đơn vị có tên miền riêng: đặt `OLLAMA_NOI_BO=1`.
+- Boxchat nạp nóng model ở luồng nền, hạn chờ 120 giây (`OLLAMA_WARMUP_TIMEOUT`).
+- `doi-sang-kaggle.js` đặt `num_ctx` 8192; `--ve-may-nay` trả đúng cấu hình cũ, bỏ model ép chưa cài trên máy.
+- Viết lại `chay-ollama-kaggle.py`: một Ollama trên cả hai GPU, `qwen4:35b-a3b` và `bge-m3`, nạp sẵn trước khi mở đường hầm.
+
+**Đã thử:** `node --test test/*.test.js` 228 đạt, 1 todo; 17 câu hỏi thật về 6820 qua Kaggle (trước sai 6); test boxchat đạt, trừ 1 test chặn vân tay đã hỏng từ trước. **Chưa thử:** giao diện; `chay-ollama-kaggle.py` trên Kaggle; khởi động lại backend và boxchat.
+
+---
+
+## [v1.8.149-kaggle-qwen4] — 2026-12-29
+
+- **`scripts/kaggle/doi-sang-kaggle.js`:** model mặc định `qwen4:35b-a3b`; thử kết nối (danh sách model, trả lời, nhúng vectơ) trước khi đổi, thêm `--thu` để chỉ thử.
+- Khi đổi: đặt thêm `keep_alive` 24h, `OLLAMA_NUM_GPU=-1`, hạn chờ 95 giây, và bỏ model ép trong "Cài đặt AI" (chế độ thủ công đang ép `qwen2.5:7b`).
+- Sửa lỗi `--ve-may-nay` xoá mất địa chỉ và model vốn có trong `boxchat/.env`.
+- **Đã thử:** máy chủ Ollama giả trên bản sao cấu hình; Kaggle thật (T4 x2): mã hỏi model và nhúng của backend, boxchat với văn bản bịa. **Chưa thử:** chat trên giao diện với tài liệu trong CSDL.
+
 ## [v1.8.148-suc-khoe-he-thong] — 2026-12-29
 
 - Trang **Sức khoẻ hệ thống** (menu Hệ thống & Bảo mật, giữa Nhật ký và Phiên online): đánh giá chung, CPU, RAM, ổ đĩa, câu chat đang xử lý, tài liệu chờ đọc chữ, trạng thái, RAM và CPU từng thành phần; tự làm mới 15 giây. Số liệu máy chủ chỉ Quản trị viên tối cao (ROL-01) xem được.

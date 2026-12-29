@@ -92,7 +92,7 @@ const headerTour: GuestTour = {
       ui: 'account-menu',
       points: [
         { term: 'Trạng thái', text: 'Dòng đầu cho biết máy chủ có đang kết nối hay không.' },
-        { term: 'Cấp được xem', text: 'Nhãn "Nội bộ": xem được tài liệu Công khai và Nội bộ.' },
+        { term: 'Cấp được xem', text: 'Nhãn "Công khai": xem được tài liệu cấp Công khai.' },
         { term: 'Lối đi nhanh', text: 'Mở thẳng Văn bản số, Bài giảng số hoặc Thư viện số.' },
         { term: 'Hướng dẫn', text: 'Mở lại bảng chọn phần hướng dẫn bất cứ lúc nào.' },
       ],
@@ -122,7 +122,8 @@ const portalTour: GuestTour = {
       targets: ['#tour-security-banner'],
       figure: 'clearance',
       points: [
-        { term: 'Cấp 1 và 2', text: 'Đại biểu xem và tải về được.' },
+        { term: 'Cấp 1', text: 'Công khai: đại biểu xem và tải về được.' },
+        { term: 'Cấp 2', text: 'Nội bộ: cần đăng nhập bằng tài khoản cán bộ.' },
         { term: 'Cấp 3 đến 5', text: 'Chỉ cán bộ đủ thẩm quyền mở được, phải quét vân tay và chỉ xem, không tải.' },
       ],
     },

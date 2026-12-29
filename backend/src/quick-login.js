@@ -15,6 +15,7 @@ const ACCOUNTS = [
   { key: 'vanthu', userId: 'USR-005', title: 'Văn thư', subtitle: 'Cấp 3 • Mật' },
   { key: 'it', userId: 'USR-006', title: 'Nhân viên IT', subtitle: 'Cấp 5 • Kỹ thuật, Toàn quyền', training: true },
   { key: 'admin', userId: 'USR-001', title: 'Quản trị viên', subtitle: 'Toàn quyền Admin', training: true },
+  { key: 'giaovien', userId: 'USR-013', title: 'Giáo viên', subtitle: 'Cấp 2 • Nội bộ' },
 ];
 
 module.exports = function registerQuickLogin(app, { sql, getPool }) {

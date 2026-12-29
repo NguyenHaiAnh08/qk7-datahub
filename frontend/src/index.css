@@ -1250,6 +1250,11 @@ html.dark .qk7-sidebar-drawer .ant-drawer-body,
   height: 46px;
 }
 
+/* Nhãn đã nhảy lên nằm vắt trên viền: bỏ nền ô để nửa dưới chữ không đè lên mảng trắng */
+.u025-f.is-up .u025-box {
+  background: transparent;
+}
+
 .u025-in {
   position: absolute;
   inset: 0;
@@ -1308,6 +1313,11 @@ html.dark .qk7-sidebar-drawer .ant-drawer-body,
 
 .u025-f.is-up .u025-line .g {
   border-top-color: transparent !important;
+}
+
+/* Không còn nền nên viền của ô đã điền cần đậm hơn để thấy rõ khung */
+.u025-f.is-up .u025-line i {
+  border-color: var(--u025-ink-3);
 }
 
 .u025-f.is-focus .u025-line i {

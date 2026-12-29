@@ -32,6 +32,7 @@ except (ImportError, ModuleNotFoundError):
     HAS_QDRANT = False
 
 from core.chunk_store import ChunkStore
+from core.ollama_ngoai import ollama_ngoai
 
 
 class HybridVectorStore:
@@ -278,8 +279,9 @@ class HybridVectorStore:
         # 4. Upsert vào Qdrant theo batch
         if self.qdrant_client:
             batch_size = 16
-            for i in range(0, len(normalized_chunks), batch_size):
-                batch = normalized_chunks[i:i + batch_size]
+            gui_duoc = [c for c in normalized_chunks if self._duoc_nhung(c)]
+            for i in range(0, len(gui_duoc), batch_size):
+                batch = gui_duoc[i:i + batch_size]
                 batch_texts = [self._embedding_input(b) for b in batch]
                 embeddings = self._get_embeddings(batch_texts)
 
@@ -289,7 +291,7 @@ class HybridVectorStore:
                         self.qdrant_client.upsert(collection_name=self.COLLECTION_NAME, points=points)
                     except Exception as e:
                         print(f"[VectorStore] Qdrant upsert notice: {e}")
-                if pause_s > 0 and i + batch_size < len(normalized_chunks):
+                if pause_s > 0 and i + batch_size < len(gui_duoc):
                     time.sleep(pause_s)
 
         # 5. Thay đoạn cũ bằng đoạn mới trong SQLite (tìm từ khoá vẫn chạy dù Ollama offline)
@@ -300,6 +302,10 @@ class HybridVectorStore:
     def _point_id(chunk: Dict[str, Any]) -> str:
         """UUIDv5 xác định từ chunk_id để chống trùng lặp điểm."""
         return str(uuid.uuid5(uuid.NAMESPACE_DNS, str(chunk["chunk_id"])))
+
+    def _duoc_nhung(self, chunk: Dict[str, Any]) -> bool:
+        """Ollama ở ngoài mạng thì đoạn cấp 3 trở lên không gửi sang: chỉ tìm được bằng từ khoá."""
+        return int(chunk.get("security_level_id", 1)) < 3 or not ollama_ngoai(self.ollama_url)
 
     def _point(self, chunk: Dict[str, Any], vector: List[float]) -> Any:
         return PointStruct(id=self._point_id(chunk), vector=vector, payload={
@@ -337,7 +343,7 @@ class HybridVectorStore:
         stale = list(have - {self._point_id(c) for c in chunks})
         if stale:
             self.qdrant_client.delete(self.COLLECTION_NAME, points_selector=stale)
-        missing = [c for c in chunks if self._point_id(c) not in have]
+        missing = [c for c in chunks if self._point_id(c) not in have and self._duoc_nhung(c)]
         for i in range(0, len(missing), batch_size):
             batch = missing[i:i + batch_size]
             vectors = self._get_embeddings([self._embedding_input(c) for c in batch])

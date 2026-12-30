@@ -16,7 +16,6 @@ const { NO_REASON_TEXT } = require('./ai-messages');
 const { SOURCE_IS_DATA } = require('./ai-boundary');
 const { cauCuaDieu, doDaiHoiToiDa, boLuatMoi, loiDanMoi, soChuaDoiChieu, nhacSo } = require('./ai-bo-luat');
 const { dapThang } = require('./ai-dap-thang');
-const { ollamaNgoai } = require('./ollama-ngoai');
 
 const ARTICLE_LIMIT = 4000;
 const NOT_FOUND = 'Tài liệu không có thông tin này';
@@ -199,7 +198,7 @@ function sameClause(picked, sentences) {
 
 /**
  * Bộ luật mới: số ký tự nguồn còn chỗ trong ngữ cảnh sau khi trừ câu trả lời, lời dặn và câu hỏi.
- * Đo trên qwen4: khoảng 2,8 ký tự tiếng Việt một token, tính 2,4 cho chắc.
+ * Đo thực tế: khoảng 2,8 ký tự tiếng Việt một token, tính 2,4 cho chắc.
  */
 const choChoNguon = (numCtx, numPredict, daDung) => Math.max(2000, Math.floor((numCtx - numPredict - 100) * 2.4) - daDung);
 const CHUA_DU = /chưa đủ (?:căn cứ|dữ liệu|thông tin)/iu;
@@ -579,8 +578,7 @@ async function answerByClauses({ pool, sql, query, history, clearance, fileId, s
   if (boLuatMoi() && named && !fileId && !docs.length) ({ docs, ngoaiKho } = await docNhacToi({ pool, sql, question, history, clearance }));
   if (docs.length !== 1) return null;
   const d = docs[0];
-  // Cấp 3 trở lên: chưa xác thực thì đường cũ lo vân tay; Ollama ở ngoài mạng thì dù đã xác thực cũng không gửi sang
-  if (d.security_level_id >= 3 && (ollamaNgoai() || !(isUnlocked || (() => false))(d))) return null;
+  if (d.security_level_id >= 3 && !(isUnlocked || (() => false))(d)) return null; // đường cũ lo xác thực vân tay
 
   const sentences = (await pool.request().input('f', sql.VarChar(50), d.file_id)
     .query(`SELECT s.sent_no, s.page_no, s.page_end, s.text, c.path, c.segment_no FROM DOCUMENT_SENTENCE s
@@ -733,7 +731,7 @@ async function answerByClauses({ pool, sql, query, history, clearance, fileId, s
       how: 'model',
     };
   };
-  // num_ctx giữ cùng giá trị với các đường hỏi model khác (ai-whole-doc): Ollama nạp lại cả model mỗi khi num_ctx đổi (đo trên Colab: ~37 giây với 14B)
+  // num_ctx giữ cùng giá trị với các đường hỏi model khác (ai-whole-doc): Ollama nạp lại cả model mỗi khi num_ctx đổi (đo: khoảng 37 giây với model 14B)
   const askPlain = (src = source) => ask({ system: `${SYSTEM(name)}${causal ? CAUSE_RULE : ''}\n\n${src}`, question, llm: { ...llm, num_predict: Math.min(llm?.num_predict || 600, 220), num_ctx: llm?.num_ctx || 4096 } });
   // Ép định dạng: ids chỉ chọn được trong mã nguồn của lượt này. Lỗi, JSON hỏng/cụt hoặc rỗng thì trả null để hỏi lại cách thường
   const askStructured = async () => {

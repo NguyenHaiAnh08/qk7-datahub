@@ -1156,7 +1156,7 @@ $agentShortcuts = @(
 )
 # Shortcut ten co dau tieng Viet (dau cham thay cho chu co dau, giu tep nay thuan ASCII); Desktop co the nam trong OneDrive
 $agentShortcuts += @(Get-ChildItem -Path (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'), ([Environment]::GetFolderPath('Desktop')) -Filter *.lnk -ErrorAction SilentlyContinue |
-    Where-Object { $_.BaseName -match '^(QK7 Fingerprint Agent|B. Qu.t V.n Tay - Trung T.m D. Li.u S.)$' } | Select-Object -ExpandProperty FullName)
+    Where-Object { $_.BaseName -match '^(QK7 Fingerprint Agent|B. Qu.t V.n Tay - Trung T.m D. Li.u S.( V\.2)?)$' } | Select-Object -ExpandProperty FullName)
 foreach ($lnk in $agentShortcuts) {
     if (Test-PathExistsSafe $lnk) {
         [void](Remove-Path100Percent $lnk "Shortcut Fingerprint Agent")
@@ -1230,6 +1230,7 @@ if ($mode -eq '1') {
         }
         [void](Remove-FromPathScope 'User'    @('Programs\\Ollama$'))
         [void](Remove-FromPathScope 'Machine' @('Programs\\Ollama$'))
+        [Environment]::SetEnvironmentVariable('OLLAMA_NO_CLOUD', $null, 'User')
         Write-Done "Da go sach phan mem Ollama"
     }
 

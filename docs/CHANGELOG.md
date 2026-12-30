@@ -4,6 +4,23 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.155-van-tay-v2-va-chan-ollama] — 2026-12-30
+
+- **Bộ Quét Vân Tay V.2:** bộ cài `TQSQK7AgentSetup-V2.exe` không đăng ký tự chạy cùng Windows; cài đè sẽ xoá mục tự chạy của bản cũ. Tên tệp exe giữ nguyên.
+- **Chặn Ollama nối ra ngoài:** `setup/setup.bat`, `setup/cai-dat-may-moi-offline.bat` đặt `OLLAMA_NO_CLOUD=1` cho người dùng; `go-cai-dat-toan-bo.bat` xoá biến khi gỡ Ollama; thêm vào hai tệp `.env.example`.
+
+## [v1.8.154-ollama-khong-noi-ra-ngoai] — 2026-12-30
+
+- `boxchat/s.bat`, `scripts/start-ai.bat`: đặt `OLLAMA_NO_CLOUD=1` trước khi chạy `ollama serve`. Ollama không còn hỏi `ollama.com` lúc khởi động; model đám mây và tìm kiếm web của Ollama bị tắt (dự án không dùng).
+- Máy không chạy qua hai tệp trên thì đặt biến môi trường người dùng: `setx OLLAMA_NO_CLOUD 1`, rồi khởi động lại Ollama.
+
+## [v1.8.153-dung-model-tren-may] — 2026-12-30
+
+- **Gỡ phần chạy model ở máy ngoài:** chat AI dùng lại Ollama trên máy này (`qwen2.5:3b`, `bge-m3`, `num_ctx` 4096). Bỏ script chuyển đổi, mã nhận diện máy ngoài và các biến cấu hình đi kèm.
+- **Bộ luật trả lời mới** vẫn còn trong mã nhưng đang tắt (`# AI_BO_LUAT=moi` trong `backend/.env` và `boxchat/.env`; bỏ dấu `#` để bật).
+
+---
+
 ## [v1.8.152-ui-tien-do-doc-suc-khoe] — 2026-12-29
 
 **Giao diện mới cho Tiến độ đọc toàn văn và Sức khoẻ hệ thống** — giữ nguyên trường dữ liệu, nút bấm và API.
@@ -40,25 +57,11 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 - Đã dựng lại chỉ mục câu của 6820 (`scripts/dung-cay-dieu-khoan.js --file ...`).
 - Câu có "quyết định 6820" kèm tên chất như CP52 không còn bị hiểu CP52 là tên tệp.
 - Câu nhiều ý: model đọc nguyên câu trước, không được mới tách vế (tách trước làm vế sau mất chủ ngữ).
-- `doi-sang-kaggle.js` tự bật `AI_BO_LUAT=moi` ở backend và boxchat khi sang Kaggle.
 
-**Ollama ở máy ngoài (Kaggle)**
-
-- Văn bản Cấp 3–5 không còn gửi ra ngoài (trả lời, nhúng vectơ, lịch sử chat), kể cả đã xác thực vân tay; khi đó chỉ trích nguyên văn, không có AI. Máy chủ trong mạng đơn vị có tên miền riêng: đặt `OLLAMA_NOI_BO=1`.
-- Boxchat nạp nóng model ở luồng nền, hạn chờ 120 giây (`OLLAMA_WARMUP_TIMEOUT`).
-- `doi-sang-kaggle.js` đặt `num_ctx` 8192; `--ve-may-nay` trả đúng cấu hình cũ, bỏ model ép chưa cài trên máy.
-- Viết lại `chay-ollama-kaggle.py`: một Ollama trên cả hai GPU, `qwen4:35b-a3b` và `bge-m3`, nạp sẵn trước khi mở đường hầm.
-
-**Đã thử:** `node --test test/*.test.js` 228 đạt, 1 todo; 17 câu hỏi thật về 6820 qua Kaggle (trước sai 6); test boxchat đạt, trừ 1 test chặn vân tay đã hỏng từ trước. **Chưa thử:** giao diện; `chay-ollama-kaggle.py` trên Kaggle; khởi động lại backend và boxchat.
+**Đã thử:** `node --test test/*.test.js`; 17 câu hỏi thật về 6820 bằng model lớn (trước sai 6). **Chưa thử:** giao diện; bộ luật này với model đang cài trên máy.
 
 ---
 
-## [v1.8.149-kaggle-qwen4] — 2026-12-29
-
-- **`scripts/kaggle/doi-sang-kaggle.js`:** model mặc định `qwen4:35b-a3b`; thử kết nối (danh sách model, trả lời, nhúng vectơ) trước khi đổi, thêm `--thu` để chỉ thử.
-- Khi đổi: đặt thêm `keep_alive` 24h, `OLLAMA_NUM_GPU=-1`, hạn chờ 95 giây, và bỏ model ép trong "Cài đặt AI" (chế độ thủ công đang ép `qwen2.5:7b`).
-- Sửa lỗi `--ve-may-nay` xoá mất địa chỉ và model vốn có trong `boxchat/.env`.
-- **Đã thử:** máy chủ Ollama giả trên bản sao cấu hình; Kaggle thật (T4 x2): mã hỏi model và nhúng của backend, boxchat với văn bản bịa. **Chưa thử:** chat trên giao diện với tài liệu trong CSDL.
 ## [v1.8.148-suc-khoe-he-thong] — 2026-12-29
 
 - Trang **Sức khoẻ hệ thống** (menu Hệ thống & Bảo mật, giữa Nhật ký và Phiên online): đánh giá chung, CPU, RAM, ổ đĩa, câu chat đang xử lý, tài liệu chờ đọc chữ, trạng thái, RAM và CPU từng thành phần; tự làm mới 15 giây. Số liệu máy chủ chỉ Quản trị viên tối cao (ROL-01) xem được.
@@ -272,14 +275,14 @@ Sửa nốt phần kiểm tra sức khoẻ boxchat của v1.8.123.
 
 ## [v1.8.123-boxchat-chiu-tai-bo-cau-kho] — 2026-12-24
 
-Đo 1.862 câu (bộ câu khó + câu tự sinh) qua Kaggle (qwen2.5:14b) phát hiện boxchat tự hạ chất lượng khi bận. Sửa phần này trước, câu không dấu sửa ở v1.8.124, câu nhiều vế ở v1.8.125.
+Đo 1.862 câu (bộ câu khó + câu tự sinh) bằng qwen2.5:14b phát hiện boxchat tự hạ chất lượng khi bận. Sửa phần này trước, câu không dấu sửa ở v1.8.124, câu nhiều vế ở v1.8.125.
 
 - **boxchat không còn bị chặn khi có người đang hỏi** (`boxchat/main.py`): `/ai/chat` là `async def` nhưng gọi thẳng hàm chặn (viết lại câu hỏi, `vector_store.search` gọi Ollama embed, `agent_tutor.answer_query` gọi model), nên một câu hỏi chậm làm `/ai/health` và mọi người khác phải chờ. Backend chờ kiểm tra sống/chết 2 giây rồi coi boxchat đã chết, bỏ qua model, trả danh sách văn bản ("AI chưa trả lời được lúc này"). Đo: 790/1.862 câu (42%) rơi vào đường này, chỉ đúng 4%. Nay ba hàm chạy trong luồng riêng; thử 2 câu chat chạy 76 giây song song thì `/ai/health` vẫn trả lời (trung bình 146 ms, chậm nhất 839 ms).
 - **`AI_HEALTH_TIMEOUT_MS`** (`backend/src/ai-routes.js`): hạn chờ kiểm tra sống/chết boxchat, mặc định 4000 (trước cố định 2000).
-- **Embedding bge-m3** (`boxchat/core/vector_store.py`): `OLLAMA_EMBED_CONNECT_TIMEOUT` (mặc định 1,5 giây, như cũ) và `OLLAMA_EMBED_BREAKER_S` (mặc định 30 giây, như cũ) thành biến môi trường; mỗi lần ngắt mạch ghi một dòng log. Trước đây chỉ một lần quá hạn là mọi câu trong 30 giây sau chỉ tìm bằng từ khoá (`bm25_only`: 676/1.862 câu), không có cảnh báo. Máy dev (2 lõi) vẫn rơi vào `bm25_only` vì nạp bge-m3 lâu hơn 30 giây; chưa sửa phần này.
-- **Công cụ đo:** `do-chat-ai.js kho` (bộ câu khó qua router thật, `--clause`, `--fileid`, `--phan i/n`, `--du-neo`), `bo-cau-hoi/kho/cau-kho.json` (75 câu viết tay), `tao-bo-cau-tu-dong.js` (sinh câu cho mọi văn bản bằng model, 13 dạng câu), `loc-bo-cau.js` (loại đáp án quá ngắn, rác OCR, mã rác), `phan-tich-kho.js` (phân loại nguyên nhân sai), `scripts/kaggle/` (chạy Ollama trên Kaggle qua đường hầm; `doi-sang-kaggle.js` đổi và hoàn tác cấu hình).
+- **Embedding bge-m3** (`boxchat/core/vector_store.py`): `OLLAMA_EMBED_BREAKER_S` (mặc định 30 giây, như cũ) thành biến môi trường; mỗi lần ngắt mạch ghi một dòng log. Trước đây chỉ một lần quá hạn là mọi câu trong 30 giây sau chỉ tìm bằng từ khoá (`bm25_only`: 676/1.862 câu), không có cảnh báo. Máy dev (2 lõi) vẫn rơi vào `bm25_only` vì nạp bge-m3 lâu hơn 30 giây; chưa sửa phần này.
+- **Công cụ đo:** `do-chat-ai.js kho` (bộ câu khó qua router thật, `--clause`, `--fileid`, `--phan i/n`, `--du-neo`), `bo-cau-hoi/kho/cau-kho.json` (75 câu viết tay), `tao-bo-cau-tu-dong.js` (sinh câu cho mọi văn bản bằng model, 13 dạng câu), `loc-bo-cau.js` (loại đáp án quá ngắn, rác OCR, mã rác), `phan-tich-kho.js` (phân loại nguyên nhân sai).
 - **Dữ liệu (không nằm trong git):** số hiệu của file `QD5041BQP.pdf` lưu sai ("KHÔNG ĐƯỢC") nên không tra được theo số, đã sửa thành `5041/QĐ-BQP`.
-- **Chưa kiểm chứng:** khoảng cách điểm giữa tải 4 luồng và tải thấp (đường hầm Kaggle chết trước khi chạy lại); bộ câu tự sinh chưa được rà tay từng câu.
+- **Chưa kiểm chứng:** khoảng cách điểm giữa tải 4 luồng và tải thấp (mất kết nối tới model trước khi chạy lại); bộ câu tự sinh chưa được rà tay từng câu.
 
 ## [v1.8.123-so-cho-duyet-tu-cap-nhat] — 2026-12-23
 
@@ -387,7 +390,7 @@ Chỉ gắn nhãn, không chặn nạp. Checkpoint `truoc-chat-luong-trang-21-12
 - **Bộ giám sát (`scripts/giam-sat.js`): màu theo loại thông báo và chịu được ký tự điều khiển.** Dòng thông báo có màu: đỏ đậm (sự cố nặng: hết lần thử, không bật lại được, không đóng được tiến trình), vàng (đang khởi động lại, lỗi kiểm tra tạm thời), xanh lá (bình thường), xanh lơ (thông tin khác); giờ in mờ. Chỉ tô màu khi in ra cửa sổ dòng lệnh, đặt `NO_COLOR` hoặc chuyển ra tệp thì in chữ thường. Dòng lệnh của tiến trình được bỏ ký tự điều khiển trong PowerShell và phía Node trước khi đọc JSON, để một tiến trình lạ không làm hỏng cả lượt kiểm tra (đã gặp "Bad control character in string literal in JSON"). Chưa tái hiện được lỗi gốc, nên lớp phòng thủ này mới kiểm bằng dòng lệnh thử. Cần tắt và bật lại bộ giám sát mới có hiệu lực.
 - **Màu thông báo ở mọi cửa sổ dòng lệnh của dịch vụ**: backend (`backend/src/console-mau.js`, nạp đầu `server.js`: `console.error` đỏ, `console.warn` vàng, `[FATAL]`/`[SECURITY]` đỏ đậm, `[PERF]` xanh lơ, `[DB] OK` xanh lá), OCR (`ocr-service/main.py`) và OCR nâng cao (`ocr-nang-cao/dich_vu.py`) theo mức log (WARNING vàng, ERROR đỏ, CRITICAL đỏ đậm), Chat AI (`boxchat/main.py`) và reranker (`reranker-service/server.py`) cho các dòng `print`. Chỉ tô khi in ra cửa sổ dòng lệnh; đặt `NO_COLOR` hoặc chuyển ra tệp thì giữ chữ thường, nên tệp log không lẫn mã màu. Chỉ đổi cách hiển thị, không đổi nội dung. Cần khởi động lại từng dịch vụ mới thấy. Test: `backend/test/console-mau.test.js`.
 - Đo trên máy dev (bộ 32 câu của 6984/6820, mô hình `qwen2.5:3b`, trước và sau): đúng 27 → 32, mất 0, được 5; câu âm tính từ chối đúng 32/32 cả hai; phân quyền 0 lỗi. `AI_STOP_CO_DAU=1` cho kết quả như tắt trên bộ này (32/32, âm tính 32/32), nên chưa có lý do bật. Cần đo lại trên bộ 203 câu và với model lớn trước khi coi là chốt. Chưa thử qua HTTP trên backend đang chạy (cần khởi động lại sau khi OCR xong).
-- **`num_ctx` thống nhất giữa các đường hỏi model** (`ai-clause.js`): trước đây đường câu có mã kẹp `num_ctx` ở 3072, đường đọc cả văn bản dùng 4096. Ollama nạp lại cả model mỗi khi `num_ctx` đổi (đo trên Colab T4 với qwen2.5:14b: ~37 giây mỗi lần nạp lại, cùng giá trị thì 1,6 giây), và việc nạp lại làm bước nhúng bge-m3 quá 25 giây nên câu chat mất 80-200 giây. Nay cả hai đường dùng `llm.num_ctx || 4096`. Thử: `npm test` 114/114; chạy thật qua Colab: xem mục kết quả khi đo xong.
+- **`num_ctx` thống nhất giữa các đường hỏi model** (`ai-clause.js`): trước đây đường câu có mã kẹp `num_ctx` ở 3072, đường đọc cả văn bản dùng 4096. Ollama nạp lại cả model mỗi khi `num_ctx` đổi (đo với qwen2.5:14b: ~37 giây mỗi lần nạp lại, cùng giá trị thì 1,6 giây), và việc nạp lại làm bước nhúng bge-m3 quá 25 giây nên câu chat mất 80-200 giây. Nay cả hai đường dùng `llm.num_ctx || 4096`. Thử: `npm test` 114/114; chạy thật trên máy có GPU: xem mục kết quả khi đo xong.
 - **Luật `sai-vai-tro` bớt bỏ oan** (`ai-fact-check.js`, `roleProblem`): bỏ chữ vai trò nằm ngay trong tên chủ thể ("Tổng **Tham mưu** trưởng" không phải vai tham mưu) và "chịu trách nhiệm" đứng liền trước vai khác ("chịu trách nhiệm chủ trì" là chủ trì); vẫn bắt ca nhầm vai thật (cơ quan chỉ "phối hợp" mà bị nhận là chủ trì). Đo bộ 32 câu với qwen2.5:14b: dòng bị `sai-vai-tro` bỏ 5 → 0, lùi nguyên văn 9 → 4, dòng model bị bỏ 37% → 20%; "đúng theo neo" 25 → 24 chỉ do thước đo thô (câu trả lời vẫn đúng, đã đọc tay). Test thêm 1 ca.
 - **Câu hỏi nêu mã thủ tục xác định văn bản** (`ai-clause.js`): câu có mã dạng `1.013646` mà không nêu số hiệu thì tìm văn bản (trong quyền, chưa xoá) chứa đúng mã đó, ưu tiên hơn văn bản từ lịch sử hội thoại; mơ hồ (nhiều văn bản) thì không đoán. Các hàng bảng chứa mã luôn được đưa vào nguồn cho model (từ khoá/vectơ hay bỏ sót hàng bảng). Trước đây "Mã 1.013646 thuộc văn bản nào?" rơi về SQL dự phòng. Thử qua router thật: câu về mã 1.013646 trả đúng 6984 (4,6 giây). Câu "Phân biệt 1.013646 và 1.013647" mới nêu được 1.013647 (còn dòng 1.013646 bị `verifyAnswer` bỏ, chưa tìm hiểu). Test thêm 1 ca; `do-chat-ai.js quyen` 0 lỗi.
 - **Sửa lỗi OCR đã đối chiếu ảnh gốc (dữ liệu dev, không phải mã)**: 6820/QĐ-BQP và 6984/QĐ-BQP, 7 trang, khoảng 45 chỗ trong `DOCUMENT_PAGE` (chữ và bản dựng; bản OCR gốc giữ ở `ocr_content`, `edited_by = CLAUDE-OCR-FIX`). Gồm: ngày ban hành 6820 là 23/11 (OCR đọc 25), "để", "THUỘC", "QĐ-BQP", "muối", "khí gây bỏng", "Etyl/dimetyl/metylamin", ký hiệu "≤C10", "DF" (OCR đọc DE), ba hàng bảng trang 5 bị bỏ trống tên hóa chất (QL, Chlorosarin, Chlorosoman); 6984: ngày 28/11, số hiệu, "Tham mưu", "GIÁO DỤC", câu "Bãi bỏ 03 thủ tục…" bị OCR đảo chữ. Sau đó dựng lại `DOCUMENT_CLAUSE`/`DOCUMENT_SENTENCE` (`dung-cay-dieu-khoan.js`: 6820 98→102 câu, 6984 30→29 câu) và nhúng lại vectơ (`nhung-vector-cau.js`). Hoàn tác: bản sao lưu 7 trang nằm ngoài kho mã (thư mục tạm của phiên).

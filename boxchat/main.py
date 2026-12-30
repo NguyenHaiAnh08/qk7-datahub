@@ -17,7 +17,6 @@ if sys.platform.startswith('win'):
 import asyncio
 import time
 import secrets
-import threading
 import traceback
 from typing import List, Dict, Any, Optional
 from contextlib import asynccontextmanager
@@ -85,8 +84,11 @@ async def lifespan(app: FastAPI):
     if total == 0:
         print(_mau("[boxchat] Kho vector đang trống. Gọi POST /api/ai/sync-all trên backend để nạp tài liệu theo CSDL.", "93"))
 
-    # Warm-up mô hình LLM Ollama ở luồng nền: model lớn nạp hơn một phút, không để dịch vụ chờ (bộ giám sát tưởng là chết)
-    threading.Thread(target=agent_tutor.warm_up, name="warm-up", daemon=True).start()
+    # Warm-up mô hình LLM Ollama
+    try:
+        agent_tutor.warm_up()
+    except Exception as e:
+        print(_mau(f"[boxchat] Warm-up Ollama cảnh báo: {e}", "93"))
 
     yield
     print(_mau("[boxchat] Dừng microservice.", "90"))

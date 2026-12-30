@@ -4,7 +4,7 @@
 > Đây là tra cứu nhanh "tệp nào, endpoint nào, quyền gì, đụng bảng nào", không thay cho việc đọc mã.
 > Cột "Quyền/lớp gác" lấy từ các hàm `require…`/`…Limiter` ghi cạnh route. Route không có lớp gác riêng vẫn có thể được bảo vệ bởi lớp chung ở `server.js` (xem mục 3).
 
-Số tệp: 101 · Số route trích được: 242 · Dòng có route nhưng viết dạng lạ, không trích được: 2
+Số tệp: 100 · Số route trích được: 242 · Dòng có route nhưng viết dạng lạ, không trích được: 2
 
 ## 1. Danh sách tệp
 
@@ -15,12 +15,12 @@ Số tệp: 101 · Số route trích được: 242 · Dòng có route nhưng vi�
 | `src/admin-2fa-ticket.js` | 214 |  | Opaque server-side ticket cho Admin 2FA Login (chống forge JWT) Thiết kế: |
 | `src/admin-routes.js` | 3041 | 82 | _(chưa có mô tả)_ |
 | `src/agent-crypto.js` | 58 |  | Bảo mật tầng ứng dụng cho kênh Backend <-> Fingerprint Agent. Mục tiêu: kênh vẫn an toàn dù TLS bị diệt virus/proxy ký lại hoặc không xác minh được chứng chỉ. |
-| `src/ai-article.js` | 546 |  | Trả lời thẳng từ CSDL, không cần model: - "Điều 2 của QD6984BQP", "khoản 1 Điều 3 quyết định 6984": lấy đúng đoạn trong toàn văn, kèm số trang |
+| `src/ai-article.js` | 544 |  | Trả lời thẳng từ CSDL, không cần model: - "Điều 2 của QD6984BQP", "khoản 1 Điều 3 quyết định 6984": lấy đúng đoạn trong toàn văn, kèm số trang |
 | `src/ai-bo-luat.js` | 86 |  | Bộ luật trả lời mới (người dùng đưa ngày 28/12), bật bằng AI_BO_LUAT=moi. Khi bật: model được dặn theo bộ này và hậu kiểm KHÔNG xoá dòng nào; con số chưa đối chiếu đượ... |
 | `src/ai-boundary.js` | 49 |  | Ranh giới thẩm quyền của chat AI: AI chỉ tra cứu và giải thích, không thực hiện thao tác. Chat AI vốn không có đường gọi phê duyệt/ký/xoá (route chỉ đọc). Lớp này bảo... |
 | `src/ai-chat-helpers.js` | 337 |  | Phần xử lý câu hỏi của trợ lý AI không cần đến model - Câu hỏi đếm / liệt kê tài liệu: trả lời thẳng từ SQL Server |
 | `src/ai-chat-log.js` | 147 |  | Nhật ký MỌI câu hỏi và câu trả lời của chat AI (mỗi ngày một tệp .jsonl). Mục đích: xem người dùng thật hỏi gì, câu nào không trả lời được hoặc báo sai quyền, rồi đưa... |
-| `src/ai-clause.js` | 867 |  | Chat đọc cây điều khoản (DOCUMENT_CLAUSE) và từng câu (DOCUMENT_SENTENCE) đã lưu trong SQL. Bước 1  articleFromTree : "Điều 7 khoản 2", "điểm a khoản 3 Điều 5" -> trả... |
+| `src/ai-clause.js` | 865 |  | Chat đọc cây điều khoản (DOCUMENT_CLAUSE) và từng câu (DOCUMENT_SENTENCE) đã lưu trong SQL. Bước 1  articleFromTree : "Điều 7 khoản 2", "điểm a khoản 3 Điều 5" -> trả... |
 | `src/ai-dap-thang.js` | 75 |  | Đáp thẳng câu "ai / cơ quan nào / ngày nào" bằng cách điền vào chỗ trống, không gọi model: văn bản có câu trùng liền mạch với lời hỏi, chỉ khác đúng chỗ được hỏi ("… d... |
 | `src/ai-doc-tools.js` | 188 |  | Việc chắc chắn thì làm bằng mã, không để model nhỏ đoán: so khớp không dấu, lọc hàng trong bảng, tách câu hỏi hai vế, chọn đoạn cho văn bản dài, kiểm lại số trong câu... |
 | `src/ai-don-kho.js` | 51 |  | Đối chiếu kho AI (boxchat) với CSDL và gỡ tài liệu đã xoá. Lệnh xoá gửi lúc boxchat tắt thì mất, nên kho còn giữ bản cũ: AI trích trúng bản cũ là câu trả lời bị bỏ. Kh... |
@@ -35,7 +35,7 @@ Số tệp: 101 · Số route trích được: 242 · Dòng có route nhưng vi�
 | `src/ai-routes.js` | 1426 | 20 | AI Gateway Proxy + Smart SQL Fallback Permission checks + Clearance Enforcement + Audit Trail |
 | `src/ai-sections.js` | 105 |  | Tìm các mục lớn đánh số La Mã (I., II., III. …) trong chữ OCR của một văn bản. Dùng cho câu "mục II là gì", "tài liệu có bao nhiêu mục lớn". Chạy trên chữ đã lưu ở DOC... |
 | `src/ai-semantic.js` | 156 |  | Hiểu câu hỏi theo nghĩa bằng model nhúng (bge-m3 qua Ollama), không cần model sinh chữ: - Nhận ý hỏi (ngày ký, người ký, nội dung, các điều) theo câu mẫu trong ai-inte... |
-| `src/ai-sentence-vec.js` | 214 |  | Vectơ (bge-m3) cho từng câu của văn bản, lưu SQL, dùng để tìm câu theo nghĩa. Bảng DOCUMENT_SENTENCE_VEC(file_id, sent_hash, model, vec) — khoá theo BĂM NỘI DUNG câu,... |
+| `src/ai-sentence-vec.js` | 207 |  | Vectơ (bge-m3) cho từng câu của văn bản, lưu SQL, dùng để tìm câu theo nghĩa. Bảng DOCUMENT_SENTENCE_VEC(file_id, sent_hash, model, vec) — khoá theo BĂM NỘI DUNG câu,... |
 | `src/ai-settings.js` | 105 |  | Thông số model của chat AI, chỉnh từ màn hình "Cài đặt AI" (quản trị viên). Lưu ở backend/config/ai-settings.json (riêng từng máy, không đưa lên git) và gửi kèm mỗi câ... |
 | `src/ai-tach-ve.js` | 187 |  | Câu hỏi nhiều vế ("A là bao nhiêu, và B do ai quyết định?"): tách thành các câu tự đứng được. Đường chat trả lời từng câu bằng đủ quy trình (kiểm quyền, cấp mật, trích... |
 | `src/ai-tier2-log.js` | 25 |  | Nhật ký các câu hỏi mà đường đọc câu (tầng 1) không trả lời được, phải rơi xuống đọc cả văn bản / tìm ngữ nghĩa. Dùng để chấm tay mỗi tuần: thiếu nguồn (sửa cách chọn... |
@@ -84,7 +84,6 @@ Số tệp: 101 · Số route trích được: 242 · Dòng có route nhưng vi�
 | `src/ocr-so-loi.js` | 135 |  | Sổ lỗi sửa tay: nhớ chỗ người dùng đã sửa chữ OCR để lần đọc sau tự sửa đúng chỗ đó. Học từ mỗi lần sửa tay: dòng sửa có cùng số từ thì từng từ bị đổi (chỉ chữ, không... |
 | `src/ocr-tach-hang.js` | 41 |  | Tách "hàng" gồm vài ô nằm ngang (CHÍNH PHỦ \| CỘNG HÒA XÃ HỘI…, Số: … \| Hà Nội, ngày …) thành từng khối riêng. OCR đọc các ô cùng hàng thành một dòng; layout giữ từng ô... |
 | `src/ocr-vung-hinh.js` | 102 |  | Nhận ra chỗ máy không đọc được (ảnh minh họa, chữ cách điệu, bảng không có thật). Dòng rác được đánh dấu `img: true` trong layout: màn So sánh hiện đúng vùng đó bằng ả... |
-| `src/ollama-ngoai.js` | 17 |  | Ollama đặt ngoài mạng của đơn vị (Kaggle qua đường hầm, máy thuê) thì nội dung Cấp 3-5 không được gửi sang đó. Coi là trong mạng: máy này, dải IP riêng, tên không có d... |
 | `src/page-quality.js` | 90 |  | Nhãn chất lượng một trang đã đọc: clean \| needs_review \| failed. Chỉ gắn nhãn, KHÔNG chặn nạp: trang needs_review/failed vẫn lưu, vẫn tìm được; chat dùng nhãn để báo m... |
 | `src/password-routes.js` | 67 | 2 | backend/src/password-routes.js — Nhắc đổi mật khẩu mặc định (người dùng được bỏ qua) Đặt dưới /api/auth/ nên không đi qua bộ chặn duyệt; mỗi người chỉ đổi được mật khẩ... |
 | `src/pdf-router.js` | 466 |  | QK7 DataHub - PDF Router & Security Module Version: 2026.11 |

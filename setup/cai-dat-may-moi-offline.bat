@@ -977,6 +977,9 @@ while (-not $ollamaExe) {
     }
 }
 Write-Enough "Ollama da cai dat ($ollamaExe)"
+# Khong cho Ollama noi ra ollama.com (tat model dam may va tim kiem web)
+[Environment]::SetEnvironmentVariable('OLLAMA_NO_CLOUD', '1', 'User')
+$env:OLLAMA_NO_CLOUD = '1'
 
 # 1.4 Driver ZKTeco ZK9500 (tuy chon tren may chu neu co cam dau doc van tay)
 $zkDll = Join-Path $env:SystemRoot 'System32\libzkfp.dll'

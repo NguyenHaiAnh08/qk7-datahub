@@ -97,6 +97,8 @@ BACKEND_API_URL=http://127.0.0.1:8000
 QDRANT_STORAGE_PATH=./local_storage/qdrant_data
 ```
 
+> **Chặn Ollama nối ra ngoài:** đặt biến môi trường người dùng `setx OLLAMA_NO_CLOUD 1` rồi khởi động lại Ollama. Ghi trong `.env` không có tác dụng với tiến trình `ollama serve` chạy riêng.
+
 Quản trị viên chỉnh model và thông số chat trên web (menu tài khoản → **Cài đặt AI**), không cần sửa tệp này hay khởi động lại.
 
 ---
@@ -238,8 +240,6 @@ Xem số liệu: đăng nhập tài khoản ROL-01, nhấn `Ctrl+Shift+M`. Sau k
 | `AI_RERANKER_TIMEOUT_MS` (`backend\.env`) | `8000` | Quá hạn thì chat quay về cách xếp hạng cũ |
 | `AI_STRUCTURED_FORMAT` (`backend\.env`) | bật | Model viết câu trả lời theo JSON ép định dạng (mã nguồn chỉ chọn được trong các câu đã đưa, tránh gắn nhãn bịa). `0`, `false` hoặc `off`: tắt, hỏi model dạng chữ thường. JSON hỏng thì tự lùi về cách thường |
 | `AI_BO_LUAT` (`backend\.env` và `boxchat\.env`) | trống | `moi`: dùng bộ luật trả lời mới, hậu kiểm không xoá dòng, chỉ nhắc con số chưa đối chiếu được (`AI_STRUCTURED_FORMAT` khi đó không dùng). Trống: luật cũ |
-| `OLLAMA_NOI_BO` (`backend\.env` và `boxchat\.env`) | `0` | Ollama ở ngoài mạng đơn vị thì nội dung Cấp 3–5 không được gửi sang. Đặt `1` cho máy chủ AI nội bộ có tên miền riêng |
-| `OLLAMA_WARMUP_TIMEOUT` (`boxchat\.env`) | `120` | Số giây chờ boxchat nạp nóng model lúc khởi động |
 | `AI_TOTAL_TIMEOUT_MS` (`backend\.env`) | `210000` | Tổng thời gian tối đa cho một lượt hỏi chat (mili giây), mọi đường trả lời dùng chung. Quá thì trả kết quả tra cứu CSDL kèm dòng báo. Cài đặt AI đặt hạn model dài hơn thì hạn chung bằng hạn đó cộng 30 giây |
 | `RERANKER_MODEL_DIR` (`.env` gốc) | `..\models\bge-reranker-v2-m3-int8` | Đặt khi model ở chỗ khác |
 
@@ -256,17 +256,17 @@ Nền động là `frontend\public\videos\tech-matrix-bg-nhe.gif` (46 MB). Ảnh
 
 ## PHẦN C — SETUP MÁY CLIENT (192.168.1.X)
 
-### C.1. Cách chính: bộ cài `TQSQK7AgentSetup.exe`
+### C.1. Cách chính: bộ cài `TQSQK7AgentSetup-V2.exe`
 **Trên máy chủ, làm một lần.** Cần `BRIDGE_TOKEN` trong `backend\.env`, `rootCA.pem` của mkcert, cặp `fingerprint\cert.pem` và `private-key.pem` (tạo bằng `mkcert 127.0.0.1 localhost`), Python có `pyinstaller`.
 ```cmd
 cd /d D:\QK7_DataHub\qk7-datahub\fingerprint
 python build_setup.py --server 192.168.1.229
 ```
-Kết quả: `fingerprint\dist\TQSQK7AgentSetup.exe`. Đổi IP máy chủ hoặc đổi `BRIDGE_TOKEN` thì phải tạo lại.
+Kết quả: `fingerprint\dist\TQSQK7AgentSetup-V2.exe`. Đổi IP máy chủ hoặc đổi `BRIDGE_TOKEN` thì phải tạo lại.
 
 **Trên máy con.** Không cần Python hay quyền quản trị.
 1. Cài driver ZKTeco ZK9500 (việc duy nhất phải cài tay), cắm đầu đọc.
-2. Chép và chạy `TQSQK7AgentSetup.exe`. Bộ cài đặt vào `%LOCALAPPDATA%\QK7Agent`, tạo lối tắt và tự chạy cùng Windows.
+2. Chép và chạy `TQSQK7AgentSetup-V2.exe`. Bộ cài đặt vào `%LOCALAPPDATA%\QK7Agent`, tạo lối tắt "Bộ Quét Vân Tay - Trung Tâm Dữ Liệu Số V.2". Bản V.2 **không tự chạy cùng Windows**: cần quét thì mở lối tắt trên Desktop. Cài đè sẽ xoá mục tự chạy của bản cũ.
 3. Windows hỏi cài chứng chỉ thì bấm **Yes**, rồi mở lại trình duyệt.
 4. Mở `https://127.0.0.1:9001/device-id`, thấy mã thiết bị là xong.
 

@@ -238,7 +238,7 @@ qk7-datahub/
 │   ├── libzkfp.dll                         # Thư viện liên kết động C++ điều khiển cảm biến quang học ZKTeco
 │   ├── device_id.txt                       # Mã định danh thiết bị máy quét gắn với trạm làm việc
 │   ├── brand.py                            # Tên, logo dùng chung cho agent và bộ cài
-│   ├── build_exe.py / build_setup.py       # Đóng gói agent và bộ cài TQSQK7AgentSetup.exe
+│   ├── build_exe.py / build_setup.py       # Đóng gói agent và bộ cài TQSQK7AgentSetup-V2.exe
 │   ├── installer_setup.py                  # Mã của bộ cài (cài, /silent, /uninstall)
 │   └── requirements.txt                    # Dependencies: websockets, aiohttp...
 │
@@ -686,7 +686,7 @@ Ghi nhận: backend tin cờ `requires_biometric` do boxchat gắn (thiết kế
 - **Thư viện lõi:** Tích hợp trực tiếp file nhị phân `libzkfp.dll` qua module `ctypes` trong Python, thuật toán đối sánh mẫu đặc trưng vân tay quân sự **ZKFinger 10.0**.
 
 ### 8.2. Mô Hình Phân Phối Hardware Agent (:9001)
-- Trên mỗi máy trạm làm việc của quân nhân được cài đặt **Fingerprint Local Agent** (`fingerprint/agent.py`), thường qua bộ cài `TQSQK7AgentSetup.exe` (mục 10.3).
+- Trên mỗi máy trạm làm việc của quân nhân được cài đặt **Fingerprint Local Agent** (`fingerprint/agent.py`), thường qua bộ cài `TQSQK7AgentSetup-V2.exe` (mục 10.3).
 - Agent chạy nền với 2 vai trò:
   1. **HTTP Micro-Server nội bộ (`https://127.0.0.1:9001`, tự lùi về `http` khi thiếu chứng chỉ):** Cung cấp `GET /device-id` để trình duyệt nhận diện máy quét và `GET /enroll-status` để lấy tiến trình quét 3 lần theo thời gian thực.
   2. **WebSocket Client (`/ws/fingerprint` trên cổng 8000):** Duy trì kênh kết nối 2 chiều với Backend Gateway, chờ nhận các lệnh `scan_request` hoặc `enroll_request`. Agent bản mới và máy chủ xác thực nhau bằng HMAC-SHA256 từ `BRIDGE_TOKEN`, token không đi qua mạng (agent bản cũ còn gửi thẳng token). Khi mọi máy con đã cập nhật, đặt `AGENT_ALLOW_LEGACY=false` để từ chối agent bản cũ.
@@ -900,9 +900,9 @@ New-NetFirewallRule -DisplayName "QK7 Backend 8000" -Direction Inbound -LocalPor
 
 ### 10.3. Thiết Lập Máy Trạm Client Quét Vân Tay (192.168.1.X)
 
-1. Trên máy chủ, trong thư mục `fingerprint`, tạo bộ cài: `python build_setup.py --server <IP_MÁY_CHỦ>`. Kết quả: `fingerprint\dist\TQSQK7AgentSetup.exe`.
+1. Trên máy chủ, trong thư mục `fingerprint`, tạo bộ cài: `python build_setup.py --server <IP_MÁY_CHỦ>`. Kết quả: `fingerprint\dist\TQSQK7AgentSetup-V2.exe`.
 2. Trên máy con, cài driver ZKTeco ZK9500 bằng tay rồi cắm đầu đọc.
-3. Chạy `TQSQK7AgentSetup.exe`. Bộ cài không cần Python hay quyền quản trị, cài vào `%LOCALAPPDATA%\QK7Agent` và tự chạy cùng Windows.
+3. Chạy `TQSQK7AgentSetup-V2.exe`. Bộ cài không cần Python hay quyền quản trị, cài vào `%LOCALAPPDATA%\QK7Agent`. Agent không tự chạy cùng Windows; người dùng mở lối tắt khi cần quét.
 4. Kiểm tra: mở `https://127.0.0.1:9001/device-id` trên máy con, thấy mã thiết bị là được.
 
 Tệp cài chứa `BRIDGE_TOKEN`, chỉ chia sẻ trong mạng nội bộ. Cách cài thủ công bằng Python và các lỗi thường gặp: [SETUP_SERVER.md Phần C](../guides/SETUP_SERVER.md).

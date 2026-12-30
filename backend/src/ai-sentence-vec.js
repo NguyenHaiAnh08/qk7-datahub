@@ -7,7 +7,6 @@
 //  Chỉ ĐỌC trong phạm vi MỘT văn bản đã qua kiểm quyền (answerByClauses); không có đường API nào trả vectơ ra ngoài.
 // ============================================================
 const crypto = require('crypto');
-const { ollamaNgoai } = require('./ollama-ngoai');
 
 const MODEL = () => process.env.AI_EMBED_MODEL || 'bge-m3';
 const ENABLED = () => String(process.env.AI_SENTENCE_VEC || 'on').toLowerCase() !== 'off';
@@ -89,12 +88,6 @@ async function readSentences(pool, sql, fileId) {
 async function embedMissing({ pool, sql }, fileId, embed, opts = {}) {
   const batch = opts.batch || BATCH;
   const pause = opts.pauseMs ?? PAUSE_MS;
-  // Ollama ở ngoài mạng: câu của văn bản cấp 3 trở lên không được gửi sang để nhúng
-  if (ollamaNgoai()) {
-    const cap = (await pool.request().input('f', sql.VarChar(50), fileId)
-      .query('SELECT security_level_id FROM DOCUMENT WHERE file_id = @f')).recordset?.[0]?.security_level_id;
-    if (Number(cap) >= 3) return { sentences: 0, embedded: 0, removed: 0 };
-  }
   await ensureTable(pool);
   const sentences = await readSentences(pool, sql, fileId);
   const have = new Set((await pool.request().input('f', sql.VarChar(50), fileId).input('m', sql.VarChar(60), MODEL())

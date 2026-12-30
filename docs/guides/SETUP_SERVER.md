@@ -238,6 +238,8 @@ Xem số liệu: đăng nhập tài khoản ROL-01, nhấn `Ctrl+Shift+M`. Sau k
 | `AI_RERANKER_TIMEOUT_MS` (`backend\.env`) | `8000` | Quá hạn thì chat quay về cách xếp hạng cũ |
 | `AI_STRUCTURED_FORMAT` (`backend\.env`) | bật | Model viết câu trả lời theo JSON ép định dạng (mã nguồn chỉ chọn được trong các câu đã đưa, tránh gắn nhãn bịa). `0`, `false` hoặc `off`: tắt, hỏi model dạng chữ thường. JSON hỏng thì tự lùi về cách thường |
 | `AI_BO_LUAT` (`backend\.env` và `boxchat\.env`) | trống | `moi`: dùng bộ luật trả lời mới, hậu kiểm không xoá dòng, chỉ nhắc con số chưa đối chiếu được (`AI_STRUCTURED_FORMAT` khi đó không dùng). Trống: luật cũ |
+| `OLLAMA_NOI_BO` (`backend\.env` và `boxchat\.env`) | `0` | Ollama ở ngoài mạng đơn vị thì nội dung Cấp 3–5 không được gửi sang. Đặt `1` cho máy chủ AI nội bộ có tên miền riêng |
+| `OLLAMA_WARMUP_TIMEOUT` (`boxchat\.env`) | `120` | Số giây chờ boxchat nạp nóng model lúc khởi động |
 | `AI_TOTAL_TIMEOUT_MS` (`backend\.env`) | `210000` | Tổng thời gian tối đa cho một lượt hỏi chat (mili giây), mọi đường trả lời dùng chung. Quá thì trả kết quả tra cứu CSDL kèm dòng báo. Cài đặt AI đặt hạn model dài hơn thì hạn chung bằng hạn đó cộng 30 giây |
 | `RERANKER_MODEL_DIR` (`.env` gốc) | `..\models\bge-reranker-v2-m3-int8` | Đặt khi model ở chỗ khác |
 

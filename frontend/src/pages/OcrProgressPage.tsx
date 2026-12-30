@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { RefreshCw, FileSearch, AlertTriangle, Columns2, RotateCcw, DatabaseZap, Ban, Settings } from 'lucide-react';
+import {
+  RefreshCw, FileSearch, AlertTriangle, Columns2, RotateCcw, DatabaseZap, Ban, Settings,
+  Files, CheckCircle2, ScanLine, Clock3, XCircle, CircleDashed, ShieldAlert, FileText, BookOpen, Inbox,
+} from 'lucide-react';
 import { Header } from '../components/common/Header';
 import { toast } from '../components/common/Toast';
 import { http } from '../services/http';
@@ -8,6 +11,10 @@ import { OcrCompareModal } from '../components/ocr/OcrCompareModal';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { OcrSettingsModal } from '../components/common/OcrSettingsModal';
 import { useAuth } from '../hooks/useAuth';
+import { SegmentedTabs, SegmentedGlidePanel } from '../components/common/SegmentedTabs';
+import { SlidingPillTabs } from '../components/common/SlidingPillTabs';
+import { Bar, Donut, Ring, Roll, Tone } from '../components/dashboard/DashboardWidgets';
+import { useRowGlide } from '../hooks/useRowGlide';
 
 interface OcrItem {
   file_id: string;
@@ -72,6 +79,7 @@ const MODULES = [
   { key: 'vanban', label: 'Văn bản số' },
   { key: 'sach', label: 'Thư viện số' },
 ] as const;
+const MODULE_ORDER = MODULES.map((m) => m.key);
 
 // Số liệu tổng theo đúng phân hệ đang chọn
 const summarize = (list: OcrItem[]): OcrSummary => {
@@ -84,6 +92,7 @@ const summarize = (list: OcrItem[]): OcrSummary => {
     running: count('running'),
     queued: count('queued'),
     failed: count('failed'),
+    cancelled: count('cancelled'),
     not_queued: count('none'),
     needs_admin: list.filter((i) => i.needs_admin).length,
     pages_total: total,
@@ -114,13 +123,13 @@ const STATUS_LABEL: Record<string, string> = {
   cancelled: 'Đã hủy',
 };
 
-const STATUS_STYLE: Record<string, string> = {
-  none: 'bg-slate-500/10 text-slate-600 dark:text-slate-300 border-slate-500/30',
-  queued: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30',
-  running: 'bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border-cyan-500/30',
-  done: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30',
-  failed: 'bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/30',
-  cancelled: 'bg-slate-500/10 text-slate-500 border-slate-500/30',
+const STATUS_TONE: Record<string, Tone> = {
+  none: 'slate',
+  queued: 'amber',
+  running: 'sky',
+  done: 'green',
+  failed: 'red',
+  cancelled: 'slate',
 };
 
 const FILTERS: { key: string; label: string }[] = [
@@ -141,6 +150,7 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
   const [filter, setFilter] = useState('all');
   const [moduleKey, setModuleKey] = useState<(typeof MODULES)[number]['key']>('all');
   const [search, setSearch] = useState('');
+  const { boxRef, glide, moving } = useRowGlide();
   const [checking, setChecking] = useState<string | null>(null);
 
   const [checkingAll, setCheckingAll] = useState(false);
@@ -275,15 +285,37 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
     });
   }, [data, filter, search, moduleKey]);
 
-  const s = data?.enabled ? summarize(data.items.filter((i) => moduleKey === 'all' || i.module === moduleKey)) : null;
+  const inModule = (data?.items || []).filter((i) => moduleKey === 'all' || i.module === moduleKey);
+  const s = data?.enabled ? summarize(inModule) : null;
+  const moduleLabel = moduleKey === 'all' ? 'Toàn hệ thống' : MODULES.find((m) => m.key === moduleKey)?.label;
+
+  const changeFilter = (key: string, dir: 1 | -1) => {
+    glide(dir);
+    setFilter(key);
+  };
+  const changeModule = (key: (typeof MODULES)[number]['key']) => {
+    if (key === moduleKey) return;
+    glide(MODULE_ORDER.indexOf(key) > MODULE_ORDER.indexOf(moduleKey) ? 1 : -1);
+    setModuleKey(key);
+  };
+
+  const kpis: [string, number, Tone, React.ReactNode][] = s ? [
+    ['Tổng văn bản', s.documents, 'sky', <Files />],
+    ['Đã xong', s.done, 'green', <CheckCircle2 />],
+    ['Đang đọc', s.running, 'sky', <ScanLine />],
+    ['Đang chờ', s.queued, 'amber', <Clock3 />],
+    ['Lỗi', s.failed, 'red', <XCircle />],
+    ['Chưa xếp hàng', s.not_queued, 'slate', <CircleDashed />],
+    ['Cần quản trị', s.needs_admin, 'red', <ShieldAlert />],
+  ] : [];
 
   return (
-    <div className={embedded ? 'flex flex-col font-sans' : 'min-h-screen bg-slate-200 dark:bg-slate-950 flex flex-col font-sans transition-colors duration-200'}>
+    <div className={embedded ? 'qk7d flex flex-col font-sans' : 'qk7d min-h-screen bg-slate-200 dark:bg-slate-950 flex flex-col font-sans transition-colors duration-200'}>
       {hasRole('ROL-01') && <OcrSettingsModal open={showSettings} onClose={() => setShowSettings(false)} />}
       {!embedded && <Header activeNav="admin" title="Trường Quân Sự Quân Khu 7" subtitle="Trung tâm dữ liệu số" />}
 
       <main className={embedded ? 'flex-1 w-full space-y-5' : 'flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-5'}>
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-4">
           <div>
             <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center shrink-0">
@@ -295,7 +327,7 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
               Văn bản số và sách Thư viện số đã được đọc bao nhiêu phần trăm. Tự làm mới sau 15 giây.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2 self-start sm:self-auto shrink-0">
+          <div className="flex flex-wrap gap-2 self-start 2xl:self-auto 2xl:justify-end">
           <button
             type="button"
             onClick={recheckAll}
@@ -356,22 +388,19 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
           </div>
         )}
 
-        <div className="flex flex-wrap gap-1.5">
-          {MODULES.map((m) => (
-            <button
-              key={m.key}
-              type="button"
-              onClick={() => setModuleKey(m.key)}
-              className={`px-3.5 py-2 qk7-ipad-touch-row rounded-xl border text-xs font-bold cursor-pointer ${
-                moduleKey === m.key
-                  ? 'bg-cyan-700 text-white border-cyan-700'
-                  : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700'
-              }`}
-            >
-              {m.label} ({(data?.items || []).filter((i) => m.key === 'all' || i.module === m.key).length})
-            </button>
-          ))}
-        </div>
+        <SegmentedTabs
+          ariaLabel="Chọn phân hệ"
+          size="md"
+          surface="card"
+          panelId="qk7-ocr-overview"
+          value={moduleKey}
+          onChange={changeModule}
+          items={MODULES.map((m) => ({
+            value: m.key,
+            label: m.label,
+            count: (data?.items || []).filter((i) => m.key === 'all' || i.module === m.key).length,
+          }))}
+        />
 
         {/* Đang có tài liệu được đọc thì dịch vụ chỉ bận, trả lời chậm: không cảnh báo */}
         {data?.enabled && data.ocr_problem && !data.items.some((i) => i.status === 'running') && (
@@ -388,165 +417,213 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
 
         {s && (
           <>
-            <div className="bg-white dark:bg-slate-900/90 rounded-2xl border border-slate-200 dark:border-slate-800 p-4">
-              <div className="flex items-end justify-between mb-2">
-                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{moduleKey === 'all' ? 'Toàn hệ thống' : MODULES.find((m) => m.key === moduleKey)?.label}</span>
-                <span className="font-mono tabular-nums text-sm font-bold text-slate-900 dark:text-white">
-                  {s.pages_done}/{s.pages_total} trang • {s.percent}%
-                </span>
+            <div className="grid gap-3 lg:grid-cols-5">
+              <SegmentedGlidePanel
+                id="qk7-ocr-overview"
+                activeKey={moduleKey}
+                order={MODULE_ORDER}
+                className="lg:col-span-3 [&>.u416-pn]:flex-1 [&>.u416-pn>div]:h-full"
+              >
+                <div className="qk7d-card flex flex-col sm:flex-row items-center gap-5">
+                  <Ring pct={s.percent} size={138} stroke={13}>
+                    <b style={{ fontSize: 28 }}><Roll value={`${s.percent}%`} /></b>
+                    <span>đã đọc</span>
+                  </Ring>
+                  <div className="flex-1 min-w-0 w-full">
+                    <div className="qk7d-muted font-semibold">{moduleLabel}</div>
+                    <div className="mt-1 mb-3 text-2xl font-extrabold tabular-nums tracking-tight">
+                      <Roll value={s.pages_done} />/<Roll value={s.pages_total} /> trang • <Roll value={`${s.percent}%`} />
+                    </div>
+                    <Bar pct={s.percent} />
+                    {moduleKey === 'all' && (
+                      <div className="grid sm:grid-cols-2 gap-x-4 gap-y-2 mt-3">
+                        {MODULES.filter((m) => m.key !== 'all').map((m) => {
+                          const part = summarize(inModule.filter((i) => i.module === m.key));
+                          return (
+                            <div key={m.key}>
+                              <div className="flex justify-between gap-2 qk7d-muted mb-1">
+                                <span>{m.label}</span>
+                                <span className="tabular-nums font-semibold">{part.pages_done}/{part.pages_total} • {part.percent}%</span>
+                              </div>
+                              <Bar pct={part.percent} tone={m.key === 'vanban' ? 'sky' : 'green'} thin />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                    <p className="text-[11px] mt-3 text-slate-500 dark:text-slate-400">
+                      Chỉ tính các văn bản đã xếp hàng. Văn bản "chưa xếp hàng" chưa biết số trang nên chưa nằm trong phần trăm.
+                    </p>
+                  </div>
+                </div>
+              </SegmentedGlidePanel>
+
+              <div className="qk7d-card qk7d-rise lg:col-span-2">
+                <h2 className="qk7d-title">Phân bố trạng thái</h2>
+                <Donut
+                  unit="văn bản"
+                  parts={[
+                    { label: 'Đã xong', value: s.done, color: 'var(--d-green)' },
+                    { label: 'Đang đọc', value: s.running, color: 'var(--d-sky)' },
+                    { label: 'Đang chờ', value: s.queued, color: 'var(--d-amber)' },
+                    { label: 'Lỗi', value: s.failed, color: 'var(--d-red)' },
+                    { label: 'Đã hủy', value: s.cancelled || 0, color: 'var(--d-slate)' },
+                    { label: 'Chưa xếp hàng', value: s.not_queued, color: 'color-mix(in srgb, var(--d-slate) 40%, var(--d-track))' },
+                  ]}
+                />
               </div>
-              <div className="h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-                <div className="h-full bg-emerald-600 dark:bg-emerald-500 transition-all" style={{ width: `${s.percent}%` }} />
-              </div>
-              <p className="text-[11px] text-slate-400 mt-2">
-                Chỉ tính các văn bản đã xếp hàng. Văn bản "chưa xếp hàng" chưa biết số trang nên chưa nằm trong phần trăm.
-              </p>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
-              {[
-                ['Tổng văn bản', s.documents],
-                ['Đã xong', s.done],
-                ['Đang đọc', s.running],
-                ['Đang chờ', s.queued],
-                ['Lỗi', s.failed],
-                ['Chưa xếp hàng', s.not_queued],
-                ['Cần quản trị', s.needs_admin],
-              ].map(([label, value]) => (
-                <div key={label as string} className="bg-white dark:bg-slate-900/90 rounded-xl border border-slate-200 dark:border-slate-800 px-3 py-2.5">
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">{label}</div>
-                  <div className="font-mono tabular-nums text-lg font-bold text-slate-900 dark:text-white">{value}</div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 2xl:grid-cols-7 gap-3">
+              {kpis.map(([label, value, tone, icon], index) => (
+                <div
+                  key={label}
+                  className="qk7d-card qk7d-kpi qk7d-rise !p-3"
+                  data-tone={value > 0 ? tone : 'slate'}
+                  style={{ '--i': index } as React.CSSProperties}
+                >
+                  <div className="qk7d-kpi-head">
+                    <span className="whitespace-nowrap">{label}</span>
+                    <span className="qk7d-icon" aria-hidden="true">{icon}</span>
+                  </div>
+                  <b className="qk7d-kpi-value"><Roll value={value} /></b>
+                  <Bar pct={s.documents ? (value * 100) / s.documents : 0} tone={tone} thin />
                 </div>
               ))}
             </div>
           </>
         )}
 
-        <div className="flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
-          <div className="flex flex-wrap gap-1.5">
-            {FILTERS.map((f) => (
-              <button
-                key={f.key}
-                type="button"
-                onClick={() => setFilter(f.key)}
-                className={`px-3 py-1.5 qk7-ipad-touch-row rounded-lg border text-xs font-semibold cursor-pointer ${
-                  filter === f.key
-                    ? 'bg-emerald-600 text-white border-emerald-600'
-                    : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700'
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
+        <div className="flex flex-col 2xl:flex-row gap-3 2xl:items-center justify-between">
+          <SlidingPillTabs
+            ariaLabel="Lọc theo trạng thái"
+            panelId="qk7-ocr-list"
+            value={filter}
+            onChange={changeFilter}
+            items={FILTERS.map((f) => ({
+              value: f.key,
+              label: f.label,
+              count: data ? inModule.filter((i) => f.key === 'all' || i.status === f.key).length : undefined,
+            }))}
+          />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Tìm số hiệu, tên, mã tệp..."
-            className="w-full sm:w-80 qk7-ipad-touch-row px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-200"
+            aria-label="Tìm số hiệu, tên, mã tệp"
+            className="w-full 2xl:w-80 qk7-ipad-touch-row px-4 py-2.5 rounded-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-200"
           />
         </div>
 
-        <div className="bg-white dark:bg-slate-900/90 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left min-w-[960px]">
-              <thead className="bg-slate-50 dark:bg-slate-800/60 text-[11px] uppercase tracking-wider font-bold text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800/80">
-                <tr>
-                  <th className="py-3 px-4 whitespace-nowrap">Văn bản</th>
-                  <th className="py-3 px-4 text-center whitespace-nowrap">Trạng thái</th>
-                  <th className="py-3 px-4 w-56 min-w-[168px] whitespace-nowrap">Đã đọc</th>
-                  <th className="py-3 px-4 text-center whitespace-nowrap">Lượt / cờ đỏ</th>
-                  <th className="py-3 px-4 text-center whitespace-nowrap">Thời gian đọc</th>
-                  <th className="py-3 px-4 text-center whitespace-nowrap">Sang kho AI</th>
-                  <th className="py-3 px-4 text-center whitespace-nowrap qk7-sticky-action-th">Thao tác</th>
+        <div id="qk7-ocr-list" role="tabpanel" ref={boxRef} className="qk7d-glide" data-moving={moving || undefined}>
+          <table className="qk7d-table min-w-[790px]">
+            <thead>
+              <tr>
+                <th scope="col" className="w-full">Văn bản</th>
+                <th scope="col" className="text-center">Trạng thái</th>
+                <th scope="col">Đã đọc</th>
+                <th scope="col" className="text-center">Lượt / cờ đỏ</th>
+                <th scope="col" className="text-center">Thời gian đọc</th>
+                <th scope="col" className="text-center">Sang kho AI</th>
+                <th scope="col" className="text-center">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.length === 0 ? (
+                <tr data-glide>
+                  <td colSpan={7} className="!py-12 text-center text-slate-500 dark:text-slate-400">
+                    <Inbox className="w-8 h-8 mx-auto mb-2 opacity-60" aria-hidden />
+                    {loading ? 'Đang tải...' : 'Không có văn bản nào'}
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                {items.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="py-12 text-center text-slate-400">
-                      {loading ? 'Đang tải...' : 'Không có văn bản nào'}
-                    </td>
-                  </tr>
-                ) : (
-                  items.map((i) => (
-                    <tr key={i.file_id} className="hover:bg-slate-100/70 dark:hover:bg-slate-800/50">
-                      <td className="py-3 px-4 max-w-md">
-                        <div className="font-semibold text-slate-900 dark:text-white truncate" title={i.title || ''}>
-                          {i.title || i.original_name || i.file_id}
-                        </div>
-                        <div className="font-mono tabular-nums text-[11px] text-amber-600 dark:text-amber-400 mt-0.5">
-                          {i.document_code || i.file_id}
-                          {i.module === 'sach' && <span className="ml-2 font-sans text-slate-500 dark:text-slate-400">Thư viện số</span>}
-                        </div>
-                        {i.tree_error && (
-                          <div className="text-[11px] text-red-600 dark:text-red-400 mt-0.5 truncate" title={i.tree_error}>
-                            Chưa dựng được cây điều khoản: {i.tree_error}
-                          </div>
-                        )}
-                        {!i.tree_error && i.tree_warn && (
-                          <div className="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5 truncate" title={i.tree_warn}>
-                            Cây điều khoản cần kiểm tra: {i.tree_warn}
-                          </div>
-                        )}
-                        {i.last_error && (
-                          <div className="text-[11px] text-red-600 dark:text-red-400 mt-0.5 truncate" title={i.last_error}>
-                            {i.last_error}
-                          </div>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 text-center whitespace-nowrap">
-                        <span className={`inline-block px-2.5 py-1 rounded-full border text-[11px] font-bold ${STATUS_STYLE[i.status] || STATUS_STYLE.none}`}>
-                          {STATUS_LABEL[i.status] || i.status}
+              ) : (
+                items.map((i) => (
+                  <tr key={i.file_id} data-glide>
+                    <td className="max-w-0">
+                      <div className="flex items-center gap-3 min-w-[150px]">
+                        <span className="qk7d-art" data-module={i.module} aria-hidden="true">
+                          {i.module === 'sach' ? <BookOpen /> : <FileText />}
                         </span>
-                        {(() => {
-                          const v = versionState(i, data?.current_version);
-                          return v ? <div className={`text-[10px] font-bold mt-1 ${VERSION_LABEL[v][1]}`}>{VERSION_LABEL[v][0]}</div> : null;
-                        })()}
-                        {i.force_read ? (
-                          <div className="text-[10px] font-bold text-amber-700 dark:text-amber-400 mt-1">Đang đọc lại từ đầu</div>
-                        ) : null}
-                        {i.interrupted ? (
-                          <div className="text-[10px] font-bold text-red-600 dark:text-red-400 mt-1">Nghi bị ngắt giữa chừng</div>
-                        ) : null}
-                        {i.needs_admin ? (
-                          <div className="text-[10px] font-bold text-red-600 dark:text-red-400 mt-1">Cần quản trị xử lý</div>
-                        ) : null}
-                      </td>
-                      <td className="py-3 px-4 min-w-[168px]">
-                        {i.status === 'none' ? (
-                          <span className="text-slate-400">—</span>
-                        ) : (
-                          <>
-                            <div className="flex items-center justify-between gap-2 whitespace-nowrap font-mono tabular-nums text-[11px] text-slate-600 dark:text-slate-300 mb-1">
-                              <span title={`Đã lưu ${i.saved_pages} trang trong CSDL`}>{i.done_pages}/{i.total_pages ?? '?'} trang</span>
-                              <span className="font-semibold">{i.percent}%</span>
+                        <div className="min-w-0">
+                          <div className="font-bold text-[13px] text-slate-900 dark:text-white truncate" title={i.title || ''}>
+                            {i.title || i.original_name || i.file_id}
+                          </div>
+                          <div className="tabular-nums text-[11px] text-amber-700 dark:text-amber-400 mt-0.5">
+                            {i.document_code || i.file_id}
+                            {i.module === 'sach' && <span className="ml-2 text-slate-500 dark:text-slate-400">Thư viện số</span>}
+                          </div>
+                          {i.tree_error && (
+                            <div className="text-[11px] text-red-600 dark:text-red-400 mt-0.5 truncate" title={i.tree_error}>
+                              Chưa dựng được cây điều khoản: {i.tree_error}
                             </div>
-                            <div className="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-                              <div
-                                className={`h-full ${i.status === 'failed' ? 'bg-red-500' : 'bg-emerald-600 dark:bg-emerald-500'}`}
-                                style={{ width: `${i.percent}%` }}
-                              />
+                          )}
+                          {!i.tree_error && i.tree_warn && (
+                            <div className="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5 truncate" title={i.tree_warn}>
+                              Cây điều khoản cần kiểm tra: {i.tree_warn}
                             </div>
-                          </>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 text-center font-mono tabular-nums text-slate-600 dark:text-slate-300">
-                        {i.status === 'none' ? '—' : `${i.slices ?? 0} / ${i.red_flags ?? 0}`}
-                      </td>
-                      <td className="py-3 px-4 text-center font-mono tabular-nums text-slate-600 dark:text-slate-300">
-                        {i.status === 'none' ? '—' : `${Math.round((i.busy_seconds || 0) / 60 * 10) / 10} phút`}
-                      </td>
-                      <td className="py-3 px-4 text-center font-mono tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                        {i.ai_synced_at ? new Date(i.ai_synced_at).toLocaleString('vi-VN') : '—'}
-                      </td>
-                      <td className="py-3 px-4 text-center whitespace-nowrap qk7-sticky-action-td">
+                          )}
+                          {i.last_error && (
+                            <div className="text-[11px] text-red-600 dark:text-red-400 mt-0.5 truncate" title={i.last_error}>
+                              {i.last_error}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </td>
+                    <td className="text-center whitespace-nowrap">
+                      <span className="qk7d-pill" data-tone={STATUS_TONE[i.status] || 'slate'}>
+                        <span className={`qk7d-dot-state ${i.status === 'running' ? 'is-live' : ''}`} aria-hidden="true" />
+                        {STATUS_LABEL[i.status] || i.status}
+                      </span>
+                      {(() => {
+                        const v = versionState(i, data?.current_version);
+                        return v ? <div className={`text-[10px] font-bold mt-1 ${VERSION_LABEL[v][1]}`}>{VERSION_LABEL[v][0]}</div> : null;
+                      })()}
+                      {i.force_read ? (
+                        <div className="text-[10px] font-bold text-amber-700 dark:text-amber-400 mt-1">Đang đọc lại từ đầu</div>
+                      ) : null}
+                      {i.interrupted ? (
+                        <div className="text-[10px] font-bold text-red-600 dark:text-red-400 mt-1">Nghi bị ngắt giữa chừng</div>
+                      ) : null}
+                      {i.needs_admin ? (
+                        <div className="text-[10px] font-bold text-red-600 dark:text-red-400 mt-1">Cần quản trị xử lý</div>
+                      ) : null}
+                    </td>
+                    <td>
+                      {i.status === 'none' ? (
+                        <span className="text-slate-400">—</span>
+                      ) : (
+                        <div className="min-w-[120px]">
+                          <div className="flex items-center justify-between gap-2 whitespace-nowrap tabular-nums text-[11px] text-slate-600 dark:text-slate-300 mb-1.5">
+                            <span title={`Đã lưu ${i.saved_pages} trang trong CSDL`}>{i.done_pages}/{i.total_pages ?? '?'} trang</span>
+                            <span className="font-bold">{i.percent}%</span>
+                          </div>
+                          <Bar pct={i.percent} tone={i.status === 'failed' ? 'red' : i.status === 'running' ? 'sky' : 'green'} live={i.status === 'running'} />
+                        </div>
+                      )}
+                    </td>
+                    <td className="text-center tabular-nums text-slate-600 dark:text-slate-300">
+                      {i.status === 'none' ? '—' : `${i.slices ?? 0} / ${i.red_flags ?? 0}`}
+                    </td>
+                    <td className="text-center tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                      {i.status === 'none' ? '—' : `${Math.round((i.busy_seconds || 0) / 60 * 10) / 10} phút`}
+                    </td>
+                    <td className="text-center tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                      {i.ai_synced_at ? (
+                        <>
+                          <div>{new Date(i.ai_synced_at).toLocaleTimeString('vi-VN')}</div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400">{new Date(i.ai_synced_at).toLocaleDateString('vi-VN')}</div>
+                        </>
+                      ) : '—'}
+                    </td>
+                    <td>
+                      <div className="qk7d-actions">
                         {i.saved_pages > 0 && (
                           <button
                             type="button"
                             onClick={() => setComparing(i)}
                             title="Xem tệp PDF và chữ đã đọc cạnh nhau"
-                            className="mr-1.5 px-2.5 py-1.5 qk7-ipad-touch-row rounded-lg border border-emerald-600/50 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10 text-[11px] font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1"
+                            className="px-2.5 py-1.5 qk7-ipad-touch-row rounded-lg border border-emerald-600/50 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10 text-[11px] font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1"
                           >
                             <Columns2 className="w-3 h-3" />
                             <span>So sánh</span>
@@ -568,7 +645,7 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
                             onClick={() => cancelOne(i)}
                             disabled={cancelling !== null}
                             title="Hủy việc đang chờ của tài liệu này"
-                            className="ml-1.5 px-2.5 py-1.5 qk7-ipad-touch-row rounded-lg border border-red-600/50 text-red-700 dark:text-red-400 hover:bg-red-500/10 text-[11px] font-bold cursor-pointer disabled:opacity-40 inline-flex items-center gap-1"
+                            className="px-2.5 py-1.5 qk7-ipad-touch-row rounded-lg border border-red-600/50 text-red-700 dark:text-red-400 hover:bg-red-500/10 text-[11px] font-bold cursor-pointer disabled:opacity-40 inline-flex items-center gap-1"
                           >
                             <Ban className="w-3 h-3" />
                             <span>Hủy</span>
@@ -579,19 +656,19 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
                             type="button"
                             onClick={() => setRereading(i)}
                             title="Đọc lại từ trang 1 bằng bộ OCR hiện tại (rất lâu)"
-                            className="ml-1.5 px-2.5 py-1.5 qk7-ipad-touch-row rounded-lg border border-amber-600/50 text-amber-700 dark:text-amber-400 hover:bg-amber-500/10 text-[11px] font-bold cursor-pointer inline-flex items-center gap-1"
+                            className="px-2.5 py-1.5 qk7-ipad-touch-row rounded-lg border border-amber-600/50 text-amber-700 dark:text-amber-400 hover:bg-amber-500/10 text-[11px] font-bold cursor-pointer inline-flex items-center gap-1"
                           >
                             <RotateCcw className="w-3 h-3" />
                             <span>Đọc lại</span>
                           </button>
                         )}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
       </main>
 

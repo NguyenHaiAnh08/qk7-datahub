@@ -236,6 +236,8 @@ Duyệt: áp metadata, chuyển tệp đề xuất về đường dẫn chính, 
 
 `upload`, `parse`, `proposals` và `PUT` văn bản được miễn vì có luồng đề xuất riêng.
 
+Xóa vĩnh viễn gỡ cả chữ đã đọc, câu, Điều/Khoản, vectơ (khóa ngoại `ON DELETE CASCADE`), tệp các bản đề xuất sửa và đoạn trong kho AI; câu hỏi, câu trả lời liên quan trong nhật ký chat bị che. Tiêu đề trong nhật ký thao tác được giữ để đối chiếu. Bản sao lưu CSDL không tự xóa.
+
 ### 7.6 Xem và tải — `GET /api/files/:fileId/view[?download=1]`
 
 ```mermaid

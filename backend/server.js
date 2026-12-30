@@ -3601,6 +3601,9 @@ setInterval(() => { escalateStaleOwnerProposals(); }, 10 * 60 * 1000);
 
 // Tài liệu xoá lúc boxchat tắt vẫn nằm trong kho AI: đối chiếu với CSDL và gỡ bù
 require('./src/ai-don-kho').startCleaner({ getPool, aiUrl: AI_BASE });
+const xoaSach = require('./src/xoa-sach');
+// Lúc khởi động: dọn chữ của tài liệu không còn trong CSDL và gắn khoá ngoại để từ nay xoá kèm
+setTimeout(() => { getPool().then(xoaSach.donVaKhoa).catch((e) => console.warn('[xoá sạch] lúc khởi động:', e.message)); }, 5000).unref();
 
 // Đề xuất đang chờ người đăng (là tôi) xem
 app.get('/api/documents/proposals/awaiting-owner', requireAuth, async (req, res) => {
@@ -3908,6 +3911,13 @@ async function approveProposalCore({ proposalId, reviewerUser, reviewNote, clien
     SELECT @@ROWCOUNT AS n;`;
   const applied = await reqUpdate.query(sqlUpdate);
   if (!applied.recordset[0].n) throw deletedError();
+  const oldPath = prop.old_stored_path;
+  if (replacedFile && oldPath && oldPath !== finalStoredPath && validateStoredPath(oldPath)) {
+    const oldAbs = safePathJoin(ROOT_DIR, oldPath);
+    if (oldAbs && fs.existsSync(oldAbs) && !(await xoaSach.conDung(pool, sql, oldPath))) {
+      try { fs.unlinkSync(oldAbs); } catch (e) { console.warn('[duyệt] xoá tệp cũ:', e.message); }
+    }
+  }
   if (isLib) await applyLibraryProposal(proposalId, prop.file_id);
 
   await pool.request()
@@ -4184,7 +4194,16 @@ app.delete('/api/documents/:fileId/purge', requireAuth, requirePermission('DOC_P
       .query(`SELECT (SELECT COUNT(*) FROM DOCUMENT WHERE stored_path = @p AND file_id <> @fid)
                    + (SELECT COUNT(*) FROM DOCUMENT_REVISION_PROPOSAL WHERE new_stored_path = @p AND file_id <> @fid) AS n`)).recordset[0].n;
 
+    const extra = await xoaSach.tepPhu(pool, sql, fileId);
     await pool.request().input('fid', sql.VarChar(50), fileId).query(`DELETE FROM DOCUMENT WHERE file_id = @fid`);
+    await xoaSach.sauKhiXoa(pool, fileId);
+
+    for (const p of extra.filter((x) => x !== doc.stored_path && validateStoredPath(x))) {
+      const abs = safePathJoin(ROOT_DIR, p);
+      if (abs && fs.existsSync(abs) && !(await xoaSach.conDung(pool, sql, p))) {
+        try { fs.unlinkSync(abs); } catch (e) { console.warn('[purge] unlink:', e.message); }
+      }
+    }
 
     if (!others && validateStoredPath(doc.stored_path)) {
       const abs = safePathJoin(ROOT_DIR, doc.stored_path);

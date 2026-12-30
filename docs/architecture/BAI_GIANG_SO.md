@@ -331,7 +331,7 @@ Tương tự mô hình tách Cổng tra cứu và Bàn làm việc của Văn b�
 | `POST /api/lectures/:id/approve` | `LECTURE_APPROVE` | Duyệt 2 tầng (`PENDING_FACULTY` → `PENDING_TRAINING` → `PUBLISHED`, giải nén gói ở Tầng 2) hoặc ghi nhận thẩm định `DELEGATE` |
 | `POST /api/lectures/:id/reject` | `LECTURE_APPROVE` | Từ chối bài mới hoặc bản cập nhật (bắt buộc nhập `reason`), hoặc ghi nhận đề nghị từ chối `DELEGATE` |
 | `DELETE /api/lectures/:id` | `LECTURE_DELETE` | Xóa mềm (`status = 'DELETED'`), chuyển vào Thùng rác trang Quản trị |
-| `POST /api/lectures/:id/restore`, `DELETE /:id/purge` | `LECTURE_DELETE` + **`ROL-01`** | Khôi phục về `DRAFT` hoặc xóa vĩnh viễn bản ghi + thư mục gói + PDF trên đĩa (chặn nếu đang có ca `ONGOING`) |
+| `POST /api/lectures/:id/restore`, `DELETE /:id/purge` | `LECTURE_DELETE` + **`ROL-01`** | Khôi phục về `DRAFT` hoặc xóa vĩnh viễn bản ghi + PDF, mọi thư mục mang đuôi mã bài (kể cả tên cũ trước khi đổi tiêu đề) và gói chờ duyệt (chặn nếu đang có ca `ONGOING`) |
 | `GET / POST / PUT / DELETE /api/lectures/:lectureId/quiz[/:questionId]` | Công khai Cấp 1 / `LECTURE_VIEW` (`GET`), `LECTURE_QUIZ_MANAGE` (ghi) | Danh sách và quản trị câu hỏi trắc nghiệm theo slide (tự ẩn đáp án nếu không có quyền giảng dạy/quản lý bài) |
 | `GET /api/lectures/faculty/:facultyUnitId` | `LECTURE_VIEW` | Tra cứu các bài giảng đã xuất bản trong cùng khoa/đơn vị theo phạm vi |
 

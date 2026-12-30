@@ -1628,7 +1628,7 @@ Tại `backend/src/lecture-package-helper.js`, gói ZIP SCORM/HTML5 bắt buộc
 ### 32.6. Vòng Đời Quản Lý & Tái Cấu Trúc Lưu Trữ Bài Giảng
 - **Vòng đời Xóa mềm (Soft Delete) & Xóa vĩnh viễn (Permanent Delete):**
   - Xóa mềm: Bài giảng bị xóa chuyển vào trạng thái lưu trữ tạm thời (`deleted_at`), ẩn khỏi danh sách giảng dạy chính nhưng bảo toàn gói SCORM vật lý để phục vụ kiểm toán hoặc khôi phục (`POST /api/lectures/:id/restore`).
-  - Xóa vĩnh viễn: Chỉ Chỉ huy cấp cao/Quản trị viên mới có thẩm quyền xóa vĩnh viễn (`DELETE /api/lectures/:id/permanent`), giải phóng toàn bộ thư mục dữ liệu SCORM vật lý trên đĩa máy chủ và bản ghi liên quan trong CSDL.
+  - Xóa vĩnh viễn: Chỉ Chỉ huy cấp cao/Quản trị viên mới có thẩm quyền xóa vĩnh viễn (`DELETE /api/lectures/:id/purge`), giải phóng toàn bộ thư mục dữ liệu SCORM vật lý trên đĩa máy chủ và bản ghi liên quan trong CSDL.
 - **Tái cấu trúc thư mục lưu trữ tập trung (`backend/src/storage-helper.js`):**
   - Quản lý tập trung các thư mục con: `uploads/lectures/`, `uploads/scorm/`, `uploads/temp/` với cơ chế kiểm tra tự động tạo thư mục an toàn và phân tách phiên bản.
 

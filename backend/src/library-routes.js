@@ -714,6 +714,7 @@ function createLibraryRouter(deps) {
     const r = await pool.request().input('fid', sql.VarChar(50), fileId)
       .query('DELETE FROM DOCUMENT WHERE file_id = @fid AND deleted_at IS NOT NULL');
     if (!r.rowsAffected[0]) return false;
+    await require('./xoa-sach').sauKhiXoa(pool, fileId);
     for (const row of paths.recordset) await removeUnreferenced(row.p);
     for (const row of covers) await removeCoverIfUnused(row.p);
     syncToAI('delete', { file_id: fileId });

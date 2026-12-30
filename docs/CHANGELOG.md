@@ -4,6 +4,20 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.151-xoa-sach] — 2026-12-30
+
+- **Xoá vĩnh viễn không còn để lại nội dung.** Trước đây câu, Điều/Khoản và vectơ của văn bản đã xoá vẫn nằm trong CSDL. Ba bảng này nay có khoá ngoại `ON DELETE CASCADE` (`backend/src/xoa-sach.js`, chạy lúc khởi động: dọn dòng mồ côi rồi gắn khoá).
+- Xoá vĩnh viễn văn bản xoá thêm tệp của các bản đề xuất sửa; duyệt đề xuất thay tệp xoá luôn tệp cũ.
+- Nhật ký chat và `tang2.jsonl`: che câu hỏi, câu trả lời của các lượt trích tài liệu đã xoá.
+- Kho AI: ghi đè dữ liệu đã xoá (`secure_delete`) và xoá tệp ghi tạm sau mỗi lần xoá (cần khởi động lại boxchat).
+- Bài giảng số: xoá vĩnh viễn dọn tệp theo **mã bài giảng**, không theo tiêu đề, nên bài đã đổi tên không còn để lại thư mục cũ hay gói chờ duyệt.
+- Kho AI: hệ thống không còn tài liệu nào thì bước đối chiếu 10 phút vẫn dọn kho (truy vấn CSDL lỗi thì vẫn không xoá gì).
+- Đã thử đủ vòng qua API (tải lên, OCR, hỏi chat, xoá vĩnh viễn) với văn bản, sách, bài giảng thử: CSDL, tệp và kho AI không còn cụm chữ đánh dấu. Gói HTML5 tên cũ được mô phỏng bằng tệp đặt tay.
+- **Cố ý giữ:** tiêu đề, tên tệp trong nhật ký thao tác, để còn đối chiếu.
+- Không tự xử lý: bản sao lưu CSDL và kho AI; nhật ký đo trong `backend/logs` (chỉ còn mã tài liệu).
+
+---
+
 ## [v1.8.148-suc-khoe-he-thong] — 2026-12-29
 
 - Trang **Sức khoẻ hệ thống** (menu Hệ thống & Bảo mật, giữa Nhật ký và Phiên online): đánh giá chung, CPU, RAM, ổ đĩa, câu chat đang xử lý, tài liệu chờ đọc chữ, trạng thái, RAM và CPU từng thành phần; tự làm mới 15 giây. Số liệu máy chủ chỉ Quản trị viên tối cao (ROL-01) xem được.

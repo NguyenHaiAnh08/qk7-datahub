@@ -370,6 +370,7 @@ async function ensureTable(pool) {
       CREATE INDEX IX_DOCUMENT_SENTENCE_file ON dbo.DOCUMENT_SENTENCE (file_id, sent_no);
     END
     IF COL_LENGTH(N'dbo.DOCUMENT_SENTENCE', N'page_end') IS NULL ALTER TABLE dbo.DOCUMENT_SENTENCE ADD page_end INT NULL;`);
+  await require('./xoa-sach').donVaKhoa(pool);
   tableReady = true;
 }
 

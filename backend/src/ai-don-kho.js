@@ -8,7 +8,7 @@ const FIRST_MS = 60 * 1000;
 const TIMEOUT_MS = 15000;
 
 /**
- * @returns {Promise<{removed:string[], skipped?:string}>} skipped: lý do không dọn (boxchat tắt, bản cũ chưa có API, CSDL trả rỗng)
+ * @returns {Promise<{removed:string[], skipped?:string}>} skipped: lý do không dọn (boxchat tắt, bản cũ chưa có API)
  */
 async function cleanStaleDocuments({ getPool, aiUrl, fetchFn = fetch }) {
   const call = (path, method = 'GET') => fetchFn(`${aiUrl}${path}`, { method, headers: aiHeaders(), signal: AbortSignal.timeout(TIMEOUT_MS) });
@@ -22,7 +22,7 @@ async function cleanStaleDocuments({ getPool, aiUrl, fetchFn = fetch }) {
 
   // Đọc CSDL SAU khi lấy danh sách của kho: tài liệu nạp thêm trong lúc này không thể bị coi là thừa
   const rows = (await (await getPool()).request().query('SELECT file_id FROM DOCUMENT WHERE deleted_at IS NULL')).recordset || [];
-  if (!rows.length) return { removed: [], skipped: 'CSDL không trả tài liệu nào' }; // thường là lỗi truy vấn, đừng xoá sạch kho
+  // Truy vấn lỗi thì đã ném ở trên; rỗng nghĩa là hệ thống không còn tài liệu nào, kho AI cũng phải trống.
   const live = new Set(rows.map((r) => String(r.file_id)));
   const removed = [];
   for (const id of ids.filter((x) => !live.has(String(x)))) {

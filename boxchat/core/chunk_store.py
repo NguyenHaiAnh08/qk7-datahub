@@ -56,6 +56,13 @@ class ChunkStore:
             self._db.execute("""CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(
                 code, title, body, lv, tokenize="unicode61 remove_diacritics 0 tokenchars '-'")""")
             self._db.execute("CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT)")
+        # Đoạn đã xoá bị ghi đè bằng số 0, không nằm lại trong tệp SQLite
+        self._db.execute("PRAGMA secure_delete=ON")
+        try:
+            with self._db:
+                self._db.execute("INSERT INTO chunks_fts(chunks_fts, rank) VALUES('secure-delete', 1)")
+        except sqlite3.DatabaseError:
+            pass  # SQLite cũ hơn 3.42 chưa có tuỳ chọn này cho chỉ mục toàn văn
         self._migrate_legacy(storage_path)
 
     def _migrate_legacy(self, storage_path: str) -> None:
@@ -102,8 +109,13 @@ class ChunkStore:
             self._insert(chunks)
 
     def delete_file(self, file_id: str) -> int:
-        with self._lock, self._db:
-            return self._delete(file_id)
+        with self._lock:
+            with self._db:
+                removed = self._delete(file_id)
+            # Ép ghi vào tệp chính và xoá tệp ghi tạm (WAL), nếu không chữ đã xoá còn nằm trong đó
+            if removed:
+                self._db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            return removed
 
     def clear(self) -> None:
         with self._lock, self._db:

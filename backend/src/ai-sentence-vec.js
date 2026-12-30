@@ -45,7 +45,7 @@ function ensureTable(pool) {
         vec        VARBINARY(8000) NOT NULL,
         created_at DATETIME2      NOT NULL DEFAULT SYSDATETIME(),
         CONSTRAINT PK_DOCUMENT_SENTENCE_VEC PRIMARY KEY (file_id, sent_hash)
-      )`).catch((err) => { tableReady = null; throw err; });
+      )`).then(() => require('./xoa-sach').donVaKhoa(pool)).catch((err) => { tableReady = null; throw err; });
   }
   return tableReady;
 }
@@ -197,4 +197,10 @@ function fuse(lists, k = 60) {
   return [...score.entries()].sort((a, b) => b[1] - a[1]).map(([no]) => no);
 }
 
-module.exports = { loadVectors, embedMissing, scheduleEmbed, sweepAll, expandAbbrev, hasDiacritics, fuse, dot, hashOf, embedText, encode, decode, ENABLED };
+/** Bỏ vectơ đang giữ trong bộ nhớ của tài liệu vừa bị xoá. */
+function forget(fileId) {
+  loaded.delete(fileId);
+  queue.delete(fileId);
+}
+
+module.exports = { forget, loadVectors, embedMissing, scheduleEmbed, sweepAll, expandAbbrev, hasDiacritics, fuse, dot, hashOf, embedText, encode, decode, ENABLED };

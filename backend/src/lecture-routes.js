@@ -691,12 +691,7 @@ module.exports = function createLectureRoutes({
       }
 
       // Xóa File Vật Lý
-      const { getModuleUploadPath, MODULES, sanitizeFolderName } = require('./storage-helper');
-      const folderName = `${sanitizeFolderName(lec.title || 'Bai_Giang')}_${lectureId}`;
-      const date = lec.created_at ? new Date(lec.created_at) : new Date();
-      const { absPath: targetDir } = getModuleUploadPath(MODULES.LECTURES, date, folderName);
-
-      if (fs.existsSync(targetDir)) fs.rmSync(targetDir, { recursive: true, force: true });
+      require('./xoa-sach').xoaTepBaiGiang(lectureId);
 
       if (lec.pending_scorm_path) {
         const pendingAbs = path.resolve(__dirname, '..', lec.pending_scorm_path);

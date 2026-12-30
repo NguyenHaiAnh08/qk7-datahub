@@ -19,9 +19,15 @@ test('gỡ đúng tài liệu không còn trong CSDL', async () => {
   assert.deepEqual((await cleanStaleDocuments(k.deps)).removed, ['CU/1']);
   assert.deepEqual([...k.con], ['A', 'B']);
 });
-test('CSDL trả rỗng thì không xoá gì', async () => {
+test('hệ thống không còn tài liệu nào thì dọn sạch kho', async () => {
   const k = kho(['A', 'B'], { sql: [] });
-  assert.equal((await cleanStaleDocuments(k.deps)).removed.length, 0);
+  assert.deepEqual((await cleanStaleDocuments(k.deps)).removed, ['A', 'B']);
+  assert.equal(k.con.size, 0);
+});
+test('truy vấn CSDL lỗi thì không xoá gì', async () => {
+  const k = kho(['A', 'B']);
+  k.deps.getPool = async () => { throw new Error('mất kết nối'); };
+  await assert.rejects(cleanStaleDocuments(k.deps), /mất kết nối/);
   assert.equal(k.con.size, 2);
 });
 test('boxchat tắt thì bỏ qua, sống lại thì dọn bù', async () => {

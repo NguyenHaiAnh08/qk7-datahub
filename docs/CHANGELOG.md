@@ -4,6 +4,19 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.152-ui-tien-do-doc-suc-khoe] — 2026-12-29
+
+**Giao diện mới cho Tiến độ đọc toàn văn và Sức khoẻ hệ thống** — giữ nguyên trường dữ liệu, nút bấm và API.
+
+- Tiến độ đọc: tab phân hệ kiểu #416; vòng phần trăm, biểu đồ phân bố trạng thái (thêm số "Đã hủy"), 7 thẻ KPI; thanh lọc #039 có số đếm; bảng dạng từng hàng thẻ, hàng trượt theo hướng chuyển bộ lọc.
+- Sức khoẻ: dải đánh giá chung, vòng CPU/RAM/ổ đĩa, biểu đồ CPU và RAM (từ `history` máy chủ đã trả sẵn); "Từng thành phần", "Tình trạng dịch vụ", "Lịch sử" chuyển thành ba tab #416. Có dịch vụ bị bỏ cuộc thì mở sẵn tab dịch vụ.
+- Tình trạng dịch vụ làm mới cùng trang (15 giây), bớt một lượt gọi trùng.
+- Sửa chữ số đè nhau ở bảng Tiến độ đọc: bỏ ghim cột Thao tác (chế độ tối nền ô ghim trong suốt khi rê chuột), ngày giờ xuống hai dòng, nút xếp dọc khi khung hẹp; đo từ 834 đến 1920px không còn cuộn ngang.
+- Tiêu đề bảng và nhãn thẻ KPI giữ một dòng; 7 thẻ chỉ xếp một hàng từ 1536px.
+- Tệp mới: `SlidingPillTabs.tsx/.css`, `useRowGlide.ts`, `components/dashboard/`.
+
+**Đã thử:** `npm run build`; Chrome ẩn với API giả lập: sáng/tối, rộng 1680/1280/834/390, bàn phím, giảm chuyển động, nút thao tác gửi đúng đường dẫn, không lỗi console. **Chưa thử:** dữ liệu thật (tài khoản quản trị cần vân tay), iPad thật, trình đọc màn hình.
+
 ## [v1.8.151-xoa-sach] — 2026-12-30
 
 - **Xoá vĩnh viễn không còn để lại nội dung.** Trước đây câu, Điều/Khoản và vectơ của văn bản đã xoá vẫn nằm trong CSDL. Ba bảng này nay có khoá ngoại `ON DELETE CASCADE` (`backend/src/xoa-sach.js`, chạy lúc khởi động: dọn dòng mồ côi rồi gắn khoá).

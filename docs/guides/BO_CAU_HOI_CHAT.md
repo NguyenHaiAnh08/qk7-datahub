@@ -334,7 +334,7 @@ Chạy bằng `node ..\scripts\do-chat-ai.js kho` từ thư mục `backend/`; `-
 | `cau-kho.json` | Bộ câu khó |
 | `test-tay.md` | Câu để thử trực tiếp trên khung chat |
 
-Công cụ tạo và phân tích: `tao-bo-cau-tu-dong.js`, `tao-bo-hay-hoi.js`, `loc-bo-cau.js`, `phan-tich-kho.js`. Đáp án sinh tự động có câu sai, nên đọc tay trước khi kết luận chat sai. Muốn chạy model trên Kaggle hoặc Colab xem `scripts/kaggle/` (chỉ dùng với tài liệu không mật).
+Công cụ tạo và phân tích: `tao-bo-cau-tu-dong.js`, `tao-bo-hay-hoi.js`, `loc-bo-cau.js`, `phan-tich-kho.js`. Đáp án sinh tự động có câu sai, nên đọc tay trước khi kết luận chat sai.
 
 ## Bộ đo chat AI (đọc cây điều khoản và năm ranh giới)
 

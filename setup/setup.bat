@@ -396,6 +396,10 @@ if exist "%ROOT%ocr-service\model_weight\vietocr\vgg_seq2seq.pth" (
 REM Kiem tra Ollama Models
 where ollama >nul 2>&1
 if !errorlevel! equ 0 (
+    REM Khong cho Ollama noi ra ollama.com; co hieu luc tu lan Ollama khoi dong sau
+    setx OLLAMA_NO_CLOUD 1 >nul
+    set "OLLAMA_NO_CLOUD=1"
+    echo   [OK] Da chan Ollama noi ra ollama.com - OLLAMA_NO_CLOUD=1.
     if "%HAS_INTERNET%"=="1" (
         echo   [INFO] Dang kiem tra va tai Ollama Models - qwen2.5:3b va bge-m3...
         echo   [INFO] Pulling qwen2.5:3b...

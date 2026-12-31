@@ -24,6 +24,8 @@ if not defined OLLAMA_FLASH_ATTENTION set "OLLAMA_FLASH_ATTENTION=1"
 if not defined OLLAMA_KV_CACHE_TYPE set "OLLAMA_KV_CACHE_TYPE=q8_0"
 if not defined OLLAMA_NUM_PARALLEL set "OLLAMA_NUM_PARALLEL=1"
 if not defined OLLAMA_MAX_LOADED_MODELS set "OLLAMA_MAX_LOADED_MODELS=2"
+REM Khong cho Ollama noi ra ollama.com (tat model dam may va tim kiem web)
+if not defined OLLAMA_NO_CLOUD set "OLLAMA_NO_CLOUD=1"
 if not defined OLLAMA_KEEP_ALIVE set "OLLAMA_KEEP_ALIVE=3m"
 if not defined OLLAMA_NUM_CTX set "OLLAMA_NUM_CTX=4096"
 if not defined OLLAMA_EMBED_NUM_CTX set "OLLAMA_EMBED_NUM_CTX=2048"

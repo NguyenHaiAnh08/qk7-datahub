@@ -7,7 +7,6 @@
 const { foldText, findDocCodes, realValue } = require('./doc-code');
 const { FACTS } = require('./ai-facts');
 const { romanToInt, intToRoman, findSections, sectionBody } = require('./ai-sections');
-const { ollamaNgoai } = require('./ollama-ngoai');
 
 const ARTICLE_LIMIT = 4000;
 const NOT_ENOUGH = 'Chưa tìm thấy đủ bằng chứng để trả lời câu hỏi này.';
@@ -512,8 +511,7 @@ async function answerBySemantic({ pool, sql, query, history, clearance, fileId, 
   }
   if (intentOnly || asksConfirm) return null;
 
-  // đường AI sẽ yêu cầu vân tay; Ollama ở ngoài mạng thì không gửi đoạn cấp 3 trở lên sang để tìm
-  if (d.security_level_id >= 3 && (ollamaNgoai() || !isUnlocked(d))) return null;
+  if (d.security_level_id >= 3 && !isUnlocked(d)) return null; // đường AI sẽ yêu cầu vân tay
   const pages = (await pool.request().input('f', sql.VarChar(50), d.file_id)
     .query('SELECT page_no, content FROM DOCUMENT_PAGE WHERE file_id = @f ORDER BY page_no')).recordset || [];
   let passages = await semantic.findPassages({ pages, question, minScore: named.ref ? MIN_NAMED : MIN_CONTEXT });

@@ -135,7 +135,7 @@ graph TD
 * **Tách việc theo cổng:** Trung Tâm Dữ Liệu Số chỉ có Văn bản số, Bài giảng số, Thư viện số; Giám sát và Quản trị chỉ ở Hệ Thống Quản Lý Đào Tạo. Chuông trên thanh đầu trang liệt kê việc đang chờ xử lý của cổng đang dùng.
 * **Nút bánh răng** trên thanh đầu trang: bật/tắt video nền và trống đồng xoay. Cả hai luôn bật khi mở trang, lựa chọn không được lưu.
 * **Chọn nhanh tài khoản** chỉ hiện khi `APP_MODE=dev`. Chạy thật phải đặt `APP_MODE=deploy`.
-* **Bộ cài cho máy con có đầu đọc ZK9500:** `TQSQK7AgentSetup.exe`, máy con không cần Python hay quyền quản trị. Cách tạo và cài: [SETUP_SERVER.md, Phần C](./docs/guides/SETUP_SERVER.md).
+* **Bộ cài cho máy con có đầu đọc ZK9500:** `TQSQK7AgentSetup-V2.exe`, máy con không cần Python hay quyền quản trị. Cách tạo và cài: [SETUP_SERVER.md, Phần C](./docs/guides/SETUP_SERVER.md).
 
 ---
 
@@ -251,7 +251,7 @@ qk7-datahub/
 │   ├── zk_service.py                           # CTypes wrapper giao tiếp máy quét quang học ZK9500
 │   ├── libzkfp.dll                             # Thư viện liên kết động C++ ZKTeco
 │   ├── brand.py                                # Tên và logo dùng chung cho agent và bộ cài
-│   └── build_exe.py / build_setup.py           # Đóng gói agent và bộ cài TQSQK7AgentSetup.exe cho máy con
+│   └── build_exe.py / build_setup.py           # Đóng gói agent và bộ cài TQSQK7AgentSetup-V2.exe cho máy con
 │
 ├── frontend/                                   # 🔵 GIAO DIỆN CLIENT REACT 18 + TYPESCRIPT + ANT DESIGN
 │   ├── src/                                    # Mã nguồn React, Auto-Discovery Routing, Dual-Platform
@@ -315,7 +315,7 @@ s.bat stop
 | Reranker (`reranker-service`) | 8004 | Khi `AI_RERANKER_ENABLED=1` và có model |
 | Đầu đọc vân tay (`fingerprint`) | 9001 | Trên từng máy có cắm ZK9500, chạy riêng |
 
-* **Vân tay trên máy chủ:** chạy `fingerprint\s-agent.bat`. Máy con dùng bộ cài `TQSQK7AgentSetup.exe`.
+* **Vân tay trên máy chủ:** chạy `fingerprint\s-agent.bat`. Máy con dùng bộ cài `TQSQK7AgentSetup-V2.exe`.
 * **Trợ lý s0n9 (tùy chọn):** `s.bat s0n9`, cổng 8501. Là ứng dụng riêng, không dùng tài khoản và cấp mật của DataHub; cần mã s0n9 đã tải sẵn trên máy.
 * **Chạy riêng chat AI khi cần:** `scripts\start-ai.bat` (tự giải phóng cổng 8001).
 * **Truy cập:** `https://127.0.0.1:8000`, hoặc `http://` khi `USE_HTTPS=false`.

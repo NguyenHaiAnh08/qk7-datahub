@@ -16,7 +16,6 @@ from contextvars import ContextVar
 from core.citation_anchor import anchor, closest
 from core.injection import SOURCE_IS_DATA, clean_chunks, strip_injection
 from core.causal import NO_REASON, CAUSE_RULE, is_causal, cause_sentences, cause_supported
-from core.ollama_ngoai import ollama_ngoai
 
 # Thông số model cho riêng câu hỏi đang xử lý (màn hình "Cài đặt AI"); rỗng = dùng thông số trong .env
 LLM_OVERRIDE: ContextVar[Dict[str, Any]] = ContextVar("llm_override", default={})
@@ -321,8 +320,7 @@ class AgentTutor:
             resp = requests.post(
                 f"{self.ollama_url}/api/generate",
                 json=payload,
-                # Model lớn nạp nguội hơn một phút; bỏ giữa chừng thì Ollama huỷ luôn việc nạp
-                timeout=(5.0, float(os.getenv("OLLAMA_WARMUP_TIMEOUT", "120")))
+                timeout=(2.0, 25.0)
             )
             if resp.status_code == 200:
                 print(f"[AgentTutor] Warm-up thành công model '{self.model_name}'. Sẵn sàng phục vụ.")
@@ -826,12 +824,6 @@ class AgentTutor:
         Kết nối Ollama local API (http://127.0.0.1:11434/api/generate).
         """
         try:
-            # Ollama ở ngoài mạng: đoạn cấp 3 trở lên không gửi sang, trích nguyên văn tại chỗ
-            ngoai = ollama_ngoai(self.ollama_url)
-            if ngoai and any(int(c.get("security_level_id", 1)) >= 3 for c in chunks):
-                self._last_fallback_reason = "remote_secret"
-                return None
-
             context_blocks = []
             for idx, c in enumerate(chunks):
                 doc_code = c.get("document_code", "Văn bản")
@@ -848,8 +840,6 @@ class AgentTutor:
             history_str = ""
             if history:
                 recent_history = history[-3:]
-                if ngoai:  # câu trả lời trước có thể chứa nội dung mật trích tại chỗ: chỉ gửi câu người hỏi
-                    recent_history = [h for h in recent_history if h.get("role") in ["user", "quân nhân"]]
                 turn_texts = []
                 for h in recent_history:
                     role = "Đồng chí" if h.get("role") in ["user", "quân nhân"] else "Trợ lý AI"

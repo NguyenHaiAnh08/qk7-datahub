@@ -1,7 +1,7 @@
 // ============================================================
-// tao-bo-cau-tu-dong.js — Sinh bộ câu hỏi cho MỌI văn bản trong CSDL bằng model (dùng OLLAMA_BASE_URL / OLLAMA_MODEL, nên chạy được qua Kaggle).
+// tao-bo-cau-tu-dong.js — Sinh bộ câu hỏi cho MỌI văn bản trong CSDL bằng model (dùng OLLAMA_BASE_URL / OLLAMA_MODEL).
 // Chạy từ thư mục backend:
-//   OLLAMA_BASE_URL=https://xxxx.trycloudflare.com OLLAMA_MODEL=qwen2.5:14b node ../scripts/tao-bo-cau-tu-dong.js [--moi-vb 8] [--ma 216/2026] [--out ../scripts/bo-cau-hoi/kho/tu-dong.json]
+//   OLLAMA_MODEL=qwen2.5:14b node ../scripts/tao-bo-cau-tu-dong.js [--moi-vb 8] [--ma 216/2026] [--out ../scripts/bo-cau-hoi/kho/tu-dong.json]
 // Cách chắc chắn: với mỗi văn bản chọn các câu nhiều dữ kiện (số, thời hạn, chủ thể) cách đều nhau, bảo model viết 1 câu hỏi + 1 cụm đáp án,
 // rồi CHỈ nhận khi cụm đáp án có NGUYÊN VĂN trong câu nguồn (kiểm bằng mã nguồn, không tin model) và câu hỏi không chứa sẵn đáp án.
 // Từ mỗi câu nguồn dựng nhiều dạng câu CÙNG đáp án (để so sánh): chuan-co-ten, chuan-khong-ten, doi-thuong, tu-khoa-ngan, tinh-huong, sai-tien-de, khang-dinh-dung-sai, khong-dau, go-nham;
@@ -45,7 +45,7 @@ async function ask(sentence) {
   const r = await fetch(`${BASE}/api/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(240000),
     body: JSON.stringify({ model: MODEL, stream: false, format: SCHEMA, options: { temperature: 0, num_ctx: 3072, num_predict: 700 },
       messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: `Câu trích: ${sentence}` }] }) });
-  if (!r.ok) throw new Error(`Ollama trả HTTP ${r.status} (đường hầm chết hoặc model chưa nạp)`);
+  if (!r.ok) throw new Error(`Ollama trả HTTP ${r.status} (không kết nối được hoặc model chưa nạp)`);
   const j = await r.json().catch(() => { throw new Error('Ollama không trả JSON (proxy trả HTML?)'); });
   return JSON.parse(j.message.content);
 }

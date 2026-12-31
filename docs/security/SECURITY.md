@@ -167,7 +167,7 @@ Bị từ chối đăng nhập. Ngoại lệ duy nhất là `USR-001` khi đặt
 
 ### 6.8. Trạm vân tay
 - Máy chủ và agent bản mới xác thực nhau bằng HMAC-SHA256 từ `BRIDGE_TOKEN`; token không đi qua mạng. Agent bản cũ vẫn gửi thẳng token.
-- Bộ cài `TQSQK7AgentSetup.exe` chứa `BRIDGE_TOKEN`: chỉ chia sẻ trong mạng nội bộ. Nghi lộ thì đổi token, tạo lại bộ cài và cài lại cho mọi máy con.
+- Bộ cài `TQSQK7AgentSetup-V2.exe` chứa `BRIDGE_TOKEN`: chỉ chia sẻ trong mạng nội bộ. Nghi lộ thì đổi token, tạo lại bộ cài và cài lại cho mọi máy con.
 - Mọi máy con đã cập nhật thì đặt `AGENT_ALLOW_LEGACY=false` để từ chối agent bản cũ.
 
 ### 6.9. Tính năng chỉ để thử nghiệm

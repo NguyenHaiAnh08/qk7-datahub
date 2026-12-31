@@ -1,3 +1,4 @@
+import { useApprovalContext } from '../contexts/ApprovalContext';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, Input, Select, TreeSelect } from 'antd';
@@ -104,6 +105,7 @@ export const LibraryPage: React.FC = () => {
   const [proposalsOpen, setProposalsOpen] = useState(false);
   const [proposals, setProposals] = useState<PendingProposalItem[]>([]);
   const [ownerWaiting, setOwnerWaiting] = useState(0);
+  const requestCount = useApprovalContext().moduleCounts.library || 0;
 
   const unitTree = useMemo(() => buildUnitTree(meta.units), [meta.units]);
   const readingByFileId = useMemo(
@@ -404,7 +406,19 @@ export const LibraryPage: React.FC = () => {
   };
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const pendingCount = proposals.length + ownerWaiting;
+  // Đi từ chuông vào (?duyet=...): mở sẵn hộp duyệt
+  const wanted = searchParams.get('duyet');
+  useEffect(() => {
+    if (wanted) { loadProposals(); setProposalsOpen(true); }
+  }, [wanted]);
+  const closeProposals = () => {
+    setProposalsOpen(false);
+    if (!wanted) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('duyet');
+    setSearchParams(next, { replace: true });
+  };
+  const pendingCount = proposals.length + ownerWaiting + requestCount;
   const toolbarButton = touch ? '!min-h-[44px]' : '!h-[38px]';
 
   return (
@@ -673,9 +687,10 @@ export const LibraryPage: React.FC = () => {
 
       <PendingProposalsModal
         open={proposalsOpen}
+        module="library"
         proposals={proposals}
         canApprove={canApprove}
-        onClose={() => setProposalsOpen(false)}
+        onClose={closeProposals}
         onRefresh={refresh}
       />
 

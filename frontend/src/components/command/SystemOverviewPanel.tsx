@@ -1,3 +1,4 @@
+import { isSystemManager } from '../../utils/portal';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -250,6 +251,7 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({
   const unresolvedRisks24h = unresolvedFailed24h + unresolvedScreenshots24h;
   const acknowledgedRisks24h = Math.max(0, securityRisks24h - unresolvedRisks24h);
   const canAuditSecurity = hasPermission('AUDIT_VIEW');
+  const canManageSystem = isSystemManager(user); // liên kết sang Quản trị chỉ cho Admin / Nhân viên IT
 
   const approvalFlowPct = pendingTotal === 0 ? 100 : Math.max(0, Math.round((docTotal / (docTotal + pendingTotal)) * 100));
   // Mỗi sự cố chưa rà soát trừ 10%, hạ sàn về 0%: 0 sự cố = 100% (xanh), 1-2 = 90-80% (vàng), >=3 = <=70% (đỏ), <=40% = trầm trọng
@@ -681,7 +683,7 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({
               </div>
 
               <div className="flex items-center gap-2 flex-wrap shrink-0">
-                {canAuditSecurity && (
+                {canAuditSecurity && canManageSystem && (
                   <Link
                     to={`${ROUTE_PATHS.ADMIN}?tab=logs`}
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-rose-300 dark:border-rose-500/40 text-xs font-bold text-rose-800 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-950/60 transition-colors"
@@ -690,7 +692,7 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({
                     <ArrowUpRight className="w-3.5 h-3.5" />
                   </Link>
                 )}
-                {hasPermission('SESSION_VIEW') && (
+                {canManageSystem && hasPermission('SESSION_VIEW') && (
                   <Link
                     to={`${ROUTE_PATHS.ADMIN}?tab=sessions`}
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-rose-300 dark:border-rose-500/40 text-xs font-bold text-rose-800 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-950/60 transition-colors"
@@ -699,7 +701,7 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({
                     <ArrowUpRight className="w-3.5 h-3.5" />
                   </Link>
                 )}
-                {hasPermission('USER_VIEW') && (
+                {canManageSystem && hasPermission('USER_VIEW') && (
                   <Link
                     to={`${ROUTE_PATHS.ADMIN}?tab=users`}
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-rose-300 dark:border-rose-500/40 text-xs font-bold text-rose-800 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-950/60 transition-colors"
@@ -835,7 +837,7 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({
                         ? `Đã rà soát ${acknowledgedRisks24h}/${securityRisks24h} cảnh báo`
                         : 'An toàn — không ghi nhận nguy cơ'}
                   </span>
-                  {canAuditSecurity && (
+                  {canAuditSecurity && canManageSystem && (
                     <Link
                       to={`${ROUTE_PATHS.ADMIN}?tab=logs`}
                       className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline whitespace-nowrap"

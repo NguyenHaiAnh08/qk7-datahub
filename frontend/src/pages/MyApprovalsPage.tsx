@@ -1,3 +1,4 @@
+import { SupportPinCard } from '../components/users/SupportPinCard';
 import React, { useEffect, useState } from 'react';
 import { LIBRARY_PERMISSION_NAMES } from '../constants/permissionGroups';
 import { Header } from '../components/common/Header';
@@ -191,10 +192,10 @@ export const MyApprovalsPage: React.FC = () => {
           <div>
             <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Clock className="w-5 h-5 text-amber-500" />
-              Yêu Cầu Chỉnh Sửa Của Tôi
+              Gửi yêu cầu hỗ trợ
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Các thao tác bạn đã gửi yêu cầu phê duyệt tới Quản trị viên tối cao
+              Mã PIN và các yêu cầu bạn đã gửi
             </p>
           </div>
           <button
@@ -206,6 +207,8 @@ export const MyApprovalsPage: React.FC = () => {
             Làm mới
           </button>
         </div>
+
+        <SupportPinCard />
 
         {/* Đề xuất sửa văn bản do tôi đăng, chờ tôi xem trước khi chuyển lên cấp trên */}
         <OwnerReviewSection onChanged={() => load(true)} />

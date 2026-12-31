@@ -105,7 +105,6 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
     id: 'digital_library',
     title: 'Thư viện số',
     items: [
-      { id: 'lib-proposals',  label: 'Đề xuất chờ duyệt', icon: Clock, permission: 'APPROVAL_VALIDATE' },
       { id: 'lib-categories', label: 'Thể loại',          icon: Tags,  permission: 'LIB_CATEGORY_MANAGE' },
     ],
   },

@@ -22,8 +22,9 @@ const adminRoutes: RouteModuleExport = {
           requiredAnyOf={[
             'SYSTEM_STATS_VIEW', 'USER_VIEW', 'ROLE_VIEW', 'PERMISSION_VIEW',
             'UNIT_VIEW', 'DOCTYPE_VIEW', 'SECLEVEL_VIEW', 'RANK_VIEW',
-            'POSITION_VIEW', 'AUDIT_VIEW', 'SESSION_VIEW', 'APPROVAL_VALIDATE', 'DOC_TRASH_VIEW',
+            'POSITION_VIEW', 'AUDIT_VIEW', 'SESSION_VIEW', 'DOC_TRASH_VIEW',
           ]}
+          managersOnly
         >
           <AdminDashboardPage />
         </ProtectedRoute>

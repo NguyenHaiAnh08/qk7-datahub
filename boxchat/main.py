@@ -582,4 +582,6 @@ if __name__ == "__main__":
     port = int(os.getenv("PORT", 8001))
     # Chỉ nghe trong máy: dịch vụ này tin cấp mật và cờ vân tay do bên gọi gửi, nên chỉ backend được gọi tới.
     host = os.getenv("HOST", "127.0.0.1")
+    if host not in ("127.0.0.1", "localhost", "::1") and not _INTERNAL_KEY:
+        raise SystemExit("Dừng: HOST mở ra ngoài máy mà chưa đặt AI_INTERNAL_KEY. Đặt khoá ở cả backend và boxchat.")
     uvicorn.run(app, host=host, port=port, reload=False)

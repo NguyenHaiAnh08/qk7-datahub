@@ -22,10 +22,13 @@ import React, {
 } from 'react';
 import { approvalService } from '../services/approvalService';
 import { useAuth } from '../hooks/useAuth';
+import { approvalModuleOf, ApprovalModule } from '../utils/approvalUtils';
 
 export interface ApprovalContextValue {
   /** Số lượng yêu cầu đang chờ duyệt (status = PENDING) */
   count: number;
+  /** Số yêu cầu xin phép theo từng trang (không tính đề xuất nội dung) */
+  moduleCounts: Partial<Record<ApprovalModule, number>>;
   /** Đang trong chu kỳ fetch (dùng cho spinner) */
   isPolling: boolean;
   /** Buộc làm mới ngay lập tức (sau khi approve/reject) */
@@ -36,6 +39,7 @@ export interface ApprovalContextValue {
 
 const ApprovalContext = createContext<ApprovalContextValue>({
   count: 0,
+  moduleCounts: {},
   isPolling: false,
   refresh: async () => {},
   syncCount: () => {},
@@ -62,6 +66,7 @@ export const ApprovalProvider: React.FC<ApprovalProviderProps> = ({
   const enabled = isAuthenticated && canApprove;
 
   const [count, setCount] = useState<number>(0);
+  const [moduleCounts, setModuleCounts] = useState<ApprovalContextValue['moduleCounts']>({});
   const [isPolling, setIsPolling] = useState<boolean>(false);
 
   const refresh = useCallback(async () => {
@@ -73,6 +78,12 @@ export const ApprovalProvider: React.FC<ApprovalProviderProps> = ({
       setIsPolling(true);
       const res = await approvalService.listPending({ silent: true, skipErrorNotification: true });
       setCount(res.items?.length || 0);
+      const theoTrang: ApprovalContextValue['moduleCounts'] = {};
+      for (const item of res.items || []) {
+        const m = approvalModuleOf(item);
+        if (m !== 'admin' && m !== 'proposal') theoTrang[m] = (theoTrang[m] || 0) + 1;
+      }
+      setModuleCounts(theoTrang);
     } catch {
       // Chạy nền nên im lặng: giữ số cũ, lần sau tải lại
     } finally {
@@ -102,7 +113,7 @@ export const ApprovalProvider: React.FC<ApprovalProviderProps> = ({
   }, [enabled, pollMs, refresh]);
 
   return (
-    <ApprovalContext.Provider value={{ count, isPolling, refresh, syncCount: setCount }}>
+    <ApprovalContext.Provider value={{ count, moduleCounts, isPolling, refresh, syncCount: setCount }}>
       {children}
     </ApprovalContext.Provider>
   );

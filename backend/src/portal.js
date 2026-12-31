@@ -20,11 +20,19 @@ const VALID_PORTALS = [PORTAL_DATAHUB, PORTAL_TRAINING];
 // Chỉ Admin (ROL-01), Chỉ huy (ROL-02), Nhân viên IT (ROL-06) được vào cổng Quản lý Đào tạo
 const DEFAULT_TRAINING_ROLES = ['ROL-01', 'ROL-02', 'ROL-06'];
 
-// Các API chỉ nhận token cổng Đào tạo. HIỆN ĐỂ TRỐNG: cổng chỉ quyết định AI được đăng nhập vào đâu
-// (giám sát = ROL-01/ROL-02/ROL-06, sử dụng = mọi vai trò qua datahub). Bên trong hệ thống, chức năng hiển thị/dùng được hay không
-// chỉ theo QUYỀN như trước (admin đăng nhập cổng nào cũng thấy và dùng đầy đủ).
-// Muốn khóa riêng 1 API cho cổng Đào tạo: thêm regex vào đây (không cần sửa chỗ khác).
-const TRAINING_ONLY_PATHS = [];
+// Các API giám sát và quản trị chỉ nhận token cổng Đào tạo. Quyền vẫn kiểm riêng như cũ, đây là lớp thêm.
+// Còn mở cho cổng Dữ liệu số:
+//   - /api/admin/approval-requests: chỉ huy duyệt yêu cầu về văn bản, sách, bài giảng ngay trên trang
+//   - ĐỌC danh mục (đơn vị, loại văn bản, cấp mật, môn, lớp, phòng…): các biểu mẫu đăng tải cần
+//   - thùng rác Thư viện số: nằm ngay trong trang Thư viện
+const DANH_MUC = '(?:lectures|units|document-types|security-levels|ranks|positions|unit-aliases)';
+const TRAINING_ONLY_PATHS = [
+  { rx: /^\/api\/command\//i },
+  { rx: new RegExp(`^/api/admin/(?!approval-requests(?:/|$)|${DANH_MUC}(?:/|$))`, 'i') },
+  { rx: new RegExp(`^/api/admin/${DANH_MUC}(?:/|$)`, 'i'), chiGhi: true },
+  { rx: /^\/api\/documents\/trash\/?$/i },
+  { rx: /^\/api\/documents\/[^/]+\/(?:restore|purge)\/?$/i },
+];
 
 function normalizePortal(input) {
   const p = String(input || '').trim().toLowerCase();
@@ -65,9 +73,10 @@ function createPortalModule({ sql, getPool }) {
   return { canEnterPortal, allowedPortals };
 }
 
-function isTrainingOnlyPath(fullPath) {
+function isTrainingOnlyPath(fullPath, method = 'GET') {
   const p = String(fullPath || '').split('?')[0];
-  return TRAINING_ONLY_PATHS.some((rx) => rx.test(p));
+  const chiDoc = method === 'GET' || method === 'HEAD';
+  return TRAINING_ONLY_PATHS.some(({ rx, chiGhi }) => !(chiGhi && chiDoc) && rx.test(p));
 }
 
 module.exports = {

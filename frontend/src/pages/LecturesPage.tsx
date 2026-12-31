@@ -1,3 +1,4 @@
+import { ModuleApprovalButton } from '../components/approval/ModuleApprovalButton';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { ROUTE_PATHS } from '../routes/routePaths';
@@ -90,6 +91,7 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [startSessionLecture, setStartSessionLecture] = useState<Lecture | null>(null);
   const [viewingLecture, setViewingLecture] = useState<Lecture | null>(null);
+  const openedFromBell = React.useRef('');
   const [readingLecture, setReadingLecture] = useState<Lecture | null>(null);
   const [editingLecture, setEditingLecture] = useState<Lecture | null>(null);
 
@@ -445,6 +447,15 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
     return <Navigate to={ROUTE_PATHS.LECTURES} replace />;
   }
 
+  // Đi từ chuông vào (?bai=mã): mở đúng bài giảng cần duyệt, một lần cho mỗi mã
+  const wantedLecture = searchParams.get('bai');
+  React.useEffect(() => {
+    if (!wantedLecture) { openedFromBell.current = ''; return; }
+    if (openedFromBell.current === wantedLecture) return;
+    openedFromBell.current = wantedLecture;
+    lectureService.getById(wantedLecture).then(setViewingLecture).catch(() => {});
+  }, [wantedLecture]);
+
   if (!isGuest && mode === 'list' && searchParams.get('tab') === 'history') {
     return <Navigate to={ROUTE_PATHS.LECTURES_HISTORY} replace />;
   }
@@ -505,6 +516,8 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
                 <RotateCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
                 <span>Làm mới</span>
               </button>
+
+              {mode === 'compose' && <ModuleApprovalButton module="lectures" onClose={() => window.location.reload()} />}
 
               {mode === 'compose' && canCreate && (
                 <button

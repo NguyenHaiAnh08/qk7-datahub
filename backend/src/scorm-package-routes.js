@@ -40,7 +40,7 @@ module.exports = function createScormPackageRoutes({ requireAuth, requirePermiss
     limits: { fileSize: 300 * 1024 * 1024 }, // Nâng lên 300MB
     fileFilter: (req, file, cb) => {
       if (!file.originalname.toLowerCase().endsWith('.zip')) {
-        return cb(new Error('Chỉ chấp nhận tệp .zip (gói SCORM/HTML5)'));
+        return cb(Object.assign(new Error('Chỉ chấp nhận tệp .zip (gói SCORM/HTML5)'), { status: 400, expose: true }));
       }
       cb(null, true);
     },
@@ -53,7 +53,7 @@ module.exports = function createScormPackageRoutes({ requireAuth, requirePermiss
     fileFilter: (req, file, cb) => {
       const ext = path.extname(file.originalname).toLowerCase();
       if (ext !== '.pdf' && file.mimetype !== 'application/pdf') {
-        return cb(new Error('Chỉ chấp nhận tệp tài liệu .pdf'));
+        return cb(Object.assign(new Error('Chỉ chấp nhận tệp tài liệu .pdf'), { status: 400, expose: true }));
       }
       cb(null, true);
     },

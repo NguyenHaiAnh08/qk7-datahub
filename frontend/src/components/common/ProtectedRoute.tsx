@@ -4,10 +4,12 @@ import { useAuth } from '../../hooks/useAuth';
 import { ROUTE_PATHS } from '../../routes/routePaths';
 import { getDestinationByRole } from '../../contexts/AuthContext';
 import { authService } from '../../services/authService';
+import { isSystemManager } from '../../utils/portal';
 
 export interface ProtectedRouteProps {
   children?: React.ReactNode;
   adminOnly?: boolean;
+  managersOnly?: boolean;             // Chỉ Admin và Nhân viên IT (khu Quản trị)
   staffOnly?: boolean;
   minClearance?: number;
   redirectToLogin?: string;
@@ -20,6 +22,7 @@ export interface ProtectedRouteProps {
 export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   children,
   adminOnly,
+  managersOnly,
   staffOnly,
   minClearance,
   redirectToLogin = ROUTE_PATHS.LOGIN,
@@ -40,6 +43,10 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   }
 
   if (adminOnly && !isAdmin) {
+    return <Navigate to={getDestinationByRole(user)} replace />;
+  }
+
+  if (managersOnly && !isAdmin && !isSystemManager(user)) {
     return <Navigate to={getDestinationByRole(user)} replace />;
   }
 

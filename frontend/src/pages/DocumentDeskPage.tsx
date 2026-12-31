@@ -1,3 +1,4 @@
+import { useApprovalContext } from '../contexts/ApprovalContext';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Plus, FileCheck, Clock } from 'lucide-react';
 import { PendingProposalsModal, PendingProposalItem } from '../components/document-desk/PendingProposalsModal';
@@ -31,7 +32,7 @@ const canUpload = hasPermission('DOC_UPLOAD');
   const [searchQuery, setSearchQuery] = useState('');
   const debouncedSearch = useDebounce(searchQuery, 500);
   const [selectedType, setSelectedType] = useState('');
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [selectedUnit, setSelectedUnit] = useState(searchParams.get('unit') || '');
   const [selectedDepartment, setSelectedDepartment] = useState<string>('');
   const [selectedLevel, setSelectedLevel] = useState<number>(0);
@@ -69,6 +70,19 @@ const canUpload = hasPermission('DOC_UPLOAD');
     return isAdmin || isCommander || (user.permissions || []).includes('APPROVAL_VALIDATE');
   }, [user]);
 
+  // Đi từ chuông vào (?duyet=...): mở sẵn hộp duyệt
+  const wanted = searchParams.get('duyet');
+  useEffect(() => {
+    if (wanted) { loadPendingProposals(); setProposalsModalOpen(true); }
+  }, [wanted]);
+  const closeProposals = () => {
+    setProposalsModalOpen(false);
+    if (!wanted) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('duyet');
+    setSearchParams(next, { replace: true });
+  };
+  const requestCount = useApprovalContext().moduleCounts.documents || 0;
   const loadPendingProposals = useCallback(async () => {
     try {
       const res = await documentsApi.getPendingProposals();
@@ -316,9 +330,9 @@ const canUpload = hasPermission('DOC_UPLOAD');
           >
             <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400" />
             <span>Đề Xuất Chờ Duyệt</span>
-            {pendingProposals.length + ownerWaiting > 0 && (
+            {pendingProposals.length + ownerWaiting + requestCount > 0 && (
               <span className="px-1.5 py-0.2 bg-amber-500 text-white rounded-full text-[10px] font-bold">
-                {pendingProposals.length + ownerWaiting}
+                {pendingProposals.length + ownerWaiting + requestCount}
               </span>
             )}
           </button>
@@ -423,9 +437,10 @@ const canUpload = hasPermission('DOC_UPLOAD');
       {/* Pending Proposals Modal */}
       <PendingProposalsModal
         open={proposalsModalOpen}
+        module="documents"
         proposals={pendingProposals}
         canApprove={canApproveProposals}
-        onClose={() => setProposalsModalOpen(false)}
+        onClose={closeProposals}
         onRefresh={async () => {
           await loadPendingProposals();
           await loadDocuments();

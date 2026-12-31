@@ -419,10 +419,10 @@ const upload = multer({
     // [FIX CWE-434] Kiem tra duoi mo rong va chong path traversal tren ten file
     const origName = file.originalname || '';
     if (origName.includes('\0') || origName.includes('..') || !origName.toLowerCase().endsWith('.pdf')) {
-      return cb(new Error('Tên tệp không hợp lệ hoặc chứa ký tự nguy hiểm'));
+      return cb(Object.assign(new Error('Chỉ nhận tệp .pdf, tên tệp không chứa ".."'), { status: 400, expose: true }));
     }
     if (file.mimetype === 'application/pdf') cb(null, true);
-    else cb(new Error('Chỉ chấp nhận file PDF'));
+    else cb(Object.assign(new Error('Chỉ chấp nhận file PDF'), { status: 400, expose: true }));
   },
 });
 
@@ -849,9 +849,9 @@ app.use('/api', async function xacThucPhien(req, res, next) {
     }
 
     // Các API GIÁM SÁT chỉ dùng được với token của cổng Quản lý đào tạo (xem TRAINING_ONLY_PATHS trong src/portal.js)
-    if (isTrainingOnlyPath(req.originalUrl) && req.user.portal !== PORTAL_TRAINING) {
+    if (isTrainingOnlyPath(req.originalUrl, req.method) && req.user.portal !== PORTAL_TRAINING) {
       return res.status(403).json({
-        error: 'Chức năng giám sát chỉ dùng được khi đăng nhập qua cổng Quản lý đào tạo.',
+        error: 'Chức năng giám sát và quản trị chỉ dùng được khi đăng nhập qua cổng Quản lý đào tạo.',
         code: 'PORTAL_FORBIDDEN',
         required_portal: PORTAL_TRAINING,
       });
@@ -1829,7 +1829,7 @@ app.post('/api/pin/request', requireAuth, pinRequestLimiter, async (req, res) =>
         // Quên mã mà mã còn xem lại được: tự quét vân tay để xem, không cần gửi yêu cầu
         if (hasPin && await pinVault.ready() && (await pinVault.readStoredPin(userId)).pin) {
             return res.status(409).json({
-                error: 'Bạn đã có mã PIN. Bấm nút chuông ở thanh trên cùng và quét vân tay để xem lại. Nếu nghi bị lộ mã, hãy liên hệ Quản trị viên hoặc Nhân viên IT để được cấp mã mới.',
+                error: 'Bạn đã có mã PIN. Vào menu tài khoản, mục Gửi yêu cầu hỗ trợ, và quét vân tay để xem lại. Nếu nghi bị lộ mã, hãy liên hệ Quản trị viên hoặc Nhân viên IT để được cấp mã mới.',
                 code: 'PIN_VIEWABLE',
             });
         }
@@ -3818,9 +3818,9 @@ async function approveProposalCore({ proposalId, reviewerUser, reviewNote, clien
       JOIN DOCUMENT d ON d.file_id = p.file_id
       WHERE p.proposal_id = @pid
     `);
-  if (propRes.recordset.length === 0) throw new Error('Không tìm thấy đề xuất');
+  if (propRes.recordset.length === 0) throw Object.assign(new Error('Không tìm thấy đề xuất'), { status: 404 });
   const prop = propRes.recordset[0];
-  if (prop.status !== 'PENDING') throw new Error(`Đề xuất đã ở trạng thái ${prop.status}`);
+  if (prop.status !== 'PENDING') throw Object.assign(new Error(`Đề xuất đã ở trạng thái ${prop.status}`), { status: 409 });
   // Chặn TRƯỚC khi đụng tới tệp: duyệt đề xuất không được làm bản đã xóa sống lại
   const deletedError = () => Object.assign(
     new Error('Tài liệu đã bị xóa nên không thể phê duyệt đề xuất này. Hãy bấm Từ chối để đóng đề xuất.'),
@@ -4029,9 +4029,9 @@ async function rejectProposalCore({ proposalId, reviewerUser, reviewNote, client
       JOIN DOCUMENT d ON d.file_id = p.file_id
       WHERE p.proposal_id = @pid
     `);
-  if (propRes.recordset.length === 0) throw new Error('Không tìm thấy đề xuất');
+  if (propRes.recordset.length === 0) throw Object.assign(new Error('Không tìm thấy đề xuất'), { status: 404 });
   const prop = propRes.recordset[0];
-  if (prop.status !== 'PENDING') throw new Error(`Đề xuất đã ở trạng thái ${prop.status}`);
+  if (prop.status !== 'PENDING') throw Object.assign(new Error(`Đề xuất đã ở trạng thái ${prop.status}`), { status: 409 });
 
   await pool.request()
     .input('pid', sql.VarChar(50), proposalId)
@@ -4086,7 +4086,7 @@ app.post('/api/documents/proposals/:proposalId/reject', requireAuth, requireProp
     res.json(result);
   } catch (err) {
     console.error('[POST proposals reject]', err);
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 });
 

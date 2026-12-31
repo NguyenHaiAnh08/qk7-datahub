@@ -30,6 +30,8 @@ async function findBlockedCitations({ pool, sql, citations, clearance, isBiometr
     else if (!(level <= clearance)) reason = 'vuot_cap';
     else if (level >= 3 && !c.requires_biometric && !isBiometricTrustedForDoc({ file_id: fileId, security_level_id: level })) reason = 'chua_quet_van_tay';
     if (reason) blocked.push({ file_id: fileId, reason });
+    // Cờ "đang chờ vân tay" do chat AI gửi về: không tin vào đoạn trích đi kèm, backend tự che
+    else if (level >= 3 && !isBiometricTrustedForDoc({ file_id: fileId, security_level_id: level })) c.snippet = DOAN_BI_CHE;
   }
   return blocked;
 }
@@ -97,5 +99,7 @@ function applyViewScope({ body, scope, contextFiles = [], isNoAnswer }) {
     retrieval_mode: 'view_locked', synthesis_mode: 'view_locked',
   };
 }
+
+const DOAN_BI_CHE = '[Nội dung Mật - Yêu cầu xác thực vân tay để xem chi tiết]';
 
 module.exports = { applyViewScope, VIEW_APPROVAL_TEXT, findBlockedCitations, unlockedLevelFromToken, unlockTokenTerms, effectiveClearance };

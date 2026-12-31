@@ -15,7 +15,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { memo } = require('./memo');         
 const { sql, getPool } = require('./db');
-const { getLectureScope, bindUnitIn, inScope, isPeerUnit, canManageLecture } = require('./lecture-scope');
+const { getLectureScope, bindUnitIn, inScope, isPeerUnit, canManageLecture, isSchoolBoard } = require('./lecture-scope');
 const { delegatedReady, updateReviewReady, recordValidation } = require('./approval-authority');
 const { checkLectureContent } = require('./lecture-content-check');
 const { finishReplacement, removePackage, removeUploadFile } = require('./lecture-package-helper');
@@ -738,7 +738,7 @@ module.exports = function createLectureRoutes({
 
       const lec = check.recordset[0];
       const roles = await resolveUserRoles(pool, req.user);
-      const isAdmin = roles.includes('ROL-01');
+      const isAdmin = roles.includes('ROL-01') || roles.includes('ROL-06'); // Nhân viên IT duyệt như Admin
       const isCommander = roles.includes('ROL-02');
       const deptHead = await isDeptHead(pool, req.user);
       // Đang duyệt bản mới của bài đã xuất bản, hay duyệt bài lần đầu
@@ -790,11 +790,8 @@ module.exports = function createLectureRoutes({
         if (!isAdmin && !isCommander) {
           return res.status(403).json({ error: 'Chỉ BGH/Admin mới duyệt cấp Trường' });
         }
-        if (!isAdmin) {
-          const scope = await getLectureScope({ userId: req.user.user_id, roles, deptHead });
-          if (!inScope(scope, lec.faculty_unit_id)) {
-            return res.status(403).json({ error: 'Bài giảng không thuộc đơn vị của bạn' });
-          }
+        if (!isAdmin && !(await isSchoolBoard(req.user))) {
+          return res.status(403).json({ error: 'Cấp Trường: chỉ Chỉ huy thuộc Ban Giám hiệu hoặc Admin được duyệt' });
         }
         nextStatus = 'PUBLISHED';
       } else {
@@ -952,7 +949,8 @@ module.exports = function createLectureRoutes({
       {
         const roles = await resolveUserRoles(pool, req.user);
         // Từ chối cũng là quyết định duyệt: Admin/Chỉ huy từ chối CHÍNH THỨC; người khác có quyền duyệt chỉ ĐỀ NGHỊ từ chối
-        if (!roles.includes('ROL-01') && !roles.includes('ROL-02')) {
+        const isAdmin = roles.includes('ROL-01') || roles.includes('ROL-06');
+        if (!isAdmin && !roles.includes('ROL-02')) {
           const cur = check.recordset[0];
           if (!(await delegatedReady())) {
             return res.status(403).json({ error: 'Chỉ Admin hoặc Chỉ huy mới được từ chối bài giảng' });
@@ -977,11 +975,18 @@ module.exports = function createLectureRoutes({
             message: 'Đã thẩm định — đề nghị từ chối chờ Chỉ huy cấp trên xác nhận',
           });
         }
-        const scope = await getLectureScope({
-          userId: req.user.user_id, roles, deptHead: await isDeptHead(pool, req.user),
-        });
-        if (!inScope(scope, check.recordset[0].faculty_unit_id)) {
-          return res.status(403).json({ error: 'Bài giảng không thuộc đơn vị của bạn' });
+        // Từ chối theo đúng cấp như duyệt: bài đang chờ cấp Trường thì chỉ Ban Giám hiệu
+        if (stage === 'PENDING_TRAINING') {
+          if (!isAdmin && !(await isSchoolBoard(req.user))) {
+            return res.status(403).json({ error: 'Cấp Trường: chỉ Chỉ huy thuộc Ban Giám hiệu hoặc Admin được từ chối' });
+          }
+        } else if (!isAdmin) {
+          const scope = await getLectureScope({
+            userId: req.user.user_id, roles, deptHead: await isDeptHead(pool, req.user),
+          });
+          if (!inScope(scope, check.recordset[0].faculty_unit_id)) {
+            return res.status(403).json({ error: 'Bài giảng không thuộc đơn vị của bạn' });
+          }
         }
       }
       if (!PENDING_STAGES.includes(stage)) {
@@ -1892,6 +1897,12 @@ module.exports = function createLectureRoutes({
   // History — query chính TEACHING_SCHEDULE
   router.get('/schedules/history', requireAuth, requirePermission('LECTURE_VIEW'), async (req, res) => {
     try {
+      for (const k of ['from', 'to']) {
+        const v = req.query[k];
+        if (v && !(/^\d{4}-\d{2}-\d{2}/.test(String(v)) && !Number.isNaN(Date.parse(v)))) {
+          return res.status(400).json({ error: `Ngày "${k}" không hợp lệ (dạng YYYY-MM-DD)`, code: 'INVALID_DATE' });
+        }
+      }
       const pool = await getPool();
       const roles = await resolveUserRoles(pool, req.user);
       const isAdmin = roles.includes('ROL-01');

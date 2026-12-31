@@ -132,6 +132,7 @@ graph TD
 
 ### 11. Trang đăng nhập & Bộ cài trạm vân tay
 * **Một khung đăng nhập, hai cổng:** thanh viên thuốc dưới logo chuyển giữa *Trung Tâm Dữ Liệu Số* (mặc định) và *Hệ Thống Quản Lý Đào Tạo*. Dùng chung cho máy tính, iPad, điện thoại; chữ đã gõ được giữ khi chuyển.
+* **Tách việc theo cổng:** Trung Tâm Dữ Liệu Số chỉ có Văn bản số, Bài giảng số, Thư viện số; Giám sát và Quản trị chỉ ở Hệ Thống Quản Lý Đào Tạo. Chuông trên thanh đầu trang liệt kê việc đang chờ xử lý của cổng đang dùng.
 * **Nút bánh răng** trên thanh đầu trang: bật/tắt video nền và trống đồng xoay. Cả hai luôn bật khi mở trang, lựa chọn không được lưu.
 * **Chọn nhanh tài khoản** chỉ hiện khi `APP_MODE=dev`. Chạy thật phải đặt `APP_MODE=deploy`.
 * **Bộ cài cho máy con có đầu đọc ZK9500:** `TQSQK7AgentSetup.exe`, máy con không cần Python hay quyền quản trị. Cách tạo và cài: [SETUP_SERVER.md, Phần C](./docs/guides/SETUP_SERVER.md).

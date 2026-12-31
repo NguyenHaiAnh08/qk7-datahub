@@ -10,10 +10,9 @@ import {
 } from 'lucide-react';
 import { authService } from '../../services/authService';
 import { useAuth } from '../../hooks/useAuth';
-import { isUserAdmin, getDestinationByRole } from '../../contexts/AuthContext';
+import { getDestinationByRole } from '../../contexts/AuthContext';
 import { User } from '../../types/user';
 import { useNavigate } from 'react-router-dom';
-import { ROUTE_PATHS } from '../../routes/routePaths';
 import { NotchedInput } from './NotchedInput';
 import { QuickAccounts, useQuickAccounts } from './QuickAccounts';
 import { FingerprintScanModal } from '../users/FingerprintScanModal';
@@ -112,11 +111,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess, onToast, isSpli
         if (onToast) {
           onToast(`Xin chào ${loggedInUser.full_name} (${loggedInUser.clearance_name || 'Đã xác thực'})`, 'success');
         }
-        if (isUserAdmin(loggedInUser)) {
-          navigate(ROUTE_PATHS.ADMIN, { replace: true });
-        } else {
-          navigate(getDestinationByRole(loggedInUser), { replace: true });
-        }
+        navigate(getDestinationByRole(loggedInUser), { replace: true });
       }
     } catch (err: any) {
       console.error('[Đăng nhập thất bại]:', err?.message || err);
@@ -209,11 +204,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess, onToast, isSpli
         onSuccess(me);
       } else {
         if (onToast) onToast('Xác thực vân tay Quản trị viên thành công!', 'success');
-        if (isUserAdmin(me)) {
-          navigate(ROUTE_PATHS.ADMIN, { replace: true });
-        } else {
-          navigate(getDestinationByRole(me), { replace: true });
-        }
+        navigate(getDestinationByRole(me), { replace: true });
       }
     } catch (err: any) {
       if (onToast) onToast('Lỗi khi lấy thông tin người dùng sau khi xác thực: ' + err.message, 'error');

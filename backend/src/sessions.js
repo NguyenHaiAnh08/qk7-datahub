@@ -172,10 +172,11 @@ module.exports = function createSessionModule({
       const r = await pool.request()
         .input('tok', sql.Char(64), tokenHash)
         .query(`
-          SELECT session_id, user_id, clearance_level_id, ip, expires_at, revoked, revoked_reason,
-                 last_seen_at, created_at
-          FROM USER_SESSION WITH (READCOMMITTED)   -- ✅ Bỏ NOLOCK
-          WHERE token = @tok
+          SELECT s.session_id, s.user_id, s.clearance_level_id, s.ip, s.expires_at, s.revoked, s.revoked_reason,
+                 s.last_seen_at, s.created_at, u.status AS user_status
+          FROM USER_SESSION s WITH (READCOMMITTED)   -- ✅ Bỏ NOLOCK
+          LEFT JOIN [USER] u ON u.user_id = s.user_id
+          WHERE s.token = @tok
         `);
 
       if (r.recordset.length === 0) {
@@ -190,6 +191,14 @@ module.exports = function createSessionModule({
         const reason = s.revoked_reason || 'REVOKED';
         cache.set(tokenHash, { valid: false, reason, cachedAt: Date.now() });
         return { valid: false, reason };
+      }
+
+      // ─── 3b. Tài khoản bị khoá (kể cả sửa thẳng trong CSDL) thì phiên đang mở cũng hết dùng ───
+      if (s.user_status && s.user_status !== 'active') {
+        await revokeSession({ token, revokedBy: null, reason: 'ACCOUNT_LOCKED' })
+          .catch((e) => console.error('[revokeSession]', e.message));
+        cache.set(tokenHash, { valid: false, reason: 'ACCOUNT_LOCKED', cachedAt: Date.now() });
+        return { valid: false, reason: 'ACCOUNT_LOCKED' };
       }
 
       // ─── 4. Check expired ───

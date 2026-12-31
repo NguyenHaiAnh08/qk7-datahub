@@ -1,36 +1,26 @@
 /* <!-- Lucian UX/UI Prompt #058 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#058 --> */
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Popover, Tooltip } from 'antd';
+import { Popover } from 'antd';
 import {
-  Building,
-  Clock,
   Compass,
-  ShieldAlert,
-  UploadCloud,
-  BookOpen,
-  MonitorPlay,
-  Library,
-  School,
   LogOut,
   ChevronDown,
   Menu,
-  Trash2,
-  Activity,
-  FileSearch,
-  Shield,
-  Bell,
+  LifeBuoy,
   Bot,
   Camera,
   Gauge,
   Settings,
+  Shield,
 } from 'lucide-react';
 import { PERF_MONITOR_TOGGLE_EVENT } from './PerfMonitorGate';
 import {
   SCREENSHOT_SWITCH_EVENT, canUseScreenshotSwitch, isScreenshotAllowed, setScreenshotAllowed,
 } from '../../utils/screenshotSwitch';
-import { http } from '../../services/http';
 import { authService } from '../../services/authService';
+import { isSystemManager, isTrainingPortal } from '../../utils/portal';
+import { getDestinationByRole } from '../../contexts/AuthContext';
 import { toast } from './Toast';
 import { useAuth } from '../../hooks/useAuth';
 import { useDeviceMode } from '../../contexts/DeviceModeContext';
@@ -42,8 +32,7 @@ import { ServiceAlert } from './ServiceStatus';
 import { MainNavBar } from './MainNavBar';
 import { DeviceModeSwitch } from './DeviceModeSwitch';
 import { ROUTE_PATHS } from '../../routes/routePaths';
-import { useApprovalContext } from '../../contexts/ApprovalContext';
-import { UserViewPinModal } from '../users/UserViewPinModal';
+import { NotificationBell } from './NotificationBell';
 import { AiSettingsModal } from './AiSettingsModal';
 
 interface HeaderProps {
@@ -75,76 +64,9 @@ export function getAvatarInitial(name?: string, fallback = 'ĐB'): string {
 // ======================================================================
 // KIỂM TRA QUYỀN TRUY CẬP DANH MỤC QUẢN TRỊ (ADMIN / IT / PHÂN BỔ MỤC QUẢN TRỊ)
 // ======================================================================
-export function checkUserCanAccessAdmin(
-  user: any,
-  isAdmin: boolean,
-  hasPermission: (perm: string) => boolean
-): boolean {
-  if (isAdmin) return true;
-  if (!user || user.user_id === 'GUEST') return false;
-
-  const roles = user.roles || [];
-  const roleNames = user.role_names || [];
-  const isITOrAdmin =
-    roles.some((r: any) => {
-      const lr = String(r).toLowerCase();
-      return (
-        lr.includes('admin') ||
-        lr.includes('it') ||
-        lr === 'rol-01' ||
-        lr === 'rol-06' ||
-        lr === 'rol-08'
-      );
-    }) ||
-    roleNames.some((n: any) => {
-      const ln = String(n).toLowerCase();
-      return (
-        ln.includes('admin') ||
-        ln.includes('quản trị') ||
-        ln.includes('it') ||
-        ln.includes('kỹ thuật') ||
-        ln.includes('công nghệ')
-      );
-    });
-
-  if (isITOrAdmin) return true;
-
-  const pos = String(user.position || '').toLowerCase();
-  if (
-    pos.includes('it') ||
-    pos.includes('kỹ thuật') ||
-    pos.includes('công nghệ') ||
-    pos.includes('quản trị')
-  ) {
-    return true;
-  }
-
-  const adminCategoryPermissions = [
-    'SYSTEM_STATS_VIEW',
-    'APPROVAL_VALIDATE',
-    'PERMISSION_VIEW',
-    'PERMISSION_MANAGE',
-    'USER_VIEW',
-    'USER_MANAGE',
-    'ROLE_VIEW',
-    'ROLE_MANAGE',
-    'UNIT_VIEW',
-    'UNIT_MANAGE',
-    'DOCTYPE_VIEW',
-    'DOCTYPE_MANAGE',
-    'SECLEVEL_VIEW',
-    'SECLEVEL_MANAGE',
-    'RANK_VIEW',
-    'RANK_MANAGE',
-    'POSITION_VIEW',
-    'POSITION_MANAGE',
-    'AUDIT_VIEW',
-    'SESSION_VIEW',
-    'DOC_TRASH_VIEW',
-    'LIB_CATEGORY_MANAGE',
-  ];
-
-  return adminCategoryPermissions.some((perm) => hasPermission(perm));
+export function checkUserCanAccessAdmin(user: any, isAdmin: boolean): boolean {
+  // Quản trị chỉ mở ở cổng điều hành, cho Admin và Nhân viên IT
+  return isTrainingPortal() && (isAdmin || isSystemManager(user));
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -156,7 +78,7 @@ export const Header: React.FC<HeaderProps> = ({
   mobileMenuBadgeCount = 0,
   mobileMenuActiveLabel,
 }) => {
-  const { user, isAdmin, logout, hasPermission, hasRole } = useAuth();
+  const { user, isAdmin, logout, hasRole } = useAuth();
   const currentPortal = useMemo(() => authService.getCurrentPortal(), [user]);
   const isTrainingPortal = currentPortal === 'training';
   const resolvedSubtitle = useMemo(() => {
@@ -171,8 +93,6 @@ export const Header: React.FC<HeaderProps> = ({
   const { deviceMode, orientation } = useDeviceMode();
   const { isOnline, checkConnection } = useNetworkStatus();
   const navigate = useNavigate();
-  const { count: approvalCount } = useApprovalContext();
-  const showApprovalBadge = hasPermission('APPROVAL_VALIDATE') && approvalCount > 0;
   const [liveClock, setLiveClock] = useState('');
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [userPopoverOpen, setUserPopoverOpen] = useState(false);
@@ -192,34 +112,24 @@ export const Header: React.FC<HeaderProps> = ({
     visible: canUseScreenshotSwitch(), on: isScreenshotAllowed(),
   }));
 
-  // 🔔 PIN notification state
-  const [hasNewPin, setHasNewPin] = useState<boolean>(false);
-  const [showPinModal, setShowPinModal] = useState<boolean>(false);
   const [showAiSettings, setShowAiSettings] = useState<boolean>(false);
 
-  // Tự động đóng menu tài khoản khi mở khung Trợ lý AI hoặc hộp thoại PIN để tránh đè lớp
+  // Tự động đóng menu tài khoản khi mở khung Trợ lý AI để tránh đè lớp
   useEffect(() => {
-    if (isChatOpen || showPinModal) {
+    if (isChatOpen) {
       setDropdownOpen(false);
       setUserPopoverOpen(false);
     }
-  }, [isChatOpen, showPinModal]);
+  }, [isChatOpen]);
 
   const isIPadPortrait = deviceMode === 'ipad' && orientation === 'portrait';
   const isGuestUser = !user || user.user_id === 'GUEST';
   const avatarInitial = getAvatarInitial(user?.full_name);
 
-  const canAccessDesk =
-    hasPermission('DOC_UPLOAD') || hasPermission('DOC_EDIT') || hasPermission('DOC_PARSE');
-
   const canAccessAdmin = useMemo(
-    () => checkUserCanAccessAdmin(user, isAdmin, hasPermission),
-    [user, isAdmin, hasPermission]
+    () => checkUserCanAccessAdmin(user, isAdmin),
+    [user, isAdmin]
   );
-
-  const canAccessTrash = hasPermission('DOC_TRASH_VIEW');
-  // Khu giám sát (phiên đang hoạt động) chỉ có ở cổng Quản lý đào tạo
-  const canAccessSessions = hasPermission('SESSION_VIEW');
 
   useEffect(() => {
     const sync = () => setScreenshotSwitch({ visible: canUseScreenshotSwitch(), on: isScreenshotAllowed() });
@@ -227,62 +137,6 @@ export const Header: React.FC<HeaderProps> = ({
     window.addEventListener(SCREENSHOT_SWITCH_EVENT, sync);
     return () => window.removeEventListener(SCREENSHOT_SWITCH_EVENT, sync);
   }, []);
-
-  // 🔔 Polling kiểm tra PIN mới từ Admin (mỗi 30s, tạm dừng khi tab ẩn)
-  const canHavePin = (user?.clearance_level_id || 1) >= 4;
-
-  useEffect(() => {
-    // Chỉ poll khi: đã đăng nhập, không phải khách, và đủ cấp bảo mật
-    if (!user?.user_id || user.user_id === 'GUEST' || !canHavePin) {
-      setHasNewPin(false);
-      return;
-    }
-
-    let cancelled = false;
-    let timer: ReturnType<typeof setInterval> | null = null;
-
-    const checkPin = async () => {
-      // Bỏ qua khi tab bị ẩn để tiết kiệm request
-      if (typeof document !== 'undefined' && document.hidden) return;
-      try {
-        const res: any = await http('/api/user/check-new-pin');
-        if (!cancelled) setHasNewPin(Boolean(res?.has_new_pin));
-      } catch {
-        /* im lặng — không spam toast khi mất mạng */
-      }
-    };
-
-    const start = () => {
-      if (timer) return;
-      checkPin();
-      timer = setInterval(checkPin, 30_000);
-    };
-
-    const stop = () => {
-      if (timer) {
-        clearInterval(timer);
-        timer = null;
-      }
-    };
-
-    const handleVisibility = () => {
-      if (typeof document !== 'undefined' && document.hidden) stop();
-      else start();
-    };
-
-    start();
-    if (typeof document !== 'undefined') {
-      document.addEventListener('visibilitychange', handleVisibility);
-    }
-
-    return () => {
-      cancelled = true;
-      stop();
-      if (typeof document !== 'undefined') {
-        document.removeEventListener('visibilitychange', handleVisibility);
-      }
-    };
-  }, [user?.user_id, canHavePin]);
 
   // (liveClock hiện không render – giữ state để tương thích nếu sau này cần hiển thị)
   void liveClock;
@@ -379,165 +233,8 @@ export const Header: React.FC<HeaderProps> = ({
         )}
       </div>
 
-      <div className="py-1">
-        <Link
-          to={ROUTE_PATHS.PORTAL}
-          onClick={() => {
-            setUserPopoverOpen(false);
-            setDropdownOpen(false);
-          }}
-          className="flex items-center px-3 py-1.5 qk7-ipad-touch-row hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition"
-        >
-          <BookOpen className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 mr-2" />
-          <span>Văn bản số</span>
-        </Link>
-
-        {user && user.user_id !== 'GUEST' && (
-          <Link
-            to={ROUTE_PATHS.MY_UNIT}
-            onClick={() => {
-              setUserPopoverOpen(false);
-              setDropdownOpen(false);
-            }}
-            className="flex items-center px-3 py-1.5 qk7-ipad-touch-row hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition"
-          >
-            <Building className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 mr-2 shrink-0" />
-            <span className="truncate">{user.unit_name || 'Đơn vị của tôi'}</span>
-          </Link>
-        )}
-
-        {canAccessDesk && (
-          <Link
-            to={ROUTE_PATHS.DESK}
-            onClick={() => {
-              setUserPopoverOpen(false);
-              setDropdownOpen(false);
-            }}
-            className="flex items-center px-3 py-1.5 qk7-ipad-touch-row hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition"
-          >
-            <UploadCloud className="w-3.5 h-3.5 text-emerald-500 mr-2" />
-            <span>Đăng tải văn bản</span>
-          </Link>
-        )}
-
-        {hasPermission('LECTURE_VIEW') && (
-          <Link
-            to={ROUTE_PATHS.LECTURES}
-            onClick={() => {
-              setUserPopoverOpen(false);
-              setDropdownOpen(false);
-            }}
-            className="flex items-center px-3 py-1.5 qk7-ipad-touch-row hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition"
-          >
-            <MonitorPlay className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 mr-2" />
-            <span>Bài giảng số</span>
-          </Link>
-        )}
-
-        <Link
-          to={ROUTE_PATHS.LIBRARY}
-          onClick={() => {
-            setUserPopoverOpen(false);
-            setDropdownOpen(false);
-          }}
-          className="flex items-center px-3 py-1.5 qk7-ipad-touch-row hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition"
-        >
-          <Library className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 mr-2" />
-          <span>Thư viện số</span>
-        </Link>
-
-        {canAccessTrash && (
-          <Link
-            to={ROUTE_PATHS.ADMIN_TRASH}
-            onClick={() => {
-              setUserPopoverOpen(false);
-              setDropdownOpen(false);
-            }}
-            className="flex items-center px-3 py-1.5 qk7-ipad-touch-row hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition"
-          >
-            <Trash2 className="w-3.5 h-3.5 text-rose-500 mr-2" />
-            <span>Thùng rác tài liệu</span>
-          </Link>
-        )}
-
-        {hasPermission('COMMAND_VIEW') && (
-          <Link
-            to={ROUTE_PATHS.CLASSROOMS}
-            onClick={() => {
-              setUserPopoverOpen(false);
-              setDropdownOpen(false);
-            }}
-            className="flex items-center px-3 py-1.5 qk7-ipad-touch-row hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition"
-          >
-            <School className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 mr-2" />
-            <span>Giám sát</span>
-          </Link>
-        )}
-
-        {canAccessAdmin && (
-          <>
-            <Link
-              to={ROUTE_PATHS.ADMIN}
-              onClick={() => {
-                setUserPopoverOpen(false);
-                setDropdownOpen(false);
-              }}
-              className="flex items-center px-3 py-1.5 qk7-ipad-touch-row hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition"
-            >
-              <ShieldAlert className="w-3.5 h-3.5 text-amber-500 mr-2" />
-              <span>Trung tâm quản trị hệ thống</span>
-            </Link>
-
-            {showApprovalBadge && (
-              <Link
-                to={`${ROUTE_PATHS.ADMIN}?tab=approvals`}
-                onClick={() => {
-                  setUserPopoverOpen(false);
-                  setDropdownOpen(false);
-                }}
-                className="flex items-center justify-between px-3 py-1.5 qk7-ipad-touch-row hover:bg-amber-50 dark:hover:bg-amber-500/10 rounded-lg transition"
-              >
-                <span className="flex items-center">
-                  <Bell className="w-3.5 h-3.5 text-amber-500 mr-2" />
-                  <span>Yêu cầu chờ duyệt</span>
-                </span>
-                <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30">
-                  {approvalCount}
-                </span>
-              </Link>
-            )}
-          </>
-        )}
-
-        {canAccessSessions && (
-          <Link
-            to={ROUTE_PATHS.ADMIN_SESSIONS}
-            onClick={() => {
-              setUserPopoverOpen(false);
-              setDropdownOpen(false);
-            }}
-            className="flex items-center px-3 py-1.5 qk7-ipad-touch-row hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition"
-          >
-            <Activity className="w-3.5 h-3.5 text-cyan-500 mr-2" />
-            <span>Phiên đang hoạt động</span>
-          </Link>
-        )}
-
-        {hasPermission('AI_SYNC') && (
-          <Link
-            to={ROUTE_PATHS.ADMIN_OCR}
-            onClick={() => {
-              setUserPopoverOpen(false);
-              setDropdownOpen(false);
-            }}
-            className="flex items-center px-3 py-1.5 qk7-ipad-touch-row hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition"
-          >
-            <FileSearch className="w-3.5 h-3.5 text-emerald-500 mr-2" />
-            <span>Tiến độ đọc văn bản</span>
-          </Link>
-        )}
-
-        {user && user.user_id !== 'GUEST' && (
+      {!isGuestUser && (
+        <div className="py-1">
           <Link
             to={ROUTE_PATHS.MY_APPROVALS}
             onClick={() => {
@@ -546,11 +243,11 @@ export const Header: React.FC<HeaderProps> = ({
             }}
             className="flex items-center px-3 py-1.5 qk7-ipad-touch-row hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition"
           >
-            <Clock className="w-3.5 h-3.5 text-amber-500 mr-2" />
-            <span>Yêu cầu của tôi</span>
+            <LifeBuoy className="w-3.5 h-3.5 text-amber-500 mr-2" />
+            <span>Gửi yêu cầu hỗ trợ</span>
           </Link>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Công tắc cho phép chụp màn hình — chỉ Quản trị viên */}
       {screenshotSwitch.visible && (
@@ -670,61 +367,16 @@ export const Header: React.FC<HeaderProps> = ({
     </div>
   );
 
-  // 🔔 Nút chuông thông báo PIN — dùng chung cho cả iPad & PC
-  const renderPinBell = (size: 'sm' | 'md' | 'lg') => {
-    if (!canHavePin) return null;
-    const sizeClasses =
-      size === 'sm'
-        ? 'w-8 h-8 rounded-lg'
-        : size === 'lg'
-        ? 'w-11 h-11 rounded-xl'
-        : 'w-9 h-9 rounded-xl';
-    return (
-      <div className="shrink-0 relative">
-        <button
-          type="button"
-          onClick={() => {
-            setUserPopoverOpen(false);
-            setDropdownOpen(false);
-            setShowPinModal(true);
-          }}
-          className={`relative flex items-center justify-center ${sizeClasses} transition-all duration-200 cursor-pointer border select-none ${
-            hasNewPin
-              ? 'bg-amber-500/15 border-amber-500/50 text-amber-600 dark:text-amber-400 shadow-sm ring-2 ring-amber-500/20'
-              : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700/80 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-amber-500/40'
-          }`}
-          title={hasNewPin ? 'Có thông báo về mã PIN của bạn' : 'Mã PIN của tôi'}
-          aria-label={hasNewPin ? 'Có thông báo về mã PIN của bạn' : 'Mã PIN của tôi'}
-        >
-          <Bell
-            className={`w-4 h-4 transition-transform duration-200 ${
-              hasNewPin ? 'text-amber-600 dark:text-amber-400 scale-110' : ''
-            }`}
-          />
-          {hasNewPin && (
-            <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500 border border-white dark:border-slate-900" />
-            </span>
-          )}
-        </button>
-      </div>
-    );
-  };
-
-  // 🔔 Modal xem PIN — render 1 lần, dùng Portal nội bộ của UserViewPinModal
-  const pinViewModal = (
+  const extraModals = (
     <>
-      <UserViewPinModal
-        open={showPinModal}
-        onClose={() => {
-          setShowPinModal(false);
-          setHasNewPin(false); // ẩn chấm đỏ ngay; poll kế tiếp sẽ xác nhận từ server
-        }}
-      />
       {isSuperAdmin && <AiSettingsModal open={showAiSettings} onClose={() => setShowAiSettings(false)} />}
     </>
   );
+
+  const closeAccountMenu = () => {
+    setUserPopoverOpen(false);
+    setDropdownOpen(false);
+  };
 
   // ══════════════════════════════════════════════════════════════════════
   // BRANCH 1: GIAO DIỆN HEADER CHUYÊN BIỆT CHO IPAD AIR M4
@@ -765,7 +417,7 @@ export const Header: React.FC<HeaderProps> = ({
                 if (onToggleMobileMenu && activeNav === 'admin') {
                   onToggleMobileMenu();
                 } else {
-                  navigate(canAccessAdmin ? ROUTE_PATHS.ADMIN : ROUTE_PATHS.PORTAL);
+                  navigate(getDestinationByRole(user));
                 }
               }}
               title={
@@ -832,7 +484,7 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
 
             {/* ✅ Chuông thông báo PIN — iPad (44×44px) */}
-            {renderPinBell('lg')}
+            <NotificationBell size="lg" onOpen={closeAccountMenu} />
 
             {/* Nút Mở Trợ Lý AI - iPad (44×44px) */}
             <button
@@ -907,32 +559,6 @@ export const Header: React.FC<HeaderProps> = ({
                   {user?.full_name || (isGuestUser ? 'Đại biểu' : 'Khách')}
                 </span>
 
-                {showApprovalBadge && (
-                  <Tooltip
-                    title={`${approvalCount} yêu cầu đang chờ Quản trị viên tối cao phê duyệt`}
-                    placement="bottom"
-                    arrow
-                  >
-                    <span
-                      role="status"
-                      aria-label={`${approvalCount} yêu cầu chờ duyệt`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setUserPopoverOpen(false);
-                        navigate(ROUTE_PATHS.ADMIN);
-                      }}
-                      className={`inline-flex items-center justify-center gap-0.5 min-w-[22px] h-5 px-1 rounded-md text-[10px] font-mono font-bold border transition-all duration-200 ease-[cubic-bezier(.34,1.45,.64,1)] cursor-pointer select-none shrink-0 hover:scale-110 ${
-                        approvalCount >= 10
-                          ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/40'
-                          : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40'
-                      }`}
-                    >
-                      <Bell className="w-2.5 h-2.5" />
-                      <span className="tabular-nums">{approvalCount > 99 ? '99+' : approvalCount}</span>
-                    </span>
-                  </Tooltip>
-                )}
-
                 <span
                   className={`w-2 h-2 rounded-full shrink-0 ${
                     (user?.clearance_level_id || 1) >= 4 ? 'bg-amber-400' : 'bg-emerald-400'
@@ -949,7 +575,7 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* ✅ Modal xem PIN — render ngoài <header> để tránh bị cắt bởi overflow-hidden */}
-        {pinViewModal}
+        {extraModals}
       </>
     );
   }
@@ -977,7 +603,7 @@ export const Header: React.FC<HeaderProps> = ({
           <div
             id="tour-nav-brand-pc"
             className="flex items-center space-x-2.5 sm:space-x-3 cursor-pointer group shrink-0"
-            onClick={() => navigate(canAccessAdmin ? ROUTE_PATHS.ADMIN : ROUTE_PATHS.PORTAL)}
+            onClick={() => navigate(getDestinationByRole(user))}
           >
             <img
               src="/Logo_QSQK7.png"
@@ -1031,7 +657,7 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* ✅ Chuông thông báo PIN — PC */}
           <div className="shrink-0">
-            {renderPinBell('md')}
+            <NotificationBell onOpen={closeAccountMenu} />
           </div>
 
           {/* Nút Mở Trợ Lý AI - PC */}
@@ -1115,32 +741,6 @@ export const Header: React.FC<HeaderProps> = ({
                   </span>
                 </div>
 
-                {showApprovalBadge && (
-                  <Tooltip
-                    title={`${approvalCount} yêu cầu đang chờ duyệt`}
-                    placement="bottom"
-                    arrow
-                  >
-                    <span
-                      role="status"
-                      aria-label={`${approvalCount} yêu cầu chờ duyệt`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setDropdownOpen(false);
-                        navigate(ROUTE_PATHS.ADMIN);
-                      }}
-                      className={`inline-flex items-center gap-1 h-6 px-1.5 rounded-md text-[11px] font-mono font-bold border transition-all duration-200 ease-[cubic-bezier(.34,1.45,.64,1)] cursor-pointer select-none shrink-0 hover:scale-105 ${
-                        approvalCount >= 10
-                          ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/40'
-                          : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40'
-                      }`}
-                    >
-                      <Bell className="w-3 h-3" />
-                      <span className="tabular-nums">{approvalCount > 99 ? '99+' : approvalCount}</span>
-                    </span>
-                  </Tooltip>
-                )}
-
                 <ChevronDown
                   className={`w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0 transition-transform duration-200 ${
                     dropdownOpen ? 'rotate-180 text-emerald-600 dark:text-emerald-400' : ''
@@ -1157,7 +757,7 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       {/* ✅ Modal xem PIN — render ngoài <header> để tránh bị cắt bởi overflow-hidden */}
-      {pinViewModal}
+      {extraModals}
     </>
   );
 };

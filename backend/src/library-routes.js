@@ -45,10 +45,10 @@ const mediaUpload = multer({
   fileFilter: (req, file, cb) => {
     const name = file.originalname || '';
     if (file.fieldname === 'cover') {
-      return COVER_TYPES.includes(file.mimetype) ? cb(null, true) : cb(new Error('Ảnh bìa phải là JPG, PNG hoặc WebP'));
+      return COVER_TYPES.includes(file.mimetype) ? cb(null, true) : cb(Object.assign(new Error('Ảnh bìa phải là JPG, PNG hoặc WebP'), { status: 400, expose: true }));
     }
     if (name.includes('\0') || name.includes('..') || !name.toLowerCase().endsWith('.pdf') || file.mimetype !== 'application/pdf') {
-      return cb(new Error('Chỉ chấp nhận file PDF hợp lệ'));
+      return cb(Object.assign(new Error('Chỉ chấp nhận file PDF hợp lệ'), { status: 400, expose: true }));
     }
     return cb(null, true);
   },

@@ -6,6 +6,7 @@ import { BookOpen, ChevronDown, Gauge, Library, MonitorPlay, Shield } from 'luci
 import type { LucideIcon } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { ROUTE_PATHS } from '../../routes/routePaths';
+import { isTrainingPortal } from '../../utils/portal';
 
 export type MainNavKey = 'portal' | 'lectures' | 'classrooms' | 'library' | 'admin';
 
@@ -85,7 +86,8 @@ export const MainNavBar: React.FC<MainNavBarProps> = ({ activeNav: explicitActiv
     const canMonitor = Boolean(hasPermission('COMMAND_VIEW'));
     const canCompose = Boolean(hasAnyPermission(['LECTURE_CREATE', 'LECTURE_APPROVE', 'LECTURE_DELETE']));
 
-    return [
+    const training = isTrainingPortal();
+    const all: NavItem[] = [
       {
         key: 'portal',
         label: 'Văn bản số',
@@ -194,6 +196,8 @@ export const MainNavBar: React.FC<MainNavBarProps> = ({ activeNav: explicitActiv
         visible: canAccessAdmin,
       },
     ];
+    // Cổng điều hành chỉ có Giám sát và Quản trị; cổng Dữ liệu số chỉ có ba mục còn lại
+    return all.filter((item) => (item.key === 'classrooms' || item.key === 'admin') === training);
   }, [user, hasPermission, hasAnyPermission, canAccessAdmin]);
 
   const visibleItems = items.filter((i) => i.visible);

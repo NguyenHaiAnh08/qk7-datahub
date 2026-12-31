@@ -10,10 +10,9 @@ import {
 } from 'lucide-react';
 import { authService } from '../../services/authService';
 import { useAuth } from '../../hooks/useAuth';
-import { isUserAdmin, getDestinationByRole } from '../../contexts/AuthContext';
+import { getDestinationByRole } from '../../contexts/AuthContext';
 import { User } from '../../types/user';
 import { useNavigate } from 'react-router-dom';
-import { ROUTE_PATHS } from '../../routes/routePaths';
 import { NotchedInput } from './NotchedInput';
 import { FingerprintScanModal } from '../users/FingerprintScanModal';
 import { QuickAccounts, useQuickAccounts } from './QuickAccounts';
@@ -111,11 +110,7 @@ export const TrainingLoginForm: React.FC<TrainingLoginFormProps> = ({
           );
         }
         // Cổng giám sát chỉ có Admin / Chỉ huy / Nhân viên IT (backend đã chặn vai trò khác)
-        if (isUserAdmin(loggedInUser)) {
-          navigate(ROUTE_PATHS.ADMIN, { replace: true });
-        } else {
-          navigate(getDestinationByRole(loggedInUser), { replace: true });
-        }
+        navigate(getDestinationByRole(loggedInUser), { replace: true });
       }
     } catch (err: any) {
       console.error('[Đăng nhập Đào tạo thất bại]:', err?.message || err);
@@ -157,7 +152,7 @@ export const TrainingLoginForm: React.FC<TrainingLoginFormProps> = ({
         onSuccess(me);
       } else {
         if (onToast) onToast('Xác thực vân tay Quản trị viên thành công!', 'success');
-        navigate(isUserAdmin(me) ? ROUTE_PATHS.ADMIN : getDestinationByRole(me), { replace: true });
+        navigate(getDestinationByRole(me), { replace: true });
       }
     } catch (err: any) {
       if (onToast) onToast('Lỗi khi lấy thông tin người dùng sau khi xác thực: ' + err.message, 'error');

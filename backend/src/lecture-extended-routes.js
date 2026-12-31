@@ -173,7 +173,11 @@ module.exports = function createLectureExtendedRoutes({
                   VALUES (@qid, @sid, @yes, @no);
                   SELECT SCOPE_IDENTITY() AS id;`);
         res.json({ success: true, attempt_id: r.recordset[0].id });
-      } catch (e) { res.status(500).json({ error: e.message }); }
+      } catch (e) {
+        // 547: vi phạm khoá ngoại, tức ca dạy hoặc câu hỏi không có
+        if (e.number === 547) return res.status(404).json({ error: 'Không tìm thấy ca giảng dạy hoặc câu hỏi' });
+        res.status(500).json({ error: e.message });
+      }
     });
 
   // ══════════════════════════════════════════════════════════

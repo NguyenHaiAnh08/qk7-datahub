@@ -121,3 +121,7 @@ backend/config/ai-settings.json
 
 # Lối tắt tới ứng dụng s0n9 (scripts/s0n9.js)
 /s0n9
+
+# Tệp riêng của máy này (công cụ AI)
+.mwgrc
+AGENTS.md

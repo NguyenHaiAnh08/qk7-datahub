@@ -162,7 +162,7 @@ erDiagram
 | `SUBJECT_VIEW/MANAGE`, `CLASS_VIEW/MANAGE`, `CLASSROOM_VIEW/MANAGE` | Xem và thêm/sửa/xóa 4 danh mục: Khu giảng đường, Giảng đường, Môn học, Lớp học (hỗ trợ khóa duyệt qua `route-permissions.js`) |
 
 **Quy tắc phạm vi cây đơn vị (`backend/src/lecture-scope.js`):**
-1. **Quản trị viên (`ROL-01`)** và **Chỉ huy Ban Giám hiệu (`ROL-02` thuộc đơn vị `LECTURE_SCHOOL_WIDE_UNITS`, mặc định `BGH-TQSQK`):** Phạm vi toàn trường (`all: true`).
+1. **Quản trị viên (`ROL-01`)**, **Nhân viên IT (`ROL-06`)** và **Chỉ huy Ban Giám hiệu (`ROL-02` thuộc đơn vị `LECTURE_SCHOOL_WIDE_UNITS`, mặc định `BGH-TQSQK`):** Phạm vi toàn trường (`all: true`).
 2. **Chỉ huy cấp Khoa/Phòng (`ROL-02`) & Trưởng khoa / Trưởng bộ môn / Chủ nhiệm khoa (nhận diện qua chức vụ `position`, không gán nhầm cho `ROL-06` Nhân viên IT):** Đơn vị mình và toàn bộ đơn vị cấp dưới trực thuộc (`getSubtreeUnits`).
 3. **Giảng viên (`ROL-07` và các vai trò khác):** Đơn vị mình, chính đơn vị cha và các tổ/bộ môn ngang cấp liền kề có chung đơn vị cha **với điều kiện đơn vị cha không phải cấp gốc** (`nha_truong`, `quan_khu`, `trung_uong`). Nhờ đó, Tổ A và Tổ B cùng thuộc một Khoa phối hợp soạn giảng với nhau, nhưng Khoa Chiến thuật và Khoa Quân sự chung tách biệt hoàn toàn (*"Khoa nào khoa đấy lo"*).
 4. **Đại biểu / Khách chưa đăng nhập (`GUEST`):** Chỉ xem được bài giảng ở trạng thái `PUBLISHED` có độ mật **Cấp 1 (Công khai)**; tự động khóa `can_teach = false`, `in_my_faculty = false`, `peer_unit = false`.
@@ -328,7 +328,7 @@ Tương tự mô hình tách Cổng tra cứu và Bàn làm việc của Văn b�
 | `GET /api/lectures/:id/content-ticket` | Công khai Cấp 1 / `LECTURE_VIEW` | Cấp vé tạm mở gói SCORM/HTML5 trên máy chủ cách ly cổng `:8443` (`/bai/:ticket/...`) |
 | `GET /api/lectures/:id/modes` | Công khai Cấp 1 / `LECTURE_VIEW` | Danh sách các chế độ trình chiếu khả dụng trong gói (`index`, `demo`, `tutorial`, `practice`, `test`) |
 | `POST /api/lectures/:id/submit` | `LECTURE_CREATE` (Tác giả) | Kiểm tra đủ học liệu hợp lệ (`checkLectureContent`) và chuyển `DRAFT/REJECTED` → `PENDING_FACULTY` |
-| `POST /api/lectures/:id/approve` | `LECTURE_APPROVE` | Duyệt 2 tầng (`PENDING_FACULTY` → `PENDING_TRAINING` → `PUBLISHED`, giải nén gói ở Tầng 2) hoặc ghi nhận thẩm định `DELEGATE` |
+| `POST /api/lectures/:id/approve` | `LECTURE_APPROVE` | Tầng cấp Trường chỉ Chỉ huy thuộc Ban Giám hiệu (`BGH-TQSQK`), Admin hoặc Nhân viên IT; Nhân viên IT có phạm vi như Admin. Duyệt 2 tầng (`PENDING_FACULTY` → `PENDING_TRAINING` → `PUBLISHED`, giải nén gói ở Tầng 2) hoặc ghi nhận thẩm định `DELEGATE` |
 | `POST /api/lectures/:id/reject` | `LECTURE_APPROVE` | Từ chối bài mới hoặc bản cập nhật (bắt buộc nhập `reason`), hoặc ghi nhận đề nghị từ chối `DELEGATE` |
 | `DELETE /api/lectures/:id` | `LECTURE_DELETE` | Xóa mềm (`status = 'DELETED'`), chuyển vào Thùng rác trang Quản trị |
 | `POST /api/lectures/:id/restore`, `DELETE /:id/purge` | `LECTURE_DELETE` + **`ROL-01`** | Khôi phục về `DRAFT` hoặc xóa vĩnh viễn bản ghi + PDF, mọi thư mục mang đuôi mã bài (kể cả tên cũ trước khi đổi tiêu đề) và gói chờ duyệt (chặn nếu đang có ca `ONGOING`) |

@@ -1,3 +1,5 @@
+import { useSearchParams } from 'react-router-dom';
+import { approvalModuleOf, ApprovalModule } from '../utils/approvalUtils';
 import React, { useEffect, useState } from 'react';
 import { LIBRARY_PERMISSION_NAMES } from '../constants/permissionGroups';
 import {
@@ -100,7 +102,7 @@ const formatPermissionName = (code: string): string => {
   return viName ? `${code} (${viName})` : code;
 };
 
-export const ApprovalQueuePage: React.FC = () => {
+export const ApprovalQueuePage: React.FC<{ module?: ApprovalModule; embedded?: boolean }> = ({ module, embedded }) => {
   const { user } = useAuth();
   const { refresh: refreshApprovalCount, syncCount } = useApprovalContext();
 
@@ -117,7 +119,8 @@ export const ApprovalQueuePage: React.FC = () => {
     if (!silent) setLoading(true);
     try {
       const r = await approvalService.listPending();
-      setItems(r.items || []);
+      // Trong trang: chỉ yêu cầu của trang đó. Trong Quản trị: phần còn lại (tài khoản, PIN, hệ thống, xoá cứng)
+      setItems((r.items || []).filter((i) => approvalModuleOf(i) === (module || 'admin')));
       syncCount(r.items?.length || 0);
     } catch (err: any) {
       toast.error('Lỗi tải danh sách: ' + err.message);
@@ -129,6 +132,16 @@ export const ApprovalQueuePage: React.FC = () => {
   useEffect(() => {
     load();
   }, []);
+
+  // Đi từ chuông vào (?duyet=mã): mở sẵn đúng phiếu, một lần
+  const [searchParams] = useSearchParams();
+  const wanted = searchParams.get('duyet');
+  const openedRef = React.useRef('');
+  useEffect(() => {
+    if (!wanted || openedRef.current === wanted) return;
+    const found = items.find((i) => i.request_id === wanted);
+    if (found) { openedRef.current = wanted; setSelected(found); }
+  }, [items, wanted]);
 
   // Xác định thẩm quyền người dùng
   const isAdminRole = (user?.roles || []).includes('ROL-01') || user?.user_id === 'USR-001';
@@ -436,7 +449,7 @@ export const ApprovalQueuePage: React.FC = () => {
       {/* ========================================================= */}
       {/* HEADER: HÀNG CHỜ PHÊ DUYỆT 100% DIỆN TÍCH               */}
       {/* ========================================================= */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
+      <div className={`${embedded ? 'hidden' : 'flex'} flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs`}>
         <div>
           <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-600 dark:text-amber-400">
@@ -479,7 +492,7 @@ export const ApprovalQueuePage: React.FC = () => {
             Hàng chờ hiện đang trống
           </h3>
           <p className="text-xs text-slate-500 max-w-sm mx-auto">
-            Không có yêu cầu chỉnh sửa văn bản hoặc cấp quyền nào đang chờ phê duyệt. Toàn bộ hồ sơ đã được xử lý chuẩn hóa.
+            Không có yêu cầu nào đang chờ phê duyệt ở mục này.
           </p>
         </div>
       ) : (
@@ -544,7 +557,8 @@ export const ApprovalQueuePage: React.FC = () => {
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-md bg-blue-500/15 text-blue-700 dark:text-blue-400 font-bold border border-blue-500/30">
-                          <Shield className="w-3 h-3" /> QUẢN TRỊ HỆ THỐNG
+                          <Shield className="w-3 h-3" />{' '}
+                          {!module ? 'QUẢN TRỊ HỆ THỐNG' : req.http_method === 'DELETE' ? 'XIN XOÁ' : req.http_method === 'GET' ? 'XIN XEM' : 'XIN PHÉP'}
                         </span>
                       )}
 

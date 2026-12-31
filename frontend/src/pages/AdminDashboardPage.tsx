@@ -629,15 +629,13 @@ const pinPendingCount = useMemo(
   const loadStats = async () => {
     try {
       const [statsRes, docsRes, metaRes] = await Promise.allSettled([
-        dashboardApi.getStats(),
+        // Người không có quyền (vd Chỉ huy mở tab phê duyệt) thì không gọi, kẻo nhận 403
+        hasPermission('SYSTEM_STATS_VIEW') ? dashboardApi.getStats() : Promise.resolve(null),
         documentsApi.getDocuments({}),
         dashboardApi.getMeta(),
       ]);
-      if (statsRes.status === 'fulfilled') {
-        setStats(statsRes.value);
-      } else {
-        throw statsRes.reason;
-      }
+      if (statsRes.status === 'rejected') throw statsRes.reason;
+      if (statsRes.value) setStats(statsRes.value);
       if (docsRes.status === 'fulfilled') {
         setAdminDocs(docsRes.value?.items || []);
       }

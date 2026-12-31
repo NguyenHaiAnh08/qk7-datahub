@@ -5,6 +5,7 @@ import { authService } from '../services/authService';
 import { DefaultPasswordPrompt } from '../components/auth/DefaultPasswordPrompt';
 import { http } from '../services/http';
 import { ROUTE_PATHS } from '../routes/routePaths';
+import { isSystemManager, isTrainingPortal } from '../utils/portal';
 import { setScreenshotAdmin } from '../utils/screenshotSwitch';
 import { requestGuestWelcome } from '../utils/guestWelcome';
 
@@ -71,8 +72,8 @@ export const isUserManager = (user: User | null): boolean => {
 export const getDestinationByRole = (user?: User | null): string => {
   if (!user || user.user_id === 'GUEST') return ROUTE_PATHS.PORTAL;
   
-  // 1. Nếu là Admin -> Vào trang Quản trị
-  if (isUserAdmin(user)) return ROUTE_PATHS.ADMIN;
+  // 1. Cổng điều hành: Admin / Nhân viên IT vào Quản trị, Chỉ huy vào Giám sát
+  if (isTrainingPortal()) return isSystemManager(user) ? ROUTE_PATHS.ADMIN : ROUTE_PATHS.CLASSROOMS;
 
   const roles = user.roles || [];
   const roleNames = user.role_names || [];
@@ -94,11 +95,6 @@ export const getDestinationByRole = (user?: User | null): string => {
   
   if (hasDeskPermission) {
     return ROUTE_PATHS.DESK; // Trả về /document-desk
-  }
-
-  // 3b. Chỉ huy (có quyền COMMAND_VIEW, không thao tác văn bản) -> Giảng đường (có tổng quan hệ thống)
-  if (user.permissions?.includes('COMMAND_VIEW')) {
-    return ROUTE_PATHS.CLASSROOMS;
   }
 
   // 4. Các trường hợp còn lại (Trợ lý, Cán bộ thường) -> Về Cổng thông tin

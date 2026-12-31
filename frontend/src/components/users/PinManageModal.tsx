@@ -170,7 +170,7 @@ export const PinManageModal: React.FC<PinManageModalProps> = ({
               )}
 
               <div className="mt-3 text-[11px] px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900/60 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800">
-                Hệ thống tự sinh mã 6 số. <strong>Người cấp không nhìn thấy mã</strong>; chỉ quân nhân xem được ở nút chuông.
+                Hệ thống tự sinh mã 6 số. <strong>Người cấp không nhìn thấy mã</strong>; chỉ quân nhân xem được (ở chuông thông báo hoặc mục Gửi yêu cầu hỗ trợ).
               </div>
             </>
           ) : (

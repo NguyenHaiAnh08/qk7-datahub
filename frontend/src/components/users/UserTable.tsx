@@ -3,6 +3,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Tooltip } from 'antd';
 import { User } from '../../types/user';
 import { useAuth } from '../../hooks/useAuth';
+import { isProtectedUser } from '../../constants/protectedAccounts';
 import { Pencil, KeyRound, Trash2, Fingerprint, Shield, KeySquare } from 'lucide-react';
 import { PaginationBar } from '../common/PaginationBar';
 import { usePageTransition } from '../common/PageTransitionStage';
@@ -296,14 +297,16 @@ export const UserTable: React.FC<UserTableProps> = ({
                         </button>
                       )}
 
-                      {/* 4. Nút Sửa thông tin */}
-                      <button
-                        onClick={() => onEdit(u)}
-                        className="p-1.5 qk7-ipad-action-icon bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-transparent rounded-lg transition-all cursor-pointer btn-tactile active:scale-95"
-                        title="Sửa thông tin"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
+                      {/* 4. Nút Sửa thông tin: hồ sơ tài khoản tối cao chỉ chính chủ sửa được */}
+                      {(!isProtectedUser(u.user_id) || u.user_id === user?.user_id) && (
+                        <button
+                          onClick={() => onEdit(u)}
+                          className="p-1.5 qk7-ipad-action-icon bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-transparent rounded-lg transition-all cursor-pointer btn-tactile active:scale-95"
+                          title="Sửa thông tin"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      )}
 
                       {/* 5. Nút Cập nhật tài khoản & mật khẩu */}
                       <button

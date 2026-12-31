@@ -32,7 +32,7 @@ const msg = require('./ai-messages');
 const pageQuality = require('./page-quality');
 const aiSettings = require('./ai-settings');
 const ocrSettings = require('./ocr-settings');
-const { parseStatsQuestion, queryStats, formatStats, extractKeywords, isNoAnswer,
+const { parseStatsQuestion, parseFollowList, queryStats, formatStats, extractKeywords, isNoAnswer,
   parseLookupQuestion, lookupDocs, formatLookup } = require('./ai-chat-helpers');
 
 // ❌ ĐÃ XÓA fallback hardcode:
@@ -518,7 +518,7 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
       }
 
       // Câu hỏi đếm/liệt kê tài liệu: model không đếm được, lấy thẳng từ CSDL theo đúng cấp mật
-      const stats = file_id ? null : parseStatsQuestion(query);
+      const stats = file_id ? null : parseStatsQuestion(query) || parseFollowList(query, history);
       if (stats) {
         const modules = stats.module ? [stats.module] : ['vanban', 'sach'];
         const results = await queryStats({ pool: await getPool(), sql, parsed: stats, clearance: user_clearance, modules });
@@ -718,7 +718,8 @@ module.exports = function createAIRoutes({ requirePermission, writeAccessLog, ge
             user_rank,
             user_clearance,
             file_id: file_id || null,
-            history: history.slice(-6),
+            // Lịch sử do trình duyệt gửi nên câu "trợ lý đã trả lời" có thể bị dựng giả: chỉ đưa cho model câu người hỏi
+            history: history.filter((h) => h?.role === 'user').slice(-6),
             // Chat chung đã mở khoá: kho AI chỉ nhận tài liệu ≤ cấp hiệu lực (user_clearance) nên có thể hiện nội dung đã mở
             biometric_verified: biometric_verified || (!file_id && unlocked_level >= 3),
             ...(llm ? { llm } : {}),

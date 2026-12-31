@@ -9,12 +9,20 @@ import { DeviceModeSwitch } from '../components/common/DeviceModeSwitch';
 import { User } from '../types/user';
 import { ROUTE_PATHS } from '../routes/routePaths';
 import { useAuth } from '../hooks/useAuth';
-import { getDestinationByRole, isUserAdmin } from '../contexts/AuthContext';
+import { getDestinationByRole } from '../contexts/AuthContext';
+import { isSystemManager, isTrainingPortal, portalOfPath } from '../utils/portal';
 
 import { useDeviceMode } from '../contexts/DeviceModeContext';
 import { TechVideoBackground } from '../components/auth/TechVideoBackground';
 import { DongSonDrumBackground } from '../components/auth/DongSonDrumBackground';
 import { LoginSettings } from '../components/auth/LoginSettings';
+
+/** Trang định quay lại sau đăng nhập phải thuộc đúng cổng; khu Quản trị chỉ Admin / Nhân viên IT. */
+const canReturnTo = (path: string, user: User) => {
+  const need = portalOfPath(path);
+  if (need && need !== (isTrainingPortal() ? 'training' : 'datahub')) return false;
+  return isSystemManager(user) || !(path.startsWith(ROUTE_PATHS.ADMIN) || path.startsWith(ROUTE_PATHS.USERS));
+};
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -51,12 +59,6 @@ export const LoginPage: React.FC = () => {
   // Nếu user đã đăng nhập hợp lệ, tự động chuyển về trang tương ứng theo Role
   useEffect(() => {
     if (isAuthenticated && user && user.user_id !== 'GUEST') {
-      // Khi đăng nhập Admin thì vô thẳng admin-dashboard luôn
-      if (isUserAdmin(user)) {
-        navigate(ROUTE_PATHS.ADMIN, { replace: true });
-        return;
-      }
-
       const state = location.state as { from?: { pathname: string } } | undefined;
       let redirectUrl = state?.from?.pathname;
 
@@ -65,8 +67,7 @@ export const LoginPage: React.FC = () => {
         (redirectUrl.startsWith('/403') ||
           redirectUrl.startsWith('/404') ||
           redirectUrl.startsWith('/500') ||
-          ((redirectUrl.startsWith(ROUTE_PATHS.ADMIN) || redirectUrl.startsWith(ROUTE_PATHS.USERS)) &&
-            !isUserAdmin(user)))
+          !canReturnTo(redirectUrl, user))
       ) {
         redirectUrl = undefined;
       }
@@ -98,12 +99,6 @@ export const LoginPage: React.FC = () => {
       }
     );
 
-    // Khi đăng nhập Admin thì vô thẳng admin-dashboard luôn
-    if (isUserAdmin(loggedInUser)) {
-      navigate(ROUTE_PATHS.ADMIN, { replace: true });
-      return;
-    }
-
     const state = location.state as { from?: { pathname: string } } | undefined;
     let redirectUrl = state?.from?.pathname;
 
@@ -112,8 +107,7 @@ export const LoginPage: React.FC = () => {
       (redirectUrl.startsWith('/403') ||
         redirectUrl.startsWith('/404') ||
         redirectUrl.startsWith('/500') ||
-        ((redirectUrl.startsWith(ROUTE_PATHS.ADMIN) || redirectUrl.startsWith(ROUTE_PATHS.USERS)) &&
-          !isUserAdmin(loggedInUser)))
+        !canReturnTo(redirectUrl, loggedInUser))
     ) {
       redirectUrl = undefined;
     }

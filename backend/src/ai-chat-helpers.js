@@ -29,12 +29,19 @@ function take(text, phrases) {
 }
 
 const COUNT_WORDS = ['bao nhiêu', 'có mấy', 'tổng số', 'số lượng', 'tổng cộng', 'thống kê', 'đếm', 'mấy'];
-const LIST_WORDS = ['liệt kê', 'danh sách', 'kể tên', 'nào'];
+const LIST_WORDS = ['liệt kê', 'danh sách', 'kể tên', 'kể ra', 'nào'];
+// Hỏi theo ngày ĐĂNG TẢI lên hệ thống (khác ngày ban hành); cụm dài xét trước
+const UPLOAD_WORDS = ['được đăng tải gần đây nhất', 'được đăng tải gần nhất', 'được đăng tải mới nhất', 'được tải lên gần nhất', 'được tải lên mới nhất',
+  'được thêm gần nhất', 'được thêm mới nhất', 'đăng tải gần đây nhất', 'đăng tải gần nhất', 'đăng tải mới nhất', 'tải lên gần nhất', 'tải lên mới nhất',
+  'thêm gần nhất', 'thêm mới nhất', 'mới được đăng tải', 'mới được tải lên', 'mới đăng tải', 'mới tải lên', 'vừa đăng tải', 'vừa tải lên', 'mới đăng', 'mới thêm'];
+// Số viết bằng chữ, chỉ đổi khi đứng ngay trước danh từ tài liệu ("mười tài liệu")
+const SO_CHU = { 'hai mươi': 20, 'mười lăm': 15, 'mười hai': 12, 'mười': 10, 'chín': 9, 'tám': 8, 'bảy': 7, 'sáu': 6, 'năm': 5, 'bốn': 4, 'ba': 3, 'hai': 2, 'một': 1 };
+const SO_CHU_RE = new RegExp(` (${Object.keys(SO_CHU).join('|')}) (?=(?:tài liệu|văn bản|đầu sách|cuốn sách|quyển sách|cuốn|quyển|sách) )`);
 const NEWEST_WORDS = ['mới ban hành nhất', 'gần đây nhất', 'mới đây nhất', 'mới nhất', 'gần nhất', 'vừa mới ban hành', 'vừa ban hành', 'mới ban hành'];
 const DOC_NOUNS = ['tài liệu', 'văn bản', 'đầu sách', 'cuốn sách', 'quyển sách', 'sách', 'cuốn', 'quyển'];
 const FILLERS = new Set(('trong ở tại của có là các những hiện nay đang hệ thống kho tất cả toàn bộ cho tôi biết xem được ' +
   'giúp hãy xin vậy thế nhé ạ ơi đồng chí trợ lý thuộc loại mức độ cấp mật tổng và đã ra số | ' +
-  'phân mục gồm về mặt ban hành ngày ký').split(' '));
+  'phân mục gồm về mặt ban hành ngày ký đó đấy đi ra được').split(' '));
 // "về" chỉ được coi là từ đệm khi không còn nội dung nào khác đi kèm (câu hỏi theo chủ đề luôn còn chữ)
 
 /**
@@ -67,9 +74,10 @@ function parseStatsQuestion(query) {
     }
   }
 
-  // "mới nhất / gần nhất": văn bản có ngày ban hành mới nhất (kèm số lượng nếu hỏi "5 tài liệu mới nhất")
-  const newest = take(text, NEWEST_WORDS);
-  text = newest.out;
+  // "đăng tải gần nhất": theo ngày đưa lên hệ thống. "mới nhất / gần nhất": theo ngày ban hành
+  const upload = take(text, UPLOAD_WORDS);
+  const newest = take(upload.out, NEWEST_WORDS);
+  text = newest.out.replace(SO_CHU_RE, (m, chu) => ` ${SO_CHU[chu]} `);
   // "liệt kê 5 tài liệu", "5 văn bản": số lượng muốn xem (tối đa LIST_LIMIT)
   let limit = null;
   const nm = text.match(/ (?:liệt kê|kể tên|cho xem|xem|top) (\d{1,2}) /) || text.match(/ (\d{1,2}) (?=(?:tài liệu|văn bản|đầu sách|cuốn sách|quyển sách|sách) )/);
@@ -79,12 +87,27 @@ function parseStatsQuestion(query) {
   const list = take(count.out, LIST_WORDS);
   const nouns = take(list.out, DOC_NOUNS);
   const hasNoun = nouns.found || module !== null;
-  if (!hasNoun || !(count.found || list.found || newest.found)) return null;
+  if (!hasNoun || !(count.found || list.found || newest.found || upload.found)) return null;
   if (!module && /sách|cuốn|quyển/.test(clean(query).replaceAll(' danh sách ', ' '))) module = 'sach';
   if (nouns.out.split(' ').some((w) => w && !FILLERS.has(w))) return null;
 
+  if (upload.found) return { kind: 'newest', by: 'upload', module, level, year, limit: limit || 10 };
   if (newest.found && !count.found) return { kind: 'newest', module, level, year, limit: limit || 1 };
-  return { kind: count.found ? 'count' : 'list', module, level, year, limit };
+  // Vừa hỏi số lượng vừa hỏi "là những tài liệu nào": liệt kê (câu trả lời liệt kê luôn kèm tổng số)
+  return { kind: list.found ? 'list' : 'count', module, level, year, limit };
+}
+
+// "đó là những tài liệu nào", "liệt kê các tài liệu đó": hỏi tiếp câu đếm ngay trước
+const FOLLOW_RE = /^ (?:(?:vậy|thế) )?(?:(?:đó|đấy) (?:là )?(?:những |các )?(?:tài liệu|văn bản|cuốn sách|sách)? ?(?:nào|gì)|(?:là )?(?:những|các) (?:tài liệu|văn bản|cuốn sách|sách) (?:nào|gì)(?: vậy| thế)?|(?:liệt kê|kể tên|kể ra|cho (?:tôi )?xem) (?:ra |giúp )?(?:(?:chúng|những|các)(?: (?:tài liệu|văn bản|cuốn sách|sách))?(?: (?:đó|đấy|này))?)?(?: (?:ra|đi))?) (?:(?:đi|nhé|ạ) )?$/u;
+
+/** Câu hỏi nối tiếp câu đếm: liệt kê 10 tài liệu đăng tải gần nhất, cùng phạm vi (kho, năm, cấp) với câu đếm. */
+function parseFollowList(query, history) {
+  if (!FOLLOW_RE.test(clean(query))) return null;
+  // Chỉ xét câu người hỏi ngay trước (khung chat có thể gửi kèm chính câu đang hỏi trong lịch sử)
+  const truoc = [...(history || [])].reverse().find((t) => t?.role === 'user' && clean(t.content) !== clean(query));
+  const q = truoc ? parseStatsQuestion(truoc.content) : null;
+  if (!q || q.kind === 'newest') return null;
+  return { ...q, kind: 'newest', by: 'upload', limit: 10 };
 }
 
 /** Lấy số liệu đúng theo quy tắc hiển thị của hai trang danh sách. */
@@ -115,6 +138,12 @@ async function queryStats({ pool, sql, parsed, clearance, modules }) {
         `SELECT TOP ${top} d.document_code, d.title ${scope}${filters} AND d.security_level_id <= 2
          ORDER BY d.issued_date DESC, d.document_code`
       )).recordset;
+    } else if (parsed.kind === 'newest' && parsed.by === 'upload') {
+      const top = Math.min(LIST_LIMIT, Math.max(1, Number(parsed.limit) || 10));
+      items = (await request().query(
+        `SELECT TOP ${top} d.document_code, d.title, d.created_at ${scope}${filters} AND d.security_level_id <= 2
+         ORDER BY d.created_at DESC, d.document_code`
+      )).recordset;
     } else if (parsed.kind === 'newest') {
       // Mới nhất theo NGÀY BAN HÀNH (không phải ngày đăng tải); văn bản chưa có ngày ban hành thì bỏ qua
       const top = Math.min(LIST_LIMIT, Math.max(1, Number(parsed.limit) || 1));
@@ -139,7 +168,12 @@ function formatStats({ parsed, results, salutation }) {
     const noun = r.module === 'sach' ? 'cuốn sách/tài liệu' : 'tài liệu';
     if (parsed.kind === 'newest') {
       const fmtDate = (v) => { const d = new Date(v); return Number.isNaN(d.getTime()) ? '?' : `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`; };
-      if (!r.items.length) {
+      if (parsed.by === 'upload') {
+        lines.push(`\n**${name}**: ${r.total} ${noun}${scopeText ? ` ${scopeText}` : ''}.${r.items.length ? ` ${r.items.length} tài liệu đăng tải gần nhất:` : ''}`);
+        r.items.forEach((d, i) => lines.push(`${i + 1}. ${d.document_code || '(chưa có số hiệu)'} — ${d.title} (đăng tải ${fmtDate(d.created_at)})`));
+        const open = r.total - r.levels.filter((x) => x.lv >= 3).reduce((a2, x) => a2 + x.n, 0);
+        if (open > r.items.length) lines.push(`(Còn ${open - r.items.length} tài liệu nữa, xem tại trang ${name}.)`);
+      } else if (!r.items.length) {
         lines.push(`\n**${name}**: Không đủ dữ liệu: chưa có ${noun} nào có ngày ban hành${scopeText ? ` ${scopeText}` : ''} để so sánh.`);
       } else {
         lines.push(`\n**${name}** — ${r.items.length === 1 ? 'tài liệu có ngày ban hành mới nhất' : `${r.items.length} tài liệu có ngày ban hành mới nhất`}${scopeText ? ` (${scopeText})` : ''}:`);
@@ -333,4 +367,4 @@ function isNoAnswer(answer) {
   return rest.replace(/[^\p{L}\p{N}]/gu, '').length < 30;
 }
 
-module.exports = { parseStatsQuestion, queryStats, formatStats, extractKeywords, isNoAnswer, parseLookupQuestion, lookupDocs, formatLookup };
+module.exports = { parseStatsQuestion, parseFollowList, queryStats, formatStats, extractKeywords, isNoAnswer, parseLookupQuestion, lookupDocs, formatLookup };

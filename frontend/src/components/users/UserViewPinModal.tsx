@@ -14,7 +14,7 @@ const PRIMARY = 'w-full !min-h-[44px] rounded-xl bg-emerald-700 hover:bg-emerald
 const SECONDARY = 'w-full !min-h-[44px] rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-bold flex items-center justify-center gap-2 transition cursor-pointer';
 
 /**
- * "Mã PIN của tôi" (mở từ nút chuông).
+ * "Mã PIN của tôi" (mở từ chuông hoặc trang hỗ trợ).
  *   - Được cấp PIN lần đầu: xem ngay.
  *   - Đã có PIN: quét vân tay của chính mình để xem lại, bất cứ lúc nào.
  */

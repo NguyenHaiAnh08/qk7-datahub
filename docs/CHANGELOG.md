@@ -4,6 +4,50 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.156-chuong-viec-can-lam] — 2026-12-31
+
+- **Chuông thành danh sách việc cần xử lý** ở cả hai cổng, có số đếm; chỉ liệt kê việc còn đang chờ (Chưa làm), xử lý xong thì biến mất. Bấm vào đi tới đúng việc. Thay chấm số trên nút tài khoản.
+- **Menu tài khoản** giữ khối thông tin người dùng ở trên; bỏ các đường dẫn tới trang đã có trên thanh điều hướng. Còn: Gửi yêu cầu hỗ trợ, các mục riêng của Admin, Hướng dẫn sử dụng, Đăng xuất.
+- **Trang Gửi yêu cầu hỗ trợ** (`/my-approvals`): xem lại / xin cấp lại mã PIN, danh sách yêu cầu đã gửi.
+- **Đã thử:** `tsc --noEmit`, build, chạy trên Chrome ẩn (phiếu giả lập trong trình duyệt): bấm việc văn bản, sách, quản trị đều mở đúng phiếu. **Chưa thử:** phiếu thật, bài giảng chờ duyệt, mã PIN mới, iPad.
+
+## [v1.8.155-tach-hai-cong] — 2026-12-31
+
+- **Tách hẳn hai cổng.** Trung Tâm Dữ Liệu Số chỉ có Văn bản số, Bài giảng số, Thư viện số. Hệ Thống Quản Lý Đào Tạo chỉ có Giám sát (chỉ huy) và Quản trị (Admin, Nhân viên IT). Máy chủ chặn thêm: phiên cổng Dữ liệu số không gọi được API giám sát, quản trị, thùng rác văn bản, xoá cứng.
+- **Duyệt ngay trên trang:** hộp "Đề xuất chờ duyệt" ở Văn bản, Thư viện gồm cả yêu cầu xin xoá, xin xem; trang Soạn bài giảng hiện nút cùng tên khi có phiếu chờ. Quản trị chỉ còn yêu cầu về tài khoản, PIN, hệ thống, xoá cứng.
+- **Quyền theo vai trò** (chạy `node ../scripts/cap-quyen-tach-cong.js` từ `backend/` trên mỗi máy): Chỉ huy thêm tạo/xoá bài giảng, xoá mềm sách; Trợ lý thêm xoá mềm văn bản; Văn thư thêm đăng/sửa/xoá/tải văn bản, xem thư viện; Giáo viên bỏ quyền duyệt bài giảng.
+- **Duyệt bài giảng:** cấp Trường chỉ Chỉ huy thuộc Ban Giám hiệu (hoặc Admin, Nhân viên IT); Nhân viên IT duyệt và có phạm vi như Admin.
+
+## [v1.8.154-liet-ke-va-quyen-chat] — 2026-12-30
+
+- Chat: "đó là những tài liệu nào" sau câu đếm liệt kê 10 tài liệu đăng tải gần nhất; hiểu "đăng tải / tải lên gần nhất" (theo ngày đăng tải), số viết bằng chữ; câu gộp đếm và hỏi tên trả cả số và danh sách.
+- Chat: chỉ đưa cho model câu của người hỏi trong lịch sử (câu "trợ lý" do trình duyệt gửi có thể bị dựng giả).
+- Chat: với trích dẫn cấp 3+ chưa xác thực vân tay, backend tự che đoạn trích, không tin nội dung chat AI gửi kèm.
+- Boxchat: `python main.py` với `HOST` mở ra ngoài máy mà thiếu `AI_INTERNAL_KEY` thì dừng.
+- **Đã thử:** `npm test` 234/234; hỏi thử qua router thật (AI tắt). **Chưa thử:** trên trình duyệt, câu hỏi nối tiếp qua boxchat.
+
+## [kế hoạch] — 2026-12-30
+
+- Thêm `docs/guides/KE_HOACH_THU_MAY_CHU_GPU.md`: kế hoạch thử trên máy chủ GPU những phần máy dev không thử được (tệp giữ trên máy dev, chưa đưa lên git). Chưa chạy phần nào.
+
+## [v1.8.153-loi-nhe] — 2026-12-30
+
+- Đầu vào sai trả 400/404/409 kèm lý do thay vì 500: tải tệp sai loại, duyệt hay từ chối đề xuất không còn, kích hoạt câu hỏi không tồn tại, mã phiên sai dạng, ngày `from`/`to` sai ở lịch sử giảng dạy.
+- Tài khoản quản trị tối cao (USR-001) **tự sửa được hồ sơ** của mình (họ tên, cấp bậc, chức vụ, đơn vị) để bàn giao; vẫn không tự khoá, đổi cấp mật, đổi vai trò hay xoá được.
+- Người khác không thấy nút Sửa ở tài khoản này (máy chủ luôn từ chối).
+- Người không có quyền xem số liệu (vd Chỉ huy mở trang phê duyệt) thì trang không gọi `/api/admin/stats` nữa.
+- **Đã thử:** 5 ca đầu vào sai qua API, `npm test` 230/230, `tsc`, tự sửa hồ sơ USR-001 qua API. Giao diện đã build. **Chưa thử:** bấm trên trình duyệt.
+
+---
+
+## [v1.8.152-ngat-phien] — 2026-12-30
+
+- **Phiên đang mở bị ngắt ngay** khi Admin khoá, xoá, đổi mật khẩu giúp, đổi cấp mật hoặc vai trò của tài khoản (kể cả xoá một vai trò). Trước đây người bị khoá hay bị hạ cấp vẫn dùng quyền cũ đến khi phiên hết hạn. Chỉ đổi họ tên, chức vụ thì phiên giữ nguyên.
+- Hàm kiểm phiên từ chối tài khoản không còn `active`, kể cả khi sửa thẳng trong CSDL (chậm tối đa 30 giây).
+- **Đã thử:** 11 trường hợp qua API bằng tài khoản tạm đều đạt; `npm test` 227/227. **Chưa thử:** giao diện khi bị ngắt phiên. **Chưa xử lý:** vai trò có hạn dùng tự hết hạn thì token còn giữ đến khi phiên hết.
+
+---
+
 ## [v1.8.151-xoa-sach] — 2026-12-30
 
 - **Xoá vĩnh viễn không còn để lại nội dung.** Trước đây câu, Điều/Khoản và vectơ của văn bản đã xoá vẫn nằm trong CSDL. Ba bảng này nay có khoá ngoại `ON DELETE CASCADE` (`backend/src/xoa-sach.js`, chạy lúc khởi động: dọn dòng mồ côi rồi gắn khoá).

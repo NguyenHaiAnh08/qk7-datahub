@@ -892,6 +892,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
                   className="qk7-ipad-action-icon p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                   title="Đóng (Esc)"
                   aria-label="Đóng biểu mẫu (Esc)"
+                  data-tour="upload-close"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -900,6 +901,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
 
             {/* Scrollable Form Body: Cuộn độc lập không ảnh hưởng PDF bên phải */}
             <form
+              data-tour="upload-form"
               onSubmit={handleSubmit}
               className="flex-1 overflow-y-auto p-4 sm:p-5 lg:p-6 space-y-4 text-xs select-text bg-white dark:bg-slate-900"
               style={{ scrollbarWidth: 'thin' }}
@@ -912,7 +914,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
               )}
 
               {/* Dropzone Kéo/Thả Tệp */}
-              <div>
+              <div data-tour="upload-file">
                 <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1.5">
                   Tệp văn bản{' '}
                   {isEdit ? (
@@ -1052,7 +1054,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
               )}
 
               {/* Khối Input: Số hiệu & Người ký */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div data-tour="upload-identity" className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1">
                     Số hiệu / Ký hiệu văn bản <span className="text-rose-500 font-bold">*</span>
@@ -1083,7 +1085,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
               </div>
 
               {/* Trích yếu nội dung văn bản */}
-              <div>
+              <div data-tour="upload-title">
                 <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1">
                   Trích yếu nội dung văn bản <span className="text-rose-500 font-bold">*</span>
                 </label>
@@ -1098,7 +1100,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
               </div>
 
               {/* Khối Input: Loại văn bản & Độ mật bảo quản */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div data-tour="upload-class" className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1">
                     Loại văn bản <span className="text-rose-500 font-bold">*</span>
@@ -1154,7 +1156,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
               </div>
 
               {/* Đơn vị ban hành (TreeSelect) */}
-              <div>
+              <div data-tour="upload-unit">
                 <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1">
                   Đơn vị ban hành <span className="text-rose-500 font-bold">*</span>
                 </label>
@@ -1216,7 +1218,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
               </div>
 
               {/* Ngày ban hành & Tóm tắt ghi chú */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div data-tour="upload-date" className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label
                     htmlFor="doc-issue-date-picker"
@@ -1250,7 +1252,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
             </form>
 
             {/* Sticky Footer Form Trái */}
-            <div className="p-4 border-t border-slate-200/90 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/95 backdrop-blur-sm flex items-center justify-between gap-3 shrink-0 shadow-2xs">
+            <div data-tour="upload-footer" className="p-4 border-t border-slate-200/90 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/95 backdrop-blur-sm flex items-center justify-between gap-3 shrink-0 shadow-2xs">
               <div className="min-w-0">
                 {!isFormValid && (
                   <span className="text-[11px] text-amber-700 dark:text-amber-400 flex items-center gap-1.5 font-medium truncate">
@@ -1301,6 +1303,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
               - Thanh cuộn dọc độc lập: cuộn form trái không làm trôi PDF phải
           ══════════════════════════════════════════════════════════════════════ */}
           <div
+            data-tour="upload-preview"
             className={`col-span-12 lg:col-span-7 xl:col-span-8 2xl:col-span-8 flex-col h-full relative bg-slate-100 dark:bg-[#070b12] overflow-hidden transition-colors ${
               activeMobileTab === 'form' ? 'hidden lg:flex' : 'flex'
             }`}
@@ -1353,6 +1356,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
                   className="p-2 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 transition cursor-pointer flex items-center justify-center group shadow-2xs"
                   title="Đóng (Esc)"
                   aria-label="Đóng (Esc)"
+                  data-tour="upload-close"
                 >
                   <X className="w-5 h-5 group-hover:scale-110 transition-transform text-slate-600 dark:text-slate-300" />
                 </button>

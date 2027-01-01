@@ -563,7 +563,7 @@ export const LiveMonitorPanel: React.FC<Props> = ({
       {/* 1. TOP OPERATIONAL KPI BAR (4 KPI METRICS CHUẨN EDITORIAL QK7) */}
       {/* ═════════════════════════════════════════════════════════════ */}
       <div className="space-y-3">
-        <div className={`grid grid-cols-1 sm:grid-cols-2 ${isIPad ? '' : 'lg:grid-cols-4'} gap-3.5`}>
+        <div data-tour="live-kpi" className={`grid grid-cols-1 sm:grid-cols-2 ${isIPad ? '' : 'lg:grid-cols-4'} gap-3.5`}>
           {/* KPI 1: Tổng phòng học */}
           <EditorialKpiCard
             tone="sky"
@@ -706,7 +706,7 @@ export const LiveMonitorPanel: React.FC<Props> = ({
 
         {/* Biểu đồ cột nhóm đối chiếu quy mô & phòng trống theo từng Khu giảng đường */}
         {buildings.length > 0 && (
-          <div className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-white/[0.08] p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-3">
+          <div data-tour="live-compare" className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-white/[0.08] p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-3">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2.5 min-w-0">
                 <span className="w-8 h-8 rounded-xl bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 ring-1 ring-sky-600/20 dark:ring-sky-400/25 flex items-center justify-center shrink-0">
@@ -759,7 +759,7 @@ export const LiveMonitorPanel: React.FC<Props> = ({
       {/* ═════════════════════════════════════════════════════════════ */}
       {/* 2. OPERATIONS CONTROL BAR (LIVE STATUS + VIEW SWITCH)         */}
       {/* ═════════════════════════════════════════════════════════════ */}
-      <div className="bg-white dark:bg-[#111827] p-3 sm:p-4 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-xs flex flex-wrap items-center justify-between gap-3">
+      <div data-tour="live-toolbar" className="bg-white dark:bg-[#111827] p-3 sm:p-4 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-xs flex flex-wrap items-center justify-between gap-3">
         {/* Left: Real-time Live Status Badge */}
         <div className="flex items-center gap-2.5">
           <span className="relative flex h-3 w-3">
@@ -824,9 +824,9 @@ export const LiveMonitorPanel: React.FC<Props> = ({
           <div className="flex items-start gap-4">
             {/* ── COLUMN 2: DETAIL (SƠ ĐỒ PHÒNG HỌC KIỂU RẠP CHIẾU PHIM) ── */}
             <div className="flex-1 min-w-0 space-y-4">
-              <div className="qk7-cq bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-white/[0.08] p-4 sm:p-5 shadow-xs">
+              <div data-tour="live-map" className="qk7-cq bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-white/[0.08] p-4 sm:p-5 shadow-xs">
                 {/* Header Sơ Đồ */}
-                <div className="flex flex-wrap items-center justify-between pb-4 border-b border-slate-200 dark:border-white/[0.08] gap-2">
+                <div data-tour="live-map-head" className="flex flex-wrap items-center justify-between pb-4 border-b border-slate-200 dark:border-white/[0.08] gap-2">
                   <div className="flex items-center gap-2.5">
                     <div className="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center font-bold">
                       <LayoutGrid className="w-4 h-4" />
@@ -916,6 +916,7 @@ export const LiveMonitorPanel: React.FC<Props> = ({
                 {/* GRID CÁC PHÒNG HỌC (luôn giữ roomsGridRef được mount để chuyển cảnh 0 <-> N phòng mượt 60fps không bị khựng) */}
                 <div
                   ref={roomsGridRef}
+                  data-tour="live-rooms"
                   className={`u043 qk7-monitor-rooms ${pagedRooms.length > 0 ? 'p-1.5 mt-3' : 'p-0 mt-0'}`}
                 >
                   {pagedRooms.map((room) => {
@@ -1107,7 +1108,7 @@ export const LiveMonitorPanel: React.FC<Props> = ({
 
                 {/* Phân trang chuẩn Sơ đồ giảng đường (tối đa 30 phòng / trang, sang phòng 31 là trang 2) */}
                 {totalRoomPages > 1 && (
-                  <div className="mt-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 bg-white dark:bg-[#111827] p-3.5 rounded-2xl border border-slate-200 dark:border-white/[0.08] shadow-xs">
+                  <div data-tour="live-paging" className="mt-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 bg-white dark:bg-[#111827] p-3.5 rounded-2xl border border-slate-200 dark:border-white/[0.08] shadow-xs">
                     <div>
                       Đang hiển thị phòng <strong className="text-slate-800 dark:text-slate-200 font-bold">{(currentRoomPage - 1) * ROOMS_PAGE_SIZE + 1} - {Math.min(currentRoomPage * ROOMS_PAGE_SIZE, filteredFloorRooms.length)}</strong> / {filteredFloorRooms.length}
                       {' '}— Khu <strong className="text-emerald-700 dark:text-emerald-400 font-bold">{currentBuilding?.building_name || selectedBuilding}</strong> (Trang {currentRoomPage}/{totalRoomPages})
@@ -1124,7 +1125,7 @@ export const LiveMonitorPanel: React.FC<Props> = ({
 
             {/* ── COLUMN 3: INSPECTOR (DOCK PANEL ON >= 1440PX PC) ── */}
             {isDesktop && !drawerOpen && activeRoom && (
-              <div className="w-[21rem] lg:w-[23rem] xl:w-96 shrink-0 sticky top-[calc(7.75rem+env(safe-area-inset-top,0px))] self-start z-10 space-y-3">
+              <div data-tour="live-dock" className="w-[21rem] lg:w-[23rem] xl:w-96 shrink-0 sticky top-[calc(7.75rem+env(safe-area-inset-top,0px))] self-start z-10 space-y-3">
                 <div className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-white/[0.08] p-4 sm:p-5 shadow-xs space-y-4 max-h-[calc(100dvh-8.75rem-env(safe-area-inset-top,0px))] overflow-y-auto animate-in fade-in slide-in-from-right-4 duration-200">
                   {/* Header */}
                   <div className="flex items-start justify-between pb-3 border-b border-slate-100 dark:border-white/[0.04]">
@@ -1499,7 +1500,7 @@ export const LiveMonitorPanel: React.FC<Props> = ({
       {/* 4. LEGACY LIST VIEW (DANH SÁCH CARD CA DẠY TRUYỀN THỐNG)    */}
       {/* ═════════════════════════════════════════════════════════════ */}
       {viewMode === 'list' && (
-        <div>
+        <div data-tour="live-list">
           {sessions.length === 0 ? (
             <div className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-white/[0.08] shadow-xs">
               <TacticalEmptyState

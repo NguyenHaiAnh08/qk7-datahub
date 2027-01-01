@@ -10,6 +10,8 @@ import {
   Clock,
 } from 'lucide-react';
 import { Header } from '../components/common/Header';
+import { TourButton } from '../components/common/TourButton';
+import { useTour } from '../contexts/TourContext';
 import { toast } from '../components/common/Toast';
 import { UnitOverviewStrip } from '../components/portal/UnitOverviewStrip';
 import { PortalDocumentList } from '../components/portal/PortalDocumentList';
@@ -110,6 +112,9 @@ export const MyUnitPage: React.FC = () => {
     }
   }, [canApproveProposals, loadPendingProposals]);
   const [showStats, setShowStats] = useState(true);
+  const { activeTour } = useTour();
+  // Đang xem hướng dẫn Văn bản số thì luôn mở khung thống kê để chỉ vào được
+  const statsVisible = showStats || activeTour === 'vanban';
   const [refreshKey, setRefreshKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
@@ -419,7 +424,7 @@ export const MyUnitPage: React.FC = () => {
 
       <main className="flex-1 min-w-0 p-3.5 sm:p-5 lg:p-6 xl:p-8 pb-20 max-w-7xl w-full mx-auto space-y-6">
         {/* Banner */}
-        <div className="bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-white/[0.08] flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+        <div data-tour="unit-banner" className="bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-white/[0.08] flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
           <div className="flex items-center gap-3.5 min-w-0">
             <div className="w-10 h-10 rounded-lg bg-emerald-600/10 dark:bg-emerald-500/10 border border-emerald-600/25 dark:border-emerald-500/30 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
               <Building className="w-5 h-5" />
@@ -441,6 +446,7 @@ export const MyUnitPage: React.FC = () => {
 
           {/* Cụm Nút Tác Vụ Đơn Vị (Dành cho Chỉ huy & Khai thác) */}
           <div className="flex items-center gap-2.5 shrink-0 self-start lg:self-auto flex-wrap">
+            <TourButton area="vanban" />
             {canApproveProposals && (
               <button
                 type="button"
@@ -473,6 +479,7 @@ export const MyUnitPage: React.FC = () => {
             {/* Toggle Thống kê Đơn vị */}
             <button
               type="button"
+              data-tour="unit-stats-toggle"
               onClick={() => setShowStats((prev) => !prev)}
               className="qk7-ipad-touch-btn btn-tactile px-3.5 py-2 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] hover:bg-slate-100 dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-300 text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer shrink-0 group"
               title={showStats ? 'Thu gọn khung thông số tổng quan' : 'Mở rộng khung thông số tổng quan'}
@@ -486,7 +493,7 @@ export const MyUnitPage: React.FC = () => {
 
         {/* Khung Thông Số Tổng Quan & Phân Bố Đơn Vị */}
         <AnimatePresence initial={false}>
-          {showStats && (
+          {statsVisible && (
             <motion.div
               key="unit-kpi-strip"
               initial={{ opacity: 0, height: 0 }}
@@ -529,7 +536,7 @@ export const MyUnitPage: React.FC = () => {
         </AnimatePresence>
 
         {/* Filter */}
-        <div className="bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-white/[0.08] space-y-4">
+        <div data-tour="unit-filters" className="bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-white/[0.08] space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
               <label
@@ -624,7 +631,7 @@ export const MyUnitPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-white/[0.06]">
+          <div data-tour="unit-tools" className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-white/[0.06]">
             <div className="flex items-center space-x-2 text-xs">
               <DateRangePicker
                 startDate={dateFrom}
@@ -671,7 +678,7 @@ export const MyUnitPage: React.FC = () => {
 
           {/* Dải chip lọc nhanh theo cấp độ bảo mật chuẩn Lucian #292 + số đếm cuộn luôn cố định */}
           {meta.levels.length > 0 && (
-            <div className="pt-2.5 border-t border-slate-100 dark:border-white/[0.05]">
+            <div data-tour="unit-level-chips" className="pt-2.5 border-t border-slate-100 dark:border-white/[0.05]">
               <FilterReflowChips<string>
                 ariaLabel="Lọc nhanh văn bản đơn vị theo mức bảo mật"
                 labelPrefix="Mức bảo mật:"
@@ -770,7 +777,7 @@ export const MyUnitPage: React.FC = () => {
           )}
         </div>
 
-        <div ref={morphStageRef} className="u308-stage">
+        <div data-tour="unit-list" ref={morphStageRef} className="u308-stage">
           {viewMode === 'grid' ? (
             <PortalDocumentList
               documents={paginatedDocs}

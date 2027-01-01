@@ -600,7 +600,7 @@ export const ProtectedPermissionsConfigPage: React.FC = () => {
   return (
     <div className="space-y-4">
       {/* ── 1. EXECUTIVE SECURITY HEADER (THÍCH ỨNG LIGHT & DARK MODE) ── */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-emerald-50/90 via-white to-teal-50/70 dark:from-slate-900 dark:via-slate-900 dark:to-emerald-950/70 border border-emerald-200/80 dark:border-slate-800 shadow-xs relative overflow-hidden">
+      <div data-tour="adm-pp-head" className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-emerald-50/90 via-white to-teal-50/70 dark:from-slate-900 dark:via-slate-900 dark:to-emerald-950/70 border border-emerald-200/80 dark:border-slate-800 shadow-xs relative overflow-hidden">
         {/* Họa tiết an ninh chìm phía sau */}
         <div className="absolute right-0 top-0 bottom-0 w-96 bg-[radial-gradient(circle_at_top_right,rgba(16,185,129,0.12),transparent_70%)] pointer-events-none" />
         <div className="absolute right-8 top-1/2 -translate-y-1/2 opacity-5 dark:opacity-10 pointer-events-none">
@@ -643,7 +643,7 @@ export const ProtectedPermissionsConfigPage: React.FC = () => {
       </div>
 
       {/* ── 2. QUICK STATS HUD (CHỈ SỐ AN NINH TÁC CHIẾN) ── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+      <div data-tour="adm-pp-stats" className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
         {/* Thẻ 1: Tổng số quyền hạn */}
         <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 shadow-xs flex items-center justify-between">
           <div>
@@ -715,7 +715,7 @@ export const ProtectedPermissionsConfigPage: React.FC = () => {
       </div>
 
       {/* ── 3. TACTICAL TOOLBAR (TÌM KIẾM & BỘ LỌC ĐA NĂNG) ── */}
-      <div className="p-3 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
+      <div data-tour="adm-pp-toolbar" className="p-3 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
           {/* Ô tìm kiếm */}
           <div className="relative flex-1">
@@ -764,7 +764,7 @@ export const ProtectedPermissionsConfigPage: React.FC = () => {
         </div>
 
         {/* Lọc theo Phân hệ Pills với nút điều hướng siêu mượt */}
-        <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80">
+        <div data-tour="adm-pp-modules" className="pt-2 border-t border-slate-100 dark:border-slate-800/80">
           <div className="flex items-center gap-1.5 sm:gap-2">
             <span className="text-[10.5px] uppercase font-bold text-slate-500 dark:text-slate-400 shrink-0 flex items-center gap-1.5 select-none pl-0.5">
               <Layers className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -920,7 +920,7 @@ export const ProtectedPermissionsConfigPage: React.FC = () => {
             const isBatchBusy = batchLoading === groupCode;
 
             return (
-              <div
+              <div data-tour="adm-pp-group"
                 key={groupCode}
                 className="bg-white dark:bg-slate-900/90 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs transition"
               >
@@ -957,7 +957,7 @@ export const ProtectedPermissionsConfigPage: React.FC = () => {
                   </div>
 
                   {/* Cụm nút tác chiến phân khu */}
-                  <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+                  <div data-tour="adm-pp-group-actions" className="flex items-center gap-2 self-end sm:self-center shrink-0">
                     <button
                       type="button"
                       disabled={isBatchBusy || togglingId !== null}
@@ -1063,7 +1063,7 @@ export const ProtectedPermissionsConfigPage: React.FC = () => {
                             </div>
 
                             {/* Cột phải: Tactical Cyber Toggle Switch */}
-                            <div className="flex items-center gap-3 self-end sm:self-center shrink-0">
+                            <div data-tour="adm-pp-toggle" className="flex items-center gap-3 self-end sm:self-center shrink-0">
                               <div className="text-right hidden md:block">
                                 <span
                                   className={`text-[11px] font-bold block transition-colors duration-300 ${

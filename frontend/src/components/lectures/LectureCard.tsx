@@ -124,6 +124,7 @@ export const LectureCard: React.FC<LectureCardProps> = ({
   if (allowTeach && isPublished && (isAuthor || lecture.can_teach) && canStartSchedule) {
     actions.push({
       label: 'Mở ca dạy',
+      tour: 'lecture-teach',
       icon: Play,
       onClick: onStartSession,
       cls: 'bg-gradient-to-r from-[#166534] to-[#15803d] hover:from-[#15803d] hover:to-[#16a34a] text-white font-bold border border-emerald-500/40 shadow-xs'
@@ -134,14 +135,14 @@ export const LectureCard: React.FC<LectureCardProps> = ({
   if (allowManage && canApprove) {
     if (isPendingFaculty) {
       actions.push(
-        { label: isFinalApprover ? (hasUpdate ? 'Duyệt bản mới' : 'Duyệt') : 'Thẩm định', icon: Check, onClick: onApprove, cls: 'bg-[#166534] hover:bg-[#14532d] text-white font-bold border border-emerald-600 shadow-xs' },
-        { label: isFinalApprover ? 'Từ chối' : 'Đề nghị từ chối', icon: X, onClick: onReject, cls: 'bg-rose-100 hover:bg-rose-200 text-rose-800 border border-rose-300 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30' },
+        { tour: 'lecture-approve', label: isFinalApprover ? (hasUpdate ? 'Duyệt bản mới' : 'Duyệt') : 'Thẩm định', icon: Check, onClick: onApprove, cls: 'bg-blue-600 hover:bg-blue-700 text-white font-bold border border-blue-500 shadow-xs' },
+        { tour: 'lecture-reject', label: isFinalApprover ? 'Từ chối' : 'Đề nghị từ chối', icon: X, onClick: onReject, cls: 'bg-rose-100 hover:bg-rose-200 text-rose-800 border border-rose-300 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30' },
       );
     }
     if (isPendingTraining) {
       actions.push(
-        { label: isFinalApprover ? (hasUpdate ? 'Duyệt bản mới' : 'Duyệt') : 'Thẩm định', icon: Check, onClick: onApprove, cls: 'bg-[#166534] hover:bg-[#14532d] text-white font-bold border border-emerald-600 shadow-xs' },
-        { label: isFinalApprover ? 'Từ chối' : 'Đề nghị từ chối', icon: X, onClick: onReject, cls: 'bg-rose-100 hover:bg-rose-200 text-rose-800 border border-rose-300 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30' },
+        { tour: 'lecture-approve', label: isFinalApprover ? (hasUpdate ? 'Duyệt bản mới' : 'Duyệt') : 'Thẩm định', icon: Check, onClick: onApprove, cls: 'bg-blue-600 hover:bg-blue-700 text-white font-bold border border-blue-500 shadow-xs' },
+        { tour: 'lecture-reject', label: isFinalApprover ? 'Từ chối' : 'Đề nghị từ chối', icon: X, onClick: onReject, cls: 'bg-rose-100 hover:bg-rose-200 text-rose-800 border border-rose-300 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30' },
       );
     }
   }
@@ -155,6 +156,7 @@ export const LectureCard: React.FC<LectureCardProps> = ({
   if (allowManage && isLectureOwner && isDraftOrRejected && canEdit) {
     actions.push({
       label: 'Gửi duyệt',
+      tour: 'lecture-submit',
       icon: Send,
       onClick: onSubmit,
       cls: 'bg-[#166534] hover:bg-[#14532d] text-white border border-emerald-600 shadow-xs'
@@ -167,6 +169,7 @@ export const LectureCard: React.FC<LectureCardProps> = ({
   if (canEditThis) {
     actions.push({
       label: 'Chỉnh sửa',
+      tour: 'lecture-edit',
       icon: Edit,
       onClick: onEdit,
       cls: 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/30'
@@ -189,6 +192,7 @@ export const LectureCard: React.FC<LectureCardProps> = ({
   if (allowManage && !isDeleted && (isAdmin || (!isPendingApproval && (canArchive || canDelete) && canManageThis))) {
     actions.push({
       label: 'Xóa',
+      tour: 'lecture-delete',
       icon: Trash2,
       onClick: onSoftDelete,
       cls: 'bg-red-50 hover:bg-red-100 text-red-700 border border-red-300 dark:bg-red-500/15 dark:hover:bg-red-500/25 dark:text-red-300 dark:border-red-500/30'
@@ -202,6 +206,7 @@ export const LectureCard: React.FC<LectureCardProps> = ({
         data-u292-id={lecture.lecture_id}
         data-u308-card={lecture.lecture_id}
         data-tour={tourAnchor ? 'lecture-card' : undefined}
+        data-level={lecture.security_level_id}
         className="bg-white dark:bg-[#111827] p-3 sm:p-3.5 rounded-xl border border-slate-200 dark:border-white/[0.08] flex flex-col md:flex-row md:items-center justify-between gap-3 hover:border-emerald-500/40 hover:shadow-xs transition-colors"
       >
         <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
@@ -266,7 +271,7 @@ export const LectureCard: React.FC<LectureCardProps> = ({
             return (
               <button
                 key={i}
-                data-tour={tourAnchor ? a.tour : undefined}
+                data-tour={a.tour}
                 type="button"
                 onClick={a.onClick}
                 className={`qk7-ipad-touch-btn text-[11px] font-semibold px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 transition active:scale-95 cursor-pointer shadow-2xs ${a.cls}`}
@@ -287,6 +292,7 @@ export const LectureCard: React.FC<LectureCardProps> = ({
       data-u292-id={lecture.lecture_id}
       data-u308-card={lecture.lecture_id}
       data-tour={tourAnchor ? 'lecture-card' : undefined}
+        data-level={lecture.security_level_id}
       className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-white/[0.08] p-4 flex flex-col gap-3 hover:border-emerald-500/40 hover:shadow-md transition-colors h-full relative group min-w-0 overflow-hidden"
     >
       
@@ -403,7 +409,7 @@ export const LectureCard: React.FC<LectureCardProps> = ({
             return (
               <button
                 key={key}
-                data-tour={tourAnchor ? a.tour : undefined}
+                data-tour={a.tour}
                 type="button"
                 onClick={a.onClick}
                 className={`min-h-[38px] px-3 py-2 text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5 whitespace-nowrap transition active:scale-95 cursor-pointer shadow-2xs ${a.cls} ${extraCls}`}
@@ -447,7 +453,7 @@ export const LectureCard: React.FC<LectureCardProps> = ({
           return (
             <button
               key={key}
-              data-tour={tourAnchor ? a.tour : undefined}
+              data-tour={a.tour}
               type="button"
               onClick={a.onClick}
               className={`flex-1 ${minWClass} text-[11px] font-semibold px-2.5 py-1.5 rounded-lg flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-95 cursor-pointer shadow-2xs ${a.cls}`}

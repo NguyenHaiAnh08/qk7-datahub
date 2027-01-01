@@ -213,7 +213,7 @@ export const LectureOverviewSection: React.FC<LectureOverviewSectionProps> = ({
     <div className="space-y-4">
       {/* ── HÀNG 1: 4 THẺ KPI BÀI GIẢNG SỐ (Container Query tránh bóp chữ ở 1280px có Sidebar) ── */}
       <div className="qk7-cq">
-      <div className={isIPad ? 'grid grid-cols-1 sm:grid-cols-2 gap-3.5' : 'qk7-kpi-grid-4'}>
+      <div data-tour="lec-kpi" className={isIPad ? 'grid grid-cols-1 sm:grid-cols-2 gap-3.5' : 'qk7-kpi-grid-4'}>
         <EditorialKpiCard
           tone="sky"
           label="Tổng số bài giảng"
@@ -354,7 +354,7 @@ export const LectureOverviewSection: React.FC<LectureOverviewSectionProps> = ({
 
       {/* Nút thu gọn / mở rộng biểu đồ */}
       {!hideChartsToggle && (
-        <div className="flex items-center justify-end">
+        <div data-tour="lec-chart-toggle" className="flex items-center justify-end">
           <button
             type="button"
             onClick={() => setShowCharts((v) => !v)}
@@ -372,7 +372,7 @@ export const LectureOverviewSection: React.FC<LectureOverviewSectionProps> = ({
       {(hideChartsToggle || showCharts) && (
         <div className="space-y-4">
           {/* BIỂU ĐỒ LUỒNG QUY TRÌNH PHÊ DUYỆT 2 TẦNG (PIPELINE FLOW CHART) */}
-          <section className="bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-3.5">
+          <section data-tour="lec-flow" className="bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-3.5">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2.5 min-w-0">
                 <span className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-600/15 dark:ring-emerald-400/25 flex items-center justify-center shrink-0">
@@ -450,7 +450,7 @@ export const LectureOverviewSection: React.FC<LectureOverviewSectionProps> = ({
 
           <div className={`grid grid-cols-1 ${isIPad ? '' : 'lg:grid-cols-12'} gap-4`}>
             {/* TRÁI (5 CỘT): CƠ CẤU BÀI GIẢNG (DONUT 3 GÓC NHÌN) */}
-            <section className={`${isIPad ? '' : 'lg:col-span-5'} bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-4 min-w-0`}>
+            <section data-tour="lec-donut" className={`${isIPad ? '' : 'lg:col-span-5'} bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-4 min-w-0`}>
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2 flex-wrap pb-3 border-b border-slate-100 dark:border-white/[0.06]">
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -541,7 +541,7 @@ export const LectureOverviewSection: React.FC<LectureOverviewSectionProps> = ({
             </section>
 
             {/* PHẢI (7 CỘT): BIỂU ĐỒ CỘT NHÓM SO SÁNH TỔNG BÀI vs ĐÃ XUẤT BẢN THEO MÔN HỌC */}
-            <section className={`${isIPad ? '' : 'lg:col-span-7'} bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-4 min-w-0`}>
+            <section data-tour="lec-subjects-chart" className={`${isIPad ? '' : 'lg:col-span-7'} bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-4 min-w-0`}>
               <div className="space-y-3.5">
                 <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-white/[0.06]">
                   <div className="flex items-center gap-2.5 min-w-0">

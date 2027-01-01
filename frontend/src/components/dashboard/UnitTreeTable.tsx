@@ -788,7 +788,7 @@ export const UnitTreeTable: React.FC<UnitTreeTableProps> = ({
   return (
     <div className="space-y-4">
       {/* ── 1. HEADER CHÍNH ── */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+      <div data-tour="adm-unit-head" className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-800 border border-emerald-200 dark:bg-emerald-900/40 dark:border-emerald-500/30 dark:text-emerald-300 flex items-center justify-center shadow-xs">
@@ -814,7 +814,7 @@ export const UnitTreeTable: React.FC<UnitTreeTableProps> = ({
       </div>
 
       {/* ── 2. DẢI THẺ THỐNG KÊ THU GỌN (MINI STAT PILLS) — TỐI ƯU CẢ LIGHT & DARK MODE ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div data-tour="adm-unit-pills" className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {/* Pill 1: Tổng số */}
         <div
           onClick={() => setSelectedCategory('all')}
@@ -937,7 +937,7 @@ export const UnitTreeTable: React.FC<UnitTreeTableProps> = ({
       )}
 
       {/* ── 3. THANH TÌM KIẾM, BỘ LỌC VÀ NÚT MỞ RỘNG/THU GỌN ── */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-white dark:bg-slate-900/80 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
+      <div data-tour="adm-unit-tools" className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-white dark:bg-slate-900/80 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
         <div className="flex flex-1 flex-col sm:flex-row items-stretch sm:items-center gap-3">
           {/* Ô tìm kiếm */}
           <div className="relative flex-1 min-w-[260px]">
@@ -1010,7 +1010,7 @@ export const UnitTreeTable: React.FC<UnitTreeTableProps> = ({
       </div>
 
       {/* ── 4. BẢNG PHÂN CẤP CÂY (TREE TABLE UI) ── */}
-      <div className="bg-white dark:bg-[#111827] rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-sm transition-colors duration-200">
+      <div data-tour="adm-unit-table" className="bg-white dark:bg-[#111827] rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-sm transition-colors duration-200">
         <div className="overflow-x-auto" style={{ WebkitOverflowScrolling: 'touch' }}>
           <table className="w-full text-left text-sm text-slate-800 dark:text-slate-200 min-w-[820px]">
             <thead className="bg-slate-100/90 dark:bg-slate-900/95 text-slate-700 dark:text-slate-300 uppercase text-xs border-b border-slate-200 dark:border-slate-800 font-bold tracking-wider">
@@ -1222,7 +1222,7 @@ export const UnitTreeTable: React.FC<UnitTreeTableProps> = ({
 
                         {/* ── CỘT 5: THAO TÁC (CONTEXTUAL ACTIONS) ── */}
                         <td className="py-3 px-3 text-right whitespace-nowrap pr-4 qk7-sticky-action-td">
-                          <div className="inline-flex items-center gap-1.5">
+                          <div data-tour="adm-unit-actions" className="inline-flex items-center gap-1.5">
                             {/* Nút +: Thêm đơn vị con trực thuộc */}
                             <button
                               type="button"

@@ -217,10 +217,10 @@ export const DocumentTable: React.FC<DocumentTableProps> = ({
   };
 
   return (
-    <div className="u308-clip-free bg-white dark:bg-[#111827] rounded-xl overflow-hidden border border-slate-200 dark:border-white/[0.08] flex flex-col transition-colors duration-200">
+    <div data-tour="doc-table" className="u308-clip-free bg-white dark:bg-[#111827] rounded-xl overflow-hidden border border-slate-200 dark:border-white/[0.08] flex flex-col transition-colors duration-200">
       <div className="u308-clip-free overflow-x-auto" style={{ WebkitOverflowScrolling: 'touch' }}>
         <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300 min-w-[980px]">
-          <thead className="bg-slate-50/80 dark:bg-white/[0.02] text-slate-500 dark:text-slate-400 text-xs font-semibold border-b border-slate-200 dark:border-white/[0.06]">
+          <thead data-tour="doc-table-head" className="bg-slate-50/80 dark:bg-white/[0.02] text-slate-500 dark:text-slate-400 text-xs font-semibold border-b border-slate-200 dark:border-white/[0.06]">
             <tr>
               <th className="py-3 px-4 whitespace-nowrap">Số hiệu</th>
               <th className="py-3 px-4 min-w-[240px]">Trích yếu nội dung</th>
@@ -313,7 +313,7 @@ export const DocumentTable: React.FC<DocumentTableProps> = ({
                         </span>
                       </div>
                     </td>
-                    <td data-u308-fade={doc.file_id} className="py-3 px-4 text-right whitespace-nowrap qk7-sticky-action-td">
+                    <td data-u308-fade={doc.file_id} data-tour={idx === 0 ? 'doc-row-actions' : undefined} className="py-3 px-4 text-right whitespace-nowrap qk7-sticky-action-td">
                       {isRestricted ? (
                         <span
                           className="inline-flex items-center gap-1 text-[11px] text-rose-600 dark:text-rose-400 bg-rose-500/10 px-2 py-1 rounded"
@@ -412,7 +412,7 @@ export const DocumentTable: React.FC<DocumentTableProps> = ({
       </div>
 
       {totalPages > 1 && (
-        <div className="p-3 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-900/60">
+        <div data-tour="doc-pagination" className="p-3 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-900/60">
           <div>
             Đang hiển thị tài liệu{' '}
             <strong className="font-bold text-slate-900 dark:text-white">{(currentPage - 1) * 30 + 1} - {Math.min(currentPage * 30, totalItems)}</strong> /{' '}

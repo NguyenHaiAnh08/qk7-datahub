@@ -331,7 +331,7 @@ export const UnitOverviewStrip: React.FC<UnitOverviewStripProps> = ({
   return (
     <div className="space-y-4">
       {/* ── HÀNG 1: 4 THẺ KPI TỔNG QUAN ĐƠN VỊ (EDITORIAL KPI CARDS) ── */}
-      <div className={`grid grid-cols-1 sm:grid-cols-2 ${isIPad ? '' : 'xl:grid-cols-4'} gap-3.5`}>
+      <div data-tour="unit-kpi" className={`grid grid-cols-1 sm:grid-cols-2 ${isIPad ? '' : 'xl:grid-cols-4'} gap-3.5`}>
         <EditorialKpiCard
           tone="emerald"
           label="Văn bản đơn vị"
@@ -480,7 +480,7 @@ export const UnitOverviewStrip: React.FC<UnitOverviewStripProps> = ({
       </div>
 
       {/* ── HÀNG 2: BỘ 3 ĐỒNG HỒ VÒNG CUNG (RADIAL ARC GAUGES) + THANH PHÂN TẦNG MẬT ĐỘ ── */}
-      <section className="bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-4">
+      <section data-tour="unit-gauges" className="bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-4">
         <div className="flex items-center justify-between gap-2.5 flex-wrap pb-3 border-b border-slate-100 dark:border-white/[0.06]">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-600/15 dark:ring-emerald-400/25 flex items-center justify-center shrink-0">
@@ -586,7 +586,7 @@ export const UnitOverviewStrip: React.FC<UnitOverviewStripProps> = ({
 
       {/* ── HÀNG 3: CỘT ĐỨNG 5 CẤP ĐỘ MẬT (6 CỘT) + DONUT THỂ LOẠI VĂN BẢN (6 CỘT) ── */}
       <div className={`grid grid-cols-1 ${isIPad ? '' : 'lg:grid-cols-12'} gap-4`}>
-        <section className={`${isIPad ? '' : 'lg:col-span-6'} bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-4 min-w-0`}>
+        <section data-tour="unit-levels" className={`${isIPad ? '' : 'lg:col-span-6'} bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-4 min-w-0`}>
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-white/[0.06]">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -633,7 +633,7 @@ export const UnitOverviewStrip: React.FC<UnitOverviewStripProps> = ({
           </div>
         </section>
 
-        <section className={`${isIPad ? '' : 'lg:col-span-6'} bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-4 min-w-0`}>
+        <section data-tour="unit-types" className={`${isIPad ? '' : 'lg:col-span-6'} bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-4 min-w-0`}>
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-white/[0.06]">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -688,7 +688,7 @@ export const UnitOverviewStrip: React.FC<UnitOverviewStripProps> = ({
       {/* ── HÀNG 4: XU HƯỚNG BAN HÀNH 6 THÁNG (AREA CHART) + ĐỐI CHIẾU BỘ PHẬN TRỰC THUỘC (CLUSTERED COLUMNS) ── */}
       {hasSubUnitComparison ? (
         <div className={`grid grid-cols-1 ${isIPad ? '' : 'lg:grid-cols-12'} gap-4`}>
-          <section className={`${isIPad ? '' : 'lg:col-span-7'} bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-3.5 min-w-0`}>
+          <section data-tour="unit-trend" className={`${isIPad ? '' : 'lg:col-span-7'} bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-3.5 min-w-0`}>
             <div className="space-y-3.5">
               <div className="flex items-center justify-between gap-2 flex-wrap pb-3 border-b border-slate-100 dark:border-white/[0.06]">
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -746,7 +746,7 @@ export const UnitOverviewStrip: React.FC<UnitOverviewStripProps> = ({
             </div>
           </section>
 
-          <section className={`${isIPad ? '' : 'lg:col-span-5'} bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-3.5 min-w-0`}>
+          <section data-tour="unit-compare" className={`${isIPad ? '' : 'lg:col-span-5'} bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-3.5 min-w-0`}>
             <div className="space-y-3.5">
               <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-white/[0.06]">
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -804,7 +804,7 @@ export const UnitOverviewStrip: React.FC<UnitOverviewStripProps> = ({
           </section>
         </div>
       ) : (
-        <section className="bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <section data-tour="unit-trend" className="bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
           <div className="flex items-center justify-between gap-2 flex-wrap pb-3 mb-3.5 border-b border-slate-100 dark:border-white/[0.06]">
             <div className="flex items-center gap-2.5 min-w-0">
               <span className="w-8 h-8 rounded-xl bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 ring-1 ring-teal-600/20 dark:ring-teal-400/25 flex items-center justify-center shrink-0">

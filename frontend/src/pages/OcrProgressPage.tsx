@@ -315,7 +315,7 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
       {!embedded && <Header activeNav="admin" title="Trường Quân Sự Quân Khu 7" subtitle="Trung tâm dữ liệu số" />}
 
       <main className={embedded ? 'flex-1 w-full space-y-5' : 'flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-5'}>
-        <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-4">
+        <div data-tour="adm-ocr-head" className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-4">
           <div>
             <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center shrink-0">
@@ -327,7 +327,7 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
               Văn bản số và sách Thư viện số đã được đọc bao nhiêu phần trăm. Tự làm mới sau 15 giây.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2 self-start 2xl:self-auto 2xl:justify-end">
+          <div data-tour="adm-ocr-actions" className="flex flex-wrap gap-2 self-start 2xl:self-auto 2xl:justify-end">
           <button
             type="button"
             onClick={recheckAll}
@@ -417,7 +417,7 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
 
         {s && (
           <>
-            <div className="grid gap-3 lg:grid-cols-5">
+            <div data-tour="adm-ocr-summary" className="grid gap-3 lg:grid-cols-5">
               <SegmentedGlidePanel
                 id="qk7-ocr-overview"
                 activeKey={moduleKey}
@@ -458,7 +458,7 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
                 </div>
               </SegmentedGlidePanel>
 
-              <div className="qk7d-card qk7d-rise lg:col-span-2">
+              <div data-tour="adm-ocr-donut" className="qk7d-card qk7d-rise lg:col-span-2">
                 <h2 className="qk7d-title">Phân bố trạng thái</h2>
                 <Donut
                   unit="văn bản"
@@ -474,7 +474,7 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 2xl:grid-cols-7 gap-3">
+            <div data-tour="adm-ocr-kpis" className="grid grid-cols-2 sm:grid-cols-4 2xl:grid-cols-7 gap-3">
               {kpis.map(([label, value, tone, icon], index) => (
                 <div
                   key={label}
@@ -494,7 +494,7 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
           </>
         )}
 
-        <div className="flex flex-col 2xl:flex-row gap-3 2xl:items-center justify-between">
+        <div data-tour="adm-ocr-filters" className="flex flex-col 2xl:flex-row gap-3 2xl:items-center justify-between">
           <SlidingPillTabs
             ariaLabel="Lọc theo trạng thái"
             panelId="qk7-ocr-list"
@@ -515,7 +515,7 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
           />
         </div>
 
-        <div id="qk7-ocr-list" role="tabpanel" ref={boxRef} className="qk7d-glide" data-moving={moving || undefined}>
+        <div data-tour="adm-ocr-list" id="qk7-ocr-list" role="tabpanel" ref={boxRef} className="qk7d-glide" data-moving={moving || undefined}>
           <table className="qk7d-table min-w-[790px]">
             <thead>
               <tr>
@@ -617,7 +617,7 @@ export const OcrProgressPage: React.FC<{ embedded?: boolean }> = ({ embedded = f
                       ) : '—'}
                     </td>
                     <td>
-                      <div className="qk7d-actions">
+                      <div data-tour="adm-ocr-row-actions" className="qk7d-actions">
                         {i.saved_pages > 0 && (
                           <button
                             type="button"

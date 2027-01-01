@@ -277,7 +277,7 @@ qk7-datahub/
 ├── scripts/                                    # ⚙️ TOÀN BỘ SCRIPT TIỆN ÍCH, SCANNER & KHỞI CHẠY
 │   ├── s.bat / s-dev.bat                       # Khởi động toàn bộ microservice
 │   ├── start-ai.bat                            # Khởi động AI Boxchat & Ollama GPU Server
-│   ├── start-dns.bat / dns-server.js           # Máy chủ DNS nội bộ phục vụ LAN không cần sửa hosts
+│   ├── start-dns.bat / dns-server.js           # Máy chủ DNS nội bộ phục vụ LAN không cần sửa hosts (khởi động nhanh bằng netsh; console-setup.ps1 đặt phông/khung cửa sổ)
 │   ├── dongbocode.bat                          # Đồng bộ dự án + DB .bak sang ổ di động F:\QK7_Migrate (có/không skill)
 │   └── cham-cau-hoi.js / cham-cau-hoi-http.js  # Chấm bộ câu hỏi mẫu cho chat (trực tiếp / qua HTTP)
 │

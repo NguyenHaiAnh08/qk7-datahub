@@ -51,6 +51,15 @@ html.gt-lock {
   scrollbar-gutter: stable;
 }
 
+/* Khoảng đáy chừa thêm trong lúc hướng dẫn (chỉ trang cuộn được), khớp SCROLL_ROOM */
+html.gt-room body::after,
+[data-gt-room='on']::after {
+  content: '';
+  display: block;
+  flex: none;
+  height: 45vh;
+}
+
 /* ── Khung sáng ── */
 .gt-root {
   position: fixed;
@@ -280,6 +289,27 @@ html.gt-lock {
   padding: 10px 12px 12px;
   border-top: 1px solid var(--gt-line);
 }
+
+/* Chỗ chật (màn hình thấp, hộp nổi rộng): thẻ giữ tiêu đề và câu chính, phần giải thích mở khi cần */
+.gt-tip[data-compact='on'] :is(.gf, .gt-points, .gt-note) { display: none; }
+
+.gt-more {
+  display: none;
+  align-items: center;
+  min-height: 32px;
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gt-accent);
+  cursor: pointer;
+}
+
+.gt-more span { display: inline-flex; align-items: center; gap: 6px; }
+.gt-more svg { width: 16px; height: 16px; }
+.is-touch .gt-more { min-height: 44px; }
+.gt-tip[data-compact] .gt-more { display: inline-flex; }
+.gt-tip[data-compact='on'] .gt-more-hide,
+.gt-tip[data-compact='open'] .gt-more-show { display: none; }
 
 .gt-btn {
   display: inline-flex;
@@ -617,6 +647,313 @@ button.gw-item:hover .gw-item-go svg { transform: translateX(3px); }
 .gf-swatch { flex: 1 1 0; display: grid; gap: 6px; padding: 10px; border-radius: 6px; border: 1px solid var(--gt-line); font-weight: 600; }
 .gf-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gt-red); }
 
+.gf-flow { display: flex; align-items: stretch; justify-content: space-between; gap: 2px; text-align: center; }
+.gf-flow-arrow { align-self: center; flex-shrink: 0; width: 14px; height: 14px; color: var(--gt-soft); }
+.gf-flow-step {
+  flex: 1 1 0;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 3px;
+  padding: 8px 2px;
+  border: 1px solid var(--gt-line);
+  border-radius: 8px;
+  background: var(--gt-surface);
+  font-size: 11.5px;
+  animation: gw-rise 420ms var(--ux-tactile) both;
+}
+.gf-flow-step.is-done { border-color: var(--gt-accent); }
+.gf-flow-num { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--gt-accent-wash); color: var(--gt-accent); font-weight: 700; }
+.gf-flow-num svg { width: 13px; height: 13px; }
+
+.gf-gate { display: grid; grid-template-columns: 158px minmax(0, 1fr); align-items: center; gap: 10px; animation: gw-rise 420ms var(--ux-tactile) both; }
+.gf-gate .gf-chip { min-height: 28px; }
+
+.gf-arc { animation: gf-arc 900ms var(--ux-smooth) 200ms both; }
+.gf-rooms { display: grid; gap: 5px; }
+.gf-state { display: inline-block; flex-shrink: 0; width: 76px; padding: 2px 0; border-radius: 999px; color: #fff; font-size: 10.5px; font-weight: 700; text-align: center; }
+
+/* ── Góc khung, đường ngắm, mục lục (dùng chung cho các kiểu) ── */
+.gt-corner,
+.gt-cross { display: none; }
+
+.gt-meta { align-items: center; }
+.gt-meta-end { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+.gt-meta-part::after {
+  content: '·';
+  margin: 0 6px;
+  color: var(--gt-soft);
+}
+.gt-meta-part { color: var(--gt-soft); }
+
+.gt-index-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--gt-line);
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gt-ink);
+  cursor: pointer;
+  transition: background-color 150ms var(--ux-tactile);
+}
+.gt-index-btn:hover { background: var(--gt-sunken); }
+.gt-index-btn svg { width: 14px; height: 14px; }
+.is-touch .gt-index-btn { min-height: 36px; padding: 0 12px; }
+
+.gt-index {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  width: min(440px, calc(100vw - 24px));
+  max-height: min(640px, calc(100dvh - 32px));
+  border-radius: 12px;
+  background: var(--gt-surface);
+  box-shadow: var(--gt-shadow), 0 0 0 1px var(--gt-line);
+  overflow: hidden;
+  animation: gw-rise 260ms var(--ux-tactile) both;
+}
+
+.gt-index-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 12px 12px 18px;
+  border-bottom: 1px solid var(--gt-line);
+  font-size: 15px;
+}
+.gt-index-head button { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; cursor: pointer; }
+.gt-index-head button:hover { background: var(--gt-sunken); }
+.gt-index-head svg { width: 18px; height: 18px; }
+
+.gt-index-list { overflow-y: auto; overscroll-behavior: contain; padding: 6px 8px 10px; touch-action: pan-y; }
+
+.gt-index-part {
+  padding: 12px 10px 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--gt-accent);
+}
+
+.gt-index-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.is-touch .gt-index-item { min-height: 44px; }
+.gt-index-item:hover { background: var(--gt-sunken); }
+.gt-index-item[aria-current] { background: var(--gt-accent-wash); font-weight: 600; }
+.gt-index-item[data-done='true'] > span:first-child { color: var(--gt-soft); }
+.gt-index-count { font-size: 12px; color: var(--gt-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* ── Kiểu cán bộ cổng Dữ liệu số: khung ngắm xanh, góc mở ra khi đang đi và chụm lại khi tới ── */
+.gt-skin-staff .gt-hole {
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 1.5px color-mix(in srgb, var(--gt-accent) 55%, transparent),
+    0 0 0 200vmax var(--gt-veil);
+}
+.gt-skin-staff .gt-hole[data-empty='true'] { box-shadow: 0 0 0 200vmax var(--gt-veil); }
+
+.gt-skin-staff .gt-corner {
+  display: block;
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border: 0 solid var(--gt-accent);
+  transition: translate 340ms var(--ux-smooth);
+}
+.gt-skin-staff .gt-corner[data-c='tl'] { left: -6px; top: -6px; border-left-width: 3px; border-top-width: 3px; border-top-left-radius: 12px; }
+.gt-skin-staff .gt-corner[data-c='tr'] { right: -6px; top: -6px; border-right-width: 3px; border-top-width: 3px; border-top-right-radius: 12px; }
+.gt-skin-staff .gt-corner[data-c='bl'] { left: -6px; bottom: -6px; border-left-width: 3px; border-bottom-width: 3px; border-bottom-left-radius: 12px; }
+.gt-skin-staff .gt-corner[data-c='br'] { right: -6px; bottom: -6px; border-right-width: 3px; border-bottom-width: 3px; border-bottom-right-radius: 12px; }
+.gt-root.gt-skin-staff[data-moving='true'] .gt-corner[data-c='tl'] { translate: -7px -7px; }
+.gt-root.gt-skin-staff[data-moving='true'] .gt-corner[data-c='tr'] { translate: 7px -7px; }
+.gt-root.gt-skin-staff[data-moving='true'] .gt-corner[data-c='bl'] { translate: -7px 7px; }
+.gt-root.gt-skin-staff[data-moving='true'] .gt-corner[data-c='br'] { translate: 7px 7px; }
+.gt-skin-staff .gt-hole[data-empty='true'] .gt-corner { display: none; }
+.gt-skin-staff .gt-pulse { border-color: color-mix(in srgb, var(--gt-accent) 55%, transparent); }
+
+.gt-skin-staff .gt-tip { width: min(440px, calc(100vw - 24px)); }
+.gt-skin-staff .gt-tip.has-figure { width: min(484px, calc(100vw - 24px)); }
+.gt-skin-staff .gt-card { border-radius: 16px; }
+.gt-skin-staff .gt-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: linear-gradient(90deg, #14532d, #15803d 60%, #d97706);
+}
+.gt-skin-staff .gt-chapters { padding-top: 4px; }
+.gt-skin-staff .gt-meta-chapter {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--gt-accent-wash);
+}
+.gt-skin-staff .gt-title { font-size: 19px; }
+.gt-skin-staff .gt-arrow { background: var(--gt-accent); }
+.gt-skin-staff .gt-tip.is-in .gt-body > * { animation: gw-rise 340ms var(--ux-tactile) both; }
+.gt-skin-staff .gt-tip.is-in .gt-body > :nth-child(2) { animation-delay: 40ms; }
+.gt-skin-staff .gt-tip.is-in .gt-body > :nth-child(3) { animation-delay: 80ms; }
+.gt-skin-staff .gt-tip.is-in .gt-body > :nth-child(4) { animation-delay: 120ms; }
+.gt-skin-staff .gt-tip.is-in .gt-body > :nth-child(n + 5) { animation-delay: 160ms; }
+
+/* ── Kiểu cổng Quản lý đào tạo: trang trọng, xanh đậm viền vàng, đường ngắm khi di chuyển ── */
+.gt-root.gt-skin-command {
+  --gt-surface: #fffdf8;
+  --gt-sunken: #f4f1e8;
+  --gt-line: #e4dcc6;
+  --gt-ink: #101b33;
+  --gt-soft: #46526b;
+  --gt-accent: #13294b;
+  --gt-accent-hover: #1d3a68;
+  --gt-on-accent: #fdf6e3;
+  --gt-accent-wash: #e9eef7;
+  --gt-gold: #9a6b0b;
+  --gt-gold-wash: #f8efd8;
+  --gt-hair: #b8892a;
+  --gt-veil: rgba(255, 255, 255, 0.8);
+  --gt-ring: #b8892a;
+  --gt-shadow: 0 1px 2px rgba(16, 27, 51, 0.08), 0 24px 60px -16px rgba(16, 27, 51, 0.45);
+}
+html.dark .gt-root.gt-skin-command {
+  --gt-surface: #0e1a30;
+  --gt-sunken: #0a1426;
+  --gt-line: rgba(232, 201, 122, 0.2);
+  --gt-ink: #f4f1e6;
+  --gt-soft: #b4bfd3;
+  --gt-accent: #e8c97a;
+  --gt-accent-hover: #f3dc9d;
+  --gt-on-accent: #13213d;
+  --gt-accent-wash: rgba(232, 201, 122, 0.12);
+  --gt-gold: #f3d488;
+  --gt-gold-wash: rgba(232, 201, 122, 0.1);
+  --gt-hair: #c9a34e;
+  --gt-veil: rgba(2, 6, 23, 0.75);
+  --gt-ring: #e8c97a;
+  --gt-shadow: 0 0 0 1px rgba(232, 201, 122, 0.24), 0 28px 64px -16px rgba(0, 0, 0, 0.85);
+}
+
+.gt-skin-command .gt-hole {
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px var(--gt-hair), 0 0 0 200vmax var(--gt-veil);
+}
+.gt-skin-command .gt-hole[data-empty='true'] { box-shadow: 0 0 0 200vmax var(--gt-veil); }
+
+.gt-skin-command .gt-corner {
+  display: block;
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 0 solid var(--gt-hair);
+}
+.gt-skin-command .gt-corner[data-c='tl'] { left: -5px; top: -5px; border-left-width: 2px; border-top-width: 2px; }
+.gt-skin-command .gt-corner[data-c='tr'] { right: -5px; top: -5px; border-right-width: 2px; border-top-width: 2px; }
+.gt-skin-command .gt-corner[data-c='bl'] { left: -5px; bottom: -5px; border-left-width: 2px; border-bottom-width: 2px; }
+.gt-skin-command .gt-corner[data-c='br'] { right: -5px; bottom: -5px; border-right-width: 2px; border-bottom-width: 2px; }
+.gt-skin-command .gt-hole[data-empty='true'] .gt-corner { display: none; }
+.gt-skin-command .gt-pulse { border-radius: 6px; border-width: 1px; border-color: var(--gt-hair); }
+
+.gt-skin-command .gt-cross {
+  display: block;
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 420ms ease-out;
+}
+.gt-skin-command .gt-cross-h { width: 100%; height: 1px; background: linear-gradient(90deg, transparent, var(--gt-hair) 20%, var(--gt-hair) 80%, transparent); }
+.gt-skin-command .gt-cross-v { width: 1px; height: 100%; background: linear-gradient(180deg, transparent, var(--gt-hair) 20%, var(--gt-hair) 80%, transparent); }
+.gt-root.gt-skin-command[data-moving='true'] .gt-cross { opacity: 0.6; transition-duration: 160ms; }
+
+.gt-skin-command .gt-tip { width: min(452px, calc(100vw - 24px)); }
+.gt-skin-command .gt-tip.has-figure { width: min(490px, calc(100vw - 24px)); }
+.gt-skin-command .gt-card {
+  border-radius: 6px;
+  border: 1px solid var(--gt-hair);
+}
+.gt-skin-command .gt-card::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 1px solid color-mix(in srgb, var(--gt-hair) 40%, transparent);
+  border-radius: 3px;
+  pointer-events: none;
+}
+.gt-skin-command .gt-chapters { padding: 4px 24px 0; }
+.gt-skin-command .gt-chapter-track,
+.gt-skin-command .gt-chapter-fill { height: 2px; border-radius: 0; }
+.gt-skin-command .gt-chapter:hover .gt-chapter-track { height: 4px; }
+.gt-skin-command .gt-chapter:hover .gt-chapter-fill { height: 4px; }
+.gt-skin-command .gt-chapter-fill { background: var(--gt-hair); }
+.gt-skin-command .gt-body { padding: 4px 24px 18px; }
+.gt-skin-command .gt-meta-chapter { color: var(--gt-gold); letter-spacing: 0.02em; }
+.gt-skin-command .gt-title { font-size: 19px; margin-bottom: 8px; }
+.gt-skin-command .gt-title::after {
+  content: '';
+  display: block;
+  width: 44px;
+  height: 2px;
+  margin-top: 8px;
+  background: var(--gt-hair);
+  transform-origin: left;
+}
+.gt-skin-command .gt-tip.is-in .gt-title::after { animation: gf-grow 620ms var(--ux-tactile) 140ms both; }
+.gt-skin-command .gt-foot { padding: 10px 16px 14px; }
+.gt-skin-command .gt-btn { border-radius: 4px; }
+.gt-skin-command .gt-note { border-radius: 4px; border-left: 2px solid var(--gt-hair); }
+.gt-skin-command .gt-arrow { border-radius: 0; background: var(--gt-hair); }
+.gt-skin-command .gt-index { border-radius: 6px; border: 1px solid var(--gt-hair); }
+.gt-skin-command .gt-tip.is-in .gt-body > :not(.gt-meta) { animation: gt-fade 420ms ease-out both; }
+.gt-skin-command .gt-tip.is-in .gt-body > :nth-child(3) { animation-delay: 90ms; }
+.gt-skin-command .gt-tip.is-in .gt-body > :nth-child(n + 4) { animation-delay: 160ms; }
+
+@media (max-height: 760px) {
+  .gt-skin-command .gt-title::after { margin-top: 5px; }
+  .gt-skin-command .gt-body { padding-bottom: 12px; }
+}
+
+/* ── Thẻ nằm ngang: mục đang chỉ quá lớn thì thẻ thấp xuống để khung sáng bao trọn mục ── */
+.gt-root .gt-tip[data-dock] { width: min(920px, calc(100vw - 24px)); }
+.gt-root .gt-tip[data-dock] .gt-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'chapters chapters' 'body foot';
+}
+.gt-root .gt-tip[data-dock] .gt-chapters { grid-area: chapters; }
+.gt-root .gt-tip[data-dock] .gt-chapter { padding: 8px 0 4px; }
+.gt-root .gt-tip[data-dock] .gt-body { grid-area: body; padding-bottom: 10px; }
+.gt-root .gt-tip[data-dock] .gt-title { margin: 2px 0; }
+.gt-root .gt-tip[data-dock] .gt-title::after { display: none; }
+.gt-root .gt-tip[data-dock] .gt-more { min-height: 24px; margin-top: 2px; }
+.gt-root .gt-tip[data-dock] .gt-foot { grid-area: foot; align-self: center; border-top: 0; }
+.gt-root .gt-tip[data-dock] .gt-btn-quiet { margin-right: 0; }
+.gt-root .gt-tip[data-dock='slim'] .gt-text { display: none; }
+.gt-root.is-touch .gt-tip[data-dock] .gt-more { min-height: 44px; }
+
+@media (max-width: 640px) {
+  .gt-root .gt-tip[data-dock] .gt-card { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'chapters' 'body' 'foot'; }
+  .gt-root .gt-tip[data-dock] .gt-btn-quiet { margin-right: auto; }
+}
+
 /* ── Chuyển động ── */
 @keyframes gt-fade { from { opacity: 0; } }
 @keyframes gw-rise { from { opacity: 0; transform: translateY(14px); } }
@@ -625,6 +962,7 @@ button.gw-item:hover .gw-item-go svg { transform: translateX(3px); }
   100% { opacity: 0; transform: scale(1.035, 1.12); }
 }
 @keyframes gf-grow { from { transform: scaleX(0); } }
+@keyframes gf-arc { from { stroke-dasharray: 0 100; } }
 @keyframes gf-turn {
   0%, 18% { transform: rotateY(0deg); }
   70%, 88% { transform: rotateY(-178deg); }

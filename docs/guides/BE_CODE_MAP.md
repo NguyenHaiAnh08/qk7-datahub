@@ -52,7 +52,7 @@ Số tệp: 100 · Số route trích được: 242 · Dòng có route nhưng vi�
 | `src/clause-tree.js` | 427 |  | Dựng cây đề mục của văn bản từ chữ đã đọc (DOCUMENT_PAGE) và lưu vào DOCUMENT_CLAUSE. Ba kiểu cây, nhận tự động cho từng đoạn: |
 | `src/clock-authority.js` | 123 |  | Authoritative Tamper-Proof Time Service Chống gian lận lùi/tiến giờ hệ thống trên máy trạm (Clock-Skew & Timestamp Forgery) |
 | `src/command-library.js` | 86 |  | Số liệu Thư viện số cho trang giám sát (GET /api/command/overview), CHỈ ĐỌC. Phạm vi: |
-| `src/command-routes.js` | 353 | 2 | KHÔNG GIAN CHỈ HUY — số liệu giám sát tổng hợp, CHỈ ĐỌC. Nguyên tắc: |
+| `src/command-routes.js` | 355 | 2 | KHÔNG GIAN CHỈ HUY — số liệu giám sát tổng hợp, CHỈ ĐỌC. Nguyên tắc: |
 | `src/console-mau.js` | 44 |  | Màu cho thông báo ở cửa sổ dòng lệnh của backend. Chỉ tô khi in ra cửa sổ (TTY); chuyển ra tệp, hoặc đặt NO_COLOR, thì giữ nguyên chữ. console.error  đỏ        (FATAL,... |
 | `src/db.js` | 75 |  | _(chưa có mô tả)_ |
 | `src/doc-code.js` | 61 |  | Nhận diện số hiệu văn bản trong câu hỏi AI (khớp với boxchat/core/agent_tutor.py) Bỏ dấu tiếng Việt (Đ thành D) và chữ hoa/thường: "ND" và "NĐ" coi như nhau. |
@@ -286,8 +286,8 @@ Số tệp: 100 · Số route trích được: 242 · Dòng có route nhưng vi�
 
 | Method | Đường dẫn | Dòng | Dài | Quyền/lớp gác | Bảng đụng tới |
 |---|---|---:|---:|---|---|
-| GET | `/api/command/overview` | 33 | 262 | `requirePermission('COMMAND_VIEW')` | ACCESS_LOG, APPROVAL_REQUEST, CLASSROOM, DIGITAL_LECTURE, DOCUMENT, DOCUMENT_REVISION_PROPOSAL, DOCUMENT_TYPE, PERMISSION, ROLE_PERMISSION, SECURITY_LEVEL, TEACHING_SCHEDULE, UNIT, USER, USER_PERMISSION, USER_ROLE |
-| POST | `/api/command/security-ack` | 295 | 59 | `requirePermission('AUDIT_VIEW')` | ACCESS_LOG, USER |
+| GET | `/api/command/overview` | 33 | 264 | `requirePermission('COMMAND_VIEW')` | ACCESS_LOG, APPROVAL_REQUEST, CLASSROOM, DIGITAL_LECTURE, DOCUMENT, DOCUMENT_REVISION_PROPOSAL, DOCUMENT_TYPE, PERMISSION, ROLE_PERMISSION, SECURITY_LEVEL, TEACHING_SCHEDULE, UNIT, USER, USER_PERMISSION, USER_ROLE |
+| POST | `/api/command/security-ack` | 297 | 59 | `requirePermission('AUDIT_VIEW')` | ACCESS_LOG, USER |
 
 ### `src/giam-sat-routes.js` (gắn dưới `/api/system/services`)
 

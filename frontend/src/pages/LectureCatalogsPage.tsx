@@ -331,7 +331,7 @@ export const LectureCatalogsPage: React.FC<Props> = ({ catalogType }) => {
   return (
     <div className="space-y-4">
       {/* ── 1. HEADER & ACTION CONTROLS ── */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-1 border-b border-slate-200 dark:border-slate-800/80">
+      <div data-tour="adm-cat-head" className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-1 border-b border-slate-200 dark:border-slate-800/80">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500/20 to-teal-500/10 dark:from-emerald-500/30 dark:to-teal-500/20 border border-emerald-500/30 flex items-center justify-center shrink-0 shadow-xs">
             <Icon className="w-5 h-5 text-emerald-700 dark:text-emerald-400" />
@@ -349,7 +349,7 @@ export const LectureCatalogsPage: React.FC<Props> = ({ catalogType }) => {
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center gap-2 self-stretch sm:self-auto shrink-0">
+        <div data-tour="adm-cat-actions" className="flex items-center gap-2 self-stretch sm:self-auto shrink-0">
           <button
             type="button"
             onClick={load}
@@ -375,7 +375,7 @@ export const LectureCatalogsPage: React.FC<Props> = ({ catalogType }) => {
 
 
       {/* ── 3. SEARCH & FILTER TOOLBAR ── */}
-      <div className="p-2 sm:p-2.5 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+      <div data-tour="adm-cat-filters" className="p-2 sm:p-2.5 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
         <div className="relative flex-1">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           <input
@@ -426,7 +426,7 @@ export const LectureCatalogsPage: React.FC<Props> = ({ catalogType }) => {
       </div>
 
       {/* ── 4. TACTICAL DATA TABLE ── */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs">
+      <div data-tour="adm-cat-table" className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left min-w-[880px]">
             <thead className="bg-slate-50/90 dark:bg-slate-800/60 text-[11px] uppercase font-bold text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800 select-none">
@@ -644,7 +644,7 @@ export const LectureCatalogsPage: React.FC<Props> = ({ catalogType }) => {
                       )}
 
                       {/* Cột thao tác */}
-                      <td className="py-3 px-4 text-right whitespace-nowrap qk7-sticky-action-td">
+                      <td data-tour="adm-cat-row-actions" className="py-3 px-4 text-right whitespace-nowrap qk7-sticky-action-td">
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             type="button"
@@ -674,7 +674,7 @@ export const LectureCatalogsPage: React.FC<Props> = ({ catalogType }) => {
 
         {/* ── THANH PHÂN TRANG: Tối đa 30 bản ghi / trang, bản ghi thứ 31 sang trang 2 ── */}
         {filteredItems.length > 0 && totalPages > 1 && (
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-400 bg-white dark:bg-[#111827] px-4 py-3 border-t border-slate-200 dark:border-white/[0.08]">
+          <div data-tour="adm-cat-paging" className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-400 bg-white dark:bg-[#111827] px-4 py-3 border-t border-slate-200 dark:border-white/[0.08]">
             <div>
               Đang hiển thị bản ghi{' '}
               <strong className="text-slate-900 dark:text-white font-bold font-mono">
@@ -702,7 +702,7 @@ export const LectureCatalogsPage: React.FC<Props> = ({ catalogType }) => {
           <AnimatePresence>
             {modalOpen && (
               <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md overflow-y-auto transition-colors duration-200">
-            <motion.div
+            <motion.div data-tour="adm-cat-form"
               initial={{ opacity: 0, scale: 0.95, y: 12 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 8 }}
@@ -725,7 +725,7 @@ export const LectureCatalogsPage: React.FC<Props> = ({ catalogType }) => {
                   </div>
                 </div>
 
-                <button
+                <button data-tour="adm-cat-close"
                   type="button"
                   onClick={() => setModalOpen(false)}
                   className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"

@@ -51,6 +51,7 @@ export const RejectReasonModal: React.FC<RejectReasonModalProps> = ({
     <AnimatePresence>
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200">
         <motion.div
+          data-tour="reject-form"
           initial={{ opacity: 0, scale: 0.94, y: 16 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.94, y: 12, transition: { duration: 0.15 } }}
@@ -142,6 +143,7 @@ export const RejectReasonModal: React.FC<RejectReasonModalProps> = ({
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
               <button
                 type="button"
+                data-tour="reject-close"
                 onClick={onClose}
                 disabled={submitting}
                 className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold transition"

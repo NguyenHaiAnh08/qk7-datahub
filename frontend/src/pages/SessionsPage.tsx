@@ -284,7 +284,7 @@ export const SessionsPage: React.FC<SessionsPageProps> = ({ embedded = false }) 
   const pageContent = (
     <>
       {/* 1. Header & Live Indicator Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-1">
+      <div data-tour="adm-ses-head" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-1">
         <div>
           <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center shrink-0">
@@ -305,7 +305,7 @@ export const SessionsPage: React.FC<SessionsPageProps> = ({ embedded = false }) 
         </div>
 
         {/* Cụm công tắc Live Auto-Refresh & Nút Làm mới */}
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div data-tour="adm-ses-tools" className="flex items-center gap-2.5 shrink-0">
           {/* Live Auto-Refresh Toggle Switch */}
           <button
             type="button"
@@ -345,7 +345,7 @@ export const SessionsPage: React.FC<SessionsPageProps> = ({ embedded = false }) 
       </div>
 
       {/* 2. Bảng Dữ Liệu High-craft Grid */}
-      <div className="bg-white dark:bg-slate-900/90 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden transition-colors duration-200">
+      <div data-tour="adm-ses-table" className="bg-white dark:bg-slate-900/90 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden transition-colors duration-200">
         {loading && sessions.length === 0 ? (
           <div className="py-16 px-4 text-center text-slate-400">
             <div className="flex flex-col items-center justify-center space-y-2">
@@ -488,7 +488,7 @@ export const SessionsPage: React.FC<SessionsPageProps> = ({ embedded = false }) 
                             ) : (
                               <>
                                 {/* Nút Ghost viền Đỏ Quân Kỳ: Ngắt phiên */}
-                                <button
+                                <button data-tour="adm-ses-kill"
                                   type="button"
                                   onClick={() =>
                                     setConfirmModal({
@@ -508,7 +508,7 @@ export const SessionsPage: React.FC<SessionsPageProps> = ({ embedded = false }) 
                                 </button>
 
                                 {/* Nút Ghost viền Vàng Kim: Ngắt toàn bộ */}
-                                <button
+                                <button data-tour="adm-ses-killall"
                                   type="button"
                                   onClick={() =>
                                     setConfirmModal({

@@ -353,7 +353,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
   return (
     <AnimatePresence>
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200">
-        <motion.div
+        <motion.div data-tour="adm-user-form"
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.95 }}
@@ -369,7 +369,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                 {isEdit ? 'Chỉnh Sửa Thông Tin Quân Nhân' : 'Thêm Người Dùng Mới'}
               </h3>
             </div>
-            <button
+            <button data-tour="adm-user-close"
               onClick={onClose}
               className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
             >

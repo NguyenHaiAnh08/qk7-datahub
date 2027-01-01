@@ -360,7 +360,7 @@ export const SchoolOverviewSection: React.FC<SchoolOverviewSectionProps> = ({
     <div className="space-y-4">
       {/* ── HÀNG 1: 4 THẺ KPI TỔNG QUAN VĂN BẢN SỐ (Container Query tránh bóp chữ ở 1280px có Sidebar) ── */}
       <div className="qk7-cq">
-      <div id={isDashboard ? undefined : 'tour-kpi-cards'} className={isIPad ? 'grid grid-cols-1 sm:grid-cols-2 gap-3.5' : 'qk7-kpi-grid-4'}>
+      <div id={isDashboard ? undefined : 'tour-kpi-cards'} data-tour={isDashboard ? 'sch-kpi' : undefined} className={isIPad ? 'grid grid-cols-1 sm:grid-cols-2 gap-3.5' : 'qk7-kpi-grid-4'}>
         <EditorialKpiCard
           tone="emerald"
           label="Tổng văn bản toàn trường"
@@ -501,12 +501,12 @@ export const SchoolOverviewSection: React.FC<SchoolOverviewSectionProps> = ({
       <div className={`grid grid-cols-1 ${isIPad ? '' : 'lg:grid-cols-12'} gap-4`}>
         {/* BẢNG TRÁI (7 CỘT): BIỂU ĐỒ THI ĐUA BULLET + ĐƯỜNG CHỈ TIÊU 3 VĂN BẢN + TOP 3 HUY CHƯƠNG */}
         <section
-          id={isDashboard ? undefined : 'tour-department-radar'}
+          id={isDashboard ? undefined : 'tour-department-radar'} data-tour={isDashboard ? 'sch-ranking' : undefined}
           className={`${isIPad ? '' : 'lg:col-span-7'} bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-3.5 min-w-0`}
         >
           <div className="space-y-3">
             {/* Header + Bộ gạt lọc nhanh Tất cả / Đã nộp */}
-            <div id={isDashboard ? undefined : 'tour-ranking-head'} className="space-y-3">
+            <div id={isDashboard ? undefined : 'tour-ranking-head'} data-tour={isDashboard ? 'sch-ranking-head' : undefined} className="space-y-3">
             <div className="flex items-center justify-between gap-2.5 flex-wrap pb-3 border-b border-slate-100 dark:border-white/[0.06]">
               <div className="flex items-center gap-2.5 min-w-0">
                 <span className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 ring-1 ring-amber-600/20 dark:ring-amber-400/25 flex items-center justify-center shrink-0">
@@ -606,7 +606,7 @@ export const SchoolOverviewSection: React.FC<SchoolOverviewSectionProps> = ({
             </div>
 
             {/* Thanh tổng hợp tỷ trọng 3 mức tiến độ */}
-            <div id={isDashboard ? undefined : 'tour-ranking-groups'}>
+            <div id={isDashboard ? undefined : 'tour-ranking-groups'} data-tour={isDashboard ? 'sch-ranking-groups' : undefined}>
             <SegmentedStackedBar
               title="Phân nhóm thi đua:"
               unitLabel="đơn vị"
@@ -639,7 +639,7 @@ export const SchoolOverviewSection: React.FC<SchoolOverviewSectionProps> = ({
             />
             </div>
 
-            <div id={isDashboard ? undefined : 'tour-ranking-list'} className="space-y-3">
+            <div id={isDashboard ? undefined : 'tour-ranking-list'} data-tour={isDashboard ? 'sch-ranking-list' : undefined} className="space-y-3">
             {/* Thước đo trục ngang + mốc Chỉ tiêu 3 Văn bản cho Bullet Chart */}
             <div className="relative px-3 pt-6 pb-0.5 text-[10.5px] font-semibold text-slate-400 dark:text-slate-500 tabular-nums select-none">
               <div className="flex items-center justify-between gap-2">
@@ -796,7 +796,7 @@ export const SchoolOverviewSection: React.FC<SchoolOverviewSectionProps> = ({
 
         {/* BẢNG PHẢI (5 CỘT): CƠ CẤU VĂN BẢN VỚI BIỂU ĐỒ DONUT SVG TƯƠNG TÁC */}
         <section
-          id={isDashboard ? undefined : 'tour-document-breakdown'}
+          id={isDashboard ? undefined : 'tour-document-breakdown'} data-tour={isDashboard ? 'sch-breakdown' : undefined}
           className={`${isIPad ? '' : 'lg:col-span-5'} bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-4 min-w-0`}
         >
           <div className="space-y-4">
@@ -881,7 +881,7 @@ export const SchoolOverviewSection: React.FC<SchoolOverviewSectionProps> = ({
 
       {/* ── HÀNG 3: BIỂU ĐỒ VÙNG XU HƯỚNG SỐ HÓA VĂN BẢN 6 THÁNG GẦN NHẤT ── */}
       <section
-        id={isDashboard ? undefined : 'tour-monthly-trend'}
+        id={isDashboard ? undefined : 'tour-monthly-trend'} data-tour={isDashboard ? 'sch-trend' : undefined}
         className="bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-white/[0.08] shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
       >
         <div className="flex items-center justify-between gap-2 flex-wrap pb-3 mb-3.5 border-b border-slate-100 dark:border-white/[0.06]">
@@ -913,7 +913,7 @@ export const SchoolOverviewSection: React.FC<SchoolOverviewSectionProps> = ({
           </div>
 
           <div
-            id={isDashboard ? undefined : 'tour-trend-stats'}
+            id={isDashboard ? undefined : 'tour-trend-stats'} data-tour={isDashboard ? 'sch-trend-stats' : undefined}
             className={`${isIPad ? 'grid grid-cols-1 sm:grid-cols-3' : 'lg:col-span-4 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1'} gap-2.5`}
           >
             <div className="rounded-xl border border-slate-100 dark:border-white/[0.06] bg-slate-50/80 dark:bg-white/[0.025] px-3.5 py-2.5 flex flex-col sm:items-start lg:flex-row lg:items-center lg:justify-between gap-1">

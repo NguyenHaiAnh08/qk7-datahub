@@ -16,7 +16,7 @@ const myUnitRoutes: RouteModuleExport = {
     {
       path: ROUTE_PATHS.MY_UNIT,
       element: (
-        <ProtectedRoute>
+        <ProtectedRoute requiredPermission="DOC_VIEW">
           <MyUnitPage />
         </ProtectedRoute>
       ),

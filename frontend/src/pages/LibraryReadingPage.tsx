@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Button, Skeleton } from 'antd';
 import { ArrowLeft, Bookmark, BookOpen, BookOpenCheck, Heart } from 'lucide-react';
 import { Header } from '../components/common/Header';
+import { TourButton } from '../components/common/TourButton';
 import { SegmentedTabs } from '../components/common/SegmentedTabs';
 import { TacticalEmptyState } from '../components/common/TacticalEmptyState';
 import { toast } from '../components/common/Toast';
@@ -270,7 +271,7 @@ export const LibraryReadingPage: React.FC = () => {
       <Header activeNav="library" title="Trường Quân Sự Quân Khu 7" subtitle="Trung tâm dữ liệu số" />
 
       <main className="u470-stage flex-1 min-w-0 p-3.5 sm:p-5 lg:p-6 xl:p-8 pb-24 max-w-5xl w-full mx-auto space-y-4">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div data-tour="shelf-hero" className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div>
             <h1 className="text-xl sm:text-2xl font-bold flex items-center gap-2.5">
               <BookOpenCheck className="w-6 h-6 text-emerald-700 dark:text-emerald-400" />
@@ -280,12 +281,16 @@ export const LibraryReadingPage: React.FC = () => {
               Lịch sử đọc, sách yêu thích và các trang đã kẹp được đồng bộ theo tài khoản của đồng chí
             </p>
           </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+          <TourButton area="thuvien" />
           <Link
+            data-tour="shelf-back"
             to={ROUTE_PATHS.LIBRARY}
             className={`inline-flex items-center gap-2 px-3.5 rounded-lg border border-slate-300 dark:border-white/10 bg-white dark:bg-[#111827] hover:bg-slate-50 dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-200 text-sm font-semibold transition-colors ${touch ? 'min-h-[44px]' : 'h-[38px]'}`}
           >
             <ArrowLeft className="w-4 h-4" /> Về kho thư viện
           </Link>
+          </div>
         </div>
 
         <SegmentedTabs<Filter>

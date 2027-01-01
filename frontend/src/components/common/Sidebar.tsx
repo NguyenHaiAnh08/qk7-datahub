@@ -198,10 +198,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
   }
 
   return (
-    <div className="h-full flex flex-col justify-between bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 transition-all duration-300 select-none overflow-x-hidden">
+    <div data-tour="adm-sidebar" className="h-full flex flex-col justify-between bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 transition-all duration-300 select-none overflow-x-hidden">
       <div className="p-2 sm:p-2.5 pb-4 space-y-1 overflow-y-auto overflow-x-hidden">
         {/* Sidebar Header with Toggle button */}
         <div
+          data-tour="adm-sidebar-head"
           className={`py-2 px-1 flex items-center ${
             collapsed ? 'justify-center' : 'justify-between'
           } border-b border-slate-100 dark:border-slate-800/80 mb-2`}
@@ -274,7 +275,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           const isGroupCollapsed = !collapsed && !!collapsedGroups[group.id];
 
           return (
-            <div key={group.id} className="space-y-1">
+            <div key={group.id} data-tour={`adm-group-${group.id}`} className="space-y-1">
               {/* Tiêu đề nhóm khi Sidebar mở rộng (có tính năng click thu gọn / mở rộng) */}
               {group.title && !collapsed && (
                 <div
@@ -333,6 +334,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       const buttonElement = (
                         <button
                           key={item.id}
+                          data-tour={`adm-nav-${item.id}`}
                           onClick={() => handleSelect(item.id)}
                           className={`w-full flex items-center ${
                             collapsed

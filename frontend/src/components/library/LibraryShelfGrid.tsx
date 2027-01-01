@@ -682,7 +682,7 @@ export const LibraryContinueStrip: React.FC<LibraryContinueStripProps> = ({
     : 'w-full sm:w-[calc((100%-12px)/2)] lg:w-[calc((100%-24px)/3)]';
 
   return (
-    <section className="bg-white dark:bg-[#111827] rounded-xl border border-slate-200 dark:border-white/[0.08] p-3.5 sm:p-4 space-y-3">
+    <section data-tour="library-continue" className="bg-white dark:bg-[#111827] rounded-xl border border-slate-200 dark:border-white/[0.08] p-3.5 sm:p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">

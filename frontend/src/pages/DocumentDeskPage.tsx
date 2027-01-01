@@ -3,6 +3,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { Plus, FileCheck, Clock } from 'lucide-react';
 import { PendingProposalsModal, PendingProposalItem } from '../components/document-desk/PendingProposalsModal';
 import { Header } from '../components/common/Header';
+import { TourButton } from '../components/common/TourButton';
 import { toast } from '../components/common/Toast';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { DocumentFilters } from '../components/document-desk/DocumentFilters';
@@ -307,7 +308,7 @@ const canUpload = hasPermission('DOC_UPLOAD');
       {/* Main Container */}
       <main className="flex-1 min-w-0 p-3.5 sm:p-5 lg:p-6 xl:p-8 pb-20 max-w-7xl w-full mx-auto space-y-6">
         {/* Top Action & Title Bar */}
-        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3.5">
+        <div data-tour="desk-hero" className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3.5">
           <div>
             <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2.5">
               <FileCheck className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
@@ -319,8 +320,10 @@ const canUpload = hasPermission('DOC_UPLOAD');
           </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
+          <TourButton area="vanban" />
           <button
             type="button"
+            data-tour="desk-proposals"
             onClick={() => {
               loadPendingProposals();
               setProposalsModalOpen(true);
@@ -340,6 +343,7 @@ const canUpload = hasPermission('DOC_UPLOAD');
           {canUpload && (
             <button
               type="button"
+              data-tour="desk-upload"
               onClick={() => {
                 setEditingDoc(null);
                 setUploadModalOpen(true);

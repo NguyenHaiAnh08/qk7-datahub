@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { ArrowRight, BookOpen, Check, Library, MonitorPlay, PanelTop } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { GUEST_TOUR_ORDER, GUEST_TOURS } from '../../constants/guestTours';
-import type { GuestTourId } from '../../types/guestTour';
+import type { GuestTourId } from '../../types/tour';
 import { trapTab } from '../../utils/focusTrap';
 import './SpotlightTour.css';
 

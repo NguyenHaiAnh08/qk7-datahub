@@ -175,6 +175,12 @@ node scripts/them-cot-chat-luong-trang.js
 ```
 Lệnh thứ hai thêm hai cột `quality`, `quality_note` cho bảng `DOCUMENT_PAGE` (nhãn chất lượng trang OCR).
 
+Từ v1.8.159 (tách hai cổng), quyền theo vai trò đổi; chạy thêm trên mỗi máy, ở thư mục `backend/`:
+```cmd
+node ../scripts/cap-quyen-tach-cong.js
+```
+Sau đó khởi động lại backend để phiên nhận quyền mới.
+
 ---
 
 ### 8. Mở Firewall Windows trên máy Server

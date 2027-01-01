@@ -302,7 +302,7 @@ export const CreateLectureModal: React.FC<Props> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md animate-fade-in transition-colors">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/[0.08] rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl flex flex-col max-h-[92vh]">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/[0.08] rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl flex flex-col max-h-[92vh]" data-tour="lec-form">
         {/* Header Modal phong cách Chỉ huy Quân sự */}
         <div className="p-4 border-b border-slate-200 dark:border-white/[0.08] flex items-center justify-between bg-slate-50/80 dark:bg-slate-900/90">
           <div className="flex items-center gap-3">
@@ -346,7 +346,7 @@ export const CreateLectureModal: React.FC<Props> = ({
           )}
 
           {/* ── BƯỚC 1: Chọn định dạng bài giảng (Card Selector) ── */}
-          <div>
+          <div data-tour="lec-form-format">
             <label className="block font-bold text-slate-800 dark:text-slate-200 mb-2">
               1. Định dạng bài giảng số hóa <span className="text-rose-500">*</span>
             </label>
@@ -400,7 +400,7 @@ export const CreateLectureModal: React.FC<Props> = ({
           </div>
 
           {/* ── BƯỚC 2: Thông tin định danh ── */}
-          <div className="space-y-3.5 pt-2 border-t border-slate-100 dark:border-white/[0.06]">
+          <div data-tour="lec-form-info" className="space-y-3.5 pt-2 border-t border-slate-100 dark:border-white/[0.06]">
             <label className="block font-bold text-slate-800 dark:text-slate-200">
               2. Thông tin định danh bài giảng
             </label>
@@ -464,7 +464,7 @@ export const CreateLectureModal: React.FC<Props> = ({
           </div>
 
           {/* ── BƯỚC 3: Cấp độ bảo mật ── */}
-          <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-white/[0.06]">
+          <div data-tour="lec-form-level" className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-white/[0.06]">
             <label className="block font-bold text-slate-800 dark:text-slate-200">
               3. Cấp độ bảo mật & Kiểm soát truy cập
             </label>
@@ -509,7 +509,7 @@ export const CreateLectureModal: React.FC<Props> = ({
           </div>
 
           {/* ── BƯỚC 4: Tải lên gói tệp bài giảng số hóa ── */}
-          <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-white/[0.06]">
+          <div data-tour="lec-form-file" className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-white/[0.06]">
             <div className="flex items-center justify-between">
               <label className="block font-bold text-slate-800 dark:text-slate-200">
                 4. Tệp dữ liệu bài giảng số hóa
@@ -557,7 +557,7 @@ export const CreateLectureModal: React.FC<Props> = ({
           )}
 
           {/* Bottom Action Bar ghim cố định đáy modal */}
-          <div className="px-5 py-3.5 border-t border-slate-200 dark:border-white/[0.08] bg-slate-50/90 dark:bg-slate-900/95 flex items-center justify-end gap-2.5 shrink-0 text-xs">
+          <div data-tour="lec-form-actions" className="px-5 py-3.5 border-t border-slate-200 dark:border-white/[0.08] bg-slate-50/90 dark:bg-slate-900/95 flex items-center justify-end gap-2.5 shrink-0 text-xs">
             <button
               type="button"
               onClick={handleClose}

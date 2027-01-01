@@ -109,7 +109,7 @@ export const LibraryMonitorSection: React.FC<LibraryMonitorSectionProps> = ({
   }, [activeIntegrityPct, refreshKey]);
 
   return (
-    <div className="space-y-4">
+    <div data-tour="mon-lib" className="space-y-4">
       <SectionTitle
         icon={<Library className="w-4 h-4" />}
         title="Thư viện số"
@@ -123,7 +123,7 @@ export const LibraryMonitorSection: React.FC<LibraryMonitorSectionProps> = ({
       />
 
       {/* 4 Thẻ KPI Thư viện số trên trang Giám sát */}
-      <div className={`grid grid-cols-1 sm:grid-cols-2 ${isIPad ? '' : 'lg:grid-cols-4'} gap-3.5`}>
+      <div data-tour="mon-lib-kpi" className={`grid grid-cols-1 sm:grid-cols-2 ${isIPad ? '' : 'lg:grid-cols-4'} gap-3.5`}>
         <EditorialKpiCard
           tone="emerald"
           label="Tài liệu thư viện"
@@ -231,7 +231,7 @@ export const LibraryMonitorSection: React.FC<LibraryMonitorSectionProps> = ({
       {/* 3 Khung biểu đồ trực quan Thư viện số */}
       <div className={`grid grid-cols-1 ${isIPad ? 'md:grid-cols-2' : 'lg:grid-cols-3'} gap-4`}>
         {/* Cột 1: Donut thể loại */}
-        <div className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-white/[0.08] p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col gap-3 min-w-0">
+        <div data-tour="mon-lib-donut" className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-white/[0.08] p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col gap-3 min-w-0">
           <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-white/[0.06]">
             <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <PieChart className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
@@ -253,7 +253,7 @@ export const LibraryMonitorSection: React.FC<LibraryMonitorSectionProps> = ({
         </div>
 
         {/* Cột 2: Top đọc nhiều nhất (huy hiệu hạng #1-#5) */}
-        <div className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-white/[0.08] p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col gap-3 min-w-0">
+        <div data-tour="mon-lib-top" className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-white/[0.08] p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col gap-3 min-w-0">
           <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-white/[0.06]">
             <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Award className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
@@ -312,7 +312,7 @@ export const LibraryMonitorSection: React.FC<LibraryMonitorSectionProps> = ({
         </div>
 
         {/* Cột 3: Quy mô kho lưu trữ — Hero dung lượng + Vòng nguyên vẹn + 4 ô chỉ số mật độ + Thanh phân bổ */}
-        <div className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-white/[0.08] p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-3.5 min-w-0">
+        <div data-tour="mon-lib-store" className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-white/[0.08] p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-3.5 min-w-0">
           <div className="space-y-3.5">
             {/* Header */}
             <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-white/[0.06]">

@@ -66,7 +66,7 @@ export const DocumentFilters: React.FC<DocumentFiltersProps> = ({
   }, [selectedUnit, units]);
 
   return (
-    <div className="bg-white/90 dark:bg-slate-900/80 backdrop-blur-md p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3.5 shadow-sm transition-colors duration-200">
+    <div data-tour="desk-filters" className="bg-white/90 dark:bg-slate-900/80 backdrop-blur-md p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3.5 shadow-sm transition-colors duration-200">
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
         {/* Search Input */}
         <div className="relative">
@@ -179,7 +179,7 @@ export const DocumentFilters: React.FC<DocumentFiltersProps> = ({
         </div>
 
         {/* Nút Xóa bộ lọc & Làm mới */}
-        <div className="flex items-center gap-2 justify-end shrink-0 ml-auto">
+        <div data-tour="desk-filter-tools" className="flex items-center gap-2 justify-end shrink-0 ml-auto">
           <button
             type="button"
             onClick={onReset}

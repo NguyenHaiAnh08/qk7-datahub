@@ -4,7 +4,7 @@ import { ShieldCheck, Lock, AlertTriangle, BarChart2, ChevronDown } from 'lucide
 import { User } from '../../types';
 import { ROUTE_PATHS } from '../../routes/routePaths';
 import { useDeviceMode } from '../../contexts/DeviceModeContext';
-import { GuestTourButton } from '../common/GuestTourButton';
+import { TourButton } from '../common/TourButton';
 
 export interface SecurityBannerProps {
   user: User | null;
@@ -121,7 +121,7 @@ export const SecurityBanner: React.FC<SecurityBannerProps> = ({
             <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-300 ${showStats ? 'rotate-180' : ''}`} />
           </button>
         )}
-        <GuestTourButton tour="portal" />
+        <TourButton area="vanban" />
         {isGuest ? (
           <Link
             id="tour-upgrade-btn"

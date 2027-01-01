@@ -7,6 +7,7 @@ import type { LucideIcon } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { ROUTE_PATHS } from '../../routes/routePaths';
 import { isTrainingPortal } from '../../utils/portal';
+import { useTour } from '../../contexts/TourContext';
 
 export type MainNavKey = 'portal' | 'lectures' | 'classrooms' | 'library' | 'admin';
 
@@ -57,6 +58,8 @@ export const MainNavBar: React.FC<MainNavBarProps> = ({ activeNav: explicitActiv
   const panelRef = useRef<HTMLDivElement | null>(null);
   const closeTimer = useRef<number | null>(null);
   const focusFirst = useRef(false);
+  /** Hướng dẫn đang dẫn vào menu xổ này: giữ nó mở, không đóng khi bấm ra ngoài hay cuộn */
+  const { navPanel: forcedKey } = useTour();
 
   // ── Mục đang chọn ──
   const activeKey: MainNavKey | undefined = useMemo(() => {
@@ -79,7 +82,8 @@ export const MainNavBar: React.FC<MainNavBarProps> = ({ activeNav: explicitActiv
   // ── Danh mục điều hướng: chỉ hiện mục/tác vụ mà vai trò có quyền ──
   const items: NavItem[] = useMemo(() => {
     const isGuest = !user || user.user_id === 'GUEST';
-    const hasUnit = !isGuest && Boolean(user?.unit_id || user?.unit_name);
+    // Trang đơn vị đọc kho văn bản: máy chủ đòi DOC_VIEW, không có thì đừng mời vào
+    const hasUnit = !isGuest && Boolean(user?.unit_id || user?.unit_name) && hasPermission('DOC_VIEW');
     const canDesk = hasPermission('DOC_UPLOAD') || hasPermission('DOC_EDIT') || hasPermission('DOC_PARSE');
     const canLectures = Boolean(hasPermission('LECTURE_VIEW') || isGuest);
     // Trang Giám sát dành riêng cho chỉ huy/quản lý (quyền COMMAND_VIEW), không mở theo LECTURE_VIEW
@@ -235,7 +239,7 @@ export const MainNavBar: React.FC<MainNavBarProps> = ({ activeNav: explicitActiv
   // Đóng khi đổi trang, bấm ra ngoài, cuộn, đổi cỡ cửa sổ, nhấn Esc
   useEffect(() => { closeMenu(); }, [path, search, closeMenu]);
   useEffect(() => {
-    if (!openKey) return;
+    if (!openKey || forcedKey) return;
     const onPointerDown = (e: PointerEvent) => {
       const target = e.target as Node;
       const btn = buttonRefs.current[openKey];
@@ -258,8 +262,15 @@ export const MainNavBar: React.FC<MainNavBarProps> = ({ activeNav: explicitActiv
       window.removeEventListener('resize', closeMenu);
       window.removeEventListener('scroll', closeMenu, true);
     };
-  }, [openKey, closeMenu]);
+  }, [openKey, forcedKey, closeMenu]);
   useEffect(() => () => clearCloseTimer(), []);
+  // Khai báo sau hiệu ứng đóng khi đổi trang để menu vẫn mở sau khi hướng dẫn chuyển trang
+  useEffect(() => {
+    if (!forcedKey) return undefined;
+    openMenu(forcedKey);
+    return () => closeMenu();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [forcedKey, path]);
 
   // Bàn phím: ArrowDown từ nút mở menu và đưa focus vào mục đầu
   useEffect(() => {
@@ -370,6 +381,7 @@ export const MainNavBar: React.FC<MainNavBarProps> = ({ activeNav: explicitActiv
               <motion.div
                 key={openItem.key}
                 ref={panelRef}
+                data-tour={`nav-panel-${openItem.key}`}
                 role="menu"
                 aria-label={openItem.label}
                 initial={{ opacity: 0, y: -6 }}
@@ -387,6 +399,7 @@ export const MainNavBar: React.FC<MainNavBarProps> = ({ activeNav: explicitActiv
                   return (
                     <Link
                       key={child.key}
+                      data-tour={`nav-child-${child.key}`}
                       to={child.to}
                       role="menuitem"
                       aria-current={active ? 'page' : undefined}

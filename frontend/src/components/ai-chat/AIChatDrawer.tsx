@@ -46,7 +46,7 @@ interface ChatMessage {
 
 export const AIChatDrawer: React.FC = () => {
   const { isDark } = useTheme();
-  const { user } = useAuth();
+  const { user, isGuest } = useAuth();
   const { isChatOpen, setIsChatOpen, aiStatus, setAiStatus } = useAIChat();
 
   const [inputText, setInputText] = useState<string>('');
@@ -155,7 +155,9 @@ export const AIChatDrawer: React.FC = () => {
       scrollToBottom();
       // Focus vào ô nhập liệu khi mở
       setTimeout(() => inputRef.current?.focus(), 150);
-      checkServiceStatus();
+      // Máy chủ chặn khách ở /api/ai nên không hỏi trạng thái (chỉ nhận về 401)
+      if (isGuest) setAiStatus('checking');
+      else checkServiceStatus();
     }
   }, [isChatOpen, messages, loading]);
 
@@ -254,7 +256,7 @@ export const AIChatDrawer: React.FC = () => {
     fileIdOverride?: string
   ) => {
     const textToSend = (customPrompt || inputText).trim();
-    if (!textToSend || (loading && !isRetry)) return;
+    if (isGuest || !textToSend || (loading && !isRetry)) return;
 
     setLastQuery(textToSend);
     lastUserQueryRef.current = textToSend;
@@ -470,21 +472,23 @@ export const AIChatDrawer: React.FC = () => {
                       <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white truncate">
                         Trợ lý AI - Trung Tâm dữ liệu số
                       </h3>
-                      <span
-                        className={`inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
-                          aiStatus === 'online'
-                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30'
-                            : 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30'
-                        }`}
-                        title={aiStatus === 'online' ? 'DeepTutor Vector DB Sẵn Sàng' : 'Smart SQL Fallback'}
-                      >
+                      {!isGuest && (
                         <span
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            aiStatus === 'online' ? 'bg-emerald-500' : 'bg-amber-500'
+                          className={`inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                            aiStatus === 'online'
+                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30'
+                              : 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30'
                           }`}
-                        />
-                        <span>{aiStatus === 'online' ? 'DeepTutor RAG' : 'SQL Fallback'}</span>
-                      </span>
+                          title={aiStatus === 'online' ? 'DeepTutor Vector DB Sẵn Sàng' : 'Smart SQL Fallback'}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              aiStatus === 'online' ? 'bg-emerald-500' : 'bg-amber-500'
+                            }`}
+                          />
+                          <span>{aiStatus === 'online' ? 'DeepTutor RAG' : 'SQL Fallback'}</span>
+                        </span>
+                      )}
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate flex items-center space-x-1.5 mt-0.5">
                       <span>Trường Quân Sự QK7</span>
@@ -559,6 +563,11 @@ export const AIChatDrawer: React.FC = () => {
                         Hệ thống tra cứu thông minh tích hợp RAG, vector hóa dữ liệu quân sự và kiểm soát phân cấp bí mật 5 cấp độ.
                       </p>
                     </div>
+                    {isGuest && (
+                      <p className="max-w-sm mx-auto rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-3 text-xs font-semibold leading-relaxed text-amber-800 dark:text-amber-300">
+                        Trợ lý AI dành cho cán bộ đã đăng nhập. Đại biểu tham quan chưa đặt câu hỏi được.
+                      </p>
+                    )}
                   </div>
                 )}
 
@@ -828,9 +837,9 @@ export const AIChatDrawer: React.FC = () => {
                         handleSend();
                       }
                     }}
-                    placeholder="Tra cứu quy định, văn thư, hỏi đáp kế hoạch tác chiến..."
+                    placeholder={isGuest ? 'Đăng nhập tài khoản cán bộ để đặt câu hỏi' : 'Tra cứu quy định, văn thư, hỏi đáp kế hoạch tác chiến...'}
                     className="flex-1 bg-transparent text-xs sm:text-sm focus:outline-none px-1 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 resize-none max-h-[120px] py-1.5 scrollbar-thin"
-                    disabled={loading}
+                    disabled={loading || isGuest}
                   />
 
                   <button
@@ -849,7 +858,7 @@ export const AIChatDrawer: React.FC = () => {
                   </button>
                 </div>
                 <div className="text-[10px] text-slate-400 dark:text-slate-500 text-center mt-2">
-                  Nhấn Enter để gửi • Shift + Enter để xuống dòng • Esc để đóng khung chat
+                  {isGuest ? 'Esc để đóng khung chat' : 'Nhấn Enter để gửi • Shift + Enter để xuống dòng • Esc để đóng khung chat'}
                 </div>
               </div>
             </motion.div>

@@ -1,12 +1,12 @@
 import { ROUTE_PATHS } from '../routes/routePaths';
-import type { GuestTour, GuestTourId } from '../types/guestTour';
+import type { GuestTourId, Tour } from '../types/tour';
 
 /**
  * Nội dung hướng dẫn cho tài khoản Đại biểu. Chỉ mô tả đúng những gì Đại biểu nhìn thấy;
  * việc của cán bộ (mở ca dạy, giảng dạy) có câu nói rõ là để tham khảo.
  */
 
-const headerTour: GuestTour = {
+const headerTour: Tour = {
   id: 'header',
   name: 'Thanh đầu trang',
   summary: 'Logo, ba mục chính, các nút tiện ích và tài khoản đại biểu',
@@ -71,10 +71,10 @@ const headerTour: GuestTour = {
       id: 'header-ai',
       chapter: 'Tiện ích',
       title: 'Trợ lý AI',
-      body: 'Bấm để mở khung hỏi đáp ở cạnh phải. Quý đại biểu hỏi bằng tiếng Việt như khi nói chuyện, trợ lý tìm trong tài liệu được phép xem rồi trả lời.',
+      body: 'Bấm để mở khung hỏi đáp ở cạnh phải. Cán bộ hỏi bằng tiếng Việt như khi nói chuyện, trợ lý tìm trong tài liệu người hỏi được phép xem rồi trả lời.',
       targets: ['#tour-ai-button'],
       figure: 'ai-chat',
-      note: 'Chấm xanh trên nút: trợ lý sẵn sàng. Chấm vàng: đang kiểm tra kết nối, hoặc trợ lý chỉ trả lời được ở mức hạn chế.',
+      note: 'Phần đặt câu hỏi dành cho cán bộ đã đăng nhập. Đại biểu tham quan mở xem được khung hỏi đáp.',
     },
     {
       id: 'header-account',
@@ -107,7 +107,7 @@ const headerTour: GuestTour = {
   ],
 };
 
-const portalTour: GuestTour = {
+const portalTour: Tour = {
   id: 'portal',
   name: 'Văn bản số',
   summary: 'Đọc hiểu chỉ số, biểu đồ, cách tìm và mở văn bản',
@@ -339,7 +339,7 @@ const portalTour: GuestTour = {
   ],
 };
 
-const lecturesTour: GuestTour = {
+const lecturesTour: Tour = {
   id: 'lectures',
   name: 'Bài giảng số',
   summary: 'Tìm, xem bài giảng và cách một giờ dạy diễn ra',
@@ -490,7 +490,7 @@ const lecturesTour: GuestTour = {
   ],
 };
 
-const libraryTour: GuestTour = {
+const libraryTour: Tour = {
   id: 'library',
   name: 'Thư viện số',
   summary: 'Tìm sách, dùng phòng đọc lật trang và tải sách',
@@ -641,7 +641,7 @@ const libraryTour: GuestTour = {
   ],
 };
 
-export const GUEST_TOURS: Record<GuestTourId, GuestTour> = {
+export const GUEST_TOURS: Record<GuestTourId, Tour> = {
   header: headerTour,
   portal: portalTour,
   lectures: lecturesTour,

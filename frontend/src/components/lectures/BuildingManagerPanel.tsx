@@ -96,7 +96,7 @@ const BuildingFormModal: React.FC<BuildingModalProps> = ({
         className="fixed inset-0"
         onClick={() => !saving && onClose()}
       />
-      <div
+      <div data-tour="adm-bld-form"
         role="dialog"
         aria-modal="true"
         className="w-full max-w-lg bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-white/10 shadow-2xl relative z-10 overflow-hidden flex flex-col"
@@ -117,7 +117,7 @@ const BuildingFormModal: React.FC<BuildingModalProps> = ({
               </p>
             </div>
           </div>
-          <button
+          <button data-tour="adm-bld-close"
             type="button"
             disabled={saving}
             onClick={onClose}
@@ -394,7 +394,7 @@ export const BuildingManagerPanel: React.FC<Props> = ({ canManage = true, onChan
   return (
     <div className="space-y-4">
       {/* ── 1. KHỐI LƯU Ý AN TOÀN QUÂN SỰ (ĐƯỢC ĐƯA LÊN TRÊN BỘ LỌC FILTER) ── */}
-      <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-300/80 dark:border-amber-700/50 text-xs text-amber-950 dark:text-amber-200 flex items-start gap-3 shadow-2xs">
+      <div data-tour="adm-bld-note" className="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-300/80 dark:border-amber-700/50 text-xs text-amber-950 dark:text-amber-200 flex items-start gap-3 shadow-2xs">
         <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
           <Info className="w-4 h-4 stroke-[2.2]" />
         </div>
@@ -409,7 +409,7 @@ export const BuildingManagerPanel: React.FC<Props> = ({ canManage = true, onChan
       </div>
 
       {/* ── 2. THANH CÔNG CỤ ĐIỀU KHIỂN & BỘ LỌC ── */}
-      <div className="bg-white dark:bg-[#111827] p-4 rounded-2xl border border-slate-200 dark:border-white/[0.08] shadow-xs flex flex-col lg:flex-row lg:flex-wrap items-stretch lg:items-center justify-between gap-3">
+      <div data-tour="adm-bld-tools" className="bg-white dark:bg-[#111827] p-4 rounded-2xl border border-slate-200 dark:border-white/[0.08] shadow-xs flex flex-col lg:flex-row lg:flex-wrap items-stretch lg:items-center justify-between gap-3">
         <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 flex-1 min-w-0">
           {/* Ô Tìm Kiếm */}
           <div className="relative flex-1 min-w-[160px] max-w-md">
@@ -450,7 +450,7 @@ export const BuildingManagerPanel: React.FC<Props> = ({ canManage = true, onChan
         </div>
 
         {/* Nút View Mode (Lucian #308), Làm mới, Thêm khu */}
-        <div className="flex items-center gap-2 shrink-0 self-end md:self-center">
+        <div data-tour="adm-bld-actions" className="flex items-center gap-2 shrink-0 self-end md:self-center">
           <GridListToggle
             ariaLabel="Chế độ hiển thị khu giảng đường"
             value={viewMode}
@@ -499,7 +499,7 @@ export const BuildingManagerPanel: React.FC<Props> = ({ canManage = true, onChan
           <p className="text-xs font-bold text-slate-600 dark:text-slate-400">Đang tải danh mục khu giảng đường...</p>
         </div>
       ) : (
-        <div ref={morphStageRef} className="u308-stage">
+        <div data-tour="adm-bld-list" ref={morphStageRef} className="u308-stage">
           {viewMode === 'grid' ? (
             /* ── DẠNG THẺ KHU (GRID CARDS) — HIỆN ĐẠI, TRỰC QUAN ── */
             <>

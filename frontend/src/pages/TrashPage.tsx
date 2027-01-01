@@ -410,7 +410,7 @@ export const TrashPage: React.FC<TrashPageProps> = ({ embedded = false }) => {
   const pageContent = (
     <div className="space-y-4">
       {/* ── 1. EXECUTIVE COMMAND HEADER SURFACE ── */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 border-l-4 border-l-[#b91c1c] dark:border-l-rose-500 shadow-xs">
+      <div data-tour="adm-tr-head" className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 border-l-4 border-l-[#b91c1c] dark:border-l-rose-500 shadow-xs">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5 min-w-0">
             <div className="w-11 h-11 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200/80 dark:border-rose-500/30 flex items-center justify-center shrink-0 text-[#b91c1c] dark:text-rose-400">
@@ -438,7 +438,7 @@ export const TrashPage: React.FC<TrashPageProps> = ({ embedded = false }) => {
           </div>
 
           {/* Cụm nút tác vụ cân đối (min-h-[38px], phẳng sắc nét theo TOKENS.md) */}
-          <div className="flex items-center flex-wrap gap-2 shrink-0 self-stretch sm:self-start lg:self-center">
+          <div data-tour="adm-tr-actions" className="flex items-center flex-wrap gap-2 shrink-0 self-stretch sm:self-start lg:self-center">
             <button
               type="button"
               disabled={loading || batchLoading}
@@ -487,7 +487,7 @@ export const TrashPage: React.FC<TrashPageProps> = ({ embedded = false }) => {
       </div>
 
       {/* ── 2. SEARCH, CLEARANCE FILTER & SORT TOOLBAR ── */}
-      <div className="p-2.5 sm:p-3 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
+      <div data-tour="adm-tr-filters" className="p-2.5 sm:p-3 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
         <div className="relative flex-1 min-w-0">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           <input
@@ -541,7 +541,7 @@ export const TrashPage: React.FC<TrashPageProps> = ({ embedded = false }) => {
       </div>
 
       {/* ── 3. TACTICAL DATA GRID & CONTEXTUAL BATCH BAR ── */}
-      <div className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden transition-colors duration-200">
+      <div data-tour="adm-tr-table" className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden transition-colors duration-200">
         {/* Thanh hành động hàng loạt khi có dòng được chọn */}
         {selectedDocs.length > 0 && (
           <div className="px-4 py-2.5 bg-emerald-50/80 dark:bg-emerald-950/35 border-b border-emerald-200/80 dark:border-emerald-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -731,7 +731,7 @@ export const TrashPage: React.FC<TrashPageProps> = ({ embedded = false }) => {
 
                       {/* 7. Cột Thao tác */}
                       <td className="py-3.5 pl-3 pr-4 text-right whitespace-nowrap qk7-sticky-action-td">
-                        <div className="inline-flex items-center justify-end gap-1.5">
+                        <div data-tour="adm-tr-row-actions" className="inline-flex items-center justify-end gap-1.5">
                           {hasPermission('DOC_RESTORE') && (
                             <button
                               type="button"
@@ -778,7 +778,7 @@ export const TrashPage: React.FC<TrashPageProps> = ({ embedded = false }) => {
 
         {/* Chân bảng & Phân trang 30 tài liệu / trang */}
         {filteredDocs.length > 0 && (
-          <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
+          <div data-tour="adm-tr-paging" className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
             <div>
               Hiển thị{' '}
               <strong className="font-mono tabular-nums font-bold text-slate-900 dark:text-white">

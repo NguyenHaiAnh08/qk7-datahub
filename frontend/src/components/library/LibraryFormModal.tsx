@@ -325,7 +325,7 @@ export const LibraryFormModal: React.FC<LibraryFormModalProps> = ({
       }}
     >
       {/* ─── Header cố định ─────────────────────────────────────────────── */}
-      <div className="flex items-start justify-between gap-3 px-5 sm:px-6 py-4 border-b border-slate-200/80 dark:border-white/[0.08] bg-gradient-to-r from-emerald-50/75 via-white to-white dark:from-emerald-950/35 dark:via-[#111827] dark:to-[#111827]">
+      <div data-tour="libform-head" className="flex items-start justify-between gap-3 px-5 sm:px-6 py-4 border-b border-slate-200/80 dark:border-white/[0.08] bg-gradient-to-r from-emerald-50/75 via-white to-white dark:from-emerald-950/35 dark:via-[#111827] dark:to-[#111827]">
         <div className="flex items-center gap-3.5 min-w-0">
           <div
             className={`w-11 h-11 rounded-2xl shrink-0 flex items-center justify-center text-white shadow-md ${
@@ -405,7 +405,7 @@ export const LibraryFormModal: React.FC<LibraryFormModalProps> = ({
             )}
 
             {/* Vùng tải tệp PDF — Lucian UX/UI Prompt #032 */}
-            <div>
+            <div data-tour="libform-file">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                   1. Tệp tài liệu PDF {!isEdit && <span className="text-red-500">*</span>}
@@ -450,7 +450,7 @@ export const LibraryFormModal: React.FC<LibraryFormModalProps> = ({
             </div>
 
             {/* Vùng ảnh bìa với khung xem trước gáy sách trực tiếp */}
-            <div>
+            <div data-tour="libform-cover">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                   2. Ảnh bìa sách
@@ -532,7 +532,7 @@ export const LibraryFormModal: React.FC<LibraryFormModalProps> = ({
           </div>
 
           {/* Cột Phải: Biểu mẫu biên mục chi tiết */}
-          <div className="p-5 sm:p-6 bg-white dark:bg-[#111827]">
+          <div data-tour="libform-info" className="p-5 sm:p-6 bg-white dark:bg-[#111827]">
             <div className="flex items-center gap-2 mb-3.5">
               <BookOpen className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
               <span className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
@@ -761,7 +761,7 @@ export const LibraryFormModal: React.FC<LibraryFormModalProps> = ({
         )}
 
         {/* Hàng nút thao tác chính */}
-        <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5">
+        <div data-tour="libform-footer" className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
             {hasReadyFields ? (
               <>

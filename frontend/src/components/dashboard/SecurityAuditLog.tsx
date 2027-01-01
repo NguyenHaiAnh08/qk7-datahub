@@ -739,7 +739,7 @@ export const SecurityAuditLog: React.FC<SecurityAuditLogProps> = ({ showToast })
   return (
     <div className="space-y-4">
       {/* HEADER SECTION: TIÊU ĐỀ & AUTO-REFRESH STATUS */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div data-tour="adm-log-head" className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/10 dark:border-emerald-500/20 dark:text-emerald-400">
@@ -757,7 +757,7 @@ export const SecurityAuditLog: React.FC<SecurityAuditLogProps> = ({ showToast })
         </div>
 
         {/* Live Indicator, Auto-refresh & Quick Actions */}
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div data-tour="adm-log-actions" className="flex flex-wrap items-center gap-2.5">
           {/* Live Indicator Badge */}
           <button
             onClick={() => setIsPaused(!isPaused)}
@@ -836,7 +836,7 @@ export const SecurityAuditLog: React.FC<SecurityAuditLogProps> = ({ showToast })
       </div>
 
       {/* 2. SECURITY KPI SUMMARY CARDS (GRID 4 CỘT) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div data-tour="adm-log-kpi" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {/* Card 1: Tổng hoạt động */}
         <div
           onClick={() => setSeverityFilter('ALL')}
@@ -945,7 +945,7 @@ export const SecurityAuditLog: React.FC<SecurityAuditLogProps> = ({ showToast })
       </div>
 
       {/* 3. TOOLBAR: SCOPE & SEVERITY PILLS & SEARCH & ACTIONS */}
-      <div className="p-3 bg-white border border-slate-200/80 text-slate-700 rounded-2xl flex flex-col gap-2.5 shadow-xs dark:bg-[#111827]/80 dark:backdrop-blur-md dark:border-slate-800 dark:text-slate-200">
+      <div data-tour="adm-log-toolbar" className="p-3 bg-white border border-slate-200/80 text-slate-700 rounded-2xl flex flex-col gap-2.5 shadow-xs dark:bg-[#111827]/80 dark:backdrop-blur-md dark:border-slate-800 dark:text-slate-200">
         {/* Dòng 1: Bộ chọn Chu kỳ Scope + Bộ lọc hành động & Tìm kiếm */}
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
           {/* Scope Toggle: Tháng hiện tại (Hoạt động) / Kho lưu trữ / Tất cả */}
@@ -1026,7 +1026,7 @@ export const SecurityAuditLog: React.FC<SecurityAuditLogProps> = ({ showToast })
         </div>
 
         {/* Dòng 2: Mức độ (Xuống dòng riêng biệt, giữ liền mạch cả 4 nút phân loại) */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800/60">
+        <div data-tour="adm-log-severity" className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800/60">
           <span className="text-xs font-medium text-slate-500 dark:text-slate-400 mr-1 flex items-center gap-1">
             <SlidersHorizontal className="w-3.5 h-3.5" /> Mức độ:
           </span>
@@ -1077,7 +1077,7 @@ export const SecurityAuditLog: React.FC<SecurityAuditLogProps> = ({ showToast })
       </div>
 
       {/* 4. TABLE SECTION (CHUẨN CẢ LIGHT & DARK NIGHT MODE) */}
-      <div className="bg-white rounded-2xl overflow-hidden border border-slate-200 shadow-sm dark:bg-[#111827]/80 dark:backdrop-blur-md dark:border-slate-800 dark:shadow-xl">
+      <div data-tour="adm-log-table" className="bg-white rounded-2xl overflow-hidden border border-slate-200 shadow-sm dark:bg-[#111827]/80 dark:backdrop-blur-md dark:border-slate-800 dark:shadow-xl">
         <div ref={containerRef} onScroll={onScroll} className="overflow-x-auto overflow-y-auto max-h-[640px]" style={{ WebkitOverflowScrolling: 'touch' }}>
           <table className={`w-full text-left text-xs ${filteredLogs.length > 0 ? 'min-w-[920px]' : ''}`}>
             <thead className="bg-slate-50 text-slate-600 uppercase text-[11px] border-b border-slate-200 font-semibold tracking-wider dark:bg-slate-900/90 dark:text-slate-400 dark:border-slate-800">
@@ -1251,7 +1251,7 @@ export const SecurityAuditLog: React.FC<SecurityAuditLogProps> = ({ showToast })
         </div>
 
         {/* 5. FOOTER: PHÂN TRANG CHUYÊN NGHIỆP */}
-        <div className="p-3.5 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600 bg-slate-50/90 dark:border-slate-800 dark:text-slate-400 dark:bg-slate-900/90">
+        <div data-tour="adm-log-footer" className="p-3.5 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600 bg-slate-50/90 dark:border-slate-800 dark:text-slate-400 dark:bg-slate-900/90">
           {/* Bên trái: Thông tin hiển thị */}
           <div className="flex items-center gap-2">
             <span>
@@ -1302,7 +1302,7 @@ export const SecurityAuditLog: React.FC<SecurityAuditLogProps> = ({ showToast })
             />
 
             {/* Modal Card */}
-            <motion.div
+            <motion.div data-tour="adm-log-detail"
               initial={{ opacity: 0, scale: 0.95, y: 15 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 15 }}
@@ -1332,7 +1332,7 @@ export const SecurityAuditLog: React.FC<SecurityAuditLogProps> = ({ showToast })
                     </div>
                   </div>
                 </div>
-                <button
+                <button data-tour="adm-log-close"
                   onClick={() => setSelectedLog(null)}
                   className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 dark:hover:text-white dark:hover:bg-slate-800 transition cursor-pointer"
                 >

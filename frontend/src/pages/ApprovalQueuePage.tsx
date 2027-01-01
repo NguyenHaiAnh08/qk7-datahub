@@ -445,11 +445,11 @@ export const ApprovalQueuePage: React.FC<{ module?: ApprovalModule; embedded?: b
   }, [selected]);
 
   return (
-    <div className="space-y-5 font-sans">
+    <div data-tour="adm-ap-root" className="space-y-5 font-sans">
       {/* ========================================================= */}
       {/* HEADER: HÀNG CHỜ PHÊ DUYỆT 100% DIỆN TÍCH               */}
       {/* ========================================================= */}
-      <div className={`${embedded ? 'hidden' : 'flex'} flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs`}>
+      <div data-tour="adm-ap-head" className={`${embedded ? 'hidden' : 'flex'} flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs`}>
         <div>
           <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-600 dark:text-amber-400">
@@ -496,7 +496,7 @@ export const ApprovalQueuePage: React.FC<{ module?: ApprovalModule; embedded?: b
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-3">
+        <div data-tour="adm-ap-list" className="grid grid-cols-1 gap-3">
           {items.map((req) => {
             const isPin = req.http_path.includes('/pin/generate') || req.required_permission === 'PERM-USR-08';
             // 'Quên' / 'cấp lại': chữ của các yêu cầu cũ còn trong hàng chờ
@@ -512,7 +512,7 @@ export const ApprovalQueuePage: React.FC<{ module?: ApprovalModule; embedded?: b
             );
 
             return (
-              <div
+              <div data-tour="adm-ap-card"
                 key={req.request_id}
                 className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-emerald-500/50 dark:hover:border-emerald-500/40 transition-all duration-200 shadow-xs hover:shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4"
               >
@@ -629,7 +629,7 @@ export const ApprovalQueuePage: React.FC<{ module?: ApprovalModule; embedded?: b
 
                 {/* Cụm Nút Chiến Thuật: Mở Đối Chiếu & Kiểm Duyệt */}
                 <div className="flex items-center gap-2 shrink-0 self-end md:self-center">
-                  <button
+                  <button data-tour="adm-ap-review"
                     onClick={() => {
                       setSelected(req);
                       setRejectNote('');

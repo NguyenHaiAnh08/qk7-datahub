@@ -299,7 +299,7 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({
     >
       {/* Header Tổng quan toàn hệ thống */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-5 border-b border-slate-100 dark:border-white/[0.06]">
-        <div className="flex items-center gap-3 min-w-0">
+        <div data-tour="mon-ov-head" className="flex items-center gap-3 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 ring-1 ring-emerald-600/20 dark:ring-emerald-400/25 flex items-center justify-center text-emerald-700 dark:text-emerald-300 shrink-0">
             <Gauge className="w-5 h-5" />
           </div>
@@ -326,7 +326,7 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({
               Làm mới
             </button>
           )}
-          <button
+          <button data-tour="mon-collapse"
             type="button"
             onClick={toggle}
             aria-expanded={!collapsed}
@@ -363,7 +363,7 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({
           )}
 
           {/* ── 4 THẺ KPI CHỦ CHỐT TOÀN HỆ THỐNG ── */}
-          <div className={`grid grid-cols-1 sm:grid-cols-2 ${isIPad ? '' : 'lg:grid-cols-4'} gap-3.5`}>
+          <div data-tour="mon-kpi" className={`grid grid-cols-1 sm:grid-cols-2 ${isIPad ? '' : 'lg:grid-cols-4'} gap-3.5`}>
             <EditorialKpiCard
               tone="emerald"
               label="Tài liệu số"
@@ -503,7 +503,7 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({
 
           {/* ── CỤM 3 ĐỒNG HỒ CUNG TRÒN SỨC KHỎE HỆ THỐNG (RADIAL ARC GAUGES) ── */}
           {data && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+            <div data-tour="mon-gauges" className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
               <RadialArcGauge
                 title="Độ sẵn sàng bài giảng"
                 valuePct={publishedPct}
@@ -544,7 +544,7 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({
           )}
 
           {/* ── KHỐI 1: HỆ THỐNG TÀI LIỆU (CỘT ĐỨNG 5 MÀU + XẾP HẠNG ĐƠN VỊ + DONUT THỂ LOẠI) ── */}
-          <div>
+          <div data-tour="mon-docs">
             <SectionTitle
               icon={<FileText className="w-4 h-4" />}
               title="Hệ thống tài liệu"
@@ -554,7 +554,7 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({
             />
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {/* Cột 1: Biểu đồ cột đứng 5 cấp độ mật */}
-              <div className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-white/[0.08] p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-3 min-w-0">
+              <div data-tour="mon-doc-levels" className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-white/[0.08] p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-3 min-w-0">
                 <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-white/[0.06]">
                   <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                     <Lock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
@@ -573,7 +573,7 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({
               </div>
 
               {/* Cột 2: Đơn vị ban hành (xếp hạng rõ tỷ trọng) */}
-              <div className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-white/[0.08] p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col gap-3 min-w-0">
+              <div data-tour="mon-doc-units" className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-white/[0.08] p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col gap-3 min-w-0">
                 <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-white/[0.06]">
                   <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                     <Building2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
@@ -625,7 +625,7 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({
               </div>
 
               {/* Cột 3: Donut loại văn bản (span trọn hàng trên màn 2 cột md để không để lại hố trắng 50%) */}
-              <div className="md:col-span-2 lg:col-span-1 bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-white/[0.08] p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col gap-3 min-w-0">
+              <div data-tour="mon-doc-types" className="md:col-span-2 lg:col-span-1 bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-white/[0.08] p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col gap-3 min-w-0">
                 <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-white/[0.06]">
                   <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                     <Layers className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
@@ -659,7 +659,7 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({
 
           {/* ── KHỐI CẢNH BÁO TRẦM TRỌNG KHI AN TOÀN AN NINH <= 40% (>= 6 SỰ CỐ CHƯA RÀ SOÁT) ── */}
           {isCriticalSecurity && (
-            <div
+            <div data-tour="mon-critical"
               role="alert"
               className="rounded-2xl border-2 border-rose-500/50 dark:border-rose-500/60 bg-rose-50/90 dark:bg-rose-950/35 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5"
             >
@@ -717,7 +717,7 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({
           {/* ── KHỐI 3: HUẤN LUYỆN & AN NINH TRONG NGÀY ── */}
           <div className={`grid grid-cols-1 ${isIPad ? 'xl:grid-cols-2' : 'lg:grid-cols-2'} gap-4`}>
             {/* Trái: Bài giảng số & ca dạy */}
-            <div className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-white/[0.08] p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-3.5">
+            <div data-tour="mon-lectures" className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-white/[0.08] p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-3.5">
               <SectionTitle
                 icon={<GraduationCap className="w-4 h-4" />}
                 title="Bài giảng số và ca dạy"
@@ -801,7 +801,7 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({
             </div>
 
             {/* Phải: An ninh trong 24 giờ qua (Vừa Chart tỷ trọng + Vừa 3 KPI + Quy trình rà soát SOC) */}
-            <div className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-white/[0.08] p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-3.5">
+            <div data-tour="mon-security" className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-white/[0.08] p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-3.5">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2.5">
                   <span
@@ -883,7 +883,7 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({
               />
 
               {/* 3 Thẻ KPI 24h */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div data-tour="mon-sec-cards" className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <div
                   className={`rounded-xl border p-3 ${
                     unresolvedFailed24h > 0
@@ -973,7 +973,7 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({
 
               {/* Thanh hành động rà soát cảnh báo SOC dành cho Admin / Kiểm toán (AUDIT_VIEW) */}
               {canAuditSecurity && securityRisks24h > 0 && (
-                <div className="rounded-xl border border-slate-200/80 dark:border-white/[0.08] bg-slate-50/70 dark:bg-white/[0.02] p-3 space-y-2.5">
+                <div data-tour="mon-sec-actions" className="rounded-xl border border-slate-200/80 dark:border-white/[0.08] bg-slate-50/70 dark:bg-white/[0.02] p-3 space-y-2.5">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <button
                       type="button"
@@ -1012,7 +1012,7 @@ export const SystemOverviewPanel: React.FC<SystemOverviewPanelProps> = ({
                   </div>
 
                   {showAlertDetails && sec?.recent_alerts && sec.recent_alerts.length > 0 && (
-                    <div className="space-y-1.5 pt-2 border-t border-slate-200/70 dark:border-white/[0.06] max-h-[180px] overflow-y-auto pr-1">
+                    <div data-tour="mon-sec-details" className="space-y-1.5 pt-2 border-t border-slate-200/70 dark:border-white/[0.06] max-h-[180px] overflow-y-auto pr-1">
                       {sec.recent_alerts.map((al) => (
                         <div
                           key={al.log_id}

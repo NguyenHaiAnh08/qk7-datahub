@@ -559,7 +559,7 @@ export const LibraryCategoriesAdminPanel: React.FC = () => {
   return (
     <div className="space-y-4 font-sans">
       {/* Header */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 border-l-4 border-l-[#166534] dark:border-l-emerald-500 shadow-xs">
+      <div data-tour="adm-lcat-head" className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 border-l-4 border-l-[#166534] dark:border-l-emerald-500 shadow-xs">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5 min-w-0">
             <div className="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/80 dark:border-emerald-500/30 flex items-center justify-center shrink-0 text-[#166534] dark:text-emerald-400">
@@ -580,7 +580,7 @@ export const LibraryCategoriesAdminPanel: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 self-stretch sm:self-start lg:self-center shrink-0">
+          <div data-tour="adm-lcat-actions" className="flex items-center gap-2 self-stretch sm:self-start lg:self-center shrink-0">
             <button
               type="button"
               onClick={loadCategories}
@@ -603,7 +603,7 @@ export const LibraryCategoriesAdminPanel: React.FC = () => {
       </div>
 
       {/* Toolbar */}
-      <div className="p-2.5 sm:p-3 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
+      <div data-tour="adm-lcat-filters" className="p-2.5 sm:p-3 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
         <div className="relative flex-1 min-w-0">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           <input
@@ -656,7 +656,7 @@ export const LibraryCategoriesAdminPanel: React.FC = () => {
       </div>
 
       {/* Table */}
-      <div className="bg-white dark:bg-[#111827] rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs">
+      <div data-tour="adm-lcat-table" className="bg-white dark:bg-[#111827] rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300 min-w-[700px]">
             <thead className="bg-slate-50 dark:bg-slate-900/90 text-slate-500 dark:text-slate-400 uppercase text-[11px] border-b border-slate-200 dark:border-slate-800 font-semibold tracking-wider select-none">
@@ -811,7 +811,7 @@ export const LibraryCategoriesAdminPanel: React.FC = () => {
                   onClick={() => !saving && setModalOpen(false)}
                   className="fixed inset-0 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md cursor-pointer transition-colors duration-200"
                 />
-                <motion.form
+                <motion.form data-tour="adm-lcat-form"
                   onSubmit={handleSave}
                   initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.96, y: 10 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -833,7 +833,7 @@ export const LibraryCategoriesAdminPanel: React.FC = () => {
                         </p>
                       </div>
                     </div>
-                    <button
+                    <button data-tour="adm-lcat-close"
                       type="button"
                       onClick={() => !saving && setModalOpen(false)}
                       className="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 transition cursor-pointer"

@@ -1,4 +1,4 @@
-import type { GuestTourId } from '../types/guestTour';
+import type { GuestTourId } from '../types/tour';
 
 /** Trạng thái hướng dẫn của phiên Đại biểu, chỉ sống trong thẻ trình duyệt hiện tại */
 const WELCOME_KEY = 'qk7_guest_welcome';

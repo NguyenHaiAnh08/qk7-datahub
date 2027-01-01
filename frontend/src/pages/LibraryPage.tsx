@@ -6,7 +6,7 @@ import { BookOpenCheck, Clock, Library, Plus, RotateCw, Search, Trash2 } from 'l
 import { Header } from '../components/common/Header';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { PaginationBar } from '../components/common/PaginationBar';
-import { GuestTourButton } from '../components/common/GuestTourButton';
+import { TourButton } from '../components/common/TourButton';
 import { SegmentedTabs } from '../components/common/SegmentedTabs';
 import { GridListToggle, useGridListMorph } from '../components/common/GridListMorph';
 import { toast } from '../components/common/Toast';
@@ -154,11 +154,15 @@ export const LibraryPage: React.FC = () => {
     }
   }, []);
 
+  // Danh sách đề xuất đi chung đường với văn bản số: máy chủ đòi DOC_VIEW
+  const canReadProposals = can('DOC_VIEW');
   const loadProposals = useCallback(async () => {
     if (isGuest) return;
     try {
-      const res = await documentsApi.getPendingProposals();
-      setProposals((res.items || []).filter(isLibraryProposal));
+      if (canReadProposals) {
+        const res = await documentsApi.getPendingProposals();
+        setProposals((res.items || []).filter(isLibraryProposal));
+      }
     } catch (err) {
       console.error('[library proposals]', err);
     }
@@ -168,7 +172,7 @@ export const LibraryPage: React.FC = () => {
     } catch {
       setOwnerWaiting(0);
     }
-  }, [isGuest]);
+  }, [isGuest, canReadProposals]);
 
   const loadItems = useCallback(async () => {
     const request = ++requestRef.current;
@@ -441,7 +445,7 @@ export const LibraryPage: React.FC = () => {
             </div>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            <GuestTourButton tour="library" />
+            <TourButton area="thuvien" />
             {!isGuest && (
               <Button className={toolbarButton} icon={<BookOpenCheck className="w-4 h-4" />} onClick={() => navigate(ROUTE_PATHS.LIBRARY_READING)}>
                 Tủ sách cá nhân

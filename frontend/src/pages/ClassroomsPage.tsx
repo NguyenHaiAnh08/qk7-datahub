@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { School, RotateCw } from 'lucide-react';
 import { Header } from '../components/common/Header';
+import { TourButton } from '../components/common/TourButton';
 import { LiveMonitorPanel } from '../components/lectures/LiveMonitorPanel';
 import { SystemOverviewPanel } from '../components/command/SystemOverviewPanel';
 import { useAuth } from '../hooks/useAuth';
@@ -17,7 +18,7 @@ export const ClassroomsPage: React.FC = () => {
 
       <main className="flex-1 min-w-0 p-3.5 sm:p-5 lg:p-6 xl:p-8 pb-20 w-full max-w-[1780px] mx-auto space-y-6">
         {/* Hero Header chuẩn Quân sự */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white dark:bg-[#111827] p-5 sm:p-6 rounded-2xl border border-slate-300/80 dark:border-white/[0.08] shadow-xs">
+        <div data-tour="mon-hero" className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white dark:bg-[#111827] p-5 sm:p-6 rounded-2xl border border-slate-300/80 dark:border-white/[0.08] shadow-xs">
           <div className="flex items-center gap-3.5">
             <div className="w-12 h-12 rounded-2xl bg-[#166534]/15 border border-[#166534]/30 dark:bg-emerald-500/15 dark:border-emerald-500/30 flex items-center justify-center shrink-0 shadow-xs">
               <School className="w-6 h-6 text-[#166534] dark:text-emerald-400" />
@@ -38,9 +39,11 @@ export const ClassroomsPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0 self-end sm:self-center">
+          <div className="flex flex-wrap items-center justify-end gap-2.5 shrink-0 self-end sm:self-center">
+            <TourButton area="giamsat" />
             <button
               type="button"
+              data-tour="mon-refresh"
               onClick={() => {
                 setRefreshKey(prev => prev + 1);
                 toast.success('Đang đồng bộ dữ liệu giảng đường...');

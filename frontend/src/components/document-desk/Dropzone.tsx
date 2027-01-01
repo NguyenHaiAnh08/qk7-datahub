@@ -2,6 +2,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { Check, X, HardDrive, RefreshCw } from 'lucide-react';
 import { formatFileSize } from '../../utils/formatFileSize';
+import { toast } from '../common/Toast';
 
 export interface DropzoneProps {
   selectedFile: File | null;
@@ -13,7 +14,7 @@ export interface DropzoneProps {
 export const Dropzone: React.FC<DropzoneProps> = ({
   selectedFile,
   onFileSelect,
-  accept = '.pdf,.doc,.docx,.xls,.xlsx',
+  accept = '.pdf', // máy chủ chỉ nhận PDF
   maxSizeBytes = 50 * 1024 * 1024, // 50MB
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -76,31 +77,28 @@ export const Dropzone: React.FC<DropzoneProps> = ({
     setIsDragging(false);
   };
 
+  /** Chặn ngay ở đây tệp mà máy chủ chắc chắn từ chối (kéo thả bỏ qua được `accept`) */
+  const pick = (file?: File) => {
+    if (!file) return;
+    if (!/\.pdf$/i.test(file.name)) {
+      toast.warning('Hệ thống chỉ nhận tệp PDF. Văn bản Word, Excel thì xuất ra PDF rồi tải lên.');
+      return;
+    }
+    if (file.size > maxSizeBytes) {
+      alert('File vượt quá giới hạn 50MB!');
+      setUploadStatus('error');
+      return;
+    }
+    onFileSelect(file);
+  };
+
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      const file = e.dataTransfer.files[0];
-      if (file.size > maxSizeBytes) {
-        alert('File vượt quá giới hạn 50MB!');
-        setUploadStatus('error');
-        return;
-      }
-      onFileSelect(file);
-    }
+    pick(e.dataTransfer.files?.[0]);
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      const file = e.target.files[0];
-      if (file.size > maxSizeBytes) {
-        alert('File vượt quá giới hạn 50MB!');
-        setUploadStatus('error');
-        return;
-      }
-      onFileSelect(file);
-    }
-  };
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => pick(e.target.files?.[0]);
 
   const handleZoneClick = () => {
     if (fileInputRef.current) {
@@ -191,7 +189,7 @@ export const Dropzone: React.FC<DropzoneProps> = ({
           {selectedFile ? 'hoặc kéo thả tệp mới vào đây' : 'hoặc kéo thả vào đây'}
         </div>
         <p className="relative z-2 text-[11px] text-slate-400 dark:text-slate-500 mt-1">
-          Hỗ trợ PDF, DOCX, XLSX (Dung lượng tối đa 50MB)
+          Chỉ nhận tệp PDF (Dung lượng tối đa 50MB)
         </p>
       </div>
 

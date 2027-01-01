@@ -87,7 +87,7 @@ export const OwnerReviewSection: React.FC<{ onChanged?: () => void; onCount?: (n
   };
 
   return (
-    <section className="rounded-2xl border border-amber-300/70 dark:border-amber-500/30 bg-amber-50/60 dark:bg-amber-500/5 p-4 space-y-3">
+    <section data-tour="owner-review" className="rounded-2xl border border-amber-300/70 dark:border-amber-500/30 bg-amber-50/60 dark:bg-amber-500/5 p-4 space-y-3">
       <div className="flex items-center gap-2">
         <UserCheck className="w-5 h-5 text-amber-600 dark:text-amber-400" />
         <h2 className="text-sm font-bold text-slate-900 dark:text-white">

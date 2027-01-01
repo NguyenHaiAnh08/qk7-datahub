@@ -152,7 +152,7 @@ export const SystemHealthPage: React.FC = () => {
 
   return (
     <div className="qk7d space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div data-tour="adm-hl-head" className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2.5">
           <span className="qk7d-icon !w-9 !h-9 !rounded-xl" data-tone="green" aria-hidden="true">
             <HeartPulse className="qk7d-beat !w-5 !h-5" />
@@ -181,7 +181,7 @@ export const SystemHealthPage: React.FC = () => {
 
       {report && (
         <>
-          <div className="qk7d-card qk7d-banner qk7d-rise" role="status" data-tone={TONE[overall]}>
+          <div data-tour="adm-hl-banner" className="qk7d-card qk7d-banner qk7d-rise" role="status" data-tone={TONE[overall]}>
             <span className="qk7d-icon" aria-hidden="true"><OverallIcon /></span>
             <div className="min-w-0 self-center">
               <div className="text-base font-extrabold" style={{ color: 'var(--tone)' }}>
@@ -200,7 +200,7 @@ export const SystemHealthPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 xl:grid-cols-5">
+          <div data-tour="adm-hl-gauges" className="grid gap-3 grid-cols-2 sm:grid-cols-3 xl:grid-cols-5">
             {gauges.map((g, index) => (
               <div key={g.label} className="qk7d-card qk7d-kpi qk7d-rise flex flex-col items-center text-center gap-2"
                 data-tone={g.pct === null ? 'slate' : TONE[g.level]} style={{ '--i': index + 1 } as React.CSSProperties}>
@@ -230,7 +230,7 @@ export const SystemHealthPage: React.FC = () => {
           </div>
 
           {trend.length > 1 && (
-            <div className="qk7d-card qk7d-rise" style={{ '--i': 6 } as React.CSSProperties}>
+            <div data-tour="adm-hl-trend" className="qk7d-card qk7d-rise" style={{ '--i': 6 } as React.CSSProperties}>
               <h2 className="qk7d-title">CPU và RAM trong {trendMinutes} phút gần nhất</h2>
               <TrendChart points={trend} aLabel="CPU" bLabel="RAM" />
             </div>
@@ -239,7 +239,7 @@ export const SystemHealthPage: React.FC = () => {
       )}
 
       {(report || watchdog) && (
-        <div className="space-y-2">
+        <div data-tour="adm-hl-detail" className="space-y-2">
           <SegmentedTabs ariaLabel="Chi tiết hệ thống" size="md" surface="card" panelId="qk7-health-panel"
             items={tabs} value={activeTab} onChange={setTab} />
           <SegmentedGlidePanel id="qk7-health-panel" activeKey={activeTab} order={TAB_ORDER}>

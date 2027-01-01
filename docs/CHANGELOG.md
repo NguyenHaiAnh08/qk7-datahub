@@ -4,6 +4,63 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.167-dns-khoi-dong-nhanh-dong-khung] — 2026-12-31
+
+- **Khởi động DNS chậm:** `Get-NetFirewallRule` mất 5–6 giây; `scripts/start-dns.bat` chuyển sang `netsh`.
+- **Bấm chuột vào cửa sổ làm chương trình tạm dừng:** tắt QuickEdit cho riêng cửa sổ DNS. Muốn chép chữ: bấm chuột phải lên thanh tiêu đề, chọn Edit > Mark.
+- `console-setup.ps1` (đổi từ `console-font.ps1`) giờ do `dns-server.js --setup-window "<tên>"` gọi, vì gọi từ `.bat` thì `cmd` bật lại QuickEdit.
+- Tên cửa sổ đổi thành "TQS QK7 DataHub - …"; khung thông tin đóng đủ 4 cạnh, bề rộng co giãn theo dòng dài nhất.
+
+## [v1.8.166-dns-hien-du-dau-tieng-viet] — 2026-12-31
+
+- **Cửa sổ DNS hiện `?` thay chữ có dấu:** do phông raster của cửa sổ lệnh. Cửa sổ đang mở được chuyển sang Consolas (xem v1.8.167).
+- `scripts/dns-server.js`: bỏ biểu tượng (cửa sổ lệnh không vẽ được), đổi tiêu đề khung thành "TQS QK7 DataHub — MÁY CHỦ DNS NỘI BỘ TỰ CHỦ", in dòng "Đang khởi động TQS QK7 …" có dấu (chuyển từ tệp .bat sang).
+
+## [v1.8.165-huong-dan-chuyen-nhanh-khoanh-tron] — 2026-12-31
+
+- **Chuyển bước chậm:** bước tuỳ chọn không có mục (ví dụ cảnh báo an ninh khi trong ngày không có sự kiện) trước đây bị chờ từng cái 0,9 đến 2,5 giây. Nay bỏ qua sau khoảng 0,3 giây và nhảy một lần qua cả cụm: trên trang Giám sát, từ "Ba ô số liệu an ninh" sang "Bốn thẻ giảng đường" còn 0,9 giây (trước 5,5 giây).
+- **Nhịp đều hơn:** thời gian cuộn và trượt khung nằm trong 0,34 đến 0,52 giây (trước 0,32 đến 0,82 giây).
+- **Khung sáng bao trọn mục:** không còn cắt bớt khung để chừa chỗ cho thẻ. Thẻ tự nhường: thu gọn, đứng bên cạnh, đẩy hộp thoại lên, hoặc thành thanh ngang thấp (được phủ lên thanh đầu trang).
+- **Mục cao hơn màn hình** (bảng dài, khối tổng quan): khung khép ngay trong màn hình, ôm trọn phần đang thấy.
+- **"Đọc một ô phòng"** chỉ đúng một ô thay vì cả lưới phòng.
+
+## [v1.8.164-va-loi-ra-soat-web] — 2026-12-31
+
+Vá lỗi tìm được khi rà soát các trang theo từng tài khoản.
+
+- **Cảnh báo CSS** ở hộp Đề xuất chờ duyệt: bỏ lớp `duration-200` ghi hai lần.
+- **Giám sát, khối An ninh không tải được số liệu:** câu SQL kiểm tra quyền xem nhật ký gọi cột không có (`is_granted`) trong `command-routes.js`; nay xét hạn của quyền cấp riêng và vai trò. **Cần khởi động lại backend.**
+- **Tài khoản không có quyền xem văn bản** (Giáo viên) không còn thấy mục Đơn vị của tôi (trước mở ra là báo lỗi 403); trang Thư viện số không gọi danh sách đề xuất văn bản nữa.
+- **Trợ lý AI với Đại biểu:** máy chủ vốn chỉ cho cán bộ đăng nhập hỏi đáp; khung chat nay nói rõ điều đó và khoá ô nhập, thay vì hiện lỗi "Cần đăng nhập" sau khi hỏi. Sửa câu hướng dẫn Đại biểu cho đúng.
+- **Ô tải văn bản:** ghi nhận PDF, DOCX, XLSX nhưng máy chủ chỉ nhận PDF; nay chỉ nhận PDF và báo ngay khi chọn hoặc kéo thả tệp khác.
+- **Thẻ hướng dẫn che mục đang giải thích** (Quản trị, màn thấp): khu nội dung cuộn riêng được đánh dấu `data-tour-scroll` để chừa thêm đáy; mục cao được đưa lên đỉnh khung cho thẻ đứng ngay dưới.
+
+## [v1.8.163-huong-dan-can-bo-hai-cong] — 2026-12-31
+
+Hướng dẫn từng bước cho tài khoản cán bộ ở cả hai cổng, mở bằng mục **Hướng dẫn sử dụng** trong bảng tài khoản.
+
+- **Màn chào theo cấp bậc và tên:** "Xin chào mừng quý Đồng chí <Cấp bậc> - <Tên> đến với…". Trung tâm Dữ liệu số (`StaffWelcome.tsx`) và Hệ thống Quản lý Đào tạo (`CommandWelcome.tsx`) mỗi nơi một kiểu, đều khác màn chào Đại biểu.
+- **Trung tâm Dữ liệu số:** Thanh đầu trang, Văn bản số, Bài giảng số, Thư viện số.
+- **Quản lý Đào tạo:** Thanh đầu trang, Giám sát (từng chỉ số, biểu đồ, đồng hồ, sơ đồ giảng đường), Quản trị (Admin, Nhân viên IT: từng mục).
+- **Theo đúng quyền:** phần tài khoản không được dùng thì không hiện. Hướng dẫn chỉ mở ra xem, không bấm Lưu, Xoá hay Duyệt.
+- **Cuộn tới đúng chỗ đang chỉ:** thẻ dạt sang mép trống khi trang không cuộn thêm được (`utils/spotlightLayout.ts`); mục dính trên đầu và hộp nổi được tính riêng (`utils/tourDom.ts`).
+- **Không che mục đang giải thích:** màn thấp hoặc hộp nổi rộng thì thẻ tự thu hẹp; hộp nổi được đẩy lên để thẻ đứng ngay dưới rồi trả về chỗ cũ; vẫn chật thì thẻ thu gọn còn tiêu đề và câu chính, bấm **Xem giải thích chi tiết** để mở. Trang đã cuộn hết đáy được chừa thêm khoảng trống trong lúc hướng dẫn. Áp dụng cả cho hướng dẫn Đại biểu.
+- Nội dung ở `constants/tours/`; `GuestTour*` đổi tên thành `Tour*`; các trang được thêm mốc `data-tour` và nút **Khám phá**, khung thống kê và menu xổ được giữ mở khi hướng dẫn đang chỉ vào. Không đổi API, quyền hay CSDL.
+- **Đã thử:** `tsc`, build, `npm test` 232/232; Chrome ẩn chạy từng bước với Chỉ huy, Cơ yếu, Văn thư, Trợ lý, Giáo viên, Đại biểu; rộng 1920, 1440, 1280, iPad 1210×802 và 834×1178, sáng và tối, giảm chuyển động. Quản trị thử bằng phiên giả trong trình duyệt (không ghi lên máy chủ). **Chưa thử:** Admin, Nhân viên IT đăng nhập thật bằng vân tay; iPad thật, Safari.
+
+## [v1.8.162-chuong-va-trang-ho-tro-lucian] — 2026-12-31
+
+- **Chuông việc cần xử lý** theo Lucian #074 (`BellDropdown.tsx`): rung khi có việc mới, số đếm nảy, hàng mới đẩy vào đầu danh sách; tab Tất cả / Chưa đọc; "Đánh dấu đã đọc" xoá từng chấm; Esc hoặc bấm ra ngoài để đóng.
+- **Số trên chuông nay là số việc chưa đọc.** Đọc hết mà còn việc thì còn chấm vàng. "Đã đọc" nhớ trên trình duyệt (`localStorage`, khoá `qk7_bell_read_<tài khoản>_<cổng>`), không đổi gì ở máy chủ.
+- **Trang Gửi yêu cầu hỗ trợ:** thẻ tóm tắt ba tab (Lucian #416): Mã PIN, Tổng quan, Gần đây; dưới cấp 4 là Tổng quan, Gần đây, Cách gửi. Thanh lọc viên thuốc (Lucian #039), danh sách trượt vào từng hàng theo hướng chuyển tab. Thẻ mã PIN cũ (`SupportPinCard.tsx`) được gộp vào đây.
+- **Hết chữ `POST /api/...`** trên chuông và thẻ yêu cầu: dịch sang tiếng Việt (`utils/requestText.ts`). Thẻ có thêm trạng thái Đang thực thi, Thực thi lỗi.
+- Trang hỗ trợ tải một lần cả danh sách rồi lọc tại chỗ (trước đây mỗi tab gọi máy chủ một lần).
+- **Đã thử:** `tsc`, build, Chrome ẩn với máy chủ giả: sáng/tối, rộng 1440/834/390px, bàn phím, giảm chuyển động, việc mới đến, mở hộp mã PIN. **Chưa thử:** dữ liệu thật, iPad thật, Safari, rút lại đề xuất, khối đề xuất chờ người đăng xem.
+
+## [v1.8.161-nut-duyet-bai-giang-mau-xanh] — 2026-12-31
+
+- **Thẻ bài giảng:** nút **Duyệt / Duyệt bản mới / Thẩm định** đổi sang màu xanh biển, để không trùng với nút **Đọc bài giảng** (xanh lục).
+
 ## [v1.8.160-chuong-viec-can-lam] — 2026-12-31
 
 - **Chuông thành danh sách việc cần xử lý** ở cả hai cổng, có số đếm; chỉ liệt kê việc còn đang chờ (Chưa làm), xử lý xong thì biến mất. Bấm vào đi tới đúng việc. Thay chấm số trên nút tài khoản.

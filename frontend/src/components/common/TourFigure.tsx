@@ -1,11 +1,12 @@
 import React from 'react';
 import {
-  BookOpen, Download, Eye, FileText, Heart, Highlighter, Lock, Maximize, Minus, Plus, RotateCw,
+  BookOpen, Check, ChevronRight, Download, Eye, FileText, Fingerprint, Heart, Highlighter, KeyRound, Lock, Maximize, Minus, Plus, RotateCw,
   Search, List, Unlock, X, ZoomIn,
 } from 'lucide-react';
-import type { GuestTourFigure as FigureName } from '../../types/guestTour';
+import { useAuth } from '../../hooks/useAuth';
+import type { TourFigureName as FigureName } from '../../types/tour';
 
-/** Hình minh hoạ thu nhỏ cho những màn hình Đại biểu chưa mở ra được ngay trong lúc nghe hướng dẫn */
+/** Hình minh hoạ thu nhỏ cho những màn hình chưa mở ra được ngay trong lúc nghe hướng dẫn */
 
 const Lines: React.FC<{ widths: number[]; mark?: number }> = ({ widths, mark }) => (
   <>
@@ -18,6 +19,67 @@ const Lines: React.FC<{ widths: number[]; mark?: number }> = ({ widths, mark }) 
 const Bar: React.FC<{ pct: number; color: string }> = ({ pct, color }) => (
   <span className="gf-track"><span className="gf-fill" style={{ width: `${pct}%`, background: color }} /></span>
 );
+
+/** Hình minh hoạ dùng đúng tên và cấp mật của người đang xem */
+const useViewerMark = () => {
+  const { user } = useAuth();
+  const guest = !user || user.user_id === 'GUEST';
+  return {
+    watermark: `${guest ? 'Đại biểu' : user.full_name || 'Đồng chí'} · giờ xem`,
+    level: guest ? 1 : user.clearance_level_id || 1,
+  };
+};
+
+const Clearance: React.FC = () => {
+  const { level } = useViewerMark();
+  return (
+    <div className="gf-levels">
+      {['Công khai', 'Nội bộ', 'Mật', 'Tối mật', 'Tuyệt mật'].map((name, i) => (
+        <div key={name} className={`gf-level ${i < level ? 'is-open' : 'is-shut'}`}>
+          {i < level ? <Unlock /> : <Lock />}
+          <div>Cấp {i + 1}</div>
+          <div>{name}</div>
+        </div>
+      ))}
+    </div>
+  );
+};
+
+const DocumentViewer: React.FC = () => {
+  const { watermark } = useViewerMark();
+  return (
+    <div className="gf-window">
+      <div className="gf-bar">
+        <span className="gf-bar-title">Số hiệu và trích yếu</span>
+        <span className="gf-chip"><Minus /> 100% <Plus /></span>
+        <span className="gf-chip is-gold"><Highlighter /> Bút dạ quang</span>
+        <span className="gf-chip"><X /></span>
+      </div>
+      <div className="gf-page">
+        <Lines widths={[46, 100, 94, 100, 72]} mark={2} />
+        <span className="gf-watermark">{watermark}</span>
+      </div>
+    </div>
+  );
+};
+
+const LecturePdf: React.FC = () => {
+  const { watermark } = useViewerMark();
+  return (
+    <div className="gf-window">
+      <div className="gf-bar">
+        <span className="gf-bar-title">Tên bài giảng</span>
+        <span className="gf-chip"><RotateCw /> Tải lại</span>
+        <span className="gf-chip"><Maximize /> Toàn màn hình</span>
+        <span className="gf-chip"><X /></span>
+      </div>
+      <div className="gf-page">
+        <Lines widths={[60, 100, 96, 100, 80, 40]} />
+        <span className="gf-watermark">{watermark}</span>
+      </div>
+    </div>
+  );
+};
 
 const FIGURES: Record<FigureName, React.ReactNode> = {
   'ai-chat': (
@@ -32,17 +94,7 @@ const FIGURES: Record<FigureName, React.ReactNode> = {
     </div>
   ),
 
-  clearance: (
-    <div className="gf-levels">
-      {['Công khai', 'Nội bộ', 'Mật', 'Tối mật', 'Tuyệt mật'].map((name, i) => (
-        <div key={name} className={`gf-level ${i < 1 ? 'is-open' : 'is-shut'}`}>
-          {i < 1 ? <Unlock /> : <Lock />}
-          <div>Cấp {i + 1}</div>
-          <div>{name}</div>
-        </div>
-      ))}
-    </div>
-  ),
+  clearance: <Clearance />,
 
   'kpi-card': (
     <div className="gf-anatomy">
@@ -66,35 +118,9 @@ const FIGURES: Record<FigureName, React.ReactNode> = {
     </div>
   ),
 
-  'document-viewer': (
-    <div className="gf-window">
-      <div className="gf-bar">
-        <span className="gf-bar-title">Số hiệu và trích yếu</span>
-        <span className="gf-chip"><Minus /> 100% <Plus /></span>
-        <span className="gf-chip is-gold"><Highlighter /> Bút dạ quang</span>
-        <span className="gf-chip"><X /></span>
-      </div>
-      <div className="gf-page">
-        <Lines widths={[46, 100, 94, 100, 72]} mark={2} />
-        <span className="gf-watermark">Đại biểu · giờ xem</span>
-      </div>
-    </div>
-  ),
+  'document-viewer': <DocumentViewer />,
 
-  'lecture-pdf': (
-    <div className="gf-window">
-      <div className="gf-bar">
-        <span className="gf-bar-title">Tên bài giảng</span>
-        <span className="gf-chip"><RotateCw /> Tải lại</span>
-        <span className="gf-chip"><Maximize /> Toàn màn hình</span>
-        <span className="gf-chip"><X /></span>
-      </div>
-      <div className="gf-page">
-        <Lines widths={[60, 100, 96, 100, 80, 40]} />
-        <span className="gf-watermark">Đại biểu · giờ xem</span>
-      </div>
-    </div>
-  ),
+  'lecture-pdf': <LecturePdf />,
 
   'lecture-html5': (
     <div className="gf-window">
@@ -235,10 +261,122 @@ const FIGURES: Record<FigureName, React.ReactNode> = {
       ))}
     </div>
   ),
+  'doc-reading': (
+    <div className="gf-flow">
+      {[['Chọn tệp', 'Bản PDF'], ['Đọc trang đầu', 'Chữ sẵn hoặc nhận dạng'], ['Điền sẵn', 'Số hiệu, trích yếu, ngày'], ['Người kiểm tra', 'Đối chiếu rồi lưu']].map(([name, note], i) => (
+        <React.Fragment key={name}>
+          {i > 0 && <ChevronRight className="gf-flow-arrow" />}
+          <div className={`gf-flow-step${i === 3 ? ' is-done' : ''}`} style={{ animationDelay: `${i * 140}ms` }}>
+            <span className="gf-flow-num">{i === 3 ? <Check /> : i + 1}</span>
+            <span className="gf-strong">{name}</span>
+            <span className="gf-cap">{note}</span>
+          </div>
+        </React.Fragment>
+      ))}
+    </div>
+  ),
+
+  'doc-pipeline': (
+    <div style={{ display: 'grid', gap: 5 }}>
+      {([
+        ['Làm sạch ảnh', 'Xoay thẳng, bớt nhiễu', ''],
+        ['Đọc chữ và bảng', 'Từng trang một', ''],
+        ['Đọc lại chỗ nghi ngờ', 'Dòng mờ, con số', ''],
+        ['Sửa dấu tiếng Việt', 'Ghép lại câu cho đúng', ''],
+        ['Đủ 100% trang', 'Vào kho Trợ lý AI', 'is-on'],
+      ] as [string, string, string][]).map(([title, text, tone], i) => (
+        <div key={title} className="gf-gate" style={{ animationDelay: `${i * 110}ms` }}>
+          <span className={`gf-chip ${tone}`}>{tone ? <Check /> : <FileText />}{title}</span>
+          <span className="gf-cap">{text}</span>
+        </div>
+      ))}
+    </div>
+  ),
+
+  'doc-diff': (
+    <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr 1fr', gap: '6px 10px', alignItems: 'center' }}>
+      <span />
+      <span className="gf-cap">Bản đang lưu</span>
+      <span className="gf-cap">Đề xuất</span>
+      {([
+        ['Trích yếu', 'Kế hoạch huấn luyện', 'Kế hoạch huấn luyện năm 2026', true],
+        ['Ngày ban hành', '05/03/2026', '15/03/2026', true],
+        ['Độ mật', 'Nội bộ', 'Nội bộ', false],
+      ] as [string, string, string, boolean][]).map(([field, before, after, changed]) => (
+        <React.Fragment key={field}>
+          <span className="gf-strong">{field}</span>
+          <span className="gf-chip">{before}</span>
+          <span className={`gf-chip${changed ? ' is-gold' : ''}`}>{after}</span>
+        </React.Fragment>
+      ))}
+    </div>
+  ),
+
+  'approval-flow': (
+    <div className="gf-flow">
+      {[['Soạn thảo', 'Giảng viên'], ['Khoa duyệt', 'Chỉ huy Khoa'], ['BGH duyệt', 'Ban Giám hiệu'], ['Xuất bản', 'Dạy được']].map(([name, who], i) => (
+        <React.Fragment key={name}>
+          {i > 0 && <ChevronRight className="gf-flow-arrow" />}
+          <div className={`gf-flow-step${i === 3 ? ' is-done' : ''}`} style={{ animationDelay: `${i * 140}ms` }}>
+            <span className="gf-flow-num">{i === 3 ? <Check /> : i + 1}</span>
+            <span className="gf-strong">{name}</span>
+            <span className="gf-cap">{who}</span>
+          </div>
+        </React.Fragment>
+      ))}
+    </div>
+  ),
+
+  'doc-gate': (
+    <div style={{ display: 'grid', gap: 6 }}>
+      {([
+        [<Lock key="i" />, 'Cấp mật của bạn', 'Đủ cấp mới thấy trong danh sách', ''],
+        [<Fingerprint key="i" />, 'Cấp 3 trở lên', 'Quét vân tay (hiệu lực 5 phút)', 'is-gold'],
+        [<KeyRound key="i" />, 'Cấp 4 và 5', 'Thêm mã PIN 6 số', 'is-gold'],
+        [<Eye key="i" />, 'Đang xem', 'Chữ chìm họ tên, ghi nhật ký', 'is-on'],
+      ] as [React.ReactNode, string, string, string][]).map(([icon, title, text, tone], i) => (
+        <div key={title} className="gf-gate" style={{ animationDelay: `${i * 120}ms` }}>
+          <span className={`gf-chip ${tone}`}>{icon}{title}</span>
+          <span className="gf-cap">{text}</span>
+        </div>
+      ))}
+    </div>
+  ),
+
+  gauge: (
+    <div className="gf-row" style={{ gap: 14, alignItems: 'center' }}>
+      <svg viewBox="0 0 120 72" width="132" height="80">
+        <path d="M12 62a48 48 0 0 1 96 0" fill="none" stroke="var(--gt-line)" strokeWidth="11" strokeLinecap="round" />
+        <path className="gf-arc" d="M12 62a48 48 0 0 1 96 0" fill="none" stroke="var(--gt-accent)" strokeWidth="11" strokeLinecap="round" pathLength="100" strokeDasharray="78 100" />
+        <circle cx="100.8" cy="35" r="4.5" fill="var(--gt-gold)" />
+        <text x="60" y="60" textAnchor="middle" fontSize="19" fontWeight="700" fill="currentColor">78%</text>
+      </svg>
+      <div style={{ display: 'grid', gap: 4, flex: 1 }}>
+        <span><span className="gf-strong">Cung tô màu</span> <span className="gf-cap">mức đang đạt</span></span>
+        <span><span className="gf-strong" style={{ color: 'var(--gt-gold)' }}>Chấm vàng</span> <span className="gf-cap">mốc chỉ tiêu</span></span>
+        <span><span className="gf-strong">Màu cung</span> <span className="gf-cap">xanh: đạt, vàng: cần chú ý, đỏ: báo động</span></span>
+      </div>
+    </div>
+  ),
+
+  'room-states': (
+    <div className="gf-rooms">
+      {([
+        ['ĐANG DẠY', 'Đang có ca, thấy tên bài và giảng viên', '#dc2626'],
+        ['TREO CA', 'Ca quá 4 giờ chưa đóng', '#991b1b'],
+        ['SẮP HỌC', 'Có ca đã đặt sắp tới', '#d97706'],
+        ['BẢO TRÌ', 'Khoá, không mở ca mới', '#64748b'],
+        ['TRỐNG', 'Sẵn sàng nhận ca', '#15803d'],
+      ] as [string, string, string][]).map(([state, text, color]) => (
+        <div key={state} className="gf-row">
+          <span className="gf-state" style={{ background: color }}>{state}</span>
+          <span className="gf-cap">{text}</span>
+        </div>
+      ))}
+    </div>
+  ),
 };
 
-export const GuestTourFigure: React.FC<{ name: FigureName }> = ({ name }) => (
+export const TourFigure: React.FC<{ name: FigureName }> = ({ name }) => (
   <div className="gf" aria-hidden="true">{FIGURES[name]}</div>
 );
-
-export default GuestTourFigure;

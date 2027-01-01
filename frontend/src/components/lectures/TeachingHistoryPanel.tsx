@@ -150,7 +150,7 @@ export const TeachingHistoryPanel: React.FC<TeachingHistoryPanelProps> = ({
   return (
     <div className="space-y-4">
       {/* Bộ lọc khoảng thời gian chuẩn Kho dữ liệu chung (DateRangePicker) */}
-      <div className="bg-white dark:bg-[#111827] p-3.5 sm:p-4 rounded-2xl border border-slate-200 dark:border-white/[0.08] flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 shadow-xs">
+      <div data-tour="his-filter" className="bg-white dark:bg-[#111827] p-3.5 sm:p-4 rounded-2xl border border-slate-200 dark:border-white/[0.08] flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 shadow-xs">
         {embedded ? (
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 shrink-0">
             <Calendar className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -211,7 +211,7 @@ export const TeachingHistoryPanel: React.FC<TeachingHistoryPanelProps> = ({
 
       {/* KPI Thống kê sư phạm cuộn số RollingNumber */}
       {kpi && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div data-tour="his-kpi" className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <HistoryKpiCard
             label="Tổng số ca đã dạy"
             value={kpi.total_sessions || 0}
@@ -252,7 +252,7 @@ export const TeachingHistoryPanel: React.FC<TeachingHistoryPanelProps> = ({
       )}
 
       {/* Bảng danh sách lịch sử (luôn giữ listRef để chuyển 0 <-> N ca giảng dạy mượt không bị khựng) */}
-      <div>
+      <div data-tour="his-list">
         <div ref={listRef} className="u043 space-y-2">
           {pagedItems.map((s) => {
             const presenterFull = [s.presenter_rank, s.presenter_name].filter(Boolean).join(' ') || s.presenter_name || 'Chưa xác định';
@@ -337,7 +337,7 @@ export const TeachingHistoryPanel: React.FC<TeachingHistoryPanelProps> = ({
 
         {/* Phân trang chuẩn tối đa 30 ca / trang */}
         {totalPages > 1 && (
-          <div className="mt-3 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 bg-white dark:bg-[#111827] p-3.5 rounded-2xl border border-slate-200 dark:border-white/[0.08] shadow-xs">
+          <div data-tour="his-paging" className="mt-3 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 bg-white dark:bg-[#111827] p-3.5 rounded-2xl border border-slate-200 dark:border-white/[0.08] shadow-xs">
             <div>
               Đang hiển thị ca <strong className="text-slate-800 dark:text-slate-200 font-bold">{(currentPage - 1) * PAGE_SIZE + 1} - {Math.min(currentPage * PAGE_SIZE, items.length)}</strong> / {items.length}
               {' '}— Tổng số <strong className="text-emerald-700 dark:text-emerald-400 font-bold">{items.length}</strong> ca giảng dạy (Trang {currentPage}/{totalPages})

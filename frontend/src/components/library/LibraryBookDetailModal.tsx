@@ -90,6 +90,7 @@ export const LibraryBookDetailModal: React.FC<LibraryBookDetailModalProps> = ({
       onClick={onClose}
     >
       <div
+        data-tour="book-modal"
         className="w-full max-w-[880px] max-h-[92vh] rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-white/[0.1] shadow-2xl overflow-hidden flex flex-col md:flex-row animate-[lbrScaleCard_220ms_cubic-bezier(0.2,0.8,0.2,1)]"
         onClick={(e) => e.stopPropagation()}
       >

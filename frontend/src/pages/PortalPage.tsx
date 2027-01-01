@@ -21,7 +21,7 @@ import { GridListToggle, useGridListMorph } from '../components/common/GridListM
 import { documentsApi } from '../services/documentsApi';
 import { dashboardApi } from '../services/dashboardApi';
 import { useAuth } from '../hooks/useAuth';
-import { useGuestTour } from '../contexts/GuestTourContext';
+import { useTour } from '../contexts/TourContext';
 import { DocumentItem, MetaData } from '../types';
 import { getMainIssuingUnits, getSchoolDepartmentsTree, isSchoolUnitId, findSchoolUnit } from '../utils/unitTree';
 import { useDebounce } from '../hooks/useDebounce';
@@ -71,8 +71,9 @@ export const PortalPage: React.FC = () => {
   const [previewDoc, setPreviewDoc] = useState<DocumentItem | null>(null);
   const [showSecurityPolicy, setShowSecurityPolicy] = useState(false);
   // Hướng dẫn Văn bản số cần khung thống kê hiện sẵn; xong thì trả về lựa chọn của người dùng
-  const { activeTour } = useGuestTour();
-  const statsVisible = showStats || activeTour === 'portal';
+  const { activeTour } = useTour();
+  // Đang dẫn qua các biểu đồ thì khung thống kê phải mở, dù người dùng đã thu lại
+  const statsVisible = showStats || activeTour === 'portal' || activeTour === 'vanban';
 
   const showToast = (message: string, type: 'success' | 'error' | 'info' = 'success') => {
     if (type === 'error') toast.error(message);

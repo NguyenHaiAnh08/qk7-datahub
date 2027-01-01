@@ -175,11 +175,13 @@ module.exports = function createCommandRoutes({ requirePermission, getClientIp }
                   JOIN ROLE_PERMISSION rp ON rp.role_id = ur.role_id
                   JOIN PERMISSION p ON p.permission_id = rp.permission_id
                   WHERE ur.user_id = @uid AND p.code = 'AUDIT_VIEW'
+                    AND (ur.expires_at IS NULL OR ur.expires_at > GETDATE())
                   UNION ALL
                   SELECT TOP 1 1 AS ok
                   FROM USER_PERMISSION up
                   JOIN PERMISSION p ON p.permission_id = up.permission_id
-                  WHERE up.user_id = @uid AND p.code = 'AUDIT_VIEW' AND up.is_granted = 1
+                  WHERE up.user_id = @uid AND p.code = 'AUDIT_VIEW'
+                    AND (up.expires_at IS NULL OR up.expires_at > GETDATE())
                 `);
               return permCheck.recordset.length > 0;
             })();

@@ -30,7 +30,7 @@ import { RejectReasonModal } from '../components/lectures/RejectReasonModal';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { TacticalEmptyState } from '../components/common/TacticalEmptyState';
 import { PaginationBar } from '../components/common/PaginationBar';
-import { GuestTourButton } from '../components/common/GuestTourButton';
+import { TourButton } from '../components/common/TourButton';
 import { FilterReflowChips, useFilterReflow } from '../components/common/FilterReflowGallery';
 import { GridListToggle, useGridListMorph } from '../components/common/GridListMorph';
 import { usePageTransition } from '../components/common/PageTransitionStage';
@@ -500,8 +500,8 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5 shrink-0 self-end sm:self-center">
-              <GuestTourButton tour="lectures" />
+            <div data-tour="lec-actions" className="flex flex-wrap items-center justify-end gap-2.5 self-end sm:self-center">
+              <TourButton area="baigiang" />
               <button
                 type="button"
                 onClick={async () => {
@@ -593,6 +593,7 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
                 <div className="flex items-center gap-2 flex-wrap w-full lg:w-auto">
                   {mode === 'compose' && (
                   <select
+                    data-tour="lec-status"
                     value={statusFilter}
                     onChange={e => setStatusFilter(e.target.value as LectureStatus | '')}
                     className={`${isIPad ? 'flex-1 min-w-[140px] min-h-[44px] py-2' : 'py-2.5'} px-3 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-800 dark:text-slate-200 cursor-pointer focus:outline-none focus:border-emerald-600`}
@@ -734,7 +735,7 @@ export const LecturesPage: React.FC<{ mode?: LecturesPageMode }> = ({ mode = 'li
 
               {/* Phân trang tinh gọn chuẩn tối đa 30 bài giảng / trang */}
               {totalPages > 1 && (
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 bg-white dark:bg-[#111827] p-3.5 rounded-2xl border border-slate-200 dark:border-white/[0.08] shadow-xs">
+                <div data-tour="lec-paging" className="flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 bg-white dark:bg-[#111827] p-3.5 rounded-2xl border border-slate-200 dark:border-white/[0.08] shadow-xs">
                   <div>
                     Đang hiển thị bài <strong className="text-slate-800 dark:text-slate-200 font-bold">{(currentPage - 1) * PAGE_SIZE + 1} - {Math.min(currentPage * PAGE_SIZE, filteredLectures.length)}</strong> / {filteredLectures.length}
                     {' '}— Tổng số <strong className="text-emerald-700 dark:text-emerald-400 font-bold">{filteredLectures.length}</strong> bài giảng (Trang {currentPage}/{totalPages})

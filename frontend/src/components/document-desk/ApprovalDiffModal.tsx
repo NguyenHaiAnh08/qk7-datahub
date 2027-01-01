@@ -430,6 +430,7 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
         {/* ========================================================= */}
         <div className="fixed inset-0 z-[100] flex w-full h-full pointer-events-none">
           <motion.div
+            data-tour="proposals-modal"
             initial={{ x: '100%' }}
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
@@ -439,7 +440,7 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
             {/* ========================================================= */}
             {/* STICKY HEADER: TIÊU ĐỀ + MÃ + QUEUE SWITCHER             */}
             {/* ========================================================= */}
-            <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/90 dark:bg-slate-950/80 backdrop-blur-md shrink-0 z-20">
+            <div data-tour="diff-head" className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/90 dark:bg-slate-950/80 backdrop-blur-md shrink-0 z-20">
               <div className="flex items-center gap-3.5 min-w-0">
                 <div className="w-11 h-11 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0 shadow-xs">
                   <FileText className="w-5 h-5" />
@@ -514,6 +515,7 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
                   disabled={isProcessing}
                   className="p-2.5 qk7-ipad-touch-btn rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer disabled:opacity-50"
                   title="Đóng khung duyệt (Esc)"
+                  data-tour="proposals-close"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -525,7 +527,7 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
             {/* ========================================================= */}
             <div className="flex-1 overflow-y-auto p-6 sm:p-8 space-y-6 bg-slate-50/50 dark:bg-slate-950/20">
               {/* 1. KHUNG THÔNG TIN CÁN BỘ ĐỀ XUẤT */}
-              <div className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+              <div data-tour="diff-proposer" className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
                 <div className="flex items-center gap-3.5 min-w-0">
                   <div className="w-12 h-12 rounded-full bg-emerald-700 bg-gradient-to-br from-emerald-600 to-teal-800 !text-white font-bold text-sm flex items-center justify-center shrink-0 shadow-md shadow-emerald-950/20 border-2 border-white dark:border-slate-800">
                     <span className="!text-white select-none">
@@ -613,7 +615,7 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
               })()}
 
               {/* 2. THANH TIÊU ĐỀ BẢNG ĐỐI CHIẾU */}
-              <div className="space-y-3">
+              <div data-tour="diff-table" className="space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5 flex-wrap">
                     <h3 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
@@ -797,7 +799,7 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
             {/* ========================================================= */}
             {/* STICKY FOOTER & THAO TÁC PHÊ DUYỆT NHANH                 */}
             {/* ========================================================= */}
-            <div className="border-t border-slate-200 dark:border-slate-800 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-md px-5 sm:px-6 py-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 md:gap-4 shrink-0 z-20">
+            <div data-tour="diff-footer" className="border-t border-slate-200 dark:border-slate-800 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-md px-5 sm:px-6 py-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 md:gap-4 shrink-0 z-20">
               {isRejecting ? (
                 /* KHUNG NHẬP LÝ DO TỪ CHỐI KÈM CHIP 1 CHẠM */
                 <div className="w-full space-y-3 animate-in fade-in zoom-in-95 duration-150">

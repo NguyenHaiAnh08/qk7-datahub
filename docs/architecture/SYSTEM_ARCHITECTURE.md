@@ -1252,13 +1252,13 @@ Nhằm hỗ trợ thủ trưởng và cán bộ tác chiến tra cứu nhanh đi
 - **Gợi ý tác chiến nhanh (Quick Prompts):** Cung cấp sẵn các nút bấm câu hỏi thông dụng về phương án tác chiến, bảo mật tài liệu và hướng dẫn nghiệp vụ.
 
 ### 20.2. Cơ Chế Khám Phá Hệ Thống Tự Động (Guided Tour Engine)
-Chỉ dành cho phiên Đại biểu (`isGuest`). Tài khoản khác không thấy nút, mục hướng dẫn và không tải mã phần này (`GuestTourLayer` nạp trễ).
+Dành cho Đại biểu (`isGuest`) và, từ v1.8.163, cả cán bộ ở hai cổng (mở bằng mục "Hướng dẫn sử dụng"; màn chào `StaffWelcome` cho Trung tâm Dữ liệu số, `CommandWelcome` cho Hệ thống Quản lý Đào tạo; chỉ hiện phần đúng quyền của tài khoản, không bấm Lưu/Xoá/Duyệt). Mã nạp trễ (`TourLayer`), nội dung ở `constants/tours/`.
 
 - **Màn chào:** `continueAsGuest` đặt cờ trong `sessionStorage`; vào trang xong thì `GuestWelcome` hiện lời chào và mời xem hướng dẫn thanh đầu trang. Cờ chỉ dùng một lần cho mỗi lần vào.
-- **Bốn hướng dẫn riêng:** Thanh đầu trang, Văn bản số, Bài giảng số, Thư viện số. Nội dung và bộ chọn mục tiêu nằm ở `constants/guestTours.ts`; sửa lời hướng dẫn chỉ cần sửa tệp này.
-- **Mở lại:** nút "Khám phá hệ thống" (`GuestTourButton`) trên ba trang, hoặc mục "Hướng dẫn sử dụng" trong bảng tài khoản.
+- **Bốn hướng dẫn riêng:** Thanh đầu trang, Văn bản số, Bài giảng số, Thư viện số. Nội dung và bộ chọn mục tiêu của Đại biểu nằm ở `constants/guestTours.ts`, của cán bộ ở `constants/tours/`.
+- **Mở lại:** nút "Khám phá hệ thống" (`TourButton`) trên ba trang, hoặc mục "Hướng dẫn sử dụng" trong bảng tài khoản.
 - **Di chuyển:** `SpotlightTour` chờ mục tiêu xuất hiện và đứng yên, sau đó cuộn trang và trượt khung sáng trong cùng một vòng lặp. `utils/spotlightLayout.ts` (hàm thuần) chọn chỗ cuộn và bên đặt thẻ để không che mục tiêu; màn hình quá thấp thì thẻ dạt sang mép che ít nhất.
-- **Phòng đọc, trình xem bài giảng, giờ dạy** được giới thiệu bằng hình minh hoạ (`GuestTourFigure`), không mở tài liệu thật để khỏi tăng lượt xem và ghi nhật ký truy cập.
+- **Phòng đọc, trình xem bài giảng, giờ dạy** được giới thiệu bằng hình minh hoạ (`TourFigure`), không mở tài liệu thật để khỏi tăng lượt xem và ghi nhật ký truy cập.
 - **Khi đổi giao diện:** giữ các `id` và `data-tour` bắt đầu bằng `tour-`, `lecture-`, `library-`; mất mục tiêu thì thẻ hiện ở giữa màn hình.
 
 ---

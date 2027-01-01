@@ -89,7 +89,7 @@ export const LectureTrashPanel: React.FC = () => {
   return (
     <div className="space-y-4">
       {/* Command Header Card */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 border-l-4 border-l-[#b91c1c] dark:border-l-rose-500 shadow-xs">
+      <div data-tour="adm-tr-lecture-head" className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 border-l-4 border-l-[#b91c1c] dark:border-l-rose-500 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-3.5 min-w-0">
             <div className="w-11 h-11 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200/80 dark:border-rose-500/30 flex items-center justify-center shrink-0 text-[#b91c1c] dark:text-rose-400">
@@ -123,7 +123,7 @@ export const LectureTrashPanel: React.FC = () => {
       </div>
 
       {/* Search Toolbar */}
-      <div className="p-2.5 sm:p-3 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-xs">
+      <div data-tour="adm-tr-lecture-search" className="p-2.5 sm:p-3 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-xs">
         <div className="relative">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           <input

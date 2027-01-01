@@ -76,6 +76,7 @@ import { LibraryOverview } from '../components/library/LibraryOverview';
 import { LibraryProposalsAdminPanel, LibraryCategoriesAdminPanel } from '../components/library/LibraryAdminPanels';
 import { SchoolOverviewSection } from '../components/portal/SchoolOverviewSection';
 import { LectureOverviewSection } from '../components/lectures/LectureOverviewSection';
+import { TourButton } from '../components/common/TourButton';
 import { ROUTE_PATHS } from '../routes/routePaths';
 
 import { dashboardApi } from '../services/dashboardApi';
@@ -1188,13 +1189,13 @@ const pinPendingCount = useMemo(
           </Drawer>
         )}
 
-        <main className="flex-1 min-w-0 overflow-y-auto p-3.5 sm:p-5 lg:p-6 xl:p-8 pb-20 bg-slate-200 dark:bg-slate-950/60 space-y-5 scroll-smooth overscroll-contain">
+        <main data-tour="admin-content" data-tour-scroll data-tab={activeTab} className="flex-1 min-w-0 overflow-y-auto p-3.5 sm:p-5 lg:p-6 xl:p-8 pb-20 bg-slate-200 dark:bg-slate-950/60 space-y-5 scroll-smooth overscroll-contain">
           {/* ============== TAB PANELS ============== */}
 
           {activeTab === 'overview' && (
             <div className="space-y-6">
               {/* Header Tổng quan */}
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div data-tour="adm-head" className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div>
                   <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
                     <LayoutDashboard className="w-5 h-5 text-amber-500 dark:text-amber-400" /> Tổng Quan Hệ Thống
@@ -1203,22 +1204,26 @@ const pinPendingCount = useMemo(
                     Thống kê dữ liệu hoạt động thời gian thực trên toàn bộ các phân hệ
                   </p>
                 </div>
-                <button
-                  onClick={async () => {
-                    setOverviewRefreshKey((prev) => prev + 1);
-                    await Promise.all([loadStats(), loadLectureStats(), loadLibraryStats()]);
-                    showToast('Đã làm mới dữ liệu tổng quan!', 'success');
-                  }}
-                  className="px-3.5 py-2 qk7-ipad-touch-row bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shrink-0"
-                >
-                  <RotateCw className="w-3.5 h-3.5" /> Làm mới
-                </button>
+                <div className="flex items-center gap-2 flex-wrap shrink-0">
+                  <TourButton area="quantri" />
+                  <button
+                    data-tour="adm-refresh"
+                    onClick={async () => {
+                      setOverviewRefreshKey((prev) => prev + 1);
+                      await Promise.all([loadStats(), loadLectureStats(), loadLibraryStats()]);
+                      showToast('Đã làm mới dữ liệu tổng quan!', 'success');
+                    }}
+                    className="px-3.5 py-2 qk7-ipad-touch-row bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shrink-0"
+                  >
+                    <RotateCw className="w-3.5 h-3.5" /> Làm mới
+                  </button>
+                </div>
               </div>
 
               {/* ======================================================== */}
               {/* KHUNG 1: TỔNG QUAN VĂN BẢN SỐ (Tài liệu / Văn bản số)    */}
               {/* ======================================================== */}
-              <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs transition-all duration-300">
+              <div data-tour="adm-docs" className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs transition-all duration-300">
                 {/* Header Khung Văn bản số */}
                 <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800/80 mb-4">
                   <div className="flex items-center gap-3 min-w-0">
@@ -1240,7 +1245,7 @@ const pinPendingCount = useMemo(
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div data-tour="adm-docs-tools" className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
                       onClick={() => navigate(ROUTE_PATHS.PORTAL)}
@@ -1275,7 +1280,7 @@ const pinPendingCount = useMemo(
                 {isDataSectionExpanded ? (
                   <div className="space-y-4 animate-in fade-in duration-200">
                     {/* Dải chỉ số vận hành hệ thống toàn trường (Quân nhân • Lưu trữ • Nhật ký 24h) */}
-                    <div className="p-3 sm:p-3.5 rounded-xl bg-gradient-to-r from-slate-50 via-slate-50/80 to-emerald-50/40 dark:from-slate-950/80 dark:via-slate-900/60 dark:to-emerald-950/20 border border-slate-200/80 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+                    <div data-tour="adm-docs-chips" className="p-3 sm:p-3.5 rounded-xl bg-gradient-to-r from-slate-50 via-slate-50/80 to-emerald-50/40 dark:from-slate-950/80 dark:via-slate-900/60 dark:to-emerald-950/20 border border-slate-200/80 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2.5 text-xs">
                       <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
                         <button
                           type="button"
@@ -1383,7 +1388,7 @@ const pinPendingCount = useMemo(
               {/* ======================================================== */}
               {/* KHUNG 2: TỔNG QUAN BÀI GIẢNG SỐ (Giảng đường / Học viện) */}
               {/* ======================================================== */}
-              <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs transition-all duration-300">
+              <div data-tour="adm-lec" className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs transition-all duration-300">
                 {/* Header Khung Bài giảng số */}
                 <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800/80 mb-4">
                   <div className="flex items-center gap-3 min-w-0">
@@ -1405,7 +1410,7 @@ const pinPendingCount = useMemo(
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div data-tour="adm-lec-tools" className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
                       onClick={() => setIsLectureSectionExpanded((prev) => !prev)}
@@ -1431,7 +1436,7 @@ const pinPendingCount = useMemo(
                 {isLectureSectionExpanded ? (
                   <div className="space-y-4 animate-in fade-in duration-200">
                     {/* TẦNG 1: TACTICAL LIVE STATUS BAR (Nhịp đập Giảng đường & Tác chiến Số) */}
-                    <div className="p-3 sm:p-3.5 rounded-xl bg-gradient-to-r from-slate-50 via-slate-50/80 to-sky-50/40 dark:from-slate-950/80 dark:via-slate-900/60 dark:to-sky-950/20 border border-slate-200/80 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div data-tour="adm-lec-status" className="p-3 sm:p-3.5 rounded-xl bg-gradient-to-r from-slate-50 via-slate-50/80 to-sky-50/40 dark:from-slate-950/80 dark:via-slate-900/60 dark:to-sky-950/20 border border-slate-200/80 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-xs">
                       {/* Chip 1: Trực chiến Giảng đường (Radar Pulse) */}
                       <div className="flex items-center gap-2.5 min-w-0">
                         {lectureStats && lectureStats.liveSchedulesCount > 0 ? (
@@ -1625,7 +1630,7 @@ const pinPendingCount = useMemo(
                 const libStdRate = libTotal > 0 ? Math.round(((libraryStats?.standardized ?? 0) / libTotal) * 100) : 0;
 
                 return (
-                  <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs transition-all duration-300">
+                  <div data-tour="adm-lib" className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs transition-all duration-300">
                     {/* Header Khung Thư viện số */}
                     <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800/80 mb-4">
                       <div className="flex items-center gap-3 min-w-0">
@@ -1647,7 +1652,7 @@ const pinPendingCount = useMemo(
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div data-tour="adm-lib-tools" className="flex items-center gap-2 shrink-0">
                         <button
                           type="button"
                           onClick={() => setIsLibrarySectionExpanded((prev) => !prev)}
@@ -1723,7 +1728,7 @@ const pinPendingCount = useMemo(
 
           {activeTab === 'users' && (
             <div className="space-y-4">
-              <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 sm:gap-4">
+              <div data-tour="adm-users-head" className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 sm:gap-4">
                 <div className="min-w-0">
                   <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
                     <Users className="w-5 h-5 text-amber-500 dark:text-amber-400 shrink-0" />
@@ -1733,7 +1738,7 @@ const pinPendingCount = useMemo(
                     Tổng số: {usersList.length} quân nhân • Phân quyền bảo mật theo cấp bậc
                   </p>
                 </div>
-                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+                <div data-tour="adm-users-tools" className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
   <div className="relative flex-1 sm:flex-initial">
     <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
     <input
@@ -1825,7 +1830,7 @@ const pinPendingCount = useMemo(
           {activeTab === 'roles' && (
             <div className="space-y-4">
               {/* Executive Header Banner */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-50/90 via-white to-amber-50/60 dark:from-slate-900 dark:via-slate-900 dark:to-amber-950/40 border border-amber-200/80 dark:border-slate-800 shadow-xs relative overflow-hidden">
+              <div data-tour="adm-roles-head" className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-50/90 via-white to-amber-50/60 dark:from-slate-900 dark:via-slate-900 dark:to-amber-950/40 border border-amber-200/80 dark:border-slate-800 shadow-xs relative overflow-hidden">
                 <div className="absolute right-0 top-0 bottom-0 w-80 bg-[radial-gradient(circle_at_top_right,rgba(245,158,11,0.12),transparent_70%)] pointer-events-none" />
                 <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="flex items-start gap-3.5 max-w-2xl">
@@ -1847,7 +1852,7 @@ const pinPendingCount = useMemo(
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 self-start lg:self-center shrink-0 flex-wrap">
+                  <div data-tour="adm-roles-actions" className="flex items-center gap-2 self-start lg:self-center shrink-0 flex-wrap">
                     <button
                       type="button"
                       onClick={() => {
@@ -1875,7 +1880,7 @@ const pinPendingCount = useMemo(
               </div>
 
               {/* Tactical Search & Toolbar */}
-              <div className="p-3 bg-white dark:bg-slate-900/90 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div data-tour="adm-roles-search" className="p-3 bg-white dark:bg-slate-900/90 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
                 <div className="relative w-full sm:w-80">
                   <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                   <input
@@ -1904,7 +1909,7 @@ const pinPendingCount = useMemo(
               </div>
 
               {/* Roles Table */}
-              <div className="bg-white dark:bg-slate-900/90 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs">
+              <div data-tour="adm-roles-table" className="bg-white dark:bg-slate-900/90 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300 min-w-[650px]">
                     <thead className="bg-slate-50 dark:bg-slate-900/95 text-slate-500 dark:text-slate-400 uppercase text-[11px] border-b border-slate-200 dark:border-slate-800 font-semibold tracking-wider">
@@ -2024,7 +2029,7 @@ const pinPendingCount = useMemo(
                     {activeTab === 'permissions' && (
             <div className="space-y-4">
               {/* Executive Header Banner */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-50/90 via-white to-amber-50/60 dark:from-slate-900 dark:via-slate-900 dark:to-amber-950/40 border border-amber-200/80 dark:border-slate-800 shadow-xs relative overflow-hidden">
+              <div data-tour="adm-perm-head" className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-50/90 via-white to-amber-50/60 dark:from-slate-900 dark:via-slate-900 dark:to-amber-950/40 border border-amber-200/80 dark:border-slate-800 shadow-xs relative overflow-hidden">
                 <div className="absolute right-0 top-0 bottom-0 w-80 bg-[radial-gradient(circle_at_top_right,rgba(245,158,11,0.12),transparent_70%)] pointer-events-none" />
                 <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="flex items-start gap-3.5 max-w-2xl">
@@ -2051,7 +2056,7 @@ const pinPendingCount = useMemo(
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 self-start lg:self-center shrink-0 flex-wrap">
+                  <div data-tour="adm-perm-actions" className="flex items-center gap-2 self-start lg:self-center shrink-0 flex-wrap">
                     <button
                       type="button"
                       onClick={async () => {
@@ -2081,7 +2086,7 @@ const pinPendingCount = useMemo(
               </div>
 
               {/* Tactical Search & Group Filters Toolbar */}
-              <div className="p-3.5 bg-white dark:bg-slate-900/90 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
+              <div data-tour="adm-perm-search" className="p-3.5 bg-white dark:bg-slate-900/90 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
                   <div className="relative flex-1 max-w-md">
                     <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
@@ -2115,7 +2120,7 @@ const pinPendingCount = useMemo(
 
                 {/* Group Filter Chips */}
                 {/* Filter Chips theo Phân Nhóm — tự xuống hàng gọn gàng không bị cắt cụt chữ ở mép phải */}
-                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                <div data-tour="adm-perm-groups" className="flex flex-wrap items-center gap-1.5 pt-1">
                   <button
                     type="button"
                     onClick={() => setPermGroupFilter('ALL')}
@@ -2149,7 +2154,7 @@ const pinPendingCount = useMemo(
               </div>
 
               {/* Permissions Table with 100% Intact Drag & Drop */}
-              <div className="bg-white dark:bg-slate-900/90 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs transition-colors duration-200">
+              <div data-tour="adm-perm-table" className="bg-white dark:bg-slate-900/90 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs transition-colors duration-200">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300 min-w-[760px]">
                     <thead className="bg-slate-50 dark:bg-slate-900/95 text-slate-500 dark:text-slate-400 uppercase text-[11px] border-b border-slate-200 dark:border-slate-800 font-semibold tracking-wider">
@@ -2324,7 +2329,7 @@ const pinPendingCount = useMemo(
           {activeTab === 'doctypes' && (
             <div className="space-y-4">
               {/* ── 1. HEADER & ACTION CONTROLS (TRIAD MILITARY COMMAND SURFACE) ── */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 border-l-4 border-l-[#166534] dark:border-l-emerald-500 shadow-xs">
+              <div data-tour="adm-dt-head" className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 border-l-4 border-l-[#166534] dark:border-l-emerald-500 shadow-xs">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="flex items-start gap-3.5 min-w-0">
                     <div className="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/80 dark:border-emerald-500/30 flex items-center justify-center shrink-0 text-[#166534] dark:text-emerald-400">
@@ -2345,7 +2350,7 @@ const pinPendingCount = useMemo(
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 self-stretch sm:self-start lg:self-center shrink-0">
+                  <div data-tour="adm-dt-actions" className="flex items-center gap-2 self-stretch sm:self-start lg:self-center shrink-0">
                     <button
                       type="button"
                       onClick={() => loadDocTypes()}
@@ -2372,7 +2377,7 @@ const pinPendingCount = useMemo(
               </div>
 
               {/* ── 2. SEARCH, FILTER & SORT TOOLBAR ── */}
-              <div className="p-2.5 sm:p-3 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
+              <div data-tour="adm-dt-filters" className="p-2.5 sm:p-3 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
                 {/* Ô tìm kiếm */}
                 <div className="relative flex-1 min-w-0">
                   <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
@@ -2426,7 +2431,7 @@ const pinPendingCount = useMemo(
               </div>
 
               {/* ── 3. TACTICAL DATA TABLE ── */}
-              <div className="bg-white dark:bg-[#111827] rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs">
+              <div data-tour="adm-dt-table" className="bg-white dark:bg-[#111827] rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300 min-w-[660px]">
                     <thead className="bg-slate-50 dark:bg-slate-900/90 text-slate-500 dark:text-slate-400 uppercase text-[11px] border-b border-slate-200 dark:border-slate-800 font-semibold tracking-wider select-none">
@@ -2588,7 +2593,7 @@ const pinPendingCount = useMemo(
           {activeTab === 'levels' && (
             <div className="space-y-4">
               {/* Executive Header Banner */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-50/90 via-white to-amber-50/60 dark:from-slate-900 dark:via-slate-900 dark:to-amber-950/40 border border-amber-200/80 dark:border-slate-800 shadow-xs relative overflow-hidden">
+              <div data-tour="adm-lv-head" className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-50/90 via-white to-amber-50/60 dark:from-slate-900 dark:via-slate-900 dark:to-amber-950/40 border border-amber-200/80 dark:border-slate-800 shadow-xs relative overflow-hidden">
                 <div className="absolute right-0 top-0 bottom-0 w-80 bg-[radial-gradient(circle_at_top_right,rgba(245,158,11,0.12),transparent_70%)] pointer-events-none" />
                 <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="flex items-start gap-3.5 max-w-2xl">
@@ -2610,7 +2615,7 @@ const pinPendingCount = useMemo(
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 self-start lg:self-center shrink-0">
+                  <div data-tour="adm-lv-actions" className="flex items-center gap-2 self-start lg:self-center shrink-0">
                     <button
                       type="button"
                       onClick={() => loadLevels()}
@@ -2635,7 +2640,7 @@ const pinPendingCount = useMemo(
               </div>
 
               {/* Bảng danh sách Cấp độ bảo mật */}
-              <div className="bg-white dark:bg-slate-900/90 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs">
+              <div data-tour="adm-lv-table" className="bg-white dark:bg-slate-900/90 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300 min-w-[700px]">
                     <thead className="bg-slate-50 dark:bg-slate-900/95 text-slate-500 dark:text-slate-400 uppercase text-[11px] border-b border-slate-200 dark:border-slate-800 font-semibold tracking-wider">
@@ -2728,7 +2733,7 @@ const pinPendingCount = useMemo(
           {activeTab === 'ranks' && (
             <div className="space-y-4">
               {/* Executive Header Banner */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-50/90 via-white to-yellow-50/60 dark:from-slate-900 dark:via-slate-900 dark:to-amber-950/40 border border-amber-200/80 dark:border-slate-800 shadow-xs relative overflow-hidden">
+              <div data-tour="adm-rank-head" className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-50/90 via-white to-yellow-50/60 dark:from-slate-900 dark:via-slate-900 dark:to-amber-950/40 border border-amber-200/80 dark:border-slate-800 shadow-xs relative overflow-hidden">
                 <div className="absolute right-0 top-0 bottom-0 w-80 bg-[radial-gradient(circle_at_top_right,rgba(245,158,11,0.12),transparent_70%)] pointer-events-none" />
                 <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="flex items-start gap-3.5 max-w-2xl">
@@ -2750,7 +2755,7 @@ const pinPendingCount = useMemo(
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 self-start lg:self-center shrink-0">
+                  <div data-tour="adm-rank-actions" className="flex items-center gap-2 self-start lg:self-center shrink-0">
                     <button
                       type="button"
                       onClick={() => loadRanks()}
@@ -2775,7 +2780,7 @@ const pinPendingCount = useMemo(
               </div>
 
               {/* Tactical Filter Toolbar */}
-              <div className="p-3 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+              <div data-tour="adm-rank-filters" className="p-3 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
                 <div className="relative flex-1">
                   <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                   <input
@@ -2836,7 +2841,7 @@ const pinPendingCount = useMemo(
               </div>
 
               {/* Bảng Cấp Bậc Quân Hàm */}
-              <div className="bg-white dark:bg-slate-900/90 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs">
+              <div data-tour="adm-rank-table" className="bg-white dark:bg-slate-900/90 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300 min-w-[700px]">
                     <thead className="bg-slate-50 dark:bg-slate-900/95 text-slate-500 dark:text-slate-400 uppercase text-[11px] border-b border-slate-200 dark:border-slate-800 font-semibold tracking-wider">
@@ -2920,7 +2925,7 @@ const pinPendingCount = useMemo(
           {activeTab === 'positions' && (
             <div className="space-y-4">
               {/* Executive Header Banner */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-sky-50/90 via-white to-sky-50/60 dark:from-slate-900 dark:via-slate-900 dark:to-sky-950/40 border border-sky-200/80 dark:border-slate-800 shadow-xs relative overflow-hidden">
+              <div data-tour="adm-pos-head" className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-sky-50/90 via-white to-sky-50/60 dark:from-slate-900 dark:via-slate-900 dark:to-sky-950/40 border border-sky-200/80 dark:border-slate-800 shadow-xs relative overflow-hidden">
                 <div className="absolute right-0 top-0 bottom-0 w-80 bg-[radial-gradient(circle_at_top_right,rgba(14,165,233,0.12),transparent_70%)] pointer-events-none" />
                 <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="flex items-start gap-3.5 max-w-2xl">
@@ -2942,7 +2947,7 @@ const pinPendingCount = useMemo(
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 self-start lg:self-center shrink-0">
+                  <div data-tour="adm-pos-actions" className="flex items-center gap-2 self-start lg:self-center shrink-0">
                     <button
                       type="button"
                       onClick={() => loadPositions()}
@@ -2967,7 +2972,7 @@ const pinPendingCount = useMemo(
               </div>
 
               {/* Tactical Filter Toolbar */}
-              <div className="p-3 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+              <div data-tour="adm-pos-filters" className="p-3 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
                 <div className="relative flex-1">
                   <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                   <input
@@ -3028,7 +3033,7 @@ const pinPendingCount = useMemo(
               </div>
 
               {/* Bảng Chức Vụ */}
-              <div className="bg-white dark:bg-slate-900/90 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs">
+              <div data-tour="adm-pos-table" className="bg-white dark:bg-slate-900/90 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300 min-w-[700px]">
                     <thead className="bg-slate-50 dark:bg-slate-900/95 text-slate-500 dark:text-slate-400 uppercase text-[11px] border-b border-slate-200 dark:border-slate-800 font-semibold tracking-wider">
@@ -3200,7 +3205,7 @@ const pinPendingCount = useMemo(
         <AnimatePresence>
           {genericModal.open && (
             <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200">
-              <motion.div
+              <motion.div data-tour="adm-generic-form"
                 initial={{ opacity: 0, scale: 0.95, y: 10 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 10 }}
@@ -3245,7 +3250,7 @@ const pinPendingCount = useMemo(
                       </p>
                     </div>
                   </div>
-                  <button
+                  <button data-tour="adm-generic-close"
                     type="button"
                     onClick={() => setGenericModal({ open: false, type: null, item: null })}
                     className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"

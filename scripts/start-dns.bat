@@ -1,6 +1,7 @@
 @echo off
 chcp 65001 >nul
-title QK7 DataHub - May Chu DNS Noi Bo Tu Chu (Port 53)
+set "DNS_TITLE=TQS QK7 DataHub - May Chu DNS Noi Bo Tu Chu (Port 53)"
+title %DNS_TITLE%
 cd /d "%~dp0.."
 
 REM ==============================================================================
@@ -16,9 +17,18 @@ if %errorlevel% neq 0 (
     exit /b
 )
 
-REM Tu dong mo tuong lua cong DNS 53 (UDP + TCP) cho mang LAN noi bo (bo qua neu dich vu Windows Firewall dang tat)
-powershell -NoProfile -ExecutionPolicy Bypass -Command "if ((Get-Service MpsSvc -ErrorAction SilentlyContinue).Status -ne 'Running') { Write-Host '[DNS] Windows Firewall dang tat - khong can mo cong 53.'; exit 0 }; if (-not (Get-NetFirewallRule -DisplayName 'QK7 Internal DNS 53 UDP' -ErrorAction SilentlyContinue)) { New-NetFirewallRule -DisplayName 'QK7 Internal DNS 53 UDP' -Direction Inbound -LocalPort 53 -Protocol UDP -Action Allow -Profile Any | Out-Null }; if (-not (Get-NetFirewallRule -DisplayName 'QK7 Internal DNS 53 TCP' -ErrorAction SilentlyContinue)) { New-NetFirewallRule -DisplayName 'QK7 Internal DNS 53 TCP' -Direction Inbound -LocalPort 53 -Protocol TCP -Action Allow -Profile Any | Out-Null }"
+REM Tu dong mo tuong lua cong DNS 53 (UDP + TCP) cho mang LAN noi bo, bo qua neu Windows Firewall dang tat.
+REM Dung netsh: Get-NetFirewallRule cua PowerShell mat 5-6 giay moi lan khoi dong.
+sc query MpsSvc | findstr /c:"RUNNING" >nul
+if errorlevel 1 (
+    echo [DNS] Windows Firewall dang tat - khong can mo cong 53.
+) else (
+    for %%P in (UDP TCP) do (
+        netsh advfirewall firewall show rule name="QK7 Internal DNS 53 %%P" >nul 2>&1 || netsh advfirewall firewall add rule name="QK7 Internal DNS 53 %%P" dir=in action=allow protocol=%%P localport=53 profile=any >nul
+    )
+)
 
-echo [DNS] Dang khoi dong QK7 Internal Authoritative DNS Server (:53)...
-node "%~dp0dns-server.js"
+REM --setup-window: dns-server.js goi console-setup.ps1 (phong co dau, tat bam chuot la tam dung). Goi tu day
+REM thi cmd bat lai che do chon chu khi script ket thuc. Dong "Dang khoi dong..." cung do dns-server.js in.
+node "%~dp0dns-server.js" --setup-window "%DNS_TITLE%"
 pause

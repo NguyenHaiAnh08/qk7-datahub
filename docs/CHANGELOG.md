@@ -4,6 +4,13 @@ Tài liệu ghi nhận toàn bộ các điều chỉnh, cải tiến, bản vá 
 
 ---
 
+## [v1.8.168-va-lo-hong-thu-vien] — 2027-01-02
+
+- **CI của PR #164 đỏ** ở hai bước SCA và Trivy do 3 thư viện có lỗ hổng mức HIGH (bước Build Verification bị bỏ qua theo).
+- Backend: `ws` 8.23.1 → 8.23.4; `tedious` (qua `mssql`) 20.3.8 → 20.6.0; `semver` 7.8.6.
+- Frontend: thêm `overrides` ép `unzipper` 0.10.14 → 0.12.5 (do `exceljs` 4.4.0 kéo theo, `exceljs` chưa có bản vá). Ứng dụng chỉ xuất Excel trên trình duyệt, bản đóng gói không chứa `unzipper`. Nếu sau này đọc Excel dạng luồng (`WorkbookReader`) phía Node thì phải thử lại: đoạn này vốn đã lỗi lúc được lúc không, bản mới lỗi thường hơn.
+- Sau khi cập nhật: chạy `npm install` trong `backend/` và khởi động lại backend.
+
 ## [v1.8.167-dns-khoi-dong-nhanh-dong-khung] — 2026-12-31
 
 - **Khởi động DNS chậm:** `Get-NetFirewallRule` mất 5–6 giây; `scripts/start-dns.bat` chuyển sang `netsh`.

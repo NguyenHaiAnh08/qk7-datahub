@@ -1,3 +1,4 @@
+import os
 import ssl
 import json
 import urllib.request
@@ -5,6 +6,8 @@ import urllib.error
 import pytest
 
 BASE_URL = 'https://localhost:8000'
+# Mật khẩu demo: trùng QUICK_LOGIN_PASSWORD trong backend/.env
+DEMO_PASSWORD = os.getenv('QUICK_LOGIN_PASSWORD', '12345678')
 
 @pytest.fixture
 def ssl_ctx():
@@ -52,8 +55,8 @@ def test_guest_can_view_and_download_level1_or_2_doc(ssl_ctx):
         assert len(dl_bytes) > 100
 
 def test_guest_is_forbidden_from_viewing_level3_secret_doc(ssl_ctx):
-    # Login as commander USR-002 (Cấp 5) with password 123456789 to discover a secret doc file_id
-    login_data = json.dumps({'username': 'USR-002', 'password': '123456789'}).encode('utf-8')
+    # Login as commander USR-002 (Cấp 5) with password 12345678 to discover a secret doc file_id
+    login_data = json.dumps({'username': 'USR-002', 'password': DEMO_PASSWORD}).encode('utf-8')
     req_login = urllib.request.Request(
         f'{BASE_URL}/api/auth/login',
         data=login_data,
@@ -81,3 +84,10 @@ def test_guest_is_forbidden_from_viewing_level3_secret_doc(ssl_ctx):
     err_body = json.loads(exc_info.value.read().decode('utf-8'))
     assert err_body.get('require_login') is True
     assert 'đăng nhập tài khoản quân nhân' in err_body.get('error', '').lower()
+
+    # Đăng xuất: mỗi tài khoản chỉ được một phiên, không trả phiên thì bài test sau bị chặn (409)
+    req_logout = urllib.request.Request(
+        f'{BASE_URL}/api/auth/logout', data=b'',
+        headers={'Authorization': f'Bearer {token}'}, method='POST')
+    with urllib.request.urlopen(req_logout, context=ssl_ctx) as res_logout:
+        assert res_logout.status == 200

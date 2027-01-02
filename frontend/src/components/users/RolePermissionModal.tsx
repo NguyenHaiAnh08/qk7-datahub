@@ -292,7 +292,7 @@ export const RolePermissionModal: React.FC<RolePermissionModalProps> = ({
             <StatBox icon={<Shield className="w-4 h-4" />} label="Tổng quyền" value={stats.total} color="text-slate-600 dark:text-slate-400" bg="bg-slate-100 dark:bg-slate-700/40 border-slate-200 dark:border-slate-600/40" />
             <StatBox icon={<CheckCircle2 className="w-4 h-4" />} label="Đã gán" value={stats.assigned} color="text-emerald-600 dark:text-emerald-400" bg="bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30" />
             <StatBox icon={<X className="w-4 h-4" />} label="Chưa gán" value={stats.unassigned} color="text-slate-600 dark:text-slate-400" bg="bg-slate-100 dark:bg-slate-700/40 border-slate-200 dark:border-slate-600/40" />
-            <StatBox icon={<Save className="w-4 h-4" />} label="Thay đổi chờ lưu" value={stats.totalChanges} color={stats.totalChanges > 0 ? 'text-purple-600 dark:text-purple-400' : 'text-slate-400'} bg={stats.totalChanges > 0 ? 'bg-purple-50 dark:bg-purple-500/10 border-purple-200 dark:border-purple-500/30' : 'bg-slate-100 dark:bg-slate-700/40 border-slate-200 dark:border-slate-600/40'} />
+            <StatBox icon={<Save className="w-4 h-4" />} label="Thay đổi chờ lưu" value={stats.totalChanges} color={stats.totalChanges > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-slate-400'} bg={stats.totalChanges > 0 ? 'bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30' : 'bg-slate-100 dark:bg-slate-700/40 border-slate-200 dark:border-slate-600/40'} />
           </div>
 
           {/* Toolbar */}
@@ -318,22 +318,26 @@ export const RolePermissionModal: React.FC<RolePermissionModalProps> = ({
               className="flex-1 min-w-[220px]"
             />
 
-            <button
-              onClick={() => setExpandedGroups(new Set(groupedData.map((g) => g.group_code)))}
-              className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
-            >
-              Mở rộng
-            </button>
-            <button
-              onClick={() => setExpandedGroups(new Set())}
-              className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
-            >
-              Thu gọn
-            </button>
+            <div className="inline-flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setExpandedGroups(new Set(groupedData.map((g) => g.group_code)))}
+                className="px-3 py-1.5 qk7-ipad-touch-row whitespace-nowrap text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 cursor-pointer"
+              >
+                Mở rộng
+              </button>
+              <button
+                type="button"
+                onClick={() => setExpandedGroups(new Set())}
+                className="px-3 py-1.5 qk7-ipad-touch-row whitespace-nowrap text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 cursor-pointer"
+              >
+                Thu gọn
+              </button>
+            </div>
           </div>
 
           {/* Group pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+          <div className="flex flex-wrap items-center gap-1.5">
             {groupedData.map(({ group_code, total }) => {
               const cfg = getPermissionGroup(group_code);
               const Icon = cfg.icon;

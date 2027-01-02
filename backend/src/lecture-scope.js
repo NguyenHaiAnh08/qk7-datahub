@@ -40,7 +40,7 @@ async function getSiblingUnits(unitId) {
 }
 
 async function getLectureScope({ userId, roles, deptHead, includeSiblings = false }) {
-  if (roles.includes('ROL-01')) {
+  if (roles.includes('ROL-01') || roles.includes('ROL-06')) { // Nhân viên IT phạm vi như Admin
     return { all: true, unitId: null, unitIds: [] };
   }
   const unitId = await resolveUserUnitId({ user_id: userId });
@@ -68,6 +68,9 @@ function bindUnitIn(request, ids, prefix = 'su') {
   return ids.map((_, i) => `@${prefix}${i}`).join(',');
 }
 
+/** Người này có thuộc đơn vị Ban Giám hiệu không (vai trò Chỉ huy kiểm riêng ở nơi gọi). */
+const isSchoolBoard = async (user) => SCHOOL_WIDE_UNITS.includes(await resolveUserUnitId({ user_id: user.user_id }));
+
 const inScope = (scope, unitId) => scope.all || scope.unitIds.includes(unitId);
 const isPeerUnit = (scope, unitId) => !scope.all && (scope.siblingIds || []).includes(unitId);
 
@@ -89,6 +92,6 @@ async function canManageLecture({ userId, roles, deptHead, lecture }) {
   return { ok: inScope(scope, lecture.faculty_unit_id), admin: false, author: false };
 }
 
-module.exports = {
-  getLectureScope, bindUnitIn, inScope, isPeerUnit, canManageLecture, isDeptHeadByPosition,
+module.exports = { TOP_LEVEL_PARENT_TYPES,
+  getLectureScope, bindUnitIn, inScope, isPeerUnit, canManageLecture, isDeptHeadByPosition, isSchoolBoard,
 };

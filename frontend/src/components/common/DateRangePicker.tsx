@@ -7,8 +7,6 @@ import {
   X,
   Check,
   RotateCcw,
-  Clock,
-  ArrowRight,
 } from 'lucide-react';
 
 export interface DateRangePickerProps {

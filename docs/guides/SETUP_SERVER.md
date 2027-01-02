@@ -49,8 +49,9 @@ IPBLOCK_WRONG_PASSWORD_MAX_ATTEMPTS=15
 IPBLOCK_WINDOW_MINUTES=15
 IPBLOCK_DURATION_MINUTES=30
 
-# ─── Swagger ───
-ENABLE_SWAGGER=false
+# ─── Chế độ chạy (dev | deploy) ───
+# deploy: ẩn chọn nhanh tài khoản và Swagger. dev: chỉ dùng khi thử nghiệm.
+APP_MODE=deploy
 
 # ─── Parser ───
 PARSER_STRICT_MODE=false
@@ -61,7 +62,7 @@ JWT_EXPIRES_IN=8h
 
 # ─── Fingerprint ───
 FP_ENC_KEY=REDACTED_SECRET
-FINGERPRINT_BRIDGE_TOKEN=qk7_bridge_2026_secret_xyz9876543210abcdef
+BRIDGE_TOKEN=CHANGE_ME_BRIDGE_TOKEN_32_CHARS_MIN
 
 # ─── HTTPS / SSL (Chuẩn hóa Bảo Mật TLS 1.2+ theo Báo Cáo An Ninh v4.1) ───
 USE_HTTPS=true
@@ -69,6 +70,9 @@ SSL_KEY_PATH=./certs/private-key.pem
 SSL_CERT_PATH=./certs/cert.pem
 ```
 
+* **`BRIDGE_TOKEN`** là mã chung giữa máy chủ và các trạm vân tay, tối thiểu 32 ký tự; thiếu hoặc ngắn hơn thì backend dừng ngay. Sinh bằng lệnh ở dưới.
+* **Cùng giá trị, hai tên:** `backend\.env` dùng tên `BRIDGE_TOKEN`; tệp `.env` ở thư mục gốc dùng tên `FINGERPRINT_BRIDGE_TOKEN`, chỉ để `fingerprint\s-agent.bat` và `scripts\generate-client-config.bat` đọc. Đổi mã thì đổi cả hai chỗ.
+* **Biến có ở cả hai tệp `.env`** thì giá trị ở tệp gốc được dùng.
 * **Sinh `JWT_SECRET` mới:** Chạy lệnh sau trong PowerShell, copy chuỗi sinh được và dán vào `JWT_SECRET` trong `.env`:
 ```powershell
 [Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
@@ -93,10 +97,26 @@ BACKEND_API_URL=http://127.0.0.1:8000
 QDRANT_STORAGE_PATH=./local_storage/qdrant_data
 ```
 
+> **Chặn Ollama nối ra ngoài:** đặt biến môi trường người dùng `setx OLLAMA_NO_CLOUD 1` rồi khởi động lại Ollama. Ghi trong `.env` không có tác dụng với tiến trình `ollama serve` chạy riêng.
+
+Quản trị viên chỉnh model và thông số chat trên web (menu tài khoản → **Cài đặt AI**), không cần sửa tệp này hay khởi động lại.
+
+---
+
+### 4.1. Biến tùy chọn (`backend\.env`)
+
+| Biến | Mặc định | Ý nghĩa |
+| :--- | :--- | :--- |
+| `ADMIN_BOOTSTRAP_NO_FP` | tắt | `true`: cho `USR-001` chưa có vân tay đăng nhập bằng mật khẩu (mục 7). Dùng xong phải bỏ |
+| `QUICK_LOGIN_PASSWORD` | có sẵn trong mã | Mật khẩu điền sẵn khi chọn nhanh tài khoản, chỉ có tác dụng khi `APP_MODE=dev` |
+| `AI_INTERNAL_KEY` | tắt | Khoá giữa backend và boxchat. Đặt **cùng giá trị** ở `backend\.env` và `boxchat\.env`; cổng 8001 khi đó từ chối lời gọi thiếu khoá (trừ `/ai/health`) |
+| `AGENT_ALLOW_LEGACY` | `true` | `false`: chỉ nhận agent vân tay bản mới. Đặt khi mọi máy con đã cập nhật |
+| `QK7_CHAT_LOG`, `QK7_CHAT_LOG_DAYS` | bật, `90` | `off` tắt nhật ký chat; số ngày giữ nhật ký |
+
 ---
 
 ### 5. Cài đặt dependencies (Chỉ lần đầu)
-Có thể chạy trình cài đặt tự động **`setup.bat`** ở thư mục gốc dự án (tự động nhận diện chế độ Online hoặc Air-Gap Offline qua `offline_packages`), hoặc mở Command Prompt (CMD) cài thủ công lần lượt:
+Có thể chạy trình cài đặt tự động **`setup\setup.bat`** (thư mục `setup` ở gốc dự án) (tự động nhận diện chế độ Online hoặc Air-Gap Offline qua `offline_packages`), hoặc mở Command Prompt (CMD) cài thủ công lần lượt:
 ```cmd
 cd /d D:\QK7_DataHub\qk7-datahub\backend
 npm install
@@ -110,7 +130,7 @@ pip install -r requirements.txt
 cd /d D:\QK7_DataHub\qk7-datahub\fingerprint
 pip install -r requirements.txt
 ```
-*(Dịch vụ OCR `:8002` dùng virtualenv riêng trong `ocr-service\venv`, xem chi tiết ở Mục D.4 hoặc chạy qua `setup.bat`).*
+*(Dịch vụ OCR `:8002` dùng virtualenv riêng trong `ocr-service\venv`, xem chi tiết ở Mục D.4 hoặc chạy qua `setup\setup.bat`).*
 
 ---
 
@@ -137,13 +157,29 @@ dir D:\QK7_DataHub\qk7-datahub\backend\public\index.html
 
 ---
 
-### 7. Khởi tạo tài khoản quản trị viên
-Tại thư mục `backend`, chạy:
+### 7. Đăng nhập quản trị viên lần đầu
+Dự án không có script tạo CSDL hay tài khoản: cả hai lấy từ bản sao lưu `QK7_ThuVienSo.bak` (Phần E).
+
+Quản trị viên chưa có vân tay thì không đăng nhập được. Với `USR-001`:
+1. Đặt `ADMIN_BOOTSTRAP_NO_FP=true` trong `backend\.env`, khởi động lại backend.
+2. Đăng nhập bằng mật khẩu, mở trang **Quản lý người dùng**, đăng ký vân tay cho chính tài khoản này.
+3. Xoá dòng `ADMIN_BOOTSTRAP_NO_FP`, khởi động lại backend.
+
+Người dùng tạo mới có mật khẩu mặc định `123456789` (đổi bằng `DEFAULT_USER_PASSWORD`). Ai còn dùng mật khẩu mặc định sẽ được nhắc đổi sau khi đăng nhập.
+
+### 7.1. Cập nhật CSDL sau khi lấy bản mã mới
+Chạy ở thư mục gốc, chạy lại nhiều lần được:
 ```cmd
-cd /d D:\QK7_DataHub\qk7-datahub\backend
-node setup-passwords.js
+node scripts/them-chi-muc.js
+node scripts/them-cot-chat-luong-trang.js
 ```
-*(Lệnh này khởi tạo tài khoản quản trị: Mã `USR-001`, Mật khẩu `123456789`, Vai trò `ADMIN`)*
+Lệnh thứ hai thêm hai cột `quality`, `quality_note` cho bảng `DOCUMENT_PAGE` (nhãn chất lượng trang OCR).
+
+Từ v1.8.159 (tách hai cổng), quyền theo vai trò đổi; chạy thêm trên mỗi máy, ở thư mục `backend/`:
+```cmd
+node ../scripts/cap-quyen-tach-cong.js
+```
+Sau đó khởi động lại backend để phiên nhận quyền mới.
 
 ---
 
@@ -159,8 +195,9 @@ New-NetFirewallRule -DisplayName "QK7 Internal DNS 53" -Direction Inbound -Local
 
 ## PHẦN B — CHẠY SERVER (HÀNG NGÀY)
 
-1. **Khởi động hệ thống máy chủ (Backend `:8000`/`:443`, AI boxchat `:8001`, OCR Service `:8002`, DNS nội bộ `:53`):**
+1. **Khởi động hệ thống máy chủ (Backend `:8000`/`:443`, AI boxchat `:8001`, OCR Service `:8002`, OCR nâng cao `:8003`, reranker `:8004`, DNS nội bộ `:53`):**
    - Click đúp vào tệp `s.bat` ở thư mục gốc (hoặc chạy `scripts\s.bat`).
+   - `ocr-nang-cao` chỉ được bật khi đã có `ocr-nang-cao\venv\Scripts\python.exe` (cài bằng `setup\ocr-nang-cao-setup.bat`); chưa cài thì `s.bat` báo cảnh báo và OCR dùng PaddleOCR + VietOCR.
 2. **Khởi động trạm quét vân tay trên máy chủ (nếu server có cắm máy quét ZK9500):**
    ```cmd
    cd /d D:\QK7_DataHub\qk7-datahub\fingerprint
@@ -180,9 +217,75 @@ New-NetFirewallRule -DisplayName "QK7 Internal DNS 53" -Direction Inbound -Local
 
 Xem số liệu: đăng nhập tài khoản ROL-01, nhấn `Ctrl+Shift+M`. Sau khi cập nhật mã cần build lại giao diện và khởi động lại backend.
 
+### Cài đặt AI & nhật ký thời gian chat
+
+- **Cài đặt AI:** đăng nhập tài khoản ROL-01 → menu tài khoản → **Cài đặt AI**. Chọn "Tự động theo máy" (mặc định) hoặc "Tự chỉnh". Lưu ở `backend\config\ai-settings.json` (không đưa lên Git, tự tạo khi bấm lưu); có hiệu lực từ câu hỏi kế tiếp. Chép file này sang máy có CPU/RAM/GPU khác thì tự quay về chế độ tự động. Chi tiết xem [SYSTEM_ARCHITECTURE.md §7.4](../architecture/SYSTEM_ARCHITECTURE.md).
+- **Số câu chat xử lý song song:** đặt biến môi trường hệ thống `OLLAMA_NUM_PARALLEL` cho Ollama rồi khởi động lại Ollama (màn hình Cài đặt AI không chỉnh được mục này).
+- **Thời gian trả lời chat:** ghi ở `backend\logs\thoi-gian-chat.log` (thời điểm, mili-giây, mã HTTP, chế độ, cấp quyền, `retrieval_mode`, thời gian đường truyền/chờ/nạp/chạy model; không ghi nội dung câu hỏi).
+- **Nhật ký chat (mọi câu hỏi và trả lời):** ghi ở `chat\chat-YYYY-MM-DD.jsonl`, mặc định trong thư mục `qk7-nhat-ky-chat` **nằm cạnh** thư mục dự án (ví dụ `D:\QK7_DataHub\qk7-nhat-ky-chat\`), đổi bằng biến `QK7_QUESTION_LOG_DIR`. Thư mục này nằm ngoài dự án nên `dongbocode.bat` không chép; cần giữ lại thì chép tay.
+- **Sau khi cập nhật bản có thay đổi kho AI** (làm sạch chữ, tên mục): khởi động lại boxchat rồi chạy "Đồng bộ kho AI" (`sync-all`) để tài liệu cũ có vector theo cách mới.
+- **Lấy bản có kho vectơ tự khoá (v1.8.127):** tắt boxchat rồi chạy `boxchat\venv\Scripts\python.exe boxchat\bu_vecto.py` một lần để tạo vectơ còn thiếu (chạy lại được nếu đứt giữa chừng).
+
+### Biến môi trường OCR (`ocr-service\.env`, tùy chọn)
+
+| Biến | Mặc định | Ý nghĩa |
+| :--- | :--- | :--- |
+| `HOST` / `PORT` | `127.0.0.1` / `8002` | Địa chỉ nghe của ocr-service (chỉ mở `0.0.0.0` khi backend ở máy khác và đã chặn tường lửa) |
+| `USE_VIETOCR` | `1` | `0` thì PaddleOCR tự đọc bằng `latin_PP-OCRv5_mobile_rec` |
+| `PADDLE_DEVICE` / `VIETOCR_DEVICE` | `auto` / `cpu` | Thiết bị chạy PaddleOCR / VietOCR |
+| `OCR_DEFAULT_DPI` / `OCR_MAX_DPI` | `150` / `300` | Độ phân giải render trang |
+| `OCR_NC_URL` | `http://127.0.0.1:8003` | Địa chỉ ocr-nang-cao |
+| `OCR_BG_BOOK_HOURS` | (trống) | Giờ được đọc sách Thư viện số, dạng `18-6` (từ 18h đến trước 6h). Trống = lúc nào cũng được. Văn bản số không bị giới hạn |
+| `OCR_NC_HEALTH_TIMEOUT` | `5` | Giây chờ `/health` của ocr-nang-cao; quá hạn lúc đang bận thì giữ trạng thái lần trước |
+
+**Reranker (`reranker-service/`, cổng `8004`, chỉ nghe `127.0.0.1`, tùy chọn):** xếp lại câu nguồn cho chat AI. `scripts\s.bat` tự chạy khi `AI_RERANKER_ENABLED=1` **và** có model ở `models\bge-reranker-v2-m3-int8` cạnh thư mục dự án; bộ giám sát tự bật lại khi sập. Dịch vụ dùng khoảng 1 GB RAM.
+
+| Biến | Mặc định | Ý nghĩa |
+| :--- | :--- | :--- |
+| `AI_RERANKER_ENABLED` (`backend\.env`) | trống | `1`: chat AI dùng reranker và `s.bat` chạy dịch vụ cổng 8004 (nếu có model). Trống hoặc `0`: chat dùng cosine, `s.bat` và bộ giám sát không chạy dịch vụ. Backend ghi một dòng trạng thái reranker lúc khởi động, cờ bật mà cổng 8004 chưa trả lời thì cảnh báo. `scripts\doi-ip.bat` (và trình cài máy mới khi đổi IP) tự đặt `1` nếu biến còn trống và máy có model |
+| `AI_RERANKER_TIMEOUT_MS` (`backend\.env`) | `8000` | Quá hạn thì chat quay về cách xếp hạng cũ |
+| `AI_STRUCTURED_FORMAT` (`backend\.env`) | bật | Model viết câu trả lời theo JSON ép định dạng (mã nguồn chỉ chọn được trong các câu đã đưa, tránh gắn nhãn bịa). `0`, `false` hoặc `off`: tắt, hỏi model dạng chữ thường. JSON hỏng thì tự lùi về cách thường |
+| `AI_BO_LUAT` (`backend\.env` và `boxchat\.env`) | trống | `moi`: dùng bộ luật trả lời mới, hậu kiểm không xoá dòng, chỉ nhắc con số chưa đối chiếu được (`AI_STRUCTURED_FORMAT` khi đó không dùng). Trống: luật cũ |
+| `AI_TOTAL_TIMEOUT_MS` (`backend\.env`) | `210000` | Tổng thời gian tối đa cho một lượt hỏi chat (mili giây), mọi đường trả lời dùng chung. Quá thì trả kết quả tra cứu CSDL kèm dòng báo. Cài đặt AI đặt hạn model dài hơn thì hạn chung bằng hạn đó cộng 30 giây |
+| `RERANKER_MODEL_DIR` (`.env` gốc) | `..\models\bge-reranker-v2-m3-int8` | Đặt khi model ở chỗ khác |
+
+Sửa `.env` xong phải khởi động lại bằng `s.bat`.
+
+Các biến `OCR_ENGINE`, `MONKEY_*` của MonkeyOCRv2 **không còn dùng**, có thể xóa khỏi `.env` cũ.
+
+---
+
+### Ảnh nền trang đăng nhập
+Nền động là `frontend\public\videos\tech-matrix-bg-nhe.gif` (46 MB). Ảnh tĩnh khi tắt video là `tech-matrix-bg-poster.webp` cùng thư mục, lấy từ khung đầu của GIF. Thay GIF thì tạo lại ảnh này rồi build giao diện. GIF nặng hơn nhiều sẽ làm trang đăng nhập khựng.
+
 ---
 
 ## PHẦN C — SETUP MÁY CLIENT (192.168.1.X)
+
+### C.1. Cách chính: bộ cài `TQSQK7AgentSetup-V2.exe`
+**Trên máy chủ, làm một lần.** Cần `BRIDGE_TOKEN` trong `backend\.env`, `rootCA.pem` của mkcert, cặp `fingerprint\cert.pem` và `private-key.pem` (tạo bằng `mkcert 127.0.0.1 localhost`), Python có `pyinstaller`.
+```cmd
+cd /d D:\QK7_DataHub\qk7-datahub\fingerprint
+python build_setup.py --server 192.168.1.229
+```
+Kết quả: `fingerprint\dist\TQSQK7AgentSetup-V2.exe`. Đổi IP máy chủ hoặc đổi `BRIDGE_TOKEN` thì phải tạo lại.
+
+**Trên máy con.** Không cần Python hay quyền quản trị.
+1. Cài driver ZKTeco ZK9500 (việc duy nhất phải cài tay), cắm đầu đọc.
+2. Chép và chạy `TQSQK7AgentSetup-V2.exe`. Bộ cài đặt vào `%LOCALAPPDATA%\QK7Agent`, tạo lối tắt "Bộ Quét Vân Tay - Trung Tâm Dữ Liệu Số V.2". Bản V.2 **không tự chạy cùng Windows**: cần quét thì mở lối tắt trên Desktop. Cài đè sẽ xoá mục tự chạy của bản cũ.
+3. Windows hỏi cài chứng chỉ thì bấm **Yes**, rồi mở lại trình duyệt.
+4. Mở `https://127.0.0.1:9001/device-id`, thấy mã thiết bị là xong.
+
+- Cài không hỏi: thêm `/silent`. Gỡ: thêm `/uninstall` hoặc gỡ trong **Settings > Apps**.
+- Cài đè lên bản cũ `QK7FingerprintAgent.exe` được, mã thiết bị giữ nguyên.
+- Không chép `device_id.txt` từ máy khác: mỗi máy phải có mã riêng.
+
+> ⚠️ Tệp cài chứa `BRIDGE_TOKEN`. Chỉ chia sẻ trong mạng nội bộ. Nghi lộ mã thì đổi mã, tạo lại bộ cài và cài lại cho mọi máy con.
+
+Hướng dẫn đầy đủ và lỗi thường gặp: [HUONG-DAN-CAI-DAT-MAY-CON.txt](../../fingerprint/HUONG-DAN-CAI-DAT-MAY-CON.txt).
+
+### C.2. Cách dự phòng: cài thủ công bằng Python
+Chỉ dùng khi không tạo được bộ cài. Làm lần lượt các bước 1–7 dưới đây.
 
 ### 1. Cài driver ZK9500 & Python
 - Cài đặt driver cho máy quét quang học ZK9500.
@@ -222,7 +325,7 @@ Tạo/sửa file `.env` trên máy Client (thay IP bằng IP máy server thực 
 ```env
 # Cấu hình cho MÁY CLIENT — KHÔNG dùng localhost
 BACKEND_WS_URL=ws://192.168.1.229:8000/ws/fingerprint
-BRIDGE_TOKEN=qk7_bridge_2026_secret_xyz9876543210abcdef
+BRIDGE_TOKEN=<giống BRIDGE_TOKEN trong backend\.env của máy chủ>
 DEVICE_SERVER_HOST=127.0.0.1
 DEVICE_SERVER_PORT=9001
 MATCH_SCORE_THRESHOLD=45
@@ -258,10 +361,10 @@ python agent.py
 
 Sau khi thiết lập hoàn tất, mở trình duyệt từ máy Client hoặc Server để kiểm tra:
 * **Giao diện Web TRƯỜNG QUÂN SỰ QUÂN KHU 7 DATAHUB:** 👉 **`https://192.168.1.229:8000`** *(hoặc `https://trungtamdulieuso.tqsqk7.edu` nếu đã bật HTTPS/DNS nội bộ; `http://192.168.1.229:8000` nếu tắt HTTPS)*
-* **Tài liệu Swagger API:** `https://192.168.1.229:8000/api-docs` *(khi `ENABLE_SWAGGER=true`)*
+* **Tài liệu Swagger API:** `https://192.168.1.229:8000/api-docs` *(khi `APP_MODE=dev`)*
 * **Microservice AI boxchat:** `http://127.0.0.1:8001/docs`
-* **Microservice OCR (MonkeyOCRv2 / PaddleOCR):** `http://127.0.0.1:8002/docs`
-* **Trạm kiểm soát vân tay nội bộ:** `http://127.0.0.1:9001/device-id`
+* **Microservice OCR (PaddleOCR + VietOCR):** `http://127.0.0.1:8002/docs`
+* **Trạm kiểm soát vân tay nội bộ:** `https://127.0.0.1:9001/device-id` *(`http://` khi agent thiếu chứng chỉ)*
 
 ---
 
@@ -289,13 +392,18 @@ cd d:\QK7_DataHub\qk7-datahub\ocr-service
 # Bước 2: Tạo môi trường ảo Virtualenv
 python -m venv venv
 
-# Bước 3: Cài đặt dependencies (PaddleOCR 2.9.1 + PaddlePaddle 2.6.2 ổn định)
+# Bước 3: Cài PaddlePaddle trước (bản CPU; bản GPU xem ghi chú trong requirements.txt)
+.\venv\Scripts\pip install paddlepaddle==3.3.0
+
+# Bước 4: Cài các thư viện còn lại (PaddleOCR 3.7, VietOCR)
 .\venv\Scripts\pip install -r requirements.txt
 
-# Bước 4: Khởi động thử nghiệm
+# Bước 5: Khởi động thử nghiệm
 .\start-ocr.bat
 ```
 *Dịch vụ sẽ tự động mở trên cổng `8002` khi bạn chạy `s.bat` từ thư mục gốc của hệ thống.*
+
+**OCR nâng cao (`ocr-nang-cao/`, cổng `8003`, tùy chọn):** đọc toàn văn ngầm chính xác hơn. Cách cài và ba thư mục model cần chép tay xem [ocr-nang-cao/README.md](../../ocr-nang-cao/README.md). Không cài thì hệ thống vẫn đọc bằng PaddleOCR + VietOCR.
 
 ---
 
@@ -305,11 +413,26 @@ Quy trình chuẩn khi cần chuyển toàn bộ hệ thống (mã nguồn, `nod
 
 > **Lưu ý quan trọng:** Không nén trực tiếp thư mục dự án bằng trình nén mặc định của Windows Explorer hoặc WinRAR vì `backend\node_modules\qk7-datahub` có thể chứa Junction trỏ vòng về thư mục gốc gây lỗi `Path too long` hoặc treo nén. Luôn dùng **`robocopy /XJ`** (bỏ qua Junction) để sao chép sạch sẽ.
 
+### Cách nhanh — `scripts\dongbocode.bat`
+Chạy trên máy nguồn: chép dự án (có hoặc không kèm skill), `ocr-nang-cao\venv`, model OCR, model reranker (nếu có), Python, model Ollama và bản sao lưu CSDL sang `F:\QK7_Migrate`, rồi tự kiểm tra gói. Script chép kiểu **mirror**: tệp thừa trong các thư mục đích bị xoá.
+
+> ⚠️ **Gói trên ổ di động chứa `.env` (mật khẩu, khoá bí mật), toàn bộ `uploads` (kể cả văn bản mật) và bản sao lưu CSDL, không được mã hoá.** Bảo quản ổ như tài liệu mật.
+
+Các bước thủ công dưới đây dùng khi không chạy script.
+
 ### Giai đoạn 1 — Đóng gói từ Máy trạm cũ sang ổ di động (`F:\QK7_Migrate`)
+
+> **Cách nhanh:** chạy `scripts\dongbocode.bat`. Chọn **[1]** để chép toàn bộ kể cả skill, hoặc **[2]** để chép mà không lấy skill (`.agents`, `.agent`, `.claude`, `.design-references`, `ANTIGRAVITY_MASTER_BRAIN.md`, `skills-lock.json`, `CLAUDE.md`). Script tự làm các bước 1–4 bên dưới: chép dự án, chép `ocr-nang-cao\venv` thật (giải Junction), `Python313`, `ollama_models`, backup `QK7_ThuVienSo.bak` mới nhất. Sau đó nó đặt sẵn `cai-dat-may-moi-offline.bat` ở gốc ổ, kiểm định 15 hạng mục và báo file thêm / sửa / xóa. Các bước thủ công dưới đây dùng khi cần làm từng phần.
 
 1. **Copy toàn bộ thư mục dự án (bỏ qua Junction vòng lặp, cache biên dịch & file `.lock` tạm của Qdrant):**
    ```cmd
    robocopy "D:\QK7_DataHub\qk7-datahub" "F:\QK7_Migrate\qk7-datahub" /E /XJ /MT:8 /R:1 /W:1 /XD __pycache__ .mypy_cache /XF *.lock
+   ```
+   Nếu model OCR trong dự án là Junction trỏ sang `D:\QK7_DataHub\models`, lệnh trên bỏ qua chúng, phải chép thêm (cùng model reranker):
+   ```cmd
+   robocopy "D:\QK7_DataHub\models\ocr-service" "F:\QK7_Migrate\qk7-datahub\ocr-service\model_weight" /E /MT:8
+   robocopy "D:\QK7_DataHub\models\ocr-nang-cao" "F:\QK7_Migrate\qk7-datahub\ocr-nang-cao" /E /MT:8
+   robocopy "D:\QK7_DataHub\models\bge-reranker-v2-m3-int8" "F:\QK7_Migrate\models\bge-reranker-v2-m3-int8" /E /MT:8
    ```
 2. **Copy môi trường Python 3.13 (chứa sẵn thư viện cho `boxchat` và `fingerprint`):**
    ```cmd
@@ -332,9 +455,9 @@ Quy trình chuẩn khi cần chuyển toàn bộ hệ thống (mã nguồn, `nod
 
 ### Giai đoạn 2 — Các bước bung ra trên MÁY MỚI (Offline)
 
-> **Cách nhanh nhất (1-Click Tự động hoàn toàn có thanh `%` tiến trình trực quan):** Chạy trực tiếp tệp **`F:\QK7_Migrate\qk7-datahub\scripts\cai-dat-may-moi-offline.bat`** (hoặc copy tệp `scripts\cai-dat-may-moi-offline.bat` ra `F:\QK7_Migrate\` rồi click đúp). Script tự xin quyền Administrator, **tắt QuickEdit chống treo console**, **hỏi chọn ổ đĩa đích (`E`, `D`, `C`...) và tùy chọn tên thư mục dự án (ví dụ nhập `trungtamdulieuso` $\rightarrow$ `E:\trungtamdulieuso\qk7-datahub`, hoặc nhấn `Enter` $\rightarrow$ `E:\qk7-datahub`)**, hiển thị thanh `%` tiến trình tổng và `%` sao chép thực (`GB`, `MB/s`, tên file) cho từng bước: phần mềm nền → chép dự án → `Python313` (kiểm tra đủ thư viện `boxchat`) + `PATH` + tự sửa `pyvenv.cfg` → `ollama_models` → cấu hình SQL Server Mixed Mode/TCP `1433` & kiểm tra `QK7_ThuVienSo` (**3 tùy chọn nếu đã có DB cũ: `[1]` Cài đè, `[2]` Xóa sạch cài lại từ `.bak`, `[3]` Giữ DB hiện tại**) → **tự nhận IP LAN mới và gọi `scripts\switch-ip.ps1` đồng bộ `SERVER_IP` trong `.env` gốc (cho DNS `:53`), `ADMIN_ALLOWED_IP`, SSL, `hosts` & mở Firewall `8000`/`443`/`80`/`53`** → báo `[ĐỦ RỒI]` / tự bổ sung phần thiếu → tự chạy `scripts\s.bat`.
+> **Cách nhanh nhất (1-Click Tự động hoàn toàn có thanh `%` tiến trình trực quan):** Chạy trực tiếp tệp **`F:\QK7_Migrate\qk7-datahub\setup\cai-dat-may-moi-offline.bat`** (hoặc copy tệp `setup\cai-dat-may-moi-offline.bat` ra `F:\QK7_Migrate\` rồi click đúp). Script tự xin quyền Administrator, **tắt QuickEdit chống treo console**, **hỏi chọn ổ đĩa đích (`E`, `D`, `C`...) và tùy chọn tên thư mục dự án (ví dụ nhập `trungtamdulieuso` $\rightarrow$ `E:\trungtamdulieuso\qk7-datahub`, hoặc nhấn `Enter` $\rightarrow$ `E:\qk7-datahub`)**, hiển thị thanh `%` tiến trình tổng và `%` sao chép thực (`GB`, `MB/s`, tên file) cho từng bước: phần mềm nền → chép dự án → `Python313` (kiểm tra đủ thư viện `boxchat`) + `PATH` + tự sửa `pyvenv.cfg` → `ollama_models` → model reranker vào thư mục `models` cạnh dự án (tùy chọn, thiếu thì chỉ cảnh báo) → cấu hình SQL Server Mixed Mode/TCP `1433` & kiểm tra `QK7_ThuVienSo` (**3 tùy chọn nếu đã có DB cũ: `[1]` Cài đè, `[2]` Xóa sạch cài lại từ `.bak`, `[3]` Giữ DB hiện tại**) → **tự nhận IP LAN mới và gọi `scripts\switch-ip.ps1` đồng bộ `SERVER_IP` trong `.env` gốc (cho DNS `:53`), `ADMIN_ALLOWED_IP`, SSL, `hosts` & mở Firewall `8000`/`443`/`80`/`53`** → báo `[ĐỦ RỒI]` / tự bổ sung phần thiếu → tự chạy `scripts\s.bat`.
 >
-> **Gỡ cài đặt sạch 100% (khi cần xóa bỏ toàn bộ dự án trên máy vừa cài):** Click đúp tệp **`scripts\go-cai-dat-toan-bo.bat`** (trực tiếp từ thư mục dự án đã cài hoặc copy ra Desktop / USB `F:\QK7_Migrate\`). Script tự xin quyền Administrator, **tự tách bản sao chạy từ `%TEMP%` và tự xóa bản tạm khi kết thúc** (tránh khóa thư mục dự án), tự bảo vệ nguồn `QK7_Migrate` (không bao giờ xóa nhầm ổ USB gốc), hỗ trợ 2 chế độ: `[1]` Gỡ sạch 100% dự án (mã nguồn + mọi file ẩn/hệ thống/read-only/Junction/đường dẫn >260 ký tự, thư mục cha rỗng, `Python313` + `PATH`, `.ollama`, DB `[QK7_ThuVienSo]` + file `.bak`, chứng chỉ RootCA + `mkcert`, `hosts`, Firewall `QK7 *`, Fingerprint Agent, cache AI ẩn & `%TEMP%`) hoặc `[2]` Gỡ sạch 100% cả phần mềm nền (`Ollama`, `Node.js`, driver `ZK9500`, tùy chọn riêng `SQL Server Express`), kèm bảng kiểm tra xác minh `[SACH 100%]` cuối quy trình.
+> **Gỡ cài đặt sạch 100% (khi cần xóa bỏ toàn bộ dự án trên máy vừa cài):** Click đúp tệp **`setup\go-cai-dat-toan-bo.bat`** (trực tiếp từ thư mục dự án đã cài hoặc copy ra Desktop / USB `F:\QK7_Migrate\`). Script tự xin quyền Administrator, **tự tách bản sao chạy từ `%TEMP%` và tự xóa bản tạm khi kết thúc** (tránh khóa thư mục dự án), tự bảo vệ nguồn `QK7_Migrate` (không bao giờ xóa nhầm ổ USB gốc), hỗ trợ 2 chế độ: `[1]` Gỡ sạch 100% dự án (mã nguồn + mọi file ẩn/hệ thống/read-only/Junction/đường dẫn >260 ký tự, thư mục cha rỗng, `Python313` + `PATH`, `.ollama`, DB `[QK7_ThuVienSo]` + file `.bak`, chứng chỉ RootCA + `mkcert`, `hosts`, Firewall `QK7 *`, Fingerprint Agent, cache AI ẩn & `%TEMP%`) hoặc `[2]` Gỡ sạch 100% cả phần mềm nền (`Ollama`, `Node.js`, driver `ZK9500`, tùy chọn riêng `SQL Server Express`), kèm bảng kiểm tra xác minh `[SACH 100%]` cuối quy trình.
 >
 > Nếu muốn thao tác thủ công từng bước, thực hiện theo trình tự dưới đây:
 
@@ -342,6 +465,7 @@ Quy trình chuẩn khi cần chuyển toàn bộ hệ thống (mã nguồn, `nod
    - Cài **Node.js `>= 22.13`**, **SQL Server Express**, **Ollama** (và **driver ZK9500** nếu dùng máy quét vân tay).
 2. **Chép mã nguồn & dữ liệu dự án:**
    - Chép `F:\QK7_Migrate\qk7-datahub` vào **`D:\QK7_DataHub\qk7-datahub`**.
+   - Nếu dùng reranker: chép `F:\QK7_Migrate\models` vào **`D:\QK7_DataHub\models`** (thư mục `models` nằm cạnh thư mục dự án; trình cài 1-Click tự làm bước này).
 3. **Khôi phục Python 3.13 & cấu hình `PATH`:**
    - Chép `F:\QK7_Migrate\Python313` vào **`%LOCALAPPDATA%\Programs\Python\Python313`** trên máy mới (và thêm `%LOCALAPPDATA%\Programs\Python\Python313` cùng `%LOCALAPPDATA%\Programs\Python\Python313\Scripts` vào biến môi trường `PATH` của Windows).
    - **Lưu ý quan trọng:** Nếu tên User Windows trên máy mới **khác `PC`** (ví dụ `Admin`), hãy mở file `D:\QK7_DataHub\qk7-datahub\ocr-service\venv\pyvenv.cfg` và sửa `PC` thành tên User mới ở 2 dòng `home =` và `executable =`, nếu không `ocr-service` sẽ báo không tìm thấy Python. *(Khi chạy `setup.bat`, script cũng tự động kiểm tra và cập nhật 2 dòng này nếu phát hiện đường dẫn cũ không còn tồn tại).*
@@ -393,7 +517,7 @@ Vì bảng `DOCUMENT` trong SQL Server liên kết trực tiếp với file tron
      *(Nếu dùng giao diện SSMS: chuột phải `QK7_ThuVienSo` → **Tasks → Restore → Database...** → sang tab **Options**, tích cả **Overwrite the existing database (WITH REPLACE)** và **Close existing connections to destination database** → **OK**).*
 
 2. **Giữ lại dữ liệu thật đang chạy trên máy mới (không ghi đè mất dữ liệu cũ):**
-   * **Nâng cấp schema giữ nguyên dữ liệu:** chạy các file migration còn thiếu trong `backend\migrations\` (ví dụ `create_library_module.sql`, `add_library_engagement.sql`, `add_pin_view_again.sql`, hoặc các script `.cjs` tương ứng) trực tiếp lên DB `QK7_ThuVienSo`.
+   * **Nâng cấp schema giữ nguyên dữ liệu:** dự án không kèm tệp migration SQL. Hai script ở mục A.7.1 chỉ thêm chỉ mục và cột chất lượng trang; bảng hoặc cột khác còn thiếu phải đối chiếu với bản `.bak` rồi thêm tay.
    * **Hoặc restore bản `.bak` sang một tên DB tạm để đối chiếu/trích xuất:**
      ```sql
      RESTORE DATABASE [QK7_ThuVienSo_NEW]

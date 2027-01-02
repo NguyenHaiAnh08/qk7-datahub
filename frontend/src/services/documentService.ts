@@ -13,7 +13,7 @@ export interface DuplicateDocumentRef {
   unit_name: string | null;
   created_at: string | null;
   state: 'ACTIVE' | 'PENDING' | 'TRASH';
-  stored_path: string;
+  file_module?: string;
   file_missing: boolean;
 }
 
@@ -90,12 +90,21 @@ export interface ParseDocumentResult {
 export interface DuplicateMatchDoc {
   file_id: string;
   document_code?: string | null;
-  title: string;
+  title: string | null; // null khi người xem không đủ cấp mật
   security_level_id: number;
   security_name?: string;
   created_at?: string;
-  uploaded_by?: string;
-  uploaded_by_name?: string;
+  uploaded_by?: string | null;
+  uploaded_by_name?: string | null;
+}
+
+export interface PendingDuplicate {
+  proposal_id: string;
+  document_code?: string | null;
+  title?: string | null;
+  created_at?: string;
+  same_file: boolean;
+  same_code: boolean;
 }
 
 export interface CheckDuplicateResult {
@@ -103,9 +112,11 @@ export interface CheckDuplicateResult {
   is_duplicate: boolean;
   sha_duplicate: boolean;
   code_duplicate: boolean;
+  pending_duplicate?: boolean;
   matches: {
     by_sha256: DuplicateMatchDoc[];
     by_code: DuplicateMatchDoc[];
+    pending?: PendingDuplicate[];
   };
 }
 
@@ -134,6 +145,10 @@ export interface MyUnitDocumentParams {
 /**
  * Document Service — Quản lý tìm kiếm, tra cứu, tải lên và số hóa văn bản
  */
+// Sách Thư viện số (mã LIB-) xóa bằng đường riêng của thư viện; đường của Văn bản số trả 404
+const isLibraryId = (id: string) => /^LIB-/i.test(id);
+const libraryUrl = (id: string) => `/api/library/${encodeURIComponent(id)}`;
+
 export const documentService = {
   getDocuments: async (
     params: DocumentFilterParams = {}
@@ -184,7 +199,7 @@ export const documentService = {
 
   uploadDocument: async (
     formData: FormData
-  ): Promise<{ success: boolean; file_id: string; stored_path: string; sha256: string }> => {
+  ): Promise<{ success: boolean; file_id: string; sha256: string }> => {
     return http(API_ENDPOINTS.DOCUMENTS.UPLOAD, {
       method: 'POST',
       body: formData,
@@ -230,15 +245,15 @@ export const documentService = {
   updateDocument: async (
     fileId: string,
     formData: FormData
-  ): Promise<{ success: boolean; file_id: string; replaced_file: boolean; stored_path: string }> => {
+  ): Promise<{ success: boolean; file_id: string; replaced_file: boolean }> => {
     return http(API_ENDPOINTS.DOCUMENTS.UPDATE(fileId), {
       method: 'PUT',
       body: formData,
     });
   },
 
-  deleteDocument: async (fileId: string): Promise<{ success: boolean; file_id: string }> => {
-    return http(API_ENDPOINTS.DOCUMENTS.DELETE(fileId), {
+  deleteDocument: async (fileId: string, reason?: string): Promise<{ success: boolean; file_id: string }> => {
+    return http(`${isLibraryId(fileId) ? libraryUrl(fileId) : API_ENDPOINTS.DOCUMENTS.DELETE(fileId)}${reason ? `?reason=${encodeURIComponent(reason)}` : ''}`, {
       method: 'DELETE',
     });
   },
@@ -270,7 +285,7 @@ export const documentService = {
   purgeDocument: async (
     fileId: string
   ): Promise<{ success: boolean; file_id: string; purged: boolean }> => {
-    return http(API_ENDPOINTS.DOCUMENTS.PURGE(fileId), {
+    return http(isLibraryId(fileId) ? `${libraryUrl(fileId)}/purge` : API_ENDPOINTS.DOCUMENTS.PURGE(fileId), {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ confirm: fileId }),

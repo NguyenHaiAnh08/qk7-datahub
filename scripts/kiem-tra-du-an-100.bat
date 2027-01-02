@@ -16,7 +16,7 @@ REM     [1/8] Goi Nguon Migrate (neu la USB Migrate: qk7-datahub, Python313, Oll
 REM     [2/8] Phan mem nen He thong (Node.js >= 22.13, Python 3.13 + PATH, SQL Server, Ollama)
 REM     [3/8] Ma nguon, Cu phap & Native Addons Backend + Frontend Build (public\index.html)
 REM     [4/8] Dich vu AI Boxchat (:8001), Thu vien Python & Qdrant Vector Storage
-REM     [5/8] Dich vu OCR (:8002), pyvenv.cfg, Virtualenv & Trong so AI Offline (Monkey/Paddle/VietOCR)
+REM     [5/8] Dich vu OCR (:8002), pyvenv.cfg, Virtualenv & Trong so AI Offline (Paddle/VietOCR)
 REM     [6/8] Tram Van tay ZKTeco, Cong cu SSL Offline (mkcert) & Bo Script Van hanh
 REM     [7/8] Ket noi thuc te SQL Server [QK7_ThuVienSo], So luong bang & Tai khoan USR-001
 REM     [8/8] Dong bo IP LAN, Chung chi HTTPS/SSL (SAN + Han dung + Trusted Root CA), Hosts & Firewall
@@ -296,7 +296,7 @@ function Test-SingleProject100Percent([string]$ProjectDir) {
     $pyVerRes    = if (Test-Path -LiteralPath $pyExe) { Invoke-QuietNative $pyExe @('--version') } else { [pscustomobject]@{ ExitCode = 1; Output = 'Chua co' } }
     $userPathRaw = [string][Environment]::GetEnvironmentVariable('Path', 'User')
     $pyInPath    = ($userPathRaw -split ';' | Where-Object { $_.Trim().TrimEnd('\') -ieq $pyTargetDir.TrimEnd('\') })
-    Add-CheckResult 'Python 3.13 tai %LOCALAPPDATA% & User PATH' ((Test-Path -LiteralPath $pyExe) -and ($pyVerRes.Output -match '3\.13') -and [bool]$pyInPath) "$($pyVerRes.Output) ($pyTargetDir)" 'Chay scripts\cai-dat-may-moi-offline.bat de khoi phuc Python313 + PATH'
+    Add-CheckResult 'Python 3.13 tai %LOCALAPPDATA% & User PATH' ((Test-Path -LiteralPath $pyExe) -and ($pyVerRes.Output -match '3\.13') -and [bool]$pyInPath) "$($pyVerRes.Output) ($pyTargetDir)" 'Chay setup\cai-dat-may-moi-offline.bat de khoi phuc Python313 + PATH'
 
     $sqlSvc = Get-Service -ErrorAction SilentlyContinue | Where-Object { $_.Name -in @('MSSQL$SQLEXPRESS', 'MSSQLSERVER') -and $_.Status -eq 'Running' } | Select-Object -First 1
     if (-not $sqlSvc) {
@@ -316,7 +316,7 @@ function Test-SingleProject100Percent([string]$ProjectDir) {
     $olHasBge    = (Test-Path -LiteralPath (Join-Path $olModelsDir 'manifests\registry.ollama.ai\library\bge-m3\latest')) -or (Test-Path -LiteralPath (Join-Path $olModelsDir 'manifests-v2\ollama.com\library\bge-m3\latest'))
     $olBlobs     = @(Get-ChildItem -LiteralPath (Join-Path $olModelsDir 'blobs') -File -ErrorAction SilentlyContinue)
     $olBlobBytes = ($olBlobs | Measure-Object -Property Length -Sum).Sum
-    Add-CheckResult 'Phan mem Ollama & Model AI (qwen2.5:3b + bge-m3)' ([bool]$ollamaExe -and $olHasQwen -and $olHasBge -and $olBlobs.Count -gt 0) ("qwen2.5:3b=$olHasQwen, bge-m3=$olHasBge, " + (Format-Bytes ([double]$olBlobBytes))) 'Chay scripts\cai-dat-may-moi-offline.bat de chep model Ollama'
+    Add-CheckResult 'Phan mem Ollama & Model AI (qwen2.5:3b + bge-m3)' ([bool]$ollamaExe -and $olHasQwen -and $olHasBge -and $olBlobs.Count -gt 0) ("qwen2.5:3b=$olHasQwen, bge-m3=$olHasBge, " + (Format-Bytes ([double]$olBlobBytes))) 'Chay setup\cai-dat-may-moi-offline.bat de chep model Ollama'
 
     # --------------------------------------------------------------------------
     # TANG 3: MA NGUON, BUILD GIAO DIEN & NATIVE MODULES BACKEND + FRONTEND
@@ -376,7 +376,7 @@ function Test-SingleProject100Percent([string]$ProjectDir) {
         $bxPkg = Invoke-QuietNative $pyForBx @('-W', 'ignore', '-c', "import fastapi, uvicorn, qdrant_client, fitz, requests, pydantic; print('BX_OK')")
         $bxPkgOk = ($bxPkg.ExitCode -eq 0 -and ($bxPkg.Output -match 'BX_OK'))
     }
-    Add-CheckResult 'Thu vien Python cho AI Boxchat (fastapi, qdrant, pymupdf...)' $bxPkgOk $(if ($bxPkgOk) { 'Nap thanh cong 100%' } else { 'Thieu thu vien Python' }) 'Chay scripts\cai-dat-may-moi-offline.bat'
+    Add-CheckResult 'Thu vien Python cho AI Boxchat (fastapi, qdrant, pymupdf...)' $bxPkgOk $(if ($bxPkgOk) { 'Nap thanh cong 100%' } else { 'Thieu thu vien Python' }) 'Chay setup\cai-dat-may-moi-offline.bat'
 
     $qdFiles = @(Get-ChildItem -LiteralPath $qdDir -Recurse -File -ErrorAction SilentlyContinue)
     $qdBytes = ($qdFiles | Measure-Object -Property Length -Sum).Sum
@@ -391,7 +391,6 @@ function Test-SingleProject100Percent([string]$ProjectDir) {
     $ocrBat    = Join-Path $ProjectDir 'ocr-service\start-ocr.bat'
     $ocrCfg    = Join-Path $ProjectDir 'ocr-service\venv\pyvenv.cfg'
     $ocrVenvPy = Join-Path $ProjectDir 'ocr-service\venv\Scripts\python.exe'
-    $mkModel   = Join-Path $ProjectDir 'ocr-service\model_weight\MonkeyOCRv2-B-Parsing\model.safetensors'
     $pdDet     = Join-Path $ProjectDir 'ocr-service\model_weight\paddleocr\paddlex_cache\official_models\PP-OCRv5_mobile_det'
     $pdRec     = Join-Path $ProjectDir 'ocr-service\model_weight\paddleocr\paddlex_cache\official_models\latin_PP-OCRv5_mobile_rec'
     $vietOcr   = Join-Path $ProjectDir 'ocr-service\model_weight\vietocr'
@@ -410,12 +409,9 @@ function Test-SingleProject100Percent([string]$ProjectDir) {
         }
         $venvRun = if (Test-Path -LiteralPath $ocrVenvPy) { Invoke-QuietNative $ocrVenvPy @('-W', 'ignore', '-c', "import fastapi, uvicorn, PIL; print('OCR_OK')") } else { [pscustomobject]@{ ExitCode = 1; Output = '' } }
         $venvOk  = $cfgHomeOk -and ($venvRun.ExitCode -eq 0 -and ($venvRun.Output -match 'OCR_OK'))
-        Add-CheckResult 'OCR Virtualenv & pyvenv.cfg khop Python may hien tai' $venvOk $(if ($venvOk) { "home = $cfgHomeVal (chay tot)" } else { "pyvenv.cfg tro sai ('$cfgHomeVal') hoac thieu thu vien" }) 'Chay scripts\cai-dat-may-moi-offline.bat'
+        Add-CheckResult 'OCR Virtualenv & pyvenv.cfg khop Python may hien tai' $venvOk $(if ($venvOk) { "home = $cfgHomeVal (chay tot)" } else { "pyvenv.cfg tro sai ('$cfgHomeVal') hoac thieu thu vien" }) 'Chay setup\cai-dat-may-moi-offline.bat'
     }
 
-    $mkOk = (Test-Path -LiteralPath $mkModel) -and ((Get-Item -LiteralPath $mkModel).Length -gt 500MB)
-    $mkSz = if (Test-Path -LiteralPath $mkModel) { Format-Bytes ([double](Get-Item -LiteralPath $mkModel).Length) } else { 'Thieu' }
-    Add-CheckResult 'Trong so MonkeyOCRv2-B-Parsing (model.safetensors)' $mkOk $mkSz
     Add-CheckResult 'Trong so PaddleOCR v5 & VietOCR 100% Air-Gap' ((Test-Path -LiteralPath $pdDet) -and (Test-Path -LiteralPath $pdRec) -and (Test-Path -LiteralPath $vietOcr)) 'PP-OCRv5_det + PP-OCRv5_rec + VietOCR san sang'
 
     # --------------------------------------------------------------------------
@@ -439,11 +435,11 @@ function Test-SingleProject100Percent([string]$ProjectDir) {
         'scripts\doi-ip.bat',
         'scripts\switch-ip.ps1',
         'scripts\gen_cert.ps1',
-        'scripts\setup-military-pki.ps1',
-        'scripts\setup-military-dns.ps1',
-        'scripts\cai-dat-may-con.bat',
-        'scripts\cai-dat-may-moi-offline.bat',
-        'scripts\go-cai-dat-toan-bo.bat',
+        'setup\setup-military-pki.ps1',
+        'setup\setup-military-dns.ps1',
+        'setup\cai-dat-may-con.bat',
+        'setup\cai-dat-may-moi-offline.bat',
+        'setup\go-cai-dat-toan-bo.bat',
         'scripts\go-toan-bo-skill.bat',
         'scripts\kiem-tra-du-an-100.bat',
         'scripts\load-env.bat',

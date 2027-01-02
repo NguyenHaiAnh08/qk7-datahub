@@ -41,6 +41,8 @@ export interface SegmentedTabsProps<T extends string> {
   className?: string;
   /** Tuỳ chọn: ID prefix để đồng bộ aria-controls với panel bên dưới */
   idPrefix?: string;
+  /** Tuỳ chọn: id của panel mà các tab điều khiển (aria-controls) */
+  panelId?: string;
 }
 
 /**
@@ -61,6 +63,7 @@ export function SegmentedTabs<T extends string>({
   iconOnly = false,
   className = '',
   idPrefix,
+  panelId,
 }: SegmentedTabsProps<T>) {
   const autoId = useId();
   const uid = idPrefix || `u416-${autoId.replace(/:/g, '')}`;
@@ -272,6 +275,7 @@ export function SegmentedTabs<T extends string>({
               type="button"
               role="tab"
               aria-selected={isSelected}
+              aria-controls={panelId}
               aria-label={item.ariaLabel}
               tabIndex={isSelected ? 0 : -1}
               disabled={item.disabled}
@@ -304,6 +308,7 @@ export interface SegmentedGlidePanelProps {
   order: ReadonlyArray<string>;
   children: React.ReactNode;
   className?: string;
+  id?: string;
 }
 
 export const SegmentedGlidePanel: React.FC<SegmentedGlidePanelProps> = ({
@@ -311,6 +316,7 @@ export const SegmentedGlidePanel: React.FC<SegmentedGlidePanelProps> = ({
   order,
   children,
   className = '',
+  id,
 }) => {
   const panelRef = useRef<HTMLDivElement | null>(null);
   const prevIdxRef = useRef<number>(order.indexOf(activeKey));
@@ -334,7 +340,7 @@ export const SegmentedGlidePanel: React.FC<SegmentedGlidePanelProps> = ({
 
   return (
     <div className={`u416 u416-full u416-pv ${className}`}>
-      <div ref={panelRef} className="u416-pn is-on" role="tabpanel" tabIndex={0}>
+      <div ref={panelRef} id={id} className="u416-pn is-on" role="tabpanel" tabIndex={0}>
         {children}
       </div>
     </div>

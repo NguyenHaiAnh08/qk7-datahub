@@ -3,17 +3,26 @@ import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { HelpCircle, X, GraduationCap } from 'lucide-react';
 import { DualGatewayPortal } from '../components/auth/DualGatewayPortal';
-import { Toast, ToastState, toast } from '../components/common/Toast';
+import { toast } from '../components/common/Toast';
 import { ThemeToggle } from '../components/common/ThemeToggle';
 import { DeviceModeSwitch } from '../components/common/DeviceModeSwitch';
 import { User } from '../types/user';
 import { ROUTE_PATHS } from '../routes/routePaths';
 import { useAuth } from '../hooks/useAuth';
-import { getDestinationByRole, isUserAdmin } from '../contexts/AuthContext';
+import { getDestinationByRole } from '../contexts/AuthContext';
+import { isSystemManager, isTrainingPortal, portalOfPath } from '../utils/portal';
 
 import { useDeviceMode } from '../contexts/DeviceModeContext';
 import { TechVideoBackground } from '../components/auth/TechVideoBackground';
 import { DongSonDrumBackground } from '../components/auth/DongSonDrumBackground';
+import { LoginSettings } from '../components/auth/LoginSettings';
+
+/** Trang định quay lại sau đăng nhập phải thuộc đúng cổng; khu Quản trị chỉ Admin / Nhân viên IT. */
+const canReturnTo = (path: string, user: User) => {
+  const need = portalOfPath(path);
+  if (need && need !== (isTrainingPortal() ? 'training' : 'datahub')) return false;
+  return isSystemManager(user) || !(path.startsWith(ROUTE_PATHS.ADMIN) || path.startsWith(ROUTE_PATHS.USERS));
+};
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -28,6 +37,9 @@ export const LoginPage: React.FC = () => {
     portalQuery === 'training' ? 'training' : 'datahub'
   );
   const [showSupportModal, setShowSupportModal] = useState(false);
+  // Chuyển động nền: cố ý không lưu lại, mỗi lần mở trang đều tự chạy
+  const [videoOn, setVideoOn] = useState(true);
+  const [drumOn, setDrumOn] = useState(true);
   const [showTrainingSupportModal, setShowTrainingSupportModal] = useState(false);
 
   // Đồng bộ state khi URL param thay đổi (ví dụ ?portal=training)
@@ -47,12 +59,6 @@ export const LoginPage: React.FC = () => {
   // Nếu user đã đăng nhập hợp lệ, tự động chuyển về trang tương ứng theo Role
   useEffect(() => {
     if (isAuthenticated && user && user.user_id !== 'GUEST') {
-      // Khi đăng nhập Admin thì vô thẳng admin-dashboard luôn
-      if (isUserAdmin(user)) {
-        navigate(ROUTE_PATHS.ADMIN, { replace: true });
-        return;
-      }
-
       const state = location.state as { from?: { pathname: string } } | undefined;
       let redirectUrl = state?.from?.pathname;
 
@@ -61,8 +67,7 @@ export const LoginPage: React.FC = () => {
         (redirectUrl.startsWith('/403') ||
           redirectUrl.startsWith('/404') ||
           redirectUrl.startsWith('/500') ||
-          ((redirectUrl.startsWith(ROUTE_PATHS.ADMIN) || redirectUrl.startsWith(ROUTE_PATHS.USERS)) &&
-            !isUserAdmin(user)))
+          !canReturnTo(redirectUrl, user))
       ) {
         redirectUrl = undefined;
       }
@@ -87,17 +92,12 @@ export const LoginPage: React.FC = () => {
     toast.success(
       `Chào mừng đồng chí ${loggedInUser.full_name || loggedInUser.user_id} đã đăng nhập thành công vào ${portalName}.`,
       {
-        title: 'XÁC THỰC THÀNH CÔNG',
+        id: 'auth-login-welcome',
+        title: 'Đăng nhập thành công',
         badge: loggedInUser.clearance_name || `CẤP ${loggedInUser.clearance_level_id || 1}`,
-        duration: 2000,
+        duration: 2400,
       }
     );
-
-    // Khi đăng nhập Admin thì vô thẳng admin-dashboard luôn
-    if (isUserAdmin(loggedInUser)) {
-      navigate(ROUTE_PATHS.ADMIN, { replace: true });
-      return;
-    }
 
     const state = location.state as { from?: { pathname: string } } | undefined;
     let redirectUrl = state?.from?.pathname;
@@ -107,8 +107,7 @@ export const LoginPage: React.FC = () => {
       (redirectUrl.startsWith('/403') ||
         redirectUrl.startsWith('/404') ||
         redirectUrl.startsWith('/500') ||
-        ((redirectUrl.startsWith(ROUTE_PATHS.ADMIN) || redirectUrl.startsWith(ROUTE_PATHS.USERS)) &&
-          !isUserAdmin(loggedInUser)))
+        !canReturnTo(redirectUrl, loggedInUser))
     ) {
       redirectUrl = undefined;
     }
@@ -126,14 +125,14 @@ export const LoginPage: React.FC = () => {
   return (
     <div className="h-[100dvh] min-h-[100dvh] max-h-[100dvh] w-full bg-slate-200 dark:bg-[#090e17] text-slate-900 dark:text-slate-100 flex flex-col justify-between relative overflow-hidden font-sans selection:bg-amber-500 selection:text-slate-900 transition-colors duration-200">
       {/* ══════════════════════════════════════════════════════════════════
-          LỚP z-0 (ĐÁY): THẺ VIDEO NỀN CÔNG NGHỆ CHẠY VÒNG LẶP (HTML5 VIDEO)
+          LỚP z-0 (ĐÁY): ẢNH ĐỘNG GIF NỀN CÔNG NGHỆ CHẠY VÒNG LẶP
           ══════════════════════════════════════════════════════════════════ */}
-      <TechVideoBackground />
+      <TechVideoBackground playing={videoOn} />
 
       {/* ══════════════════════════════════════════════════════════════════
           LỚP z-10 (GIỮA): TRỐNG ĐỒNG ĐÔNG SƠN & BẢN ĐỒ CHỮ S VIỆT NAM
           ══════════════════════════════════════════════════════════════════ */}
-      <DongSonDrumBackground />
+      <DongSonDrumBackground spinning={drumOn} />
 
       {/* ══════════════════════════════════════════════════════════════════
           LỚP z-15: AMBIENT GRADIENT CỐ ĐỊNH (GIỮ NGUYÊN MÀU TRUNG TÂM DỮ LIỆU SỐ)
@@ -145,15 +144,15 @@ export const LoginPage: React.FC = () => {
           ══════════════════════════════════════════════════════════════════ */}
       {/* Top Bar — Cố định 100% ở đỉnh màn hình (Fixed Top Bar) */}
       <header className="fixed top-0 left-0 right-0 z-30 px-4 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-950/80 backdrop-blur-md shadow-xs pt-[max(env(safe-area-inset-top),0.625rem)] transition-colors duration-200">
-        <div className="flex items-center space-x-2.5 select-none">
+        <div className="flex items-center space-x-2.5 min-w-0 mr-2 select-none">
           <img
             src="/Logo_QSQK7.png"
             alt="Logo Trường Quân Sự Quân Khu 7"
             style={{ aspectRatio: '1074 / 1465' }}
             className="h-8 sm:h-9 w-auto object-contain shrink-0 drop-shadow-sm"
           />
-          <div>
-            <span className="block font-extrabold text-sm tracking-wider text-slate-900 dark:text-white whitespace-nowrap">
+          <div className="min-w-0">
+            <span className="block font-extrabold text-sm tracking-wider text-slate-900 dark:text-white truncate">
               Trường Quân Sự Quân Khu 7
             </span>
             <AnimatePresence mode="wait">
@@ -163,7 +162,7 @@ export const LoginPage: React.FC = () => {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 4 }}
                 transition={{ duration: 0.2 }}
-                className={`block text-[10px] font-bold tracking-wider uppercase transition-colors ${
+                className={`block truncate text-[10px] font-bold tracking-wider uppercase transition-colors ${
                   activePortal === 'training'
                     ? 'text-blue-600 dark:text-blue-400'
                     : 'text-emerald-700 dark:text-emerald-400'
@@ -175,12 +174,19 @@ export const LoginPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex items-center space-x-2 sm:space-x-3">
+        <div className="flex items-center shrink-0 space-x-2 sm:space-x-3">
+          <LoginSettings
+            videoOn={videoOn}
+            drumOn={drumOn}
+            onVideoChange={setVideoOn}
+            onDrumChange={setDrumOn}
+          />
           <DeviceModeSwitch compact={deviceMode === 'ipad'} />
           <ThemeToggle size="sm" />
           <button
+            type="button"
             onClick={() => setShowSupportModal(true)}
-            className="hidden sm:flex text-xs text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white items-center space-x-1.5 transition cursor-pointer"
+            className="hidden sm:inline-flex items-center space-x-1.5 px-2.5 py-1.5 min-h-[32px] qk7-ipad-touch-btn rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/90 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800/80 transition cursor-pointer"
           >
             <HelpCircle className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
             <span>Hỗ Trợ Kỹ Thuật</span>
@@ -188,8 +194,8 @@ export const LoginPage: React.FC = () => {
         </div>
       </header>
 
-      {/* Center Dual-Gateway Portal Container */}
-      <div className="relative z-20 flex-1 w-full overflow-y-auto overflow-x-hidden no-scrollbar flex items-center justify-center px-4 pt-[calc(3.75rem+env(safe-area-inset-top,0px))] pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))] min-h-0">
+      {/* Khung đăng nhập: tự canh giữa (my-auto), màn hình thấp thì cuộn được từ đỉnh */}
+      <div className="relative z-20 flex-1 w-full overflow-y-auto overflow-x-hidden no-scrollbar flex items-start justify-center px-4 pt-[calc(3.75rem+env(safe-area-inset-top,0px))] pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))] min-h-0">
         <DualGatewayPortal
           activePortal={activePortal}
           onPortalChange={handlePortalChange}
@@ -207,7 +213,7 @@ export const LoginPage: React.FC = () => {
       {/* Support Modal Dữ Liệu Số */}
       <AnimatePresence>
         {showSupportModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200">
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
@@ -251,7 +257,7 @@ export const LoginPage: React.FC = () => {
       {/* Support Modal Đào Tạo & Huấn Luyện */}
       <AnimatePresence>
         {showTrainingSupportModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200">
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}

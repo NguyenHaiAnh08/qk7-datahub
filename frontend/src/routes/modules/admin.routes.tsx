@@ -1,4 +1,3 @@
-import React from 'react';
 import { lazyWithRetry } from '../../utils/lazyWithRetry';
 import { Navigate } from 'react-router-dom';
 import { ProtectedRoute } from '../../components/common/ProtectedRoute';
@@ -9,6 +8,8 @@ const AdminDashboardPage = lazyWithRetry(() => import('../../pages/AdminDashboar
 const UsersPage = lazyWithRetry(() => import('../../pages/UsersPage').then((m) => ({ default: m.UsersPage })));
 const TrashPage = lazyWithRetry(() => import('../../pages/TrashPage').then((m) => ({ default: m.TrashPage })));
 const SessionsPage = lazyWithRetry(() => import('../../pages/SessionsPage').then((m) => ({ default: m.SessionsPage })));
+
+const OcrProgressPage = lazyWithRetry(() => import('../../pages/OcrProgressPage').then((m) => ({ default: m.OcrProgressPage })));
 
 const adminRoutes: RouteModuleExport = {
   group: 'admin',
@@ -21,8 +22,9 @@ const adminRoutes: RouteModuleExport = {
           requiredAnyOf={[
             'SYSTEM_STATS_VIEW', 'USER_VIEW', 'ROLE_VIEW', 'PERMISSION_VIEW',
             'UNIT_VIEW', 'DOCTYPE_VIEW', 'SECLEVEL_VIEW', 'RANK_VIEW',
-            'POSITION_VIEW', 'AUDIT_VIEW', 'SESSION_VIEW', 'APPROVAL_VALIDATE', 'DOC_TRASH_VIEW',
+            'POSITION_VIEW', 'AUDIT_VIEW', 'SESSION_VIEW', 'DOC_TRASH_VIEW',
           ]}
+          managersOnly
         >
           <AdminDashboardPage />
         </ProtectedRoute>
@@ -49,6 +51,14 @@ const adminRoutes: RouteModuleExport = {
       element: (
         <ProtectedRoute requiredPermission="SESSION_VIEW">
           <SessionsPage />
+        </ProtectedRoute>
+      ),
+    },
+    {
+      path: ROUTE_PATHS.ADMIN_OCR,
+      element: (
+        <ProtectedRoute requiredPermission="AI_SYNC">
+          <OcrProgressPage />
         </ProtectedRoute>
       ),
     },

@@ -144,7 +144,8 @@ export async function http<T>(url: string, options: HttpOptions = {}): Promise<T
       }
 
       // Kích hoạt custom event toàn cục để Router/App lắng nghe và điều hướng
-      if (typeof window !== 'undefined' && !options.skipErrorNotification) {
+      // Bài giảng trùng: form tự hiện cảnh báo kèm ô xác nhận, không coi là lỗi hệ thống
+      if (typeof window !== 'undefined' && !options.skipErrorNotification && data?.code !== 'LECTURE_DUPLICATE') {
         window.dispatchEvent(
           new CustomEvent<HttpErrorDetail>('qk7:http-error', {
             detail: {

@@ -1,6 +1,6 @@
 /* QK7 DataHub · Tactical Lecture Package Dropzone (SCORM / HTML5 ZIP) */
 import React, { useRef, useState, useEffect } from 'react';
-import { UploadCloud, Check, X, HardDrive, RefreshCw, Layers, Sparkles, AlertCircle, FileText } from 'lucide-react';
+import { Check, X, HardDrive, RefreshCw, Layers, Sparkles, AlertCircle, FileText } from 'lucide-react';
 import { formatFileSize } from '../../utils/formatFileSize';
 import { ContentType } from '../../types/lecture';
 
@@ -187,13 +187,12 @@ export const LecturePackageDropzone: React.FC<LecturePackageDropzoneProps> = ({
           />
         </svg>
 
-        {/* Biểu tượng Orb mây bay nổi bật */}
-        <div className="u032-orb-container mb-2">
-          <div className="u032-glow" aria-hidden="true" />
-          <div className="u032-orb">
-            <UploadCloud className="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] text-emerald-600 dark:text-emerald-400" />
-          </div>
-        </div>
+        {/* Biểu tượng Orb tải tệp đồng bộ chuẩn Đăng tải tài liệu thư viện (Lucian #032) */}
+        <span className="u032-orb mb-3" aria-hidden="true">
+          <svg viewBox="0 0 28 28">
+            <path d="M8.5 20.5H7a5 5 0 0 1-.6-10 7 7 0 0 1 13.4-1.6A5.5 5.5 0 0 1 21 20.5h-1.5M14 13v10M10.5 16.5L14 13l3.5 3.5" />
+          </svg>
+        </span>
 
         {/* Nhãn chỉ dẫn theo chuẩn Trường Quân Sự Quân Khu 7 */}
         <div className="relative z-2 text-xs text-slate-700 dark:text-slate-300">

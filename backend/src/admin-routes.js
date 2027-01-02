@@ -159,6 +159,13 @@ module.exports = (app, deps) => {
       }
     });
 
+    // Khoá, xoá, đổi mật khẩu, đổi cấp mật hoặc vai trò thì ngắt mọi phiên đang mở: token cũ còn mang cấp mật và vai trò cũ.
+    const _thuHoiPhien = async (req, uid, reason = 'ADMIN_KILL', keepToken = null) => {
+        if (typeof revokeAllUserSessions !== 'function') return;
+        try { await revokeAllUserSessions(uid, req.user?.user_id || null, reason, null, keepToken); }
+        catch (e) { console.warn('[phiên] thu hồi thất bại:', uid, e.message); }
+    };
+
     // ═══ Cache invalidation helpers ═══
     const _invalidateUser = (uid) => {
         if (typeof invalidateCache === 'function') {
@@ -615,6 +622,10 @@ module.exports = (app, deps) => {
             await log(req, 'UPDATE_USER', `Sửa user ${userId}`);
         }
         _invalidateUser(userId);
+        const trangThaiSau = status || targetUser.status || 'active';
+        const capSau = canChangeClearance && clearance_level_id !== undefined ? parseInt(clearance_level_id, 10) : targetUser.clearance_level_id;
+        if (trangThaiSau !== 'active') await _thuHoiPhien(req, userId, 'ACCOUNT_LOCKED');
+        else if (capSau !== targetUser.clearance_level_id) await _thuHoiPhien(req, userId);
         res.json({ success: true, reset_violations: isUnlocking });
     } catch (e) {
         console.error('[PUT /api/admin/users/:id]', e);
@@ -643,6 +654,7 @@ module.exports = (app, deps) => {
                 }
             }
 
+            await _thuHoiPhien(req, uid);
             await pool.request().input('u', sql.VarChar(50), uid).query(`DELETE FROM USER_FINGERPRINT WHERE user_id = @u`);
             await pool.request().input('u', sql.VarChar(50), uid).query(`DELETE FROM USER_ROLE WHERE user_id = @u`);
             await pool.request().input('u', sql.VarChar(50), uid).query(`DELETE FROM USER_PERMISSION WHERE user_id = @u`);
@@ -707,6 +719,9 @@ module.exports = (app, deps) => {
         query += ` WHERE user_id = @u`;
         await reqUpdate.query(query);
 
+        if (password && password.trim()) {
+            await _thuHoiPhien(req, userId, 'PASSWORD_CHANGED', userId === req.user.user_id ? req.user.raw_token : null);
+        }
         await log(req, 'UPDATE_CREDENTIALS', `Cập nhật tài khoản ${userId} (username: ${username})`);
         res.json({ success: true, user_id: userId, username: username.trim().toLowerCase() });
     } catch (e) {
@@ -781,6 +796,7 @@ module.exports = (app, deps) => {
                     .query(`DELETE FROM USER_ROLE WHERE user_id = @uid AND role_id = @rid`);
                 await writeAccessLog({ userId: req.user.user_id, fileId: null, action: 'REVOKE_ROLE', ip: getClientIp(req), note: `Thu hồi quyền ${role_id} của ${userId}` });
                 _invalidateUser(userId);
+                await _thuHoiPhien(req, userId);
                 return res.json({ success: true, revoked: true });
             }
 
@@ -797,6 +813,12 @@ module.exports = (app, deps) => {
             if (finalExpiresAt && finalExpiresAt <= new Date()) {
                 return res.status(400).json({ error: 'Ngày hết hạn phải lớn hơn thời điểm hiện tại.', code: 'INVALID_EXPIRY' });
             }
+
+            // Chỉ gia hạn vai trò đang giữ thì không ngắt phiên
+            const daCo = (await pool.request()
+                .input('uid', sql.VarChar(50), userId)
+                .input('rid', sql.VarChar(50), role_id)
+                .query(`SELECT 1 AS ok FROM USER_ROLE WHERE user_id = @uid AND role_id = @rid`)).recordset.length > 0;
 
             await pool.request()
                 .input('uid', sql.VarChar(50), userId)
@@ -822,6 +844,7 @@ module.exports = (app, deps) => {
                 note: `Cấp quyền ${role_id} cho ${userId} ${actualExpiresAt ? `(Hết hạn: ${new Date(actualExpiresAt).toLocaleDateString('vi-VN')})` : '(Vĩnh viễn)'}`,
             });
             _invalidateUser(userId);
+            if (!daCo) await _thuHoiPhien(req, userId);
 
             res.json({ success: true, role_id, expires_at: actualExpiresAt });
         } catch (err) {
@@ -910,6 +933,7 @@ module.exports = (app, deps) => {
 
             await log(req, 'ASSIGN_ROLE', `Đặt vai trò của ${userId}: [${currentRoles.join(', ')}] → [${newRoles.join(', ')}]`);
             _invalidateUser(userId);
+            if (currentRoles.length !== newRoles.length || newRoles.some(r => !currentRoles.includes(r))) await _thuHoiPhien(req, userId);
             res.json({ success: true, roles: newRoles, expires_at: finalExpiresAt });
         } catch (e) {
             console.error('[set-user-roles]', e);
@@ -951,6 +975,7 @@ module.exports = (app, deps) => {
 
             await log(req, 'REVOKE_ROLE', `Bỏ role ${roleId} của user ${userId}`);
             _invalidateUser(userId);
+            await _thuHoiPhien(req, userId);
             res.json({ success: true });
         } catch (e) { res.status(500).json({ error: e.message }); }
     });
@@ -1181,11 +1206,14 @@ module.exports = (app, deps) => {
             if (id === 'ROL-01') {
                 return res.status(403).json({ error: 'Không thể xóa vai trò Admin (ROL-01)' });
             }
+            const dangGiu = (await pool.request().input('id', sql.VarChar(50), id)
+                .query(`SELECT user_id FROM USER_ROLE WHERE role_id = @id`)).recordset;
             await pool.request().input('id', sql.VarChar(50), id).query(`DELETE FROM USER_ROLE WHERE role_id = @id`);
             await pool.request().input('id', sql.VarChar(50), id).query(`DELETE FROM ROLE_PERMISSION WHERE role_id = @id`);
             const r = await pool.request().input('id', sql.VarChar(50), id).query(`DELETE FROM [ROLE] WHERE role_id = @id`);
             if (r.rowsAffected[0] === 0) return res.status(404).json({ error: 'Không tìm thấy' });
             _invalidateAll();
+            for (const u of dangGiu) await _thuHoiPhien(req, u.user_id);
             res.json({ success: true });
         } catch (e) { res.status(500).json({ error: e.message }); }
     });
@@ -1978,6 +2006,136 @@ module.exports = (app, deps) => {
         next();
     };
 
+    // Bổ sung ngữ cảnh mục tiêu (văn bản, người dùng, vai trò, đơn vị, tên quyền) cho yêu cầu tiêu chuẩn;
+    // tuân thủ kiểm soát độ mật 3 tầng (chỉ trả chi tiết văn bản khi security_level_id <= clearance của người xem).
+    const enrichStandardApprovalTargets = async (pool, items, viewer) => {
+        if (!Array.isArray(items) || items.length === 0) return items;
+        try {
+            const viewerClearance = isProtectedAdmin(viewer) ? 5 : Number(viewer?.clearance_level_id || 1);
+            const docIds = new Set();
+            const userIds = new Set();
+            const roleIds = new Set();
+            const unitIds = new Set();
+            const permKeys = new Set();
+
+            const parseTarget = (ar) => {
+                const pathOnly = String(ar.http_path || '').split('?')[0].replace(/\/+$/, '');
+                const docMatch = pathOnly.match(/^\/api\/(?:documents|library)\/([^/]+)(?:\/(?:restore|purge))?$/i);
+                if (docMatch && !['upload', 'parse', 'trash', 'categories', 'proposals', 'my-unit'].includes(docMatch[1].toLowerCase())) {
+                    return { kind: 'document', id: docMatch[1] };
+                }
+                const userMatch = pathOnly.match(/^\/api\/(?:admin\/)?users\/([^/]+)(?:\/(?:roles|permissions|unlock|pin))?$/i);
+                if (userMatch) return { kind: 'user', id: userMatch[1] };
+                if (ar.required_permission === 'PERM-USR-08' || ar.required_permission === 'PIN_GENERATE' || pathOnly.includes('/pin')) {
+                    if (ar.requester_id) return { kind: 'user', id: ar.requester_id };
+                }
+                const roleMatch = pathOnly.match(/^\/api\/admin\/roles\/([^/]+)(?:\/permissions)?$/i);
+                if (roleMatch) return { kind: 'role', id: roleMatch[1] };
+                const unitMatch = pathOnly.match(/^\/api\/admin\/units\/([^/]+)$/i);
+                if (unitMatch) return { kind: 'unit', id: unitMatch[1] };
+                return null;
+            };
+
+            const parsedByItem = items.map((ar) => {
+                if (ar.required_permission) permKeys.add(String(ar.required_permission));
+                const t = parseTarget(ar);
+                if (t?.kind === 'document') docIds.add(t.id);
+                else if (t?.kind === 'user') userIds.add(t.id);
+                else if (t?.kind === 'role') roleIds.add(t.id);
+                else if (t?.kind === 'unit') unitIds.add(t.id);
+                return t;
+            });
+
+            // Cả danh sách mã đi trong MỘT tham số JSON, câu SQL là chữ cố định (OPENJSON cần SQL Server 2016+)
+            const queryByIds = async (idSet, query) => {
+                if (idSet.size === 0) return [];
+                const res = await pool.request()
+                    .input('ids', sql.NVarChar(sql.MAX), JSON.stringify(Array.from(idSet)))
+                    .query(query);
+                return res.recordset || [];
+            };
+
+            const [docRows, userRows, roleRows, unitRows, permRows] = await Promise.all([
+                queryByIds(docIds, `
+                    SELECT d.file_id, d.document_code, d.title, d.signer, d.issued_date,
+                           d.security_level_id, d.deleted_reason,
+                           un.name AS issuing_unit_name, sl.name AS security_level_name
+                    FROM DOCUMENT d
+                    LEFT JOIN UNIT un ON un.unit_id = d.issuing_unit_id
+                    LEFT JOIN SECURITY_LEVEL sl ON sl.level_id = d.security_level_id
+                    WHERE d.file_id IN (SELECT value FROM OPENJSON(@ids))`),
+                queryByIds(userIds, `
+                    SELECT u.user_id, u.full_name, u.[rank], u.position, un.name AS unit_name
+                    FROM [USER] u
+                    LEFT JOIN UNIT un ON un.unit_id = u.unit_id
+                    WHERE u.user_id IN (SELECT value FROM OPENJSON(@ids))`),
+                queryByIds(roleIds, `SELECT role_id, name FROM [ROLE] WHERE role_id IN (SELECT value FROM OPENJSON(@ids))`),
+                queryByIds(unitIds, `SELECT unit_id, name FROM UNIT WHERE unit_id IN (SELECT value FROM OPENJSON(@ids))`),
+                queryByIds(permKeys, `SELECT permission_id, code, description AS name FROM [PERMISSION] WHERE permission_id IN (SELECT value FROM OPENJSON(@ids)) OR code IN (SELECT value FROM OPENJSON(@ids))`),
+            ]);
+
+            const docMap = new Map(docRows.map((d) => [d.file_id, d]));
+            const userMap = new Map(userRows.map((u) => [u.user_id, u]));
+            const roleMap = new Map(roleRows.map((r) => [r.role_id, r]));
+            const unitMap = new Map(unitRows.map((un) => [un.unit_id, un]));
+            const permMap = new Map();
+            for (const p of permRows) {
+                if (p.permission_id) permMap.set(p.permission_id, p);
+                if (p.code) permMap.set(p.code, p);
+            }
+
+            return items.map((ar, idx) => {
+                const target = parsedByItem[idx];
+                const permInfo = permMap.get(ar.required_permission);
+                let target_meta;
+                if (target?.kind === 'document') {
+                    const doc = docMap.get(target.id);
+                    if (doc) {
+                        const secLevel = Number(doc.security_level_id || 1);
+                        target_meta = secLevel > viewerClearance
+                            ? { kind: 'document', id: doc.file_id, redacted: true, security_level_id: secLevel }
+                            : {
+                                kind: 'document',
+                                id: doc.file_id,
+                                document_code: doc.document_code,
+                                title: doc.title,
+                                signer: doc.signer,
+                                issued_date: doc.issued_date,
+                                security_level_id: secLevel,
+                                security_level_name: doc.security_level_name,
+                                issuing_unit_name: doc.issuing_unit_name,
+                              };
+                    }
+                } else if (target?.kind === 'user') {
+                    const u = userMap.get(target.id);
+                    if (u) {
+                        target_meta = {
+                            kind: 'user',
+                            id: u.user_id,
+                            title: u.full_name,
+                            subtitle: [u.rank, u.position, u.unit_name].filter(Boolean).join(' · ') || undefined,
+                        };
+                    }
+                } else if (target?.kind === 'role') {
+                    const rl = roleMap.get(target.id);
+                    if (rl) target_meta = { kind: 'role', id: rl.role_id, title: rl.name };
+                } else if (target?.kind === 'unit') {
+                    const un = unitMap.get(target.id);
+                    if (un) target_meta = { kind: 'unit', id: un.unit_id, title: un.name };
+                }
+
+                return {
+                    ...ar,
+                    ...(permInfo ? { required_permission_name: permInfo.name, required_permission_code: permInfo.code } : {}),
+                    ...(target_meta ? { target_meta } : {}),
+                };
+            });
+        } catch (err) {
+            console.warn('[enrichStandardApprovalTargets] Bỏ qua lỗi làm giàu ngữ cảnh:', err.message);
+            return items;
+        }
+    };
+
     app.get('/api/admin/approval-requests', async (req, res) => {
         try {
             const status = (req.query.status || 'PENDING').toUpperCase();
@@ -2029,12 +2187,16 @@ module.exports = (app, deps) => {
             }
             query += ` ORDER BY ar.created_at DESC`;
             const r = await request.query(query);
-            const standardItems = (r.recordset || []).map((ar) => ({
-                ...ar,
-                requester_position: ar.requester_position,
-                requester_unit_id: ar.requester_unit_id,
-                requester_unit_name: ar.requester_unit_name,
-            }));
+            const standardItems = await enrichStandardApprovalTargets(
+                pool,
+                (r.recordset || []).map((ar) => ({
+                    ...ar,
+                    requester_position: ar.requester_position,
+                    requester_unit_id: ar.requester_unit_id,
+                    requester_unit_name: ar.requester_unit_name,
+                })),
+                req.user
+            );
 
             // 2. Lấy thêm đề xuất sửa đổi văn bản từ DOCUMENT_REVISION_PROPOSAL
             const propRequest = pool.request();
@@ -2441,10 +2603,12 @@ module.exports = (app, deps) => {
             const r = await pool.request()
                 .input('rid', sql.VarChar(50), id)
                 .input('uid', sql.VarChar(50), req.user?.user_id || null)
+                .input('admin', sql.Bit, isAdmin ? 1 : 0)
+                // Admin: EXECUTING hoặc APPROVED. Người khác: chỉ EXECUTING và phải đúng người đã duyệt.
                 .query(`UPDATE APPROVAL_REQUEST SET status='EXECUTED'
-                        WHERE request_id=@rid AND ${isAdmin
-                            ? `status IN ('EXECUTING','APPROVED')`
-                            : `status = 'EXECUTING' AND reviewed_by = @uid`};
+                        WHERE request_id=@rid
+                          AND ((status = 'EXECUTING' AND (@admin = 1 OR reviewed_by = @uid))
+                               OR (status = 'APPROVED' AND @admin = 1));
                         SELECT @@ROWCOUNT AS n;`);
             if (!isAdmin && r.recordset[0].n === 0) {
                 return res.status(403).json({

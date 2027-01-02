@@ -1,20 +1,27 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Search, RotateCw, Eraser, Calendar, Building,
-  LayoutGrid, List, BarChart2, ChevronDown, Shield, FileText, Clock,
+  Search,
+  RotateCw,
+  Eraser,
+  Building,
+  BarChart2,
+  ChevronDown,
+  Clock,
 } from 'lucide-react';
 import { Header } from '../components/common/Header';
+import { TourButton } from '../components/common/TourButton';
+import { useTour } from '../contexts/TourContext';
 import { toast } from '../components/common/Toast';
 import { UnitOverviewStrip } from '../components/portal/UnitOverviewStrip';
-import { DistributionChart } from '../components/dashboard/DistributionChart';
 import { PortalDocumentList } from '../components/portal/PortalDocumentList';
 import { DocumentTable } from '../components/document-desk/DocumentTable';
 import { DocumentPreviewModal } from '../components/document-desk/DocumentPreviewModal';
 import { PendingProposalsModal, PendingProposalItem } from '../components/document-desk/PendingProposalsModal';
 import { isUserAdmin, isUserManager } from '../contexts/AuthContext';
 import { DateRangePicker } from '../components/common/DateRangePicker';
-import { SegmentedTabs } from '../components/common/SegmentedTabs';
+import { FilterReflowChips } from '../components/common/FilterReflowGallery';
+import { GridListToggle, useGridListMorph } from '../components/common/GridListMorph';
 import { documentsApi } from '../services/documentsApi';
 import { dashboardApi } from '../services/dashboardApi';
 import { useDebounce } from '../hooks/useDebounce';
@@ -39,8 +46,8 @@ export const MyUnitPage: React.FC = () => {
   const [selectedUnitId, setSelectedUnitId] = useState<string>(() => user?.unit_id || '');
   const [unitScopeFilter, setUnitScopeFilter] = useState<string>('');
   const [subtreeUnitIds, setSubtreeUnitIds] = useState<string[]>([]);
-  const [canSelectUnit, setCanSelectUnit] = useState(false);
-  const [currentUnit, setCurrentUnit] = useState<{ unit_id: string; name: string; parent_id?: string; parent_name?: string } | null>(() => {
+  const [, setCanSelectUnit] = useState(false);
+  const [currentUnit, setCurrentUnit] = useState<{ unit_id: string; name: string; parent_id?: string | null; parent_name?: string } | null>(() => {
     if (user?.unit_id && user?.unit_name) {
       return { unit_id: user.unit_id, name: user.unit_name };
     }
@@ -105,10 +112,20 @@ export const MyUnitPage: React.FC = () => {
     }
   }, [canApproveProposals, loadPendingProposals]);
   const [showStats, setShowStats] = useState(true);
+  const { activeTour } = useTour();
+  // Đang xem hướng dẫn Văn bản số thì luôn mở khung thống kê để chỉ vào được
+  const statsVisible = showStats || activeTour === 'vanban';
   const [refreshKey, setRefreshKey] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+  const requestIdRef = useRef(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
+  const { stageRef: morphStageRef, captureBeforeMorph } = useGridListMorph<HTMLDivElement>(viewMode === 'table');
+  const handleViewModeChange = (next: 'grid' | 'table') => {
+    if (next !== viewMode) captureBeforeMorph();
+    setViewMode(next);
+  };
 
   const [previewDoc, setPreviewDoc] = useState<DocumentItem | null>(null);
 
@@ -147,6 +164,7 @@ export const MyUnitPage: React.FC = () => {
 
 
   const loadDocuments = async () => {
+    const reqId = ++requestIdRef.current;
     setLoading(true);
     try {
       const unitToQuery = selectedUnitId || user?.unit_id;
@@ -159,6 +177,7 @@ export const MyUnitPage: React.FC = () => {
         from: dateFrom || undefined,
         to: dateTo || undefined,
       });
+      if (reqId !== requestIdRef.current) return;
       setDocuments(res.items || []);
       setCanSelectUnit(res.can_select_unit);
       setCurrentUnit(res.unit);
@@ -172,10 +191,12 @@ export const MyUnitPage: React.FC = () => {
         setAllUnitDocuments(res.items || []);
       }
       setCurrentPage(1);
+      setHasLoadedOnce(true);
     } catch (err: any) {
+      if (reqId !== requestIdRef.current) return;
       showToast('Lỗi tải tài liệu: ' + (err.message || 'Không xác định'), 'error');
     } finally {
-      setLoading(false);
+      if (reqId === requestIdRef.current) setLoading(false);
     }
   };
 
@@ -191,9 +212,10 @@ export const MyUnitPage: React.FC = () => {
     }
   }, [selectedUnitId]);
 
+  // Nạp tức thì (0ms delay cho dropdown/chip, vì debouncedSearch đã được debounce sẵn)
   useEffect(() => {
-    const timer = setTimeout(() => { loadDocuments(); }, 300);
-    return () => clearTimeout(timer);
+    loadDocuments();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedSearch, selectedType, selectedLevel, selectedUnitId, dateFrom, dateTo]);
 
   const handleResetFilters = () => {
@@ -258,22 +280,6 @@ export const MyUnitPage: React.FC = () => {
       badge: 'CANCELLED',
       duration: 2000,
     });
-  };
-
-  const handleDirectDownload = async (doc: DocumentItem) => {
-    try {
-      const release = await handleDownload(doc);
-      if (typeof release === 'function') {
-        release();
-      }
-    } catch (err: any) {
-      if (err?.name !== 'AbortError') {
-        toast.error('Lỗi tải văn bản: ' + (err.message || 'Không có quyền truy cập'), {
-          title: 'LỖI TẢI VĂN BẢN',
-          badge: 'DOWNLOAD-ERR',
-        });
-      }
-    }
   };
 
   const userClearance = user?.clearance_level_id || 1;
@@ -408,67 +414,6 @@ export const MyUnitPage: React.FC = () => {
     return baseName;
   }, [currentUnit?.name, user?.unit_name, parentUnit]);
 
-  // Dữ liệu văn bản dùng tính toán thống kê (ưu tiên toàn bộ văn bản trong phạm vi lọc đơn vị hiện tại)
-  const targetDocs = scopedAllUnitDocuments;
-
-  // Phân bố theo Mức Bảo Mật (5 cấp độ chuẩn theo quy chuẩn quân sự)
-  const levelDistribution = useMemo(() => {
-    const defaultLevels = [
-      { id: 1, label: 'Công khai' },
-      { id: 2, label: 'Nội bộ' },
-      { id: 3, label: 'Mật' },
-      { id: 4, label: 'Tối mật' },
-      { id: 5, label: 'Tuyệt mật' },
-    ];
-    const sourceLevels =
-      meta.levels.length > 0
-        ? meta.levels.map((l) => ({ id: l.level_id, label: l.name }))
-        : defaultLevels;
-
-    return sourceLevels.map((lvl) => {
-      const count = targetDocs.filter(
-        (d) => (d.security_level_id || 1) === lvl.id
-      ).length;
-      return {
-        id: lvl.id,
-        label: lvl.label,
-        count,
-      };
-    });
-  }, [meta.levels, targetDocs]);
-
-  // Phân bố theo Thể Loại Văn Bản
-  const typeDistribution = useMemo(() => {
-    const defaultTypes = [
-      { id: 'BC', label: 'Báo cáo' },
-      { id: 'KH', label: 'Kế hoạch' },
-      { id: 'QD', label: 'Quyết định' },
-      { id: 'CT', label: 'Chỉ thị' },
-      { id: 'CV', label: 'Công văn' },
-      { id: 'TB', label: 'Thông báo' },
-      { id: 'BB', label: 'Biên bản' },
-    ];
-    const sourceTypes =
-      meta.types.length > 0
-        ? meta.types.map((t) => ({ id: t.type_id, label: t.name }))
-        : defaultTypes;
-
-    return sourceTypes.map((t) => {
-      const count = targetDocs.filter(
-        (d) =>
-          d.doc_type_id === t.id ||
-          d.type_id === t.id ||
-          (d.doc_type_name && d.doc_type_name.toLowerCase() === t.label.toLowerCase()) ||
-          (d.type_name && d.type_name.toLowerCase() === t.label.toLowerCase())
-      ).length;
-      return {
-        id: t.id,
-        label: t.label,
-        count,
-      };
-    });
-  }, [meta.types, targetDocs]);
-
   return (
     <div className="min-h-screen bg-slate-200 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans transition-colors duration-200">
       <Header
@@ -477,18 +422,18 @@ export const MyUnitPage: React.FC = () => {
         subtitle="Trung tâm dữ liệu số"
       />
 
-      <main className="flex-1 min-w-0 p-3.5 sm:p-5 lg:p-6 xl:p-8 max-w-7xl w-full mx-auto space-y-6">
+      <main className="flex-1 min-w-0 p-3.5 sm:p-5 lg:p-6 xl:p-8 pb-20 max-w-7xl w-full mx-auto space-y-6">
         {/* Banner */}
-        <div className="bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div data-tour="unit-banner" className="bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-white/[0.08] flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
           <div className="flex items-center gap-3.5 min-w-0">
             <div className="w-10 h-10 rounded-lg bg-emerald-600/10 dark:bg-emerald-500/10 border border-emerald-600/25 dark:border-emerald-500/30 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
               <Building className="w-5 h-5" />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5 uppercase tracking-wide">
-                <span>Trường Quân Sự Quân Khu 7</span>
+              <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 uppercase tracking-wide">
+                <span className="whitespace-nowrap">Trường Quân Sự Quân Khu 7</span>
                 <span className="text-slate-400 dark:text-slate-600">›</span>
-                <span className="text-slate-600 dark:text-slate-300">Đơn vị trực thuộc</span>
+                <span className="text-slate-600 dark:text-slate-300 whitespace-nowrap">Đơn vị trực thuộc</span>
               </div>
               <h1 className="text-lg font-bold text-slate-900 dark:text-white truncate mt-0.5">
                 {unitHeadingTitle}
@@ -500,7 +445,8 @@ export const MyUnitPage: React.FC = () => {
           </div>
 
           {/* Cụm Nút Tác Vụ Đơn Vị (Dành cho Chỉ huy & Khai thác) */}
-          <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-auto flex-wrap">
+          <div className="flex items-center gap-2.5 shrink-0 self-start lg:self-auto flex-wrap">
+            <TourButton area="vanban" />
             {canApproveProposals && (
               <button
                 type="button"
@@ -509,7 +455,7 @@ export const MyUnitPage: React.FC = () => {
                   loadPendingProposals();
                   setProposalsModalOpen(true);
                 }}
-                className={`btn-tactile px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shadow-md active:scale-95 group ${
+                className={`qk7-ipad-touch-btn btn-tactile px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shadow-md active:scale-95 group ${
                   pendingProposals.length > 0
                     ? 'bg-amber-600 hover:bg-amber-500 text-white shadow-amber-900/30 ring-2 ring-amber-400/50'
                     : 'bg-emerald-700 hover:bg-emerald-600 text-white shadow-emerald-950/30'
@@ -533,8 +479,9 @@ export const MyUnitPage: React.FC = () => {
             {/* Toggle Thống kê Đơn vị */}
             <button
               type="button"
+              data-tour="unit-stats-toggle"
               onClick={() => setShowStats((prev) => !prev)}
-              className="btn-tactile px-3.5 py-2 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] hover:bg-slate-100 dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-300 text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer shrink-0 group"
+              className="qk7-ipad-touch-btn btn-tactile px-3.5 py-2 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] hover:bg-slate-100 dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-300 text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer shrink-0 group"
               title={showStats ? 'Thu gọn khung thông số tổng quan' : 'Mở rộng khung thông số tổng quan'}
             >
               <BarChart2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 group-hover:scale-110 transition-transform" />
@@ -546,7 +493,7 @@ export const MyUnitPage: React.FC = () => {
 
         {/* Khung Thông Số Tổng Quan & Phân Bố Đơn Vị */}
         <AnimatePresence initial={false}>
-          {showStats && (
+          {statsVisible && (
             <motion.div
               key="unit-kpi-strip"
               initial={{ opacity: 0, height: 0 }}
@@ -558,57 +505,38 @@ export const MyUnitPage: React.FC = () => {
               <UnitOverviewStrip
                 documents={filteredDocuments}
                 allUnitDocuments={scopedAllUnitDocuments}
+                unscopedUnitDocuments={allUnitDocuments.length > 0 ? allUnitDocuments : documents}
+                meta={meta}
+                unitName={unitHeadingTitle}
                 userClearanceLevel={userClearance}
                 userLevelName={userLevelName}
                 userName={user?.full_name}
                 selectedLevel={selectedLevel}
-                onSelectLevel={(lv) => setSelectedLevel(lv)}
+                onSelectLevel={(lv) => {
+                  setSelectedLevel(lv);
+                  setCurrentPage(1);
+                }}
+                selectedType={selectedType}
+                onSelectType={(tId) => {
+                  setSelectedType(tId);
+                  setCurrentPage(1);
+                }}
+                unitOptions={unitFilterOptions}
+                selectedUnitScope={unitScopeFilter}
+                onSelectUnitScope={(uid) => {
+                  setUnitScopeFilter(uid);
+                  setCurrentPage(1);
+                }}
                 onResetFilters={handleResetFilters}
                 onCardClickToast={(msg) => toast.info(msg, { title: 'THÔNG BÁO ĐƠN VỊ' })}
                 refreshKey={refreshKey}
               />
-
-              {/* 2 Biểu Đồ Phân Bố: Mức Bảo Mật & Thể Loại Văn Bản */}
-              <div className="grid grid-cols-1 xl:grid-cols-2 gap-3.5">
-                <DistributionChart
-                  title="Phân Bố Tài Liệu Theo Mức Bảo Mật"
-                  icon={<Shield className="w-4 h-4 text-amber-500" />}
-                  barColor="amber"
-                  selectedId={selectedLevel !== '' ? Number(selectedLevel) : undefined}
-                  onItemClick={(item) => {
-                    const lvId = Number(item.id);
-                    if (selectedLevel === lvId) {
-                      setSelectedLevel('');
-                    } else {
-                      setSelectedLevel(lvId);
-                    }
-                  }}
-                  items={levelDistribution}
-                  refreshKey={refreshKey}
-                />
-                <DistributionChart
-                  title="Phân Bố Tài Liệu Theo Thể Loại Văn Bản"
-                  icon={<FileText className="w-4 h-4 text-emerald-500" />}
-                  barColor="emerald"
-                  selectedId={selectedType || undefined}
-                  onItemClick={(item) => {
-                    const tId = String(item.id);
-                    if (selectedType === tId) {
-                      setSelectedType('');
-                    } else {
-                      setSelectedType(tId);
-                    }
-                  }}
-                  items={typeDistribution}
-                  refreshKey={refreshKey}
-                />
-              </div>
             </motion.div>
           )}
         </AnimatePresence>
 
         {/* Filter */}
-        <div className="bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-white/[0.08] space-y-4">
+        <div data-tour="unit-filters" className="bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-white/[0.08] space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
               <label
@@ -703,7 +631,7 @@ export const MyUnitPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-white/[0.06]">
+          <div data-tour="unit-tools" className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-white/[0.06]">
             <div className="flex items-center space-x-2 text-xs">
               <DateRangePicker
                 startDate={dateFrom}
@@ -720,28 +648,14 @@ export const MyUnitPage: React.FC = () => {
             </div>
 
             <div className="flex items-center space-x-2 justify-end">
-              <SegmentedTabs
+              <GridListToggle
                 ariaLabel="Chế độ hiển thị tài liệu đơn vị"
-                size="xs"
-                iconOnly
                 value={viewMode}
-                onChange={setViewMode}
-                items={[
-                  {
-                    value: 'grid',
-                    icon: <LayoutGrid className="w-3.5 h-3.5" />,
-                    title: 'Dạng lưới',
-                    ariaLabel: 'Hiển thị dạng lưới',
-                    activeTone: 'emerald',
-                  },
-                  {
-                    value: 'table',
-                    icon: <List className="w-3.5 h-3.5" />,
-                    title: 'Dạng bảng',
-                    ariaLabel: 'Hiển thị dạng bảng',
-                    activeTone: 'emerald',
-                  },
-                ]}
+                gridValue="grid"
+                listValue="table"
+                gridLabel="Dạng lưới"
+                listLabel="Dạng bảng"
+                onChange={handleViewModeChange}
               />
               <button
                 type="button"
@@ -761,6 +675,39 @@ export const MyUnitPage: React.FC = () => {
               </button>
             </div>
           </div>
+
+          {/* Dải chip lọc nhanh theo cấp độ bảo mật chuẩn Lucian #292 + số đếm cuộn luôn cố định */}
+          {meta.levels.length > 0 && (
+            <div data-tour="unit-level-chips" className="pt-2.5 border-t border-slate-100 dark:border-white/[0.05]">
+              <FilterReflowChips<string>
+                ariaLabel="Lọc nhanh văn bản đơn vị theo mức bảo mật"
+                labelPrefix="Mức bảo mật:"
+                value={selectedLevel === '' ? '' : String(selectedLevel)}
+                onChange={(val) => {
+                  setSelectedLevel(val === '' ? '' : Number(val));
+                  setCurrentPage(1);
+                }}
+                showingCount={filteredDocuments.length}
+                countPrefix="Hiển thị"
+                countSuffix="văn bản"
+                items={[
+                  {
+                    value: '',
+                    label: 'Tất cả',
+                    count: scopedAllUnitDocuments.length > 0 ? scopedAllUnitDocuments.length : undefined,
+                  },
+                  ...meta.levels.map((l) => ({
+                    value: String(l.level_id),
+                    label: l.name,
+                    count: scopedAllUnitDocuments.length > 0
+                      ? scopedAllUnitDocuments.filter((d) => (d.security_level_id || 1) === l.level_id).length
+                      : undefined,
+                    tone: (l.level_id >= 5 ? 'rose' : l.level_id >= 3 ? 'amber' : l.level_id === 2 ? 'sky' : 'emerald') as 'emerald' | 'sky' | 'amber' | 'rose',
+                  })),
+                ]}
+              />
+            </div>
+          )}
 
           {/* Active Filter Chips (Shopify Polaris Pattern) */}
           {(unitScopeFilter || searchQuery || selectedType || selectedLevel !== '' || dateFrom || dateTo) && (
@@ -796,7 +743,19 @@ export const MyUnitPage: React.FC = () => {
                 </span>
               )}
               {selectedLevel !== '' && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs border ${
+                    Number(selectedLevel) >= 5
+                      ? 'bg-red-700/15 text-[#b91c1c] dark:text-red-300 border-red-700/30'
+                      : Number(selectedLevel) === 4
+                        ? 'bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/30'
+                        : Number(selectedLevel) === 3
+                          ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30'
+                          : Number(selectedLevel) === 2
+                            ? 'bg-sky-50 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300 border-sky-300 dark:border-sky-500/35'
+                            : 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 border-emerald-300 dark:border-emerald-500/35'
+                  }`}
+                >
                   <span>Mức bảo mật: {meta.levels.find((l) => l.level_id === Number(selectedLevel))?.name || `Cấp ${selectedLevel}`}</span>
                   <button type="button" onClick={() => setSelectedLevel('')} className="hover:text-rose-500 cursor-pointer font-bold">×</button>
                 </span>
@@ -814,44 +773,47 @@ export const MyUnitPage: React.FC = () => {
               >
                 Xóa tất cả
               </button>
-              <span className="ml-auto text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-                Khớp <strong className="text-emerald-700 dark:text-emerald-400">{filteredDocuments.length}</strong> văn bản
-              </span>
             </div>
           )}
         </div>
 
-        {viewMode === 'grid' ? (
-          <PortalDocumentList
-            documents={paginatedDocs}
-            userClearanceLevel={user?.clearance_level_id || 1}
-            loading={loading}
-            currentPage={currentPage}
-            totalPages={totalPages}
-            totalItems={filteredDocuments.length}
-            searchQuery={searchQuery}
-            onClearFilters={handleResetFilters}
-            onPageChange={setCurrentPage}
-            onPreview={(doc) => setPreviewDoc(doc)}
-            onDownload={handleDownload}
-            onCancelDownload={handleCancelDownload}
-          />
-        ) : (
-          <DocumentTable
-            documents={paginatedDocs}
-            userClearanceLevel={user?.clearance_level_id || 1}
-            loading={loading}
-            currentPage={currentPage}
-            totalPages={totalPages}
-            totalItems={filteredDocuments.length}
-            searchQuery={searchQuery}
-            onClearFilters={handleResetFilters}
-            onPageChange={setCurrentPage}
-            onPreview={(doc) => setPreviewDoc(doc)}
-            onDownload={handleDownload}
-            onCancelDownload={handleCancelDownload}
-          />
-        )}
+        <div data-tour="unit-list" ref={morphStageRef} className="u308-stage">
+          {viewMode === 'grid' ? (
+            <PortalDocumentList
+              documents={paginatedDocs}
+              userClearanceLevel={user?.clearance_level_id || 1}
+              loading={loading && !hasLoadedOnce}
+              fetching={loading && hasLoadedOnce}
+              filterKey={`${selectedUnitId}|${unitScopeFilter}|${selectedType}|${selectedLevel}|${dateFrom}|${dateTo}|${debouncedSearch}`}
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={filteredDocuments.length}
+              searchQuery={searchQuery}
+              onClearFilters={handleResetFilters}
+              onPageChange={setCurrentPage}
+              onPreview={(doc) => setPreviewDoc(doc)}
+              onDownload={handleDownload}
+              onCancelDownload={handleCancelDownload}
+            />
+          ) : (
+            <DocumentTable
+              documents={paginatedDocs}
+              userClearanceLevel={user?.clearance_level_id || 1}
+              loading={loading && !hasLoadedOnce}
+              fetching={loading && hasLoadedOnce}
+              filterKey={`${selectedUnitId}|${unitScopeFilter}|${selectedType}|${selectedLevel}|${dateFrom}|${dateTo}|${debouncedSearch}`}
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={filteredDocuments.length}
+              searchQuery={searchQuery}
+              onClearFilters={handleResetFilters}
+              onPageChange={setCurrentPage}
+              onPreview={(doc) => setPreviewDoc(doc)}
+              onDownload={handleDownload}
+              onCancelDownload={handleCancelDownload}
+            />
+          )}
+        </div>
       </main>
 
       <DocumentPreviewModal

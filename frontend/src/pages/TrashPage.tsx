@@ -5,9 +5,7 @@ import {
   RotateCcw,
   AlertTriangle,
   RefreshCw,
-  ShieldAlert,
   CheckCircle2,
-  AlertCircle,
   Search,
   X,
   FileText,
@@ -19,6 +17,8 @@ import {
 import { Header } from '../components/common/Header';
 import { toast } from '../components/common/Toast';
 import { PaginationBar } from '../components/common/PaginationBar';
+import { ConfirmDialog } from '../components/common/ConfirmDialog';
+import { TypeConfirmPurgeModal } from '../components/common/TypeConfirmPurgeModal';
 import { usePageTransition } from '../components/common/PageTransitionStage';
 import { TacticalEmptyState } from '../components/common/TacticalEmptyState';
 import { SegmentedTabs } from '../components/common/SegmentedTabs';
@@ -373,7 +373,7 @@ export const TrashPage: React.FC<TrashPageProps> = ({ embedded = false }) => {
         );
       case 2:
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10.5px] font-semibold border bg-emerald-50 text-[#166534] border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-500/30 whitespace-nowrap">
+          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10.5px] font-semibold border bg-sky-50 text-sky-800 border-sky-300 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/35 whitespace-nowrap">
             {levelName}
           </span>
         );
@@ -410,7 +410,7 @@ export const TrashPage: React.FC<TrashPageProps> = ({ embedded = false }) => {
   const pageContent = (
     <div className="space-y-4">
       {/* ── 1. EXECUTIVE COMMAND HEADER SURFACE ── */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 border-l-4 border-l-[#b91c1c] dark:border-l-rose-500 shadow-xs">
+      <div data-tour="adm-tr-head" className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 border-l-4 border-l-[#b91c1c] dark:border-l-rose-500 shadow-xs">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5 min-w-0">
             <div className="w-11 h-11 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200/80 dark:border-rose-500/30 flex items-center justify-center shrink-0 text-[#b91c1c] dark:text-rose-400">
@@ -438,7 +438,7 @@ export const TrashPage: React.FC<TrashPageProps> = ({ embedded = false }) => {
           </div>
 
           {/* Cụm nút tác vụ cân đối (min-h-[38px], phẳng sắc nét theo TOKENS.md) */}
-          <div className="flex items-center flex-wrap gap-2 shrink-0 self-stretch sm:self-start lg:self-center">
+          <div data-tour="adm-tr-actions" className="flex items-center flex-wrap gap-2 shrink-0 self-stretch sm:self-start lg:self-center">
             <button
               type="button"
               disabled={loading || batchLoading}
@@ -487,7 +487,7 @@ export const TrashPage: React.FC<TrashPageProps> = ({ embedded = false }) => {
       </div>
 
       {/* ── 2. SEARCH, CLEARANCE FILTER & SORT TOOLBAR ── */}
-      <div className="p-2.5 sm:p-3 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
+      <div data-tour="adm-tr-filters" className="p-2.5 sm:p-3 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
         <div className="relative flex-1 min-w-0">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           <input
@@ -541,7 +541,7 @@ export const TrashPage: React.FC<TrashPageProps> = ({ embedded = false }) => {
       </div>
 
       {/* ── 3. TACTICAL DATA GRID & CONTEXTUAL BATCH BAR ── */}
-      <div className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden transition-colors duration-200">
+      <div data-tour="adm-tr-table" className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden transition-colors duration-200">
         {/* Thanh hành động hàng loạt khi có dòng được chọn */}
         {selectedDocs.length > 0 && (
           <div className="px-4 py-2.5 bg-emerald-50/80 dark:bg-emerald-950/35 border-b border-emerald-200/80 dark:border-emerald-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -587,7 +587,42 @@ export const TrashPage: React.FC<TrashPageProps> = ({ embedded = false }) => {
           </div>
         )}
 
-        <div className="overflow-x-auto">
+        {loading && docs.length === 0 ? (
+          <div className="py-16 px-4 text-center text-slate-500 dark:text-slate-400">
+            <div className="flex flex-col items-center justify-center gap-2.5">
+              <RefreshCw className="w-6 h-6 animate-spin text-[#166534] dark:text-emerald-400" />
+              <span className="text-xs font-semibold">Đang đồng bộ dữ liệu thùng rác...</span>
+            </div>
+          </div>
+        ) : filteredDocs.length === 0 ? (
+          <div className="py-10 px-4">
+            <TacticalEmptyState
+              title={hasActiveFilter ? 'Không tìm thấy tài liệu phù hợp' : 'Thùng rác tài liệu đang trống'}
+              description={
+                hasActiveFilter
+                  ? 'Thử thay đổi từ khóa hoặc đặt lại bộ lọc độ mật để xem toàn bộ danh sách.'
+                  : 'Không có tài liệu nào đang bị xóa mềm. Mọi văn bản bị xóa từ Trung tâm văn bản sẽ lưu tạm tại đây trước khi xử lý vĩnh viễn.'
+              }
+              icon={
+                hasActiveFilter ? (
+                  <Search className="w-7 h-7 text-slate-400" />
+                ) : (
+                  <CheckCircle2 className="w-7 h-7 text-[#166534] dark:text-emerald-400" />
+                )
+              }
+              onClearFilters={
+                hasActiveFilter
+                  ? () => {
+                      setSearchQuery('');
+                      setLevelFilter('all');
+                    }
+                  : undefined
+              }
+              compact
+            />
+          </div>
+        ) : (
+        <div className="overflow-x-auto" style={{ WebkitOverflowScrolling: 'touch' }}>
           <table className="w-full text-xs text-left min-w-[1060px]">
             <thead className="bg-slate-50 dark:bg-slate-900/90 text-[11px] uppercase tracking-wider font-semibold text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800 select-none">
               <tr>
@@ -607,50 +642,11 @@ export const TrashPage: React.FC<TrashPageProps> = ({ embedded = false }) => {
                 <th className="py-3.5 px-3 w-44 whitespace-nowrap">Đơn vị</th>
                 <th className="py-3.5 px-3 w-40 whitespace-nowrap">Xóa lúc</th>
                 <th className="py-3.5 px-3 w-36 whitespace-nowrap">Người xóa</th>
-                <th className="py-3.5 pl-3 pr-4 w-44 text-right whitespace-nowrap">Thao tác</th>
+                <th className="py-3.5 pl-3 pr-4 w-44 text-right whitespace-nowrap qk7-sticky-action-th">Thao tác</th>
               </tr>
             </thead>
             <tbody ref={tbodyRef} className="divide-y divide-slate-100 dark:divide-slate-800/70">
-              {loading && docs.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="py-16 text-center text-slate-500 dark:text-slate-400">
-                    <div className="flex flex-col items-center justify-center gap-2.5">
-                      <RefreshCw className="w-6 h-6 animate-spin text-[#166534] dark:text-emerald-400" />
-                      <span className="text-xs font-semibold">Đang đồng bộ dữ liệu thùng rác...</span>
-                    </div>
-                  </td>
-                </tr>
-              ) : filteredDocs.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="py-10 px-4">
-                    <TacticalEmptyState
-                      title={hasActiveFilter ? 'Không tìm thấy tài liệu phù hợp' : 'Thùng rác tài liệu đang trống'}
-                      description={
-                        hasActiveFilter
-                          ? 'Thử thay đổi từ khóa hoặc đặt lại bộ lọc độ mật để xem toàn bộ danh sách.'
-                          : 'Không có tài liệu nào đang bị xóa mềm. Mọi văn bản bị xóa từ Trung tâm văn bản sẽ lưu tạm tại đây trước khi xử lý vĩnh viễn.'
-                      }
-                      icon={
-                        hasActiveFilter ? (
-                          <Search className="w-7 h-7 text-slate-400" />
-                        ) : (
-                          <CheckCircle2 className="w-7 h-7 text-[#166534] dark:text-emerald-400" />
-                        )
-                      }
-                      onClearFilters={
-                        hasActiveFilter
-                          ? () => {
-                              setSearchQuery('');
-                              setLevelFilter('all');
-                            }
-                          : undefined
-                      }
-                      compact
-                    />
-                  </td>
-                </tr>
-              ) : (
-                paginatedDocs.map((d: any) => {
+              {paginatedDocs.map((d: any) => {
                   const isDeleting = animatingId === d.file_id;
                   const isSelected = selectedIds.includes(d.file_id);
                   const sizeBytes = Number(d.file_size || d.file_size_bytes) || 0;
@@ -695,11 +691,20 @@ export const TrashPage: React.FC<TrashPageProps> = ({ embedded = false }) => {
                               <span className="font-mono tabular-nums">{formatFileSize(sizeBytes)}</span>
                             )}
                             {sizeBytes > 0 && d.deleted_reason && <span className="text-slate-300 dark:text-slate-700">•</span>}
-                            {d.deleted_reason && (
-                              <span className="truncate max-w-[260px]" title={d.deleted_reason}>
-                                Lý do: {d.deleted_reason}
-                              </span>
-                            )}
+                            {d.deleted_reason && (() => {
+                              const REASON_LABELS: Record<string, string> = {
+                                REJECTED_BY_COMMANDER: 'Bị Chỉ huy từ chối duyệt',
+                                PENDING_APPROVAL: 'Đang chờ phê duyệt',
+                                AUTO_REJECTED: 'Tự động từ chối',
+                                USER_DELETED: 'Người dùng chuyển vào thùng rác',
+                              };
+                              const formattedReason = REASON_LABELS[d.deleted_reason] || d.deleted_reason;
+                              return (
+                                <span className="truncate max-w-[260px]" title={formattedReason}>
+                                  Lý do: {formattedReason}
+                                </span>
+                              );
+                            })()}
                           </div>
                         )}
                       </td>
@@ -725,14 +730,14 @@ export const TrashPage: React.FC<TrashPageProps> = ({ embedded = false }) => {
                       </td>
 
                       {/* 7. Cột Thao tác */}
-                      <td className="py-3.5 pl-3 pr-4 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center justify-end gap-1.5">
+                      <td className="py-3.5 pl-3 pr-4 text-right whitespace-nowrap qk7-sticky-action-td">
+                        <div data-tour="adm-tr-row-actions" className="inline-flex items-center justify-end gap-1.5">
                           {hasPermission('DOC_RESTORE') && (
                             <button
                               type="button"
                               onClick={() => handleRestoreSingle(d)}
                               disabled={isDeleting || batchLoading}
-                              className="min-h-[32px] px-2.5 py-1 rounded-lg border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/70 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:hover:bg-emerald-500/20 text-[#166534] dark:text-emerald-300 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer active:scale-95 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#166534]"
+                              className="min-h-[32px] qk7-ipad-touch-row px-2.5 py-1 rounded-lg border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/70 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:hover:bg-emerald-500/20 text-[#166534] dark:text-emerald-300 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer active:scale-95 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#166534]"
                               title="Khôi phục tài liệu về kho lưu trữ"
                               aria-label={`Khôi phục tài liệu ${d.document_code || d.file_id}`}
                             >
@@ -746,7 +751,7 @@ export const TrashPage: React.FC<TrashPageProps> = ({ embedded = false }) => {
                               type="button"
                               onClick={() => setPurgeModal({ open: true, doc: d, mode: 'single' })}
                               disabled={isDeleting || batchLoading}
-                              className={`min-h-[32px] min-w-[32px] px-2 py-1 rounded-lg border text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer active:scale-95 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 ${
+                              className={`min-h-[32px] min-w-[32px] qk7-ipad-action-icon px-2 py-1 rounded-lg border text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer active:scale-95 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 ${
                                 isAdminUser
                                   ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-700/50 text-[#b91c1c] dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/60 focus-visible:ring-[#b91c1c]'
                                   : 'bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-amber-50 hover:text-amber-700 hover:border-amber-300 focus-visible:ring-amber-500'
@@ -765,15 +770,15 @@ export const TrashPage: React.FC<TrashPageProps> = ({ embedded = false }) => {
                       </td>
                     </tr>
                   );
-                })
-              )}
+                })}
             </tbody>
           </table>
         </div>
+        )}
 
         {/* Chân bảng & Phân trang 30 tài liệu / trang */}
         {filteredDocs.length > 0 && (
-          <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
+          <div data-tour="adm-tr-paging" className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
             <div>
               Hiển thị{' '}
               <strong className="font-mono tabular-nums font-bold text-slate-900 dark:text-white">
@@ -807,116 +812,65 @@ export const TrashPage: React.FC<TrashPageProps> = ({ embedded = false }) => {
   // ═══════════════════════════════════════════════════════════
   // 4. MODAL CẢNH BÁO NGUY HIỂM: XÓA VĨNH VIỄN (ĐỎ QUÂN KỲ #b91c1c)
   // ═══════════════════════════════════════════════════════════
-  const dangerPurgeModal = (
-    <AnimatePresence>
-      {purgeModal.open && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm"
-          onClick={() => setPurgeModal({ open: false, doc: null, mode: 'single' })}
-        >
-          <motion.div
-            initial={{ opacity: 0, scale: 0.94, y: 12 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 8, transition: { duration: 0.15 } }}
-            transition={{ type: 'spring', stiffness: 380, damping: 28 }}
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-white dark:bg-[#0c1420] border border-rose-300 dark:border-rose-500/40 rounded-2xl p-6 shadow-2xl relative text-left"
-          >
-            <div className="flex items-start justify-between gap-3 mb-4">
-              <div className="flex items-start gap-3 min-w-0">
-                <div className="w-11 h-11 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 flex items-center justify-center text-[#b91c1c] dark:text-rose-400 shrink-0">
-                  <ShieldAlert className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="font-bold text-base text-[#b91c1c] dark:text-rose-400 tracking-tight">
-                    {purgeModal.mode === 'all'
-                      ? 'Dọn Rỗng Toàn Bộ Thùng Rác'
-                      : purgeModal.mode === 'selected'
-                      ? `Xóa Vĩnh Viễn ${selectedDocs.length} Tài Liệu Đã Chọn`
-                      : 'Xác Nhận Xóa Vĩnh Viễn'}
-                  </h3>
-                  <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 block mt-0.5">
-                    SEC-PURGE-CONFIRM
-                  </span>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPurgeModal({ open: false, doc: null, mode: 'single' })}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-                aria-label="Đóng hộp thoại"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+  const purgeDialogTitle =
+    purgeModal.mode === 'all'
+      ? 'Dọn Rỗng Toàn Bộ Thùng Rác'
+      : purgeModal.mode === 'selected'
+      ? `Xóa Vĩnh Viễn ${selectedDocs.length} Tài Liệu Đã Chọn`
+      : 'Xác Nhận Xóa Vĩnh Viễn';
 
-            <div className="bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-500/30 rounded-xl p-3.5 mb-4 text-xs text-rose-800 dark:text-rose-300 leading-relaxed space-y-1.5">
-              <p className="font-bold flex items-center gap-1.5">
-                <AlertCircle className="w-4 h-4 shrink-0 text-[#b91c1c] dark:text-rose-400" />
-                <span>{isAdminUser ? 'Hành động không thể hoàn tác' : 'Gửi yêu cầu phê duyệt'}</span>
-              </p>
-              <p>
-                {!isAdminUser ? (
-                  requiresDoubleConfirm
-                    ? `Yêu cầu xóa vĩnh viễn ${purgeTargetsCount} tài liệu sẽ được gửi tới Quản trị viên tối cao phê duyệt. Dữ liệu hiện chưa bị xóa.`
-                    : `Yêu cầu xóa vĩnh viễn văn bản "${purgeModal.doc?.title}" (${purgeModal.doc?.document_code || purgeModal.doc?.file_id}) sẽ được gửi tới Quản trị viên tối cao phê duyệt.`
-                ) : requiresDoubleConfirm ? (
-                  `Toàn bộ ${purgeTargetsCount} tài liệu cùng các tệp PDF gốc trên máy chủ sẽ bị xóa vĩnh viễn và không thể khôi phục.`
-                ) : (
-                  `Tệp PDF vật lý và bản ghi của văn bản "${purgeModal.doc?.title}" (${purgeModal.doc?.document_code || purgeModal.doc?.file_id}) sẽ bị xóa vĩnh viễn khỏi máy chủ.`
-                )}
-              </p>
-            </div>
+  const purgeDialogWarningTitle = isAdminUser ? 'Hành động không thể hoàn tác' : 'Gửi yêu cầu phê duyệt';
 
-            {requiresDoubleConfirm && (
-              <div className="mb-5 space-y-1.5">
-                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                  Nhập chính xác <span className="font-mono text-[#b91c1c] dark:text-rose-400 font-bold">XAC NHAN XOA</span> để xác nhận:
-                </label>
-                <input
-                  type="text"
-                  value={confirmKeyword}
-                  onChange={(e) => setConfirmKeyword(e.target.value)}
-                  placeholder="XAC NHAN XOA"
-                  className="w-full min-h-[38px] px-3 py-2 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:border-[#b91c1c] focus:ring-2 focus:ring-rose-500/20"
-                />
-              </div>
-            )}
+  const purgeDialogDescription = !isAdminUser
+    ? requiresDoubleConfirm
+      ? `Yêu cầu xóa vĩnh viễn ${purgeTargetsCount} tài liệu sẽ được gửi tới Quản trị viên tối cao phê duyệt. Dữ liệu hiện chưa bị xóa.`
+      : `Yêu cầu xóa vĩnh viễn văn bản "${purgeModal.doc?.title}" (${purgeModal.doc?.document_code || purgeModal.doc?.file_id}) sẽ được gửi tới Quản trị viên tối cao phê duyệt.`
+    : requiresDoubleConfirm
+    ? `Toàn bộ ${purgeTargetsCount} tài liệu cùng các tệp PDF gốc trên máy chủ sẽ bị xóa vĩnh viễn và không thể khôi phục.`
+    : `Tệp PDF vật lý và bản ghi của văn bản "${purgeModal.doc?.title}" (${purgeModal.doc?.document_code || purgeModal.doc?.file_id}) sẽ bị xóa vĩnh viễn khỏi máy chủ.`;
 
-            <div className="flex justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setPurgeModal({ open: false, doc: null, mode: 'single' })}
-                className="min-h-[38px] px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold transition cursor-pointer"
-              >
-                Hủy bỏ
-              </button>
-              <button
-                type="button"
-                disabled={requiresDoubleConfirm && confirmKeyword.trim() !== 'XAC NHAN XOA'}
-                onClick={handlePurgeConfirm}
-                className="min-h-[38px] px-4 py-2 bg-[#b91c1c] hover:bg-[#991b1b] dark:bg-rose-600 dark:hover:bg-rose-500 text-white font-semibold rounded-xl text-xs shadow-xs transition disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer active:scale-[0.98]"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>
-                  {purgeModal.mode === 'all'
-                    ? isAdminUser
-                      ? 'Dọn rỗng vĩnh viễn'
-                      : 'Gửi yêu cầu dọn rỗng'
-                    : purgeModal.mode === 'selected'
-                    ? isAdminUser
-                      ? `Xóa vĩnh viễn (${selectedDocs.length})`
-                      : 'Gửi yêu cầu xóa'
-                    : isAdminUser
-                    ? 'Xóa vĩnh viễn'
-                    : 'Gửi yêu cầu xóa'}
-                </span>
-              </button>
-            </div>
-          </motion.div>
-        </div>
-      )}
-    </AnimatePresence>
+  const purgeConfirmBtnText =
+    purgeModal.mode === 'all'
+      ? isAdminUser
+        ? 'Dọn rỗng vĩnh viễn'
+        : 'Gửi yêu cầu dọn rỗng'
+      : purgeModal.mode === 'selected'
+      ? isAdminUser
+        ? `Xóa vĩnh viễn (${selectedDocs.length})`
+        : 'Gửi yêu cầu xóa'
+      : isAdminUser
+      ? 'Xóa vĩnh viễn'
+      : 'Gửi yêu cầu xóa';
+
+  const dangerPurgeModal = requiresDoubleConfirm ? (
+    <TypeConfirmPurgeModal
+      open={purgeModal.open}
+      title={purgeDialogTitle}
+      codeLabel="SEC-PURGE-CONFIRM"
+      warningTitle={purgeDialogWarningTitle}
+      warningDescription={purgeDialogDescription}
+      confirmPhrase="XAC NHAN XOA"
+      confirmText={purgeConfirmBtnText}
+      cancelText="Hủy bỏ"
+      value={confirmKeyword}
+      onChange={setConfirmKeyword}
+      onCancel={() => {
+        setPurgeModal({ open: false, doc: null, mode: 'single' });
+        setConfirmKeyword('');
+      }}
+      onConfirm={handlePurgeConfirm}
+    />
+  ) : (
+    <ConfirmDialog
+      open={purgeModal.open}
+      title={purgeDialogTitle}
+      message={purgeDialogDescription}
+      confirmText={purgeConfirmBtnText}
+      cancelText="Hủy bỏ"
+      confirmVariant="danger"
+      onCancel={() => setPurgeModal({ open: false, doc: null, mode: 'single' })}
+      onConfirm={handlePurgeConfirm}
+    />
   );
 
   // ═══════════════════════════════════════════════════════════
@@ -927,7 +881,7 @@ export const TrashPage: React.FC<TrashPageProps> = ({ embedded = false }) => {
     <AnimatePresence>
       {restoreBatchModal.open && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200"
           onClick={() => setRestoreBatchModal({ open: false, mode: 'all' })}
         >
           <motion.div

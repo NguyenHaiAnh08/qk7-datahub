@@ -2,6 +2,7 @@
 // server.js — QK7 DataHub Gateway v4.1
 // Permission-Based RBAC + Session Management + Soft Delete
 // ============================================================
+require('./src/console-mau').install(); // màu cho thông báo ở cửa sổ dòng lệnh (chỉ khi là TTY)
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
@@ -16,7 +17,8 @@ const helmet = require('helmet');
 const swaggerUi = require('swagger-ui-express');
 const swaggerSpec = require('./swagger');
 const { parseDocumentPdf, extractTextFromDigitalPdf, extractMetadata } = require('./pdf-parser');
-const { scanForForm, buildReview, buildTimeNotice } = require('./src/form-scan');
+const { scanForForm, buildReview, buildTimeNotice, codeNameMismatch } = require('./src/form-scan');
+const ocrQueue = require('./src/ocr-queue');
 // pdf-router.js và pdfWatermarkServer.js là module tiện ích độc lập
 const { getAuthoritativeServerTime, detectOsClockTamper, syncFromDatabase } = require('./src/clock-authority');
 const { sql, getPool, closePool, testConnection } = require('./src/db');
@@ -29,6 +31,7 @@ const {
   createLibraryRouter, isLibraryId, enrichLibraryProposals, applyLibraryProposal,
 } = require('./src/library-routes');
 const lifecycle = require('./src/document-lifecycle');
+const { maskErrorBody, publicMessageForHandler } = require('./src/error-mask');
 
 require('dotenv').config({
   path: [path.join(__dirname, '..', '..', '.env'), path.join(__dirname, '..', '.env'), path.join(__dirname, '.env')],
@@ -36,7 +39,7 @@ require('dotenv').config({
 
 const {
   setupFingerprintWS, requestScan, requestEnroll,
-  getEnrollProgress, isAgentOnline, listAgents,
+  getScanMisses, getEnrollProgress, isAgentOnline, listAgents,
 } = require('./src/fingerprint-ws');
 
 const {
@@ -65,6 +68,7 @@ if (!JWT_SECRET || JWT_SECRET.length < 32) {
 }
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '8h';
 const FINGERPRINT_TOKEN_EXPIRES_IN = process.env.FINGERPRINT_TOKEN_EXPIRES_IN || '5m';
+const { unlockTokenTerms } = require('./src/ai-guard');
 const BRIDGE_TOKEN = process.env.BRIDGE_TOKEN;
 if (!BRIDGE_TOKEN || BRIDGE_TOKEN.length < 32) {
   console.error('[FATAL] BRIDGE_TOKEN chưa set hoặc < 32 ký tự. Dừng server.');
@@ -142,6 +146,7 @@ const {
 // ═══════════════════════════════════════════════════════════════
 // Đo thời gian và tài nguyên từng bước (log [SLOW], tổng kết định kỳ, bảng đo hiệu năng của Admin).
 // Đặt trước mọi lớp xử lý khác để lớp nào cũng được đo.
+const lectureSandbox = require('./src/lecture-sandbox');
 const perfTiming = require('./src/perf-timing');
 const perfTrace = require('./src/perf-trace');
 app.use(perfTiming.middleware());
@@ -206,14 +211,18 @@ app.use(cors({
   credentials: true,
   exposedHeaders: ['X-Server-Time', 'X-Trace-Id', 'X-Clock-Timestamp', 'Content-Disposition', 'X-Perf-Id'],
 }));
+app.use(lectureSandbox.blockContentOrigin); // mã trong gói bài giảng không được gọi API
 app.use(express.json({ limit: '2mb' }));
+// Không trả đường dẫn tệp trên máy chủ cho trình duyệt: gỡ mọi khoá đường dẫn khỏi phản hồi JSON (src/redact-paths.js)
+app.use(require('./src/redact-paths').redactJsonPaths);
 app.disable('x-powered-by');
 
 app.use(function chuanHoaPhanHoi(req, res, next) {
   const origJson = res.json.bind(res);
   res.json = (data) => {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    return origJson(data);
+    // Phản hồi 5xx: che thông báo lỗi nội bộ (tên bảng, đường dẫn...), chi tiết thật ghi nhật ký kèm mã sự cố
+    return origJson(maskErrorBody(req, res.statusCode, data));
   };
   const origSend = res.send.bind(res);
   res.send = (data) => {
@@ -350,7 +359,9 @@ app.use(express.static(publicDir, {
 }));
 
 // [FIX CWE-200] Swagger mac dinh tat o production tru khi duoc bat ro rang
-const ENABLE_SWAGGER = (process.env.ENABLE_SWAGGER || (process.env.NODE_ENV === 'production' ? 'false' : 'true')).toLowerCase() === 'true';
+const appMode = require('./src/app-mode');
+console.log(`[che do] APP_MODE=${appMode.MODE}`);
+const ENABLE_SWAGGER = appMode.swagger;
 if (ENABLE_SWAGGER) {
   app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
     customCss: '.swagger-ui .topbar { display: none }',
@@ -401,16 +412,17 @@ app.get('/', (req, res) => {
 // HELPERS
 // ═══════════════════════════════════════════════════════════════
 const upload = multer({
+  defParamCharset: 'utf8', // tên tệp tiếng Việt: mặc định đọc latin1 nên bị lỗi chữ
   storage: multer.memoryStorage(),
   limits: { fileSize: 50 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
     // [FIX CWE-434] Kiem tra duoi mo rong va chong path traversal tren ten file
     const origName = file.originalname || '';
     if (origName.includes('\0') || origName.includes('..') || !origName.toLowerCase().endsWith('.pdf')) {
-      return cb(new Error('Tên tệp không hợp lệ hoặc chứa ký tự nguy hiểm'));
+      return cb(Object.assign(new Error('Chỉ nhận tệp .pdf, tên tệp không chứa ".."'), { status: 400, expose: true }));
     }
     if (file.mimetype === 'application/pdf') cb(null, true);
-    else cb(new Error('Chỉ chấp nhận file PDF'));
+    else cb(Object.assign(new Error('Chỉ chấp nhận file PDF'), { status: 400, expose: true }));
   },
 });
 
@@ -604,9 +616,9 @@ console.log(`[Session] ⏰ Idle timeout: ${SESSION_IDLE_TIMEOUT_MINUTES} phút (
 // ═══════════════════════════════════════════════════════════════
 // ✅ GUEST SESSION (cho Đại biểu tham quan Thư viện số) — P1-2
 // ═══════════════════════════════════════════════════════════════
-// Đại biểu (không đăng nhập) được xem và tải văn bản đến Cấp 2 – Nội bộ. Bài giảng vẫn chỉ Cấp 1
-// (các route bài giảng tự kiểm tra; tệp bài giảng lưu dạng DOC-LEC-… cũng giữ Cấp 1 ở dưới).
-const GUEST_CLEARANCE_LEVEL = 2;
+// Đại biểu (không đăng nhập) chỉ được xem và tải nội dung Cấp 1 – Công khai.
+// (tệp bài giảng lưu dạng DOC-LEC-… luôn giữ Cấp 1 ở dưới, kể cả khi nâng hằng số này).
+const GUEST_CLEARANCE_LEVEL = 1;
 const guestAwareClearance = (user, fileId) => (
   user?.is_guest && String(fileId || '').toUpperCase().startsWith('DOC-LEC-') ? 1 : (user?.clearance_level_id || 1)
 );
@@ -697,7 +709,7 @@ function requireGuestOrAuth(req, res, next) {
     });
   }
 
-  // Gán quyền Guest — đến Cấp 2, KHÔNG download
+  // Gán quyền Guest — chỉ Cấp 1, KHÔNG download
   req.user = {
     user_id: 'GUEST',
     full_name: 'Đại biểu',
@@ -726,6 +738,7 @@ app.use('/api', async function xacThucPhien(req, res, next) {
     req.path === '/meta' ||
     req.path === '/fingerprint/agents-online' || // công khai: token cũ/hết hạn không được làm 401
     req.path === '/fingerprint/device-id' ||
+    req.path === '/fingerprint/scan-progress' || // công khai: bước vân tay khi đăng nhập Admin chưa có phiên; chỉ trả số lần quét sai
     req.path.startsWith('/test-http-error');
   if (isPublic) return next();
 
@@ -737,9 +750,7 @@ app.use('/api', async function xacThucPhien(req, res, next) {
   if (authHeader && authHeader.startsWith('Bearer ')) {
     rawToken = authHeader.slice(7).trim();
     tokenSource = 'header';
-  } else if (req.query && req.query.token) {
-    rawToken = String(req.query.token).trim();
-    tokenSource = 'query';
+  // Không nhận token trên URL (lọt vào nhật ký máy chủ, lịch sử trình duyệt, Referer); chỉ header Authorization, x-access-token hoặc cookie httpOnly
   } else if (req.headers['x-access-token']) {
     rawToken = String(req.headers['x-access-token']).trim();
     tokenSource = 'header';
@@ -751,7 +762,7 @@ app.use('/api', async function xacThucPhien(req, res, next) {
     }
   }
 
-  // Helper gán người dùng Khách / Đại biểu vãng lai an toàn (Công khai và Nội bộ)
+  // Helper gán người dùng Khách / Đại biểu vãng lai an toàn (chỉ Công khai)
   const assignGuestUser = () => {
     req.user = {
       user_id: 'GUEST',
@@ -824,6 +835,7 @@ app.use('/api', async function xacThucPhien(req, res, next) {
       permissions: permsList,
       is_authenticated: true,
       raw_token: rawToken,
+      jti: decoded.jti, // mã phiên đăng nhập, gắn vào token mở khoá chat để đăng xuất là mất
       portal: decoded.portal || PORTAL_DATAHUB, // token cũ (trước khi có cổng) coi là cổng Dữ liệu số
     };
 
@@ -837,9 +849,9 @@ app.use('/api', async function xacThucPhien(req, res, next) {
     }
 
     // Các API GIÁM SÁT chỉ dùng được với token của cổng Quản lý đào tạo (xem TRAINING_ONLY_PATHS trong src/portal.js)
-    if (isTrainingOnlyPath(req.originalUrl) && req.user.portal !== PORTAL_TRAINING) {
+    if (isTrainingOnlyPath(req.originalUrl, req.method) && req.user.portal !== PORTAL_TRAINING) {
       return res.status(403).json({
-        error: 'Chức năng giám sát chỉ dùng được khi đăng nhập qua cổng Quản lý đào tạo.',
+        error: 'Chức năng giám sát và quản trị chỉ dùng được khi đăng nhập qua cổng Quản lý đào tạo.',
         code: 'PORTAL_FORBIDDEN',
         required_portal: PORTAL_TRAINING,
       });
@@ -866,7 +878,7 @@ app.use(require('./src/protected-admin-guard')({ sql, getPool, writeAccessLog, g
 // ============================================================
 // 2. SETUP APPROVAL WORKFLOW — NGAY SAU MIDDLEWARE JWT
 // ============================================================
-const { approvalInterceptor, enforceViewGate, isPermissionLocked } = createApprovalWorkflow({
+const { approvalInterceptor, enforceViewGate, viewScope, isPermissionLocked } = createApprovalWorkflow({
   sql, getPool, writeAccessLog, getClientIp, getAutoRequiredPermission, getUserPermissions,
 });
 viewGateRef = enforceViewGate;
@@ -1109,7 +1121,7 @@ async function handleLogin(req, res) {
         FROM [USER] u
         LEFT JOIN UNIT un ON un.unit_id = u.unit_id
         LEFT JOIN SECURITY_LEVEL sl ON sl.level_id = u.clearance_level_id
-        WHERE LOWER(u.username) = @u OR LOWER(u.user_id) = @u
+        WHERE LOWER(u.username) = @u
       `);
 
     if (r.recordset.length === 0) {
@@ -1195,9 +1207,10 @@ async function handleLogin(req, res) {
           : `UPDATE [USER] SET failed_attempts = @n, last_failed_at = GETDATE() WHERE user_id = @uid`);
 
       await writeLoginAttempt({ ip, username, result: 'WRONG_PASSWORD' });
+      const portalLabel = portal === 'training' ? 'Hệ Thống Quản Lý Đào Tạo' : 'Trung Tâm Dữ Liệu Số';
       await writeAccessLog({
         userId: user.user_id, fileId: null, action: 'LOGIN_FAIL', ip,
-        note: `Sai mật khẩu lần ${newFailed}/${LOCKOUT_MAX_ATTEMPTS}${willLock ? ' — TÀI KHOẢN BỊ KHÓA' : ''}`,
+        note: `[${portalLabel}] Sai mật khẩu lần ${newFailed}/${LOCKOUT_MAX_ATTEMPTS}${willLock ? ' — TÀI KHOẢN BỊ KHÓA' : ''}`,
       });
       await checkAndBlockIp(ip, 'wrong_password');
 
@@ -1509,6 +1522,7 @@ app.post('/api/auth/login/admin-fp-verify',
       scanResult = await requestScan(activeDeviceId, {
         template_b64: templateB64,
         file_id: 'ADMIN_LOGIN',
+        scan_id: req.headers['x-scan-id'],
       });
 
       // Nếu agent báo DEVICE_OFFLINE và có agent khác đang online có sensor -> tự động chuyển sang agent kia
@@ -1520,6 +1534,7 @@ app.post('/api/auth/login/admin-fp-verify',
           scanResult = await requestScan(activeDeviceId, {
             template_b64: templateB64,
             file_id: 'ADMIN_LOGIN',
+            scan_id: req.headers['x-scan-id'],
           });
         }
       }
@@ -1789,6 +1804,12 @@ app.post('/api/auth/pin/verify', requireAuth, pinVerifyLimiter, async (req, res)
 
 
 
+// Bậc mở khoá thứ hai của chat AI: có token vân tay cấp 3 rồi, nhập PIN để thêm cấp 4-5 (không quét lại vân tay)
+app.post('/api/auth/unlock/pin', requireAuth, pinVerifyLimiter, require('./src/unlock-pin').createUnlockPinHandler({
+  jwt, secret: JWT_SECRET, getPool, sql, bcrypt, writeAccessLog, getClientIp, pinVault,
+  expiresIn: FINGERPRINT_TOKEN_EXPIRES_IN, sessionExpiresIn: JWT_EXPIRES_IN,
+}));
+
 // ═══════════════════════════════════════════════════════════════
 // [v5.1] USER GỬI YÊU CẦU CẤP PIN (khi chưa có pin_hash)
 // ═══════════════════════════════════════════════════════════════
@@ -1808,7 +1829,7 @@ app.post('/api/pin/request', requireAuth, pinRequestLimiter, async (req, res) =>
         // Quên mã mà mã còn xem lại được: tự quét vân tay để xem, không cần gửi yêu cầu
         if (hasPin && await pinVault.ready() && (await pinVault.readStoredPin(userId)).pin) {
             return res.status(409).json({
-                error: 'Bạn đã có mã PIN. Bấm nút chuông ở thanh trên cùng và quét vân tay để xem lại. Nếu nghi bị lộ mã, hãy liên hệ Quản trị viên hoặc Nhân viên IT để được cấp mã mới.',
+                error: 'Bạn đã có mã PIN. Vào menu tài khoản, mục Gửi yêu cầu hỗ trợ, và quét vân tay để xem lại. Nếu nghi bị lộ mã, hãy liên hệ Quản trị viên hoặc Nhân viên IT để được cấp mã mới.',
                 code: 'PIN_VIEWABLE',
             });
         }
@@ -1925,11 +1946,21 @@ app.post('/api/auth/fingerprint/verify', requireAuth, requirePermission('FP_VERI
       });
     }
 
+    // "LEVEL:3" = bậc mở khoá cấp 3 bằng vân tay trong chat AI (không gắn với tài liệu nào).
+    // Cấp 4-5 mở thêm bằng PIN ở /api/auth/unlock/pin, không đi qua đây. Chuỗi khác đi theo nhánh tài liệu như cũ.
+    const levelMatch = /^LEVEL:(3)$/.exec(String(file_id));
+    const unlockLevel = levelMatch ? Number(levelMatch[1]) : 0;
+    // Nhật ký không ghi mã giả này vào cột file_id (cột liên kết với tài liệu)
+    const logFileId = unlockLevel ? null : file_id;
+
     const pool = await getPool();
 
     let security_level_id = 1;
     let isDeleted = false;
 
+    if (unlockLevel) {
+      security_level_id = unlockLevel;
+    } else {
     // 1. Ưu tiên check DIGITAL_LECTURE trước (vì đây là ngữ cảnh bài giảng)
     const lecRes = await pool.request()
       .input('file_id', sql.VarChar(50), file_id)
@@ -1951,6 +1982,7 @@ app.post('/api/auth/fingerprint/verify', requireAuth, requirePermission('FP_VERI
         return res.status(404).json({ error: 'Không tìm thấy tài liệu hoặc bài giảng' });
       }
     }
+    }
 
     const isAdminUser = (req.user.roles || []).includes('ROL-01');
     if (isDeleted && !isAdminUser) {
@@ -1961,7 +1993,7 @@ app.post('/api/auth/fingerprint/verify', requireAuth, requirePermission('FP_VERI
     // (trước đây thiếu kiểm tra này → quét vân tay xong dùng token để đọc tài liệu quá cấp)
     if (security_level_id > (req.user.clearance_level_id || 0)) {
       await writeAccessLog({
-        userId: req.user.user_id, fileId: file_id, action: 'DENIED',
+        userId: req.user.user_id, fileId: logFileId, action: 'DENIED',
         ip: getClientIp(req), note: `Yêu cầu quét vân tay cho tài liệu Cấp ${security_level_id} vượt cấp mật của người dùng`,
       });
       return res.status(403).json({ error: 'Không có quyền truy cập tài liệu này' });
@@ -1987,7 +2019,7 @@ app.post('/api/auth/fingerprint/verify', requireAuth, requirePermission('FP_VERI
       console.error(`[fingerprint/verify] ❌ Template vân tay của user (${req.user.user_id}) bị hỏng hoặc sai khóa mã hóa FP_ENC_KEY.`);
       await writeAccessLog({
         userId: req.user.user_id,
-        fileId: file_id,
+        fileId: logFileId,
         action: 'VERIFY_FAIL_FP',
         ip: getClientIp(req),
         note: 'Xác thực vân tay thất bại: Template vân tay bị hỏng hoặc sai khóa mã hóa FP_ENC_KEY'
@@ -2012,13 +2044,13 @@ app.post('/api/auth/fingerprint/verify', requireAuth, requirePermission('FP_VERI
 
     let scanResult;
     try {
-      scanResult = await requestScan(activeDeviceId, { template_b64: templateB64, file_id: 'VERIFY' });
+      scanResult = await requestScan(activeDeviceId, { template_b64: templateB64, file_id: 'VERIFY', scan_id: req.headers['x-scan-id'] });
       if (scanResult && scanResult.error === 'DEVICE_OFFLINE') {
         const fallbacks = listAgents().filter((a) => a.device_id !== activeDeviceId && a.sensor_ready);
         if (fallbacks.length > 0) {
           console.warn(`[fingerprint/verify] 🔄 Agent ${activeDeviceId} báo DEVICE_OFFLINE, tự động chuyển sang ${fallbacks[0].device_id}...`);
           activeDeviceId = fallbacks[0].device_id;
-          scanResult = await requestScan(activeDeviceId, { template_b64: templateB64, file_id: 'VERIFY' });
+          scanResult = await requestScan(activeDeviceId, { template_b64: templateB64, file_id: 'VERIFY', scan_id: req.headers['x-scan-id'] });
         }
       }
     } catch (err) {
@@ -2027,7 +2059,7 @@ app.post('/api/auth/fingerprint/verify', requireAuth, requirePermission('FP_VERI
       }
       if (err.message === 'SCAN_TIMEOUT') {
         await writeAccessLog({
-          userId: req.user.user_id, fileId: file_id, action: 'FINGERPRINT_FAIL',
+          userId: req.user.user_id, fileId: logFileId, action: 'FINGERPRINT_FAIL',
           ip: getClientIp(req), note: 'Timeout chờ quét',
         });
         return res.status(408).json({ error: 'Hết thời gian chờ quét vân tay.' });
@@ -2041,7 +2073,7 @@ app.post('/api/auth/fingerprint/verify', requireAuth, requirePermission('FP_VERI
       }
       if (scanResult.error === 'DEVICE_OFFLINE') {
         await writeAccessLog({
-          userId: req.user.user_id, fileId: file_id, action: 'FINGERPRINT_FAIL',
+          userId: req.user.user_id, fileId: logFileId, action: 'FINGERPRINT_FAIL',
           ip: getClientIp(req), note: 'Lỗi: DEVICE_OFFLINE',
         });
         return res.status(503).json({
@@ -2052,7 +2084,7 @@ app.post('/api/auth/fingerprint/verify', requireAuth, requirePermission('FP_VERI
       }
       if (scanResult.error === 'TIMEOUT') {
         await writeAccessLog({
-          userId: req.user.user_id, fileId: file_id, action: 'FINGERPRINT_FAIL',
+          userId: req.user.user_id, fileId: logFileId, action: 'FINGERPRINT_FAIL',
           ip: getClientIp(req), note: 'Timeout chờ quét',
         });
         return res.status(408).json({
@@ -2062,7 +2094,7 @@ app.post('/api/auth/fingerprint/verify', requireAuth, requirePermission('FP_VERI
       }
       if (scanResult.error) {
         await writeAccessLog({
-          userId: req.user.user_id, fileId: file_id, action: 'FINGERPRINT_FAIL',
+          userId: req.user.user_id, fileId: logFileId, action: 'FINGERPRINT_FAIL',
           ip: getClientIp(req), note: `Lỗi thiết bị: ${scanResult.error}`,
         });
         return res.status(500).json({
@@ -2073,7 +2105,7 @@ app.post('/api/auth/fingerprint/verify', requireAuth, requirePermission('FP_VERI
 
       const note = `Không khớp (score=${scanResult.score})`;
       await writeAccessLog({
-        userId: req.user.user_id, fileId: file_id, action: 'FINGERPRINT_FAIL',
+        userId: req.user.user_id, fileId: logFileId, action: 'FINGERPRINT_FAIL',
         ip: getClientIp(req), note,
       });
       return res.status(403).json({
@@ -2094,7 +2126,7 @@ app.post('/api/auth/fingerprint/verify', requireAuth, requirePermission('FP_VERI
       // Chưa có PIN → ghi log yêu cầu Admin cấp, từ chối
       if (!pinHash) {
         await writeAccessLog({
-          userId: req.user.user_id, fileId: file_id, action: 'PIN_REQUEST',
+          userId: req.user.user_id, fileId: logFileId, action: 'PIN_REQUEST',
           ip: getClientIp(req),
           note: `Vân tay OK nhưng chưa có PIN — cần Quản trị viên hoặc Nhân viên IT cấp (Cấp ${security_level_id})`,
         });
@@ -2109,7 +2141,7 @@ app.post('/api/auth/fingerprint/verify', requireAuth, requirePermission('FP_VERI
       const pinChallenge = jwt.sign(
         {
           user_id: req.user.user_id,
-          file_id,
+          file_id: logFileId,
           security_level_id: security_level_id,                        // ← MỚI
           purpose: 'pin_challenge',
         },
@@ -2118,7 +2150,7 @@ app.post('/api/auth/fingerprint/verify', requireAuth, requirePermission('FP_VERI
       );
 
       await writeAccessLog({
-        userId: req.user.user_id, fileId: file_id, action: 'FINGERPRINT_OK_PIN_PENDING',
+        userId: req.user.user_id, fileId: logFileId, action: 'FINGERPRINT_OK_PIN_PENDING',
         ip: getClientIp(req),
         note: `FP OK (score=${scanResult.score}, device=${deviceId}) — chờ PIN (Cấp ${security_level_id})`,  // ← MỚI
       });
@@ -2135,19 +2167,26 @@ app.post('/api/auth/fingerprint/verify', requireAuth, requirePermission('FP_VERI
     }
 
 // ─── Level 3 (hoặc thấp hơn): cấp token ngay như cũ ───
+// Mở khoá cấp 3 cho chat AI: token riêng (purpose khác nên không dùng được để mở tệp nào)
+// Token mở khoá chat AI không hết hạn theo giờ: gắn với phiên đăng nhập (sid), đăng xuất hoặc đăng nhập lại là mất.
+// Phiên cũ không có mã phiên thì giữ hạn ngắn như trước. Token mở một tệp (file_access) vẫn hạn ngắn.
+const unlockTerms = unlockLevel ? unlockTokenTerms({ user: req.user, expiresIn: FINGERPRINT_TOKEN_EXPIRES_IN, sessionExpiresIn: JWT_EXPIRES_IN }) : null;
 const fpToken = jwt.sign(
-  { user_id: req.user.user_id, file_id, purpose: 'file_access' },
-  JWT_SECRET, { expiresIn: FINGERPRINT_TOKEN_EXPIRES_IN }
+  unlockLevel
+    ? { user_id: req.user.user_id, level: unlockLevel, purpose: 'level_unlock', ...unlockTerms.claims }
+    : { user_id: req.user.user_id, file_id, purpose: 'file_access' },
+  JWT_SECRET, { expiresIn: unlockTerms ? unlockTerms.expiresIn : FINGERPRINT_TOKEN_EXPIRES_IN }
 );
 
 await writeAccessLog({
-  userId: req.user.user_id, fileId: file_id, action: 'FINGERPRINT_OK',
-  ip: getClientIp(req), note: `OK (score=${scanResult.score}, device=${deviceId})`,
+  userId: req.user.user_id, fileId: logFileId, action: 'FINGERPRINT_OK',
+  ip: getClientIp(req),
+  note: `OK (score=${scanResult.score}, device=${deviceId})${unlockLevel ? ` — mở khoá chat AI cấp ${unlockLevel}` : ''}`,
 });
 
 res.json({
   success: true, required: true,
-  fingerprint_token: fpToken, expires_in: FINGERPRINT_TOKEN_EXPIRES_IN,
+  fingerprint_token: fpToken, expires_in: unlockTerms?.bySession ? null : FINGERPRINT_TOKEN_EXPIRES_IN,
   score: scanResult.score,
 });
   } catch (err) {
@@ -2172,6 +2211,11 @@ app.get('/api/fingerprint/device-id', (req, res) => {
     return res.json({ device_id: readyAgent.device_id, service: 'qk7-fingerprint-gateway' });
   }
   return res.status(503).json({ error: 'Chưa kết nối máy quét vân tay.', code: 'AGENT_OFFLINE' });
+});
+
+// Số lần quét sai của lượt quét đang chờ, để giao diện rung hình vân tay ngay khi quét sai
+app.get('/api/fingerprint/scan-progress', (req, res) => {
+  res.json({ misses: getScanMisses(req.headers['x-scan-id']) });
 });
 
 // ═══════════════════════════════════════════════════════════════
@@ -2236,6 +2280,12 @@ app.post('/api/admin/fingerprint/enroll/:userId', requireAuth, requirePermission
 // ═══════════════════════════════════════════════════════════════
 // MÃ PIN: cấp / đổi (Admin hoặc người có quyền) — chính chủ xem lần đầu, xem lại bằng vân tay
 // ═══════════════════════════════════════════════════════════════
+require('./src/quick-login')(app, { sql, getPool });
+
+require('./src/password-routes')(app, {
+  sql, getPool, requireAuth, writeAccessLog, getClientIp, revokeAllUserSessions,
+});
+
 require('./src/pin-routes')(app, {
   sql, getPool, requireAuth, pinRevealLimiter, pinVault, writeAccessLog, getClientIp,
   decryptTemplate, requestScan, isAgentOnline,
@@ -2308,11 +2358,13 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
-app.get('/api/test-http-error/:code', (req, res) => {
-  const code = parseInt(req.params.code, 10) || 500;
-  const msg = req.query.msg || `Mô phỏng lỗi HTTP ${code}`;
-  return res.status(code).json({ ok: false, code, error: msg, timestamp: new Date().toISOString() });
-});
+if (appMode.testEndpoints) {
+  app.get('/api/test-http-error/:code', (req, res) => {
+    const code = parseInt(req.params.code, 10) || 500;
+    const msg = req.query.msg || `Mô phỏng lỗi HTTP ${code}`;
+    return res.status(code).json({ ok: false, code, error: msg, timestamp: new Date().toISOString() });
+  });
+}
 
 app.get('/api/meta', async (req, res) => {
   try {
@@ -2505,7 +2557,8 @@ app.get('/api/documents/my-unit', requireAuth, requirePermission('DOC_VIEW'), as
 });
 
 // Báo cáo tài liệu trùng (chỉ đọc, chỉ Admin) — phải đặt TRƯỚC '/api/documents/:fileId'
-const { createDuplicateReportHandler } = require('./src/duplicate-docs');
+const { createDuplicateReportHandler, findPendingDuplicates, maskDuplicate } = require('./src/duplicate-docs');
+const { kiemTraNgay } = require('./src/ngay-hop-le');
 app.get('/api/documents/duplicates', requireAuth, createDuplicateReportHandler({ resolveUserRoles: (user) => resolveUserRoles(user) }));
 
 app.get('/api/documents/trash', requireAuth, requirePermission('DOC_TRASH_VIEW'), async (req, res) => {
@@ -2538,7 +2591,10 @@ app.get('/api/documents/:fileId', async (req, res) => {
     const r = await pool.request()
       .input('file_id', sql.VarChar(50), req.params.fileId)
       .query(`
-        SELECT d.*, dt.name AS doc_type_name, u.name AS unit_name, sl.name AS security_name
+        SELECT d.file_id, d.document_code, d.title, d.doc_type_id, d.issued_date, d.issuing_unit_id,
+               d.signer, d.summary, d.security_level_id, d.file_size, d.mime_type,
+               d.created_at, d.updated_at, d.deleted_at,
+               dt.name AS doc_type_name, u.name AS unit_name, sl.name AS security_name
         FROM DOCUMENT d
         LEFT JOIN DOCUMENT_TYPE dt ON dt.type_id = d.doc_type_id
         LEFT JOIN UNIT u ON u.unit_id = d.issuing_unit_id
@@ -2570,7 +2626,17 @@ app.get('/api/documents/:fileId', async (req, res) => {
 app.post('/api/documents/parse', parseLimiter, requireAuth, requirePermission('DOC_PARSE'), upload.single('file'), validateUploadedPdf, handleParsePdf);
 
 // Dùng chung cho Văn bản số và Thư viện số (/api/library/parse)
+// Trong lúc có người chờ quét điền form, việc đọc ngầm toàn văn đứng yên để nhường máy.
 async function handleParsePdf(req, res) {
+  const release = ocrQueue.holdForeground();
+  try {
+    return await parsePdfRequest(req, res);
+  } finally {
+    release();
+  }
+}
+
+async function parsePdfRequest(req, res) {
   try {
     if (!req.file) return res.status(400).json({ success: false, error: 'Thiếu file PDF' });
 
@@ -2642,7 +2708,7 @@ async function handleParsePdf(req, res) {
           const ocrData = await ocrResponse.json();
           if (ocrData.success && ocrData.combined_text) {
             preExtractedText = ocrData.combined_text;
-            usedEngine = ocrData.engine_used || 'monkey-ocr';
+            usedEngine = ocrData.engine_used || 'paddleocr';
             source = 'ocr';
             if (Number.isInteger(ocrData.total_pages) && ocrData.total_pages > 0) {
               ocrTotalPages = ocrData.total_pages;
@@ -2780,13 +2846,32 @@ async function handleParsePdf(req, res) {
       }
     } catch (e) { console.warn('[parse] dup check:', e.message); }
 
+    let pendingMatches = [];
+    try {
+      pendingMatches = await findPendingDuplicates({ sha256, documentCode, clearance: req.user.clearance_level_id });
+    } catch (e) { console.warn('[parse] pending dup check:', e.message); }
+
+    const nameWarning = codeNameMismatch(result?.parsed?.document_code, req.file.originalname);
+    // Ngày máy đọc sai (vd 2026-10-99): để trống cho người đăng nhập, giữ chuỗi gốc trong cảnh báo để đối chiếu
+    let dateWarning = null;
+    const dateCheck = kiemTraNgay(result?.parsed?.issued_date);
+    if (!dateCheck.ok && result?.parsed) {
+      dateWarning = { raw: String(result.parsed.issued_date).slice(0, 40), message: dateCheck.error };
+      result.parsed = { ...result.parsed, issued_date: null };
+    }
     const shaDuplicate = shaMatches.length > 0;
     const codeDuplicate = codeMatches.length > 0;
 
     res.json({
       ...result,
       // Trường cần người đăng nhập tay ('missing') hoặc đối chiếu lại ('check')
-      review: buildReview(result?.parsed, { fromOcr: source !== 'digital', confidence: formScan.confidence }),
+      review: (() => {
+        const r = buildReview(result?.parsed, { fromOcr: source !== 'digital', confidence: formScan.confidence });
+        if (nameWarning && r.document_code !== 'missing') r.document_code = 'check';
+        return r;
+      })(),
+      name_warning: nameWarning ? nameWarning.message : null, // chỉ cảnh báo, không chặn đăng
+      date_warning: dateWarning,
       notice: buildTimeNotice(result?.parsed, formScan, Date.now() >= deadline),
       original_name: req.file.originalname,
       file_size: req.file.size,
@@ -2795,10 +2880,15 @@ async function handleParsePdf(req, res) {
       is_fallback: isFallback,
       duplicate_check: {
         sha256,
-        is_duplicate: shaDuplicate || codeDuplicate,
+        is_duplicate: shaDuplicate || codeDuplicate || pendingMatches.length > 0,
         sha_duplicate: shaDuplicate,
         code_duplicate: codeDuplicate,
-        matches: { by_sha256: shaMatches, by_code: codeMatches },
+        pending_duplicate: pendingMatches.length > 0,
+        matches: {
+          by_sha256: shaMatches.map((d) => maskDuplicate(d, req.user.clearance_level_id)),
+          by_code: codeMatches.map((d) => maskDuplicate(d, req.user.clearance_level_id)),
+          pending: pendingMatches,
+        },
       },
     });
   } catch (err) {
@@ -2817,18 +2907,20 @@ function buildStoredPath({ docTypeId, documentCode, fallbackId }) {
   return { yyyy, mm, yyyymmdd, typeSafe, codeSafe };
 }
 
+const { aiHeaders } = require('./src/ai-internal-key');
 const AI_BASE = process.env.AI_SERVICE_URL || 'http://127.0.0.1:8001';
 const syncToAI = async (action, doc) => {
   try {
     if (action === 'ingest') {
       await fetch(`${AI_BASE}/ai/ingest`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: aiHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(doc),
       });
     } else if (action === 'delete') {
       await fetch(`${AI_BASE}/ai/documents/${encodeURIComponent(doc.file_id)}`, {
         method: 'DELETE',
+        headers: aiHeaders(),
       });
     }
   } catch (aiErr) {
@@ -2844,9 +2936,13 @@ app.post('/api/documents/upload', requireAuth, requirePermission('DOC_UPLOAD'), 
     if (!req.file) return res.status(400).json({ error: 'Thiếu file PDF' });
 
     const {
-      document_code, title, doc_type_id, issued_date, issuing_unit_id,
+      document_code, title, doc_type_id, issued_date: issuedRaw, issuing_unit_id,
       signer, summary, security_level_id,
     } = req.body;
+    // Ngày sai (vd 2026-10-99) làm SQL báo lỗi 500: chặn sớm và nói rõ trường nào sai
+    const dateCheck = kiemTraNgay(issuedRaw);
+    if (!dateCheck.ok) return res.status(400).json({ error: dateCheck.error, field: 'issued_date' });
+    const issued_date = dateCheck.value;
 
     if (!(await unitExists(issuing_unit_id))) {
       return res.status(400).json(INVALID_UNIT_RESPONSE(issuing_unit_id));
@@ -2940,7 +3036,27 @@ app.post('/api/documents/upload', requireAuth, requirePermission('DOC_UPLOAD'), 
         });
         return res.status(409).json({
           error: 'File đã tồn tại trong hệ thống',
-          is_duplicate: true, match_type: 'sha256', existing: ex,
+          is_duplicate: true, match_type: 'sha256', existing: maskDuplicate(ex, req.user.clearance_level_id),
+        });
+      }
+    }
+
+    // Đang có bản trùng trong hàng chờ duyệt: người đăng phải xác nhận rõ (confirm_pending)
+    if (req.body.confirm_pending !== '1') {
+      const pending = await findPendingDuplicates({
+        sha256, documentCode: cleanDocumentCode, clearance: req.user.clearance_level_id,
+      });
+      if (pending.length > 0) {
+        await writeAccessLog({
+          userId: req.user.user_id, fileId: null, action: 'UPLOAD_DUPLICATE',
+          ip: getClientIp(req), note: `Trùng với đề xuất đang chờ duyệt ${pending[0].proposal_id}`,
+        });
+        return res.status(409).json({
+          error: pending.some((p) => p.same_code)
+            ? 'Mã tài liệu này đang trong hàng chờ. Xác nhận muốn đăng tải?'
+            : 'Tệp này đang trong hàng chờ. Xác nhận muốn đăng tải?',
+          code: 'PENDING_DUPLICATE',
+          is_duplicate: true, match_type: 'pending', pending,
         });
       }
     }
@@ -3055,6 +3171,7 @@ app.post('/api/documents/upload', requireAuth, requirePermission('DOC_UPLOAD'), 
 
       // ✅ Ghi DB thành công → không cần dọn file
       absPathToCleanup = null;
+      // Chưa đọc toàn văn ở đây: chỉ khi được duyệt (approveProposalCore) mới xếp vào hàng đọc ngầm.
 
       return res.json({
         success: true,
@@ -3100,14 +3217,16 @@ app.post('/api/documents/upload', requireAuth, requirePermission('DOC_UPLOAD'), 
     // ✅ Ghi DB thành công → không cần dọn file
     absPathToCleanup = null;
 
-    // Đồng bộ sang Boxchat Vector Store (fire-and-forget, có timeout)
-    syncToAI('ingest', {
-      file_id: fileId,
-      document_code: cleanDocumentCode || fileId,
-      title: title.trim(),
-      stored_path: relPath,
-      security_level_id: requestedLevel,
-    });
+    // Đọc toàn văn ngầm rồi lưu SQL, đủ 100% trang mới sang kho AI. Hàng đợi chưa bật thì nạp kho AI như trước.
+    if (!(await ocrQueue.enqueue(fileId))) {
+      syncToAI('ingest', {
+        file_id: fileId,
+        document_code: cleanDocumentCode || fileId,
+        title: title.trim(),
+        stored_path: relPath,
+        security_level_id: requestedLevel,
+      });
+    }
 
     res.json({ success: true, file_id: fileId, stored_path: relPath, sha256 });
   } catch (err) {
@@ -3147,9 +3266,13 @@ app.put('/api/documents/:fileId', requireAuth, requirePermission('DOC_EDIT'), up
     }
 
     const {
-      document_code, title, doc_type_id, issued_date, issuing_unit_id,
+      document_code, title, doc_type_id, issued_date: issuedRaw, issuing_unit_id,
       signer, summary, security_level_id,
     } = req.body;
+    // Ngày sai (vd 2026-10-99) làm SQL báo lỗi 500: chặn sớm và nói rõ trường nào sai
+    const dateCheck = kiemTraNgay(issuedRaw);
+    if (!dateCheck.ok) return res.status(400).json({ error: dateCheck.error, field: 'issued_date' });
+    const issued_date = dateCheck.value;
     if (!title || !title.trim()) return res.status(400).json({ error: 'Thiếu trích yếu' });
     if (!security_level_id) return res.status(400).json({ error: 'Thiếu mức bảo mật' });
     if (!(await unitExists(issuing_unit_id))) {
@@ -3401,14 +3524,16 @@ app.put('/api/documents/:fileId', requireAuth, requirePermission('DOC_EDIT'), up
       note: replacedFile ? `Sửa metadata + thay file: ${originalName}` : `Sửa metadata: ${title.trim()}`,
     });
 
-    // Cập nhật lại vector store trong Boxchat
-    syncToAI('ingest', {
-      file_id: fileId,
-      document_code: document_code || fileId,
-      title: title.trim(),
-      stored_path: storedPath,
-      security_level_id: parseInt(security_level_id, 10),
-    });
+    // Cập nhật lại vector store trong Boxchat (thay tệp thì đọc lại toàn văn)
+    if (!(await ocrQueue.onDocumentChanged(fileId, { replaced: replacedFile }))) {
+      syncToAI('ingest', {
+        file_id: fileId,
+        document_code: document_code || fileId,
+        title: title.trim(),
+        stored_path: storedPath,
+        security_level_id: parseInt(security_level_id, 10),
+      });
+    }
 
     res.json({ success: true, file_id: fileId, replaced_file: replacedFile, stored_path: storedPath });
   } catch (err) {
@@ -3473,6 +3598,12 @@ async function escalateStaleOwnerProposals() {
 // Chỉ chạy theo lịch (và một lần sau khi khởi động), không chạy trong các API đọc danh sách
 setTimeout(() => { escalateStaleOwnerProposals(); }, 15 * 1000);
 setInterval(() => { escalateStaleOwnerProposals(); }, 10 * 60 * 1000);
+
+// Tài liệu xoá lúc boxchat tắt vẫn nằm trong kho AI: đối chiếu với CSDL và gỡ bù
+require('./src/ai-don-kho').startCleaner({ getPool, aiUrl: AI_BASE });
+const xoaSach = require('./src/xoa-sach');
+// Lúc khởi động: dọn chữ của tài liệu không còn trong CSDL và gắn khoá ngoại để từ nay xoá kèm
+setTimeout(() => { getPool().then(xoaSach.donVaKhoa).catch((e) => console.warn('[xoá sạch] lúc khởi động:', e.message)); }, 5000).unref();
 
 // Đề xuất đang chờ người đăng (là tôi) xem
 app.get('/api/documents/proposals/awaiting-owner', requireAuth, async (req, res) => {
@@ -3681,15 +3812,15 @@ async function approveProposalCore({ proposalId, reviewerUser, reviewNote, clien
   const propRes = await pool.request()
     .input('pid', sql.VarChar(50), proposalId)
     .query(`
-      SELECT p.*, d.stored_path AS old_stored_path, d.issuing_unit_id AS doc_unit_id,
+      SELECT p.*, d.stored_path AS old_stored_path, d.sha256 AS old_sha256, d.issuing_unit_id AS doc_unit_id,
              d.deleted_at AS doc_deleted_at, d.deleted_reason AS doc_deleted_reason
       FROM DOCUMENT_REVISION_PROPOSAL p
       JOIN DOCUMENT d ON d.file_id = p.file_id
       WHERE p.proposal_id = @pid
     `);
-  if (propRes.recordset.length === 0) throw new Error('Không tìm thấy đề xuất');
+  if (propRes.recordset.length === 0) throw Object.assign(new Error('Không tìm thấy đề xuất'), { status: 404 });
   const prop = propRes.recordset[0];
-  if (prop.status !== 'PENDING') throw new Error(`Đề xuất đã ở trạng thái ${prop.status}`);
+  if (prop.status !== 'PENDING') throw Object.assign(new Error(`Đề xuất đã ở trạng thái ${prop.status}`), { status: 409 });
   // Chặn TRƯỚC khi đụng tới tệp: duyệt đề xuất không được làm bản đã xóa sống lại
   const deletedError = () => Object.assign(
     new Error('Tài liệu đã bị xóa nên không thể phê duyệt đề xuất này. Hãy bấm Từ chối để đóng đề xuất.'),
@@ -3780,6 +3911,13 @@ async function approveProposalCore({ proposalId, reviewerUser, reviewNote, clien
     SELECT @@ROWCOUNT AS n;`;
   const applied = await reqUpdate.query(sqlUpdate);
   if (!applied.recordset[0].n) throw deletedError();
+  const oldPath = prop.old_stored_path;
+  if (replacedFile && oldPath && oldPath !== finalStoredPath && validateStoredPath(oldPath)) {
+    const oldAbs = safePathJoin(ROOT_DIR, oldPath);
+    if (oldAbs && fs.existsSync(oldAbs) && !(await xoaSach.conDung(pool, sql, oldPath))) {
+      try { fs.unlinkSync(oldAbs); } catch (e) { console.warn('[duyệt] xoá tệp cũ:', e.message); }
+    }
+  }
   if (isLib) await applyLibraryProposal(proposalId, prop.file_id);
 
   await pool.request()
@@ -3800,13 +3938,17 @@ async function approveProposalCore({ proposalId, reviewerUser, reviewNote, clien
   });
 
   try {
-    syncToAI('ingest', {
-      file_id: prop.file_id,
-      document_code: prop.document_code || prop.file_id,
-      title: prop.title,
-      stored_path: finalStoredPath,
-      security_level_id: prop.security_level_id,
-    });
+    // Văn bản mới được duyệt thì nội dung không đổi (chỉ đổi đường dẫn): không đọc lại, chỉ chuyển sang kho AI
+    const contentChanged = replacedFile && Boolean(prop.new_sha256) && prop.new_sha256 !== prop.old_sha256;
+    if (!(await ocrQueue.onDocumentChanged(prop.file_id, { replaced: contentChanged }))) {
+      syncToAI('ingest', {
+        file_id: prop.file_id,
+        document_code: prop.document_code || prop.file_id,
+        title: prop.title,
+        stored_path: finalStoredPath,
+        security_level_id: prop.security_level_id,
+      });
+    }
   } catch (_) {}
 
   return { success: true, message: 'Đã phê duyệt và áp dụng đề xuất chỉnh sửa văn bản thành công', file_id: prop.file_id };
@@ -3887,9 +4029,9 @@ async function rejectProposalCore({ proposalId, reviewerUser, reviewNote, client
       JOIN DOCUMENT d ON d.file_id = p.file_id
       WHERE p.proposal_id = @pid
     `);
-  if (propRes.recordset.length === 0) throw new Error('Không tìm thấy đề xuất');
+  if (propRes.recordset.length === 0) throw Object.assign(new Error('Không tìm thấy đề xuất'), { status: 404 });
   const prop = propRes.recordset[0];
-  if (prop.status !== 'PENDING') throw new Error(`Đề xuất đã ở trạng thái ${prop.status}`);
+  if (prop.status !== 'PENDING') throw Object.assign(new Error(`Đề xuất đã ở trạng thái ${prop.status}`), { status: 409 });
 
   await pool.request()
     .input('pid', sql.VarChar(50), proposalId)
@@ -3944,7 +4086,7 @@ app.post('/api/documents/proposals/:proposalId/reject', requireAuth, requireProp
     res.json(result);
   } catch (err) {
     console.error('[POST proposals reject]', err);
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 });
 
@@ -3999,8 +4141,10 @@ app.post('/api/documents/:fileId/restore', requireAuth, requirePermission('DOC_R
 
     await pool.request()
       .input('fid', sql.VarChar(50), fileId)
+      .input('pending', sql.NVarChar(500), lifecycle.PENDING)
+      // Cùng điều kiện với lifecycle.trashCondition(), viết thành truy vấn tham số hóa
       .query(`UPDATE DOCUMENT SET deleted_at = NULL, deleted_by = NULL, deleted_reason = NULL, updated_at = GETDATE()
-              WHERE file_id = @fid AND ${lifecycle.trashCondition('DOCUMENT')}`);
+              WHERE file_id = @fid AND deleted_at IS NOT NULL AND ISNULL(deleted_reason, '') <> @pending`);
 
     await writeAccessLog({
       userId: req.user.user_id, fileId, action: 'DOC_RESTORE',
@@ -4011,8 +4155,9 @@ app.post('/api/documents/:fileId/restore', requireAuth, requirePermission('DOC_R
     pool.request()
       .input('fid', sql.VarChar(50), fileId)
       .query(`SELECT file_id, document_code, title, stored_path, security_level_id FROM DOCUMENT WHERE file_id = @fid`)
-      .then((r) => {
-        if (r.recordset && r.recordset[0]) syncToAI('ingest', r.recordset[0]);
+      .then(async (r) => {
+        if (!r.recordset || !r.recordset[0]) return;
+        if (!(await ocrQueue.onDocumentChanged(fileId))) syncToAI('ingest', r.recordset[0]);
       })
       .catch((err) => console.warn('[restore AI notice]:', err.message));
 
@@ -4042,14 +4187,30 @@ app.delete('/api/documents/:fileId/purge', requireAuth, requirePermission('DOC_P
       return res.status(409).json({ error: 'Văn bản đang chờ duyệt, không thể xóa vĩnh viễn. Hãy Từ chối trước.', code: 'PENDING_APPROVAL' });
     }
 
-    if (validateStoredPath(doc.stored_path)) {
+    // Bản trùng có thể dùng chung một tệp: còn bản ghi hay đề xuất khác dùng thì giữ tệp
+    const others = (await pool.request()
+      .input('fid', sql.VarChar(50), fileId)
+      .input('p', sql.NVarChar(500), doc.stored_path)
+      .query(`SELECT (SELECT COUNT(*) FROM DOCUMENT WHERE stored_path = @p AND file_id <> @fid)
+                   + (SELECT COUNT(*) FROM DOCUMENT_REVISION_PROPOSAL WHERE new_stored_path = @p AND file_id <> @fid) AS n`)).recordset[0].n;
+
+    const extra = await xoaSach.tepPhu(pool, sql, fileId);
+    await pool.request().input('fid', sql.VarChar(50), fileId).query(`DELETE FROM DOCUMENT WHERE file_id = @fid`);
+    await xoaSach.sauKhiXoa(pool, fileId);
+
+    for (const p of extra.filter((x) => x !== doc.stored_path && validateStoredPath(x))) {
+      const abs = safePathJoin(ROOT_DIR, p);
+      if (abs && fs.existsSync(abs) && !(await xoaSach.conDung(pool, sql, p))) {
+        try { fs.unlinkSync(abs); } catch (e) { console.warn('[purge] unlink:', e.message); }
+      }
+    }
+
+    if (!others && validateStoredPath(doc.stored_path)) {
       const abs = safePathJoin(ROOT_DIR, doc.stored_path);
       if (abs && fs.existsSync(abs)) {
         try { fs.unlinkSync(abs); } catch (e) { console.warn('[purge] unlink:', e.message); }
       }
     }
-
-    await pool.request().input('fid', sql.VarChar(50), fileId).query(`DELETE FROM DOCUMENT WHERE file_id = @fid`);
 
     // Đồng bộ gỡ hoàn toàn khỏi kho Vector
     syncToAI('delete', { file_id: fileId });
@@ -4125,41 +4286,11 @@ app.get('/api/files/:fileId/view', async (req, res) => {
       .input('file_id', sql.VarChar(100), fileId)
       .query(`SELECT stored_path, original_name, mime_type, security_level_id, sha256, deleted_at, deleted_reason, uploaded_by, file_id, document_code FROM DOCUMENT WHERE file_id = @file_id`);
 
-    // Smart Document Resolver Fallback: Nếu không tìm thấy theo file_id
+    // Không thấy theo file_id thì thử đúng số hiệu. Không tìm gần đúng: dễ trả nhầm tài liệu.
     if (result.recordset.length === 0) {
-      // 1. Thử tìm theo document_code
       result = await pool.request()
         .input('file_id', sql.NVarChar(100), fileId)
         .query(`SELECT stored_path, original_name, mime_type, security_level_id, sha256, deleted_at, deleted_reason, uploaded_by, file_id, document_code FROM DOCUMENT WHERE document_code = @file_id`);
-    }
-
-    if (result.recordset.length === 0) {
-      // 2. Thử tìm theo stored_path hoặc original_name chứa fileId
-      result = await pool.request()
-        .input('file_id_pattern', sql.NVarChar(200), `%${fileId}%`)
-        .query(`SELECT stored_path, original_name, mime_type, security_level_id, sha256, deleted_at, deleted_reason, uploaded_by, file_id, document_code FROM DOCUMENT WHERE stored_path LIKE @file_id_pattern OR original_name LIKE @file_id_pattern`);
-    }
-
-    if (result.recordset.length === 0 && fileId.startsWith('PDF-')) {
-      // 3. Fallback cho synthetic ID dạng PDF-xxx: Lọc ký tự và so khớp với stored_path/document_code
-      const cleanStem = fileId.replace(/^PDF-/, '').replace(/[^a-zA-Z0-9]/g, '');
-      if (cleanStem.length >= 6) {
-        const allDocs = await pool.request().query(`
-          SELECT stored_path, original_name, mime_type, security_level_id, sha256, deleted_at, deleted_reason, uploaded_by, file_id, document_code 
-          FROM DOCUMENT WHERE deleted_at IS NULL
-        `);
-        const matched = allDocs.recordset.find((d) => {
-          const p = (d.stored_path || '').replace(/[^a-zA-Z0-9]/g, '');
-          const o = (d.original_name || '').replace(/[^a-zA-Z0-9]/g, '');
-          const c = (d.document_code || '').replace(/[^a-zA-Z0-9]/g, '');
-          return (p && (p.includes(cleanStem.slice(0, 16)) || cleanStem.includes(p.slice(-16)))) ||
-                 (o && (o.includes(cleanStem.slice(0, 16)) || cleanStem.includes(o.slice(-16)))) ||
-                 (c && cleanStem.includes(c));
-        });
-        if (matched) {
-          result = { recordset: [matched] };
-        }
-      }
     }
 
     if (result.recordset.length === 0) {
@@ -4696,14 +4827,24 @@ app.use('/api/ai', requireAuth, aiLimiter, require('./src/ai-routes')({
   writeAccessLog,
   getClientIp,
   JWT_SECRET,
+  ocrQueue,
+  docViewGate,
+  viewScope,
 }));
 
 // Gắn lecture-extended-routes TRƯỚC lecture-routes để route tĩnh /schedules/monitor
 // không bị route động /schedules/:id chặn (Route Shadowing).
+// Tình trạng dịch vụ do bộ giám sát (scripts/giam-sat.js) ghi ra
+app.use('/api/system/services', require('./src/giam-sat-routes')({ requirePermission, writeAccessLog, getClientIp }));
 app.use('/api/library', createLibraryRouter({
   upload, validateUploadedPdf, validateStoredPath, safePathJoin, rootDir: ROOT_DIR,
   requireAuth, requirePermission, getUserPermissions, resolveUserRoles,
-  writeAccessLog, getClientIp, isPermissionLocked, ownerFlowReady, syncToAI, unitExists,
+  writeAccessLog, getClientIp, isPermissionLocked, ownerFlowReady, unitExists,
+  // Sách đăng/sửa: đưa vào hàng đợi đọc toàn văn rồi mới sang kho AI; hàng đợi tắt thì dùng luồng cũ
+  syncToAI: async (action, doc) => {
+    if (action === 'ingest' && (await ocrQueue.onDocumentChanged(doc.file_id, { replaced: Boolean(doc.replaced) }))) return;
+    await syncToAI(action, doc);
+  },
   parseHandler: handleParsePdf, parseLimiter,
 }));
 app.use('/api/lectures', require('./src/lecture-extended-routes')({
@@ -4723,7 +4864,7 @@ app.use('/api/lectures', require('./src/scorm-package-routes')({
 }));
 
 // Không gian chỉ huy: số liệu giám sát tổng hợp, chỉ đọc (quyền COMMAND_VIEW)
-app.use('/api/command', requireAuth, require('./src/command-routes')({ requirePermission }));
+app.use('/api/command', requireAuth, require('./src/command-routes')({ requirePermission, getClientIp }));
 
 // ═══════════════════════════════════════════════════════════════
 // ERROR HANDLER & SPA FALLBACK
@@ -4745,9 +4886,10 @@ app.use((err, req, res, next) => {
   if (err) {
     console.error('[Global error]', err);
     const status = err.status || err.statusCode || 500;
+    // 5xx được che tiếp ở res.json (maskErrorBody); 4xx chỉ dùng message khi thư viện đánh dấu an toàn
     return res.status(status).json({
-      error: err.message || 'Lỗi máy chủ nội bộ',
-      code: err.code || (status === 500 ? 'INTERNAL_SERVER_ERROR' : 'REQUEST_ERROR'),
+      error: publicMessageForHandler(err, status),
+      code: status >= 500 ? 'INTERNAL_SERVER_ERROR' : (typeof err.code === 'string' && /^[A-Z_]{3,40}$/.test(err.code) ? err.code : 'REQUEST_ERROR'),
     });
   }
   next();
@@ -4836,6 +4978,7 @@ async function start() {
   }
 
   const fingerprintWss = setupFingerprintWS(server, { BRIDGE_TOKEN });
+  lectureSandbox.startContentServer(tlsOptions); // gói HTML5/SCORM chạy ở cổng riêng
   startMonthlyArchiveScheduler(getPool, writeAccessLog);
 
   // ✅ Cleanup ticket 2FA hết hạn mỗi 5 phút
@@ -4852,6 +4995,11 @@ async function start() {
   const displayHost = SERVER_DOMAIN || 'localhost';
 
   server.listen(PORT, () => {
+    ocrQueue.init({
+      sql, getPool, writeAccessLog,
+      ocrUrl: process.env.OCR_SERVICE_URL || 'http://127.0.0.1:8002',
+      aiUrl: process.env.AI_SERVICE_URL || 'http://127.0.0.1:8001',
+    });
     console.log('');
     console.log('  ╔══════════════════════════════════════════════════════════╗');
     console.log('  ║  QK7 Paperless Gateway v4.1 — RBAC + Session             ║');

@@ -15,7 +15,6 @@ import { Fingerprint } from 'lucide-react';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { aiService, AICitation } from '../../services/aiService';
-import { fileService } from '../../services/fileService';
 import { toast } from '../common/Toast';
 import { FingerprintScanModal } from '../users/FingerprintScanModal';
 import { DocumentPreviewModal } from '../document-desk/DocumentPreviewModal';
@@ -225,7 +224,7 @@ export const AIChatWidget: React.FC = () => {
     // Lấy 6 lượt lịch sử trao đổi gần nhất
     const history = messages
       .filter((m) => m.id !== 'welcome')
-      .slice(-6)
+      .slice(-20)
       .map((m) => ({
         role: m.sender === 'user' ? 'user' : 'assistant',
         content: m.text,
@@ -380,9 +379,9 @@ export const AIChatWidget: React.FC = () => {
             type="button"
             onClick={() => setIsOpen(!isOpen)}
             className="
-              relative w-14 h-14 rounded-full flex items-center justify-center text-white
+              relative w-14 h-14 rounded-full flex items-center justify-center qk7-avatar-white !text-white
               shadow-xl transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer
-              bg-gradient-to-tr from-[#14532d] via-[#166534] to-[#15803d]
+              bg-emerald-700 bg-gradient-to-tr from-[#14532d] via-[#166534] to-[#15803d]
               border-2 border-amber-500/35
               focus:outline-none focus:ring-4 focus:ring-emerald-500/30
             "
@@ -427,8 +426,8 @@ export const AIChatWidget: React.FC = () => {
             `}
           >
             <div className="flex items-center space-x-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#14532d] via-[#166534] to-[#15803d] border border-amber-500/30 flex items-center justify-center text-white shadow-sm flex-shrink-0">
-                <RobotOutlined className="text-base" />
+              <div className="w-8 h-8 rounded-full bg-emerald-700 bg-gradient-to-tr from-[#14532d] via-[#166534] to-[#15803d] border border-amber-500/30 flex items-center justify-center qk7-avatar-white !text-white shadow-sm flex-shrink-0">
+                <RobotOutlined className="text-base !text-white" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center space-x-1.5">
@@ -497,8 +496,8 @@ export const AIChatWidget: React.FC = () => {
                     ${
                       msg.sender === 'user'
                         ? isDark
-                          ? 'bg-[#14532d] text-white rounded-br-none border border-emerald-600/30'
-                          : 'bg-[#166534] text-white rounded-br-none shadow-sm'
+                          ? 'bg-[#14532d] qk7-avatar-white !text-white rounded-br-none border border-emerald-600/30'
+                          : 'bg-[#166534] qk7-avatar-white !text-white rounded-br-none shadow-sm'
                         : isDark
                           ? 'bg-[#111827] text-slate-100 border border-emerald-800/40 rounded-bl-none'
                           : 'bg-[#f0fdf4] text-[#14532d] border border-[#86efac] rounded-bl-none'
@@ -513,6 +512,18 @@ export const AIChatWidget: React.FC = () => {
                       </p>
                     ))}
                   </div>
+
+                  {/* Danh sách theo người ký còn tài liệu chưa hiện */}
+                  {msg.sender !== 'user' && msg.text.includes('gõ "xem thêm"') && (
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => handleSend('xem thêm')}
+                      className="mt-2.5 min-h-[44px] px-4 rounded-xl text-xs font-bold border border-emerald-700/40 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-700/10 cursor-pointer disabled:opacity-50"
+                    >
+                      Xem thêm
+                    </button>
+                  )}
 
                   {/* NÚT QUÉT VÂN TAY ĐỂ XEM NẾU CÓ CỜ requires_biometric Ở CẤP ROOT (chỉ hiện khi chưa có token) */}
                   {msg.requires_biometric && (

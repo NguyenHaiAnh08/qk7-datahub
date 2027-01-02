@@ -1,14 +1,9 @@
 """
-QK7 DataHub - OCR Microservice v2.0 (MonkeyOCRv2 / PaddleOCR Fallback)
+QK7 DataHub - OCR Microservice v2.0
 Port: 8002
 
-Nâng cấp từ PaddleOCR → MonkeyOCRv2 (Yuliang-Liu/MonkeyOCRv2-B-Parsing):
-  - Phân tích bố cục (Layout Analysis) chuẩn văn bản hành chính đa cột
-  - Xử lý mộc đỏ, văn bản nghiêng, scan nhiễu
-  - Trả về Markdown có cấu trúc (giữ thứ tự đọc)
-  - Fallback tự động sang PaddleOCR khi MonkeyOCRv2 chưa được cài đặt
-
-Architecture: FastAPI + PyMuPDF (render) + MonkeyOCRv2 (OCR) + PaddleOCR (fallback)
+FastAPI + PyMuPDF (render) + PaddleOCR (tìm dòng) + VietOCR (đọc tiếng Việt).
+Đọc toàn văn ngầm chuyển sang ocr-nang-cao (cổng 8003), xem dong_co_moi.py.
 """
 
 import os
@@ -59,7 +54,6 @@ import json
 import re
 import unicodedata
 import logging
-import concurrent.futures
 from typing import Any, Dict, List, Optional, Tuple
 from contextlib import asynccontextmanager
 
@@ -81,27 +75,38 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import form_scan  # noqa: E402  - chọn vùng cần quét cho form đăng tải
+import dong_co_moi  # noqa: E402  - động cơ nhận dạng mới (ocr-nang-cao)
 
 # ═══════════════════════════════════════════════════════════════
 # Cấu hình logging
 # ═══════════════════════════════════════════════════════════════
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(name)s - %(message)s"
-)
+class _MauLog(logging.Formatter):
+    """Tô màu dòng log theo mức khi in ra cửa sổ dòng lệnh (đặt NO_COLOR hoặc chuyển ra tệp thì giữ nguyên chữ)."""
+    _MAU = {logging.DEBUG: "90", logging.WARNING: "93", logging.ERROR: "91", logging.CRITICAL: "1;91"}
+
+    def format(self, record):
+        text = super().format(record)
+        code = self._MAU.get(record.levelno)
+        if code and sys.stderr.isatty() and not os.environ.get("NO_COLOR"):
+            return f"\x1b[{code}m{text}\x1b[0m"
+        return text
+
+
+def _log_co_mau(fmt):
+    if os.name == "nt":
+        os.system("")  # bật xử lý mã màu ANSI trong cửa sổ cmd của Windows 10
+    handler = logging.StreamHandler()
+    handler.setFormatter(_MauLog(fmt))
+    return [handler]
+
+
+_LOG_FMT = "%(asctime)s [%(levelname)s] %(name)s - %(message)s"
+logging.basicConfig(level=logging.INFO, handlers=_log_co_mau(_LOG_FMT))
 logger = logging.getLogger("ocr-service")
 
 # ═══════════════════════════════════════════════════════════════
 # Cấu hình từ biến môi trường
 # ═══════════════════════════════════════════════════════════════
-OCR_ENGINE = os.environ.get("OCR_ENGINE", "auto").lower()
-# "auto"      → thử MonkeyOCRv2 trước, fallback về PaddleOCR
-# "monkey"    → chỉ MonkeyOCRv2
-# "paddleocr" → chỉ PaddleOCR (hành vi cũ)
-
-LOCAL_MODEL_DIR = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), "model_weight", "MonkeyOCRv2-B-Parsing"
-)
 LOCAL_PADDLE_DIR = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "model_weight", "paddleocr"
 )
@@ -114,13 +119,6 @@ LOCAL_VIETOCR_CONFIG = os.path.join(LOCAL_VIETOCR_DIR, "vgg_seq2seq.yml")
 LOCAL_VIETOCR_WEIGHTS = os.path.join(LOCAL_VIETOCR_DIR, "vgg_seq2seq.pth")
 PADDLE_DEVICE = os.environ.get("PADDLE_DEVICE", "auto")  # "auto" | "gpu:0" | "cpu"
 USE_VIETOCR = os.environ.get("USE_VIETOCR", "1").strip().lower() not in ("0", "false", "no")
-if os.path.isdir(LOCAL_MODEL_DIR) and not os.environ.get("MONKEY_MODEL_ID"):
-    MONKEY_MODEL_ID = LOCAL_MODEL_DIR
-else:
-    MONKEY_MODEL_ID = os.environ.get(
-        "MONKEY_MODEL_ID", "zenosai/MonkeyOCRv2-B-Parsing"
-    )
-MONKEY_DEVICE = os.environ.get("MONKEY_DEVICE", "auto")  # "auto" | "cpu" | "cuda"
 DEFAULT_DPI    = int(os.environ.get("OCR_DEFAULT_DPI", "150"))
 MAX_DPI        = int(os.environ.get("OCR_MAX_DPI", "300"))
 # Quét điền form: đo trên 12 tệp mẫu, DPI cao hơn 150 không đọc đúng thêm trường nào mà chỉ chậm hơn
@@ -140,84 +138,19 @@ else:
         PORT = 8002
     else:
         PORT = int(_env_port)
-HOST           = os.environ.get("HOST", "0.0.0.0")
+HOST           = os.environ.get("HOST", "127.0.0.1")  # không có xác thực: mặc định chỉ nghe trong máy
 
 
 
 # ═══════════════════════════════════════════════════════════════
 # State toàn cục cho OCR engine (lazy-load, singleton)
 # ═══════════════════════════════════════════════════════════════
-_monkey_model: Optional[Any] = None
-_monkey_processor: Optional[Any] = None
-_monkey_device: Optional[str] = None
 _paddle_engine: Optional[Any] = None
 _paddle_det: Optional[Any] = None      # bộ chỉ tìm dòng, dùng khi VietOCR đọc chữ
 _vietocr_predictor: Optional[Any] = None
-_active_engine: Optional[str] = None   # "monkey" | "paddleocr" | None
+_active_engine: Optional[str] = None   # "paddleocr" | None
 
-# ─── MonkeyOCRv2 loader ───────────────────────────────────────
-def _load_monkey():
-    """
-    Lazy-load MonkeyOCRv2 model (HuggingFace transformers).
-    Tải về ~2.5GB lần đầu, cache tại ~/.cache/huggingface.
-    """
-    global _monkey_model, _monkey_processor, _monkey_device, _active_engine
-    if _monkey_model is not None:
-        return True
-
-    try:
-        import torch  # pyright: ignore[reportMissingImports] # type: ignore
-        from transformers import AutoProcessor, AutoModelForCausalLM  # pyright: ignore[reportMissingImports] # type: ignore
-
-        device = MONKEY_DEVICE
-        if device == "auto":
-            device = "cuda" if torch.cuda.is_available() else "cpu"
-
-        if os.environ.get("HF_HUB_OFFLINE") == "1":
-            logger.info("[MonkeyOCRv2] Offline mode is enabled (HF_HUB_OFFLINE=1, TRANSFORMERS_OFFLINE=1)")
-
-        logger.info(
-            f"[MonkeyOCRv2] Nạp model '{MONKEY_MODEL_ID}' lên {device}..."
-        )
-        _monkey_processor = AutoProcessor.from_pretrained(
-            MONKEY_MODEL_ID, trust_remote_code=True
-        )
-        from transformers import AutoModel  # pyright: ignore[reportMissingImports] # type: ignore
-        try:
-            _monkey_model = AutoModelForCausalLM.from_pretrained(
-                MONKEY_MODEL_ID,
-                trust_remote_code=True,
-                torch_dtype=torch.float16 if device == "cuda" else torch.float32,
-            ).to(device)
-        except Exception as e_causal:
-            logger.info(f"[MonkeyOCRv2] Thử nạp bằng AutoModel: {e_causal}")
-            _monkey_model = AutoModel.from_pretrained(
-                MONKEY_MODEL_ID,
-                trust_remote_code=True,
-                torch_dtype=torch.float16 if device == "cuda" else torch.float32,
-            ).to(device)
-
-        if _monkey_model is not None:
-            _monkey_model.eval()
-        _monkey_device = device
-
-        logger.info(f"[MonkeyOCRv2] ✅ Model sẵn sàng trên {device}!")
-        _active_engine = "monkey"
-        return True
-
-    except ImportError as e:
-        logger.error(
-            f"[MonkeyOCRv2] ❌ Thiếu package (torch / transformers): {e}. "
-            "Vui lòng chạy file 'fix_torch.bat' trong thư mục ocr-service để cài đặt! "
-            "Hệ thống tạm thời chuyển sang PaddleOCR fallback."
-        )
-        return False
-    except Exception as e:
-        logger.error(f"[MonkeyOCRv2] ❌ Lỗi nạp model: {e}", exc_info=True)
-        return False
-
-
-# ─── PaddleOCR loader (fallback / PaddlePaddle 3.3 + PP-OCRv5 GPU/CPU) ───
+# ─── PaddleOCR loader (PaddlePaddle 3.3 + PP-OCRv5 GPU/CPU) ───
 def _resolve_paddle_device() -> str:
     """Xác định thiết bị cho PaddleOCR 3.x ('gpu:0' nếu có CUDA, ngược lại 'cpu')."""
     if PADDLE_DEVICE and PADDLE_DEVICE != "auto":
@@ -232,7 +165,7 @@ def _resolve_paddle_device() -> str:
 
 
 def _load_paddle(set_active: bool = True):
-    """Lazy-load PaddleOCR làm fallback hoặc engine chính (hỗ trợ cả PaddleOCR 3.x & 2.x, ưu tiên weights nội bộ)."""
+    """Lazy-load PaddleOCR (hỗ trợ cả PaddleOCR 3.x & 2.x, ưu tiên weights nội bộ)."""
     global _paddle_engine, _active_engine
     if _paddle_engine is not None:
         if set_active and not _active_engine:
@@ -386,50 +319,10 @@ def _load_vietocr() -> bool:
         return False
 
 
-def _should_use_paddle_first() -> bool:
-    """
-    Chế độ CPU Adaptive SLA:
-    Khi OCR_ENGINE='auto' trên máy CPU (không GPU CUDA) và không ép MONKEY_FORCE_CPU_OCR=1,
-    bỏ qua việc nạp MonkeyOCRv2 (~3.6GB RAM float32) vào CPU vì thực thi luôn chuyển sang
-    PaddleOCR — tránh OOM crash trên máy 8GB RAM và giúp khởi động < 10s.
-    """
-    if OCR_ENGINE != "auto":
-        return False
-    if os.environ.get("MONKEY_FORCE_CPU_OCR") == "1":
-        return False
-    if MONKEY_DEVICE == "cpu":
-        return True
-    if MONKEY_DEVICE == "auto":
-        try:
-            import torch  # pyright: ignore[reportMissingImports] # type: ignore
-            return not torch.cuda.is_available()
-        except Exception:
-            return True
-    return False
-
-
 def _ensure_engine():
-    """
-    Đảm bảo ít nhất 1 engine hoạt động.
-    Trả về "monkey" | "paddleocr" | None
-    """
-    if _should_use_paddle_first():
-        logger.info(
-            "[OCR] Chế độ CPU Adaptive SLA (MONKEY_DEVICE=cpu / không CUDA): "
-            "Sử dụng trực tiếp PaddleOCR nội bộ để tối ưu RAM và tốc độ < 5s/trang "
-            "(đặt MONKEY_FORCE_CPU_OCR=1 hoặc OCR_ENGINE=monkey để ép nạp MonkeyOCRv2 trên CPU)."
-        )
-        if _load_paddle():
-            return "paddleocr"
-
-    if OCR_ENGINE in ("monkey", "auto"):
-        if _load_monkey():
-            return "monkey"
-
-    if OCR_ENGINE in ("paddleocr", "auto"):
-        if _load_paddle():
-            return "paddleocr"
-
+    """Nạp engine đọc chữ nếu chưa nạp. Trả về "paddleocr" hoặc None."""
+    if _load_paddle():
+        return "paddleocr"
     logger.error("[OCR] Không có engine nào khả dụng!")
     return None
 
@@ -437,20 +330,15 @@ def _ensure_engine():
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info(f"=== QK7 OCR Microservice v2.0 khởi động (cổng {PORT}) ===")
-    logger.info(f"OCR_ENGINE={OCR_ENGINE} | MODEL={MONKEY_MODEL_ID} | DEVICE={MONKEY_DEVICE}")
     try:
-        engine = _ensure_engine()
+        new_everywhere = bool(dong_co_moi.URL) and dong_co_moi.QUET_NHANH
+        if dong_co_moi.URL:
+            logger.info(f"[startup] Đọc toàn văn bằng ocr-nang-cao ({dong_co_moi.URL}); quét nhanh bằng "
+                        f"{'ocr-nang-cao' if new_everywhere else 'động cơ cũ'}")
+        engine = None if new_everywhere else _ensure_engine()
         if engine:
             logger.info(f"[startup] Engine hoạt động: {engine}")
-            if (
-                engine == "monkey"
-                and _monkey_device == "cpu"
-                and OCR_ENGINE == "auto"
-                and os.environ.get("MONKEY_FORCE_CPU_OCR") != "1"
-            ):
-                logger.info("[startup] Chế độ CPU Adaptive SLA: Pre-warm sẵn PaddleOCR cục bộ...")
-                _load_paddle(set_active=False)
-        else:
+        elif not new_everywhere:
             logger.warning("[startup] Chưa có engine — sẽ thử lại khi nhận request đầu tiên.")
     except Exception as e:
         logger.warning(f"[startup] Pre-warm lỗi: {e}. Sẽ thử lại khi có request.")
@@ -462,9 +350,8 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="QK7 DataHub - OCR Microservice v2",
     description=(
-        "OCR Microservice sử dụng MonkeyOCRv2 (phân tích bố cục) "
-        "với PaddleOCR làm fallback, chuyên xử lý văn bản hành chính/quân sự "
-        "scan đa cột, có mộc đỏ, nghiêng."
+        "OCR Microservice dùng PaddleOCR + VietOCR, chuyên xử lý văn bản "
+        "hành chính/quân sự scan đa cột, có mộc đỏ, nghiêng."
     ),
     version="2.0.0",
     lifespan=lifespan,
@@ -543,90 +430,7 @@ def _render_page_to_image(doc: pymupdf.Document, page_idx: int, dpi: int) -> Ima
 
 
 # ═══════════════════════════════════════════════════════════════
-# OCR bằng MonkeyOCRv2 (trả về Markdown có cấu trúc)
-# ═══════════════════════════════════════════════════════════════
-def _ocr_with_monkey(pil_image: Image.Image) -> Tuple[str, float]:
-    """
-    OCR 1 ảnh bằng MonkeyOCRv2.
-    Trả về: (markdown_text, avg_confidence)
-    
-    MonkeyOCRv2 hiểu bố cục, giữ thứ tự đọc tự nhiên,
-    xuất Markdown (tiêu đề # ## ###, bảng |, text thường).
-    """
-    if _monkey_processor is None or _monkey_model is None:
-        raise RuntimeError("MonkeyOCRv2 model hoặc processor chưa được khởi tạo!")
-
-    if _monkey_device == "cpu" and os.environ.get("MONKEY_FORCE_CPU_OCR") != "1":
-        raise RuntimeError(
-            "Môi trường hiện tại vận hành trên CPU (không có CUDA). "
-            "Tự động kích hoạt PaddleOCR fallback để đảm bảo SLA tốc độ < 10s theo quy chuẩn QK7."
-        )
-
-    import torch  # pyright: ignore[reportMissingImports] # type: ignore
-
-    messages = [
-        {
-            "role": "user",
-            "content": [
-                {"type": "image", "image": pil_image},
-                {
-                    "type": "text",
-                    "text": (
-                        "Please recognize the text in this document image. "
-                        "Preserve the reading order and layout structure. "
-                        "Output structured text with correct Vietnamese diacritics. "
-                        "For two-column layout, output left column first then right column."
-                    ),
-                },
-            ],
-        }
-    ]
-    prompt = _monkey_processor.apply_chat_template(
-        messages, tokenize=False, add_generation_prompt=True
-    )
-
-    inputs = _monkey_processor(
-        text=[prompt],
-        images=[pil_image],
-        padding=True,
-        return_tensors="pt",
-    ).to(_monkey_device)
-
-    def _do_generate():
-        with torch.no_grad():
-            return _monkey_model.generate(
-                **inputs,
-                max_new_tokens=int(os.environ.get("MONKEY_MAX_NEW_TOKENS", "512")),
-                do_sample=False,
-                temperature=1.0,
-                repetition_penalty=1.05,
-            )
-
-    timeout = float(os.environ.get("MONKEY_TIMEOUT", "4.0" if _monkey_device == "cpu" else "60.0"))
-    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
-        future = executor.submit(_do_generate)
-        try:
-            output_ids = future.result(timeout=timeout)
-        except concurrent.futures.TimeoutError:
-            raise TimeoutError(
-                f"MonkeyOCRv2 vượt quá ngưỡng thời gian {timeout}s trên {_monkey_device}. "
-                "Tự động kích hoạt PaddleOCR fallback để đảm bảo SLA < 10s."
-            )
-
-    # Chỉ lấy phần sinh ra (bỏ input tokens)
-    input_len  = inputs["input_ids"].shape[1]
-    output_ids = output_ids[:, input_len:]
-    text = _monkey_processor.batch_decode(output_ids, skip_special_tokens=True)[0]
-
-    # Làm sạch nhẹ: bỏ prefix/suffix thừa do template
-    text = text.strip()
-
-    # Confidence = 1.0 (MonkeyOCRv2 không trả confidence score)
-    return text, 1.0
-
-
-# ═══════════════════════════════════════════════════════════════
-# OCR bằng PaddleOCR (fallback, trả về text thuần)
+# OCR bằng PaddleOCR (trả về text thuần)
 # ═══════════════════════════════════════════════════════════════
 def _sort_reading_order(boxes_with_text, row_tolerance_px: int = 12):
     """
@@ -843,7 +647,7 @@ def _boxes_to_page_text(boxes_with_text: list) -> Tuple[str, float]:
     return page_text, avg_conf
 
 
-def _ocr_with_paddle(pil_image: Image.Image, min_left: float = 0.0) -> Tuple[str, float]:
+def _ocr_with_paddle(pil_image: Image.Image, min_left: float = 0.0, use_new: bool = False) -> Tuple[str, float]:
     """
     Hybrid OCR chuyên biệt Tiếng Việt:
       - Bước 1: Dùng PaddleOCR (PP-OCRv5_mobile_det trên GPU CUDA 11.8) để phát hiện tọa độ các hộp chữ.
@@ -851,8 +655,17 @@ def _ocr_with_paddle(pil_image: Image.Image, min_left: float = 0.0) -> Tuple[str
       - Bước 3: Sắp xếp thứ tự đọc 2 cột hành chính và chuẩn hóa qua Từ điển Chính tả Quân sự QK7.
     min_left > 0: chỉ đọc dòng bắt đầu từ tỉ lệ bề ngang này trở sang phải (khối chữ ký).
     Trả về: (text, avg_confidence)
+
+    use_new=True: đọc bằng động cơ mới (ảnh phải render ở dong_co_moi.DPI); lỗi thì đọc bằng cách trên.
     """
-    if _paddle_engine is None:
+    if use_new:
+        try:
+            return _boxes_to_page_text(dong_co_moi.doc_anh(pil_image, min_left))
+        except Exception as err:
+            logger.warning(f"[OCR] Động cơ mới lỗi, đọc bằng động cơ cũ: {err}")
+            ratio = dong_co_moi.BASE_DPI / dong_co_moi.DPI  # động cơ cũ ghép dòng theo ảnh 150 DPI
+            pil_image = pil_image.resize((int(pil_image.width * ratio), int(pil_image.height * ratio)), Image.LANCZOS)
+    if _paddle_engine is None and not _load_paddle(set_active=False):
         raise RuntimeError("PaddleOCR engine chưa được khởi tạo!")
 
     img_np = np.array(pil_image)
@@ -924,27 +737,6 @@ def _ocr_with_paddle(pil_image: Image.Image, min_left: float = 0.0) -> Tuple[str
 
 
 # ═══════════════════════════════════════════════════════════════
-# Tiện ích: Chuyển Markdown MonkeyOCR → plain text sạch
-# (giữ thứ tự, bỏ ký tự markdown thừa nhưng vẫn giữ nội dung)
-# ═══════════════════════════════════════════════════════════════
-def _markdown_to_plain(md: str) -> str:
-    """Chuyển Markdown output của MonkeyOCRv2 sang plain-text có cấu trúc."""
-    lines_out = []
-    for line in md.splitlines():
-        # Bỏ ký tự heading markdown nhưng giữ text
-        line = re.sub(r'^#{1,6}\s*', '', line)
-        # Bỏ **bold** / *italic*
-        line = re.sub(r'\*{1,2}([^*]+)\*{1,2}', r'\1', line)
-        # Bỏ ký tự pipe đầu/cuối bảng
-        if line.startswith('|') and line.endswith('|'):
-            cells = [c.strip() for c in line.strip('|').split('|')]
-            line  = '  '.join(c for c in cells if c and not re.match(r'^[-:]+$', c))
-        if line.strip():
-            lines_out.append(line.strip())
-    return "\n".join(lines_out)
-
-
-# ═══════════════════════════════════════════════════════════════
 # Phân tích danh sách trang từ request
 # ═══════════════════════════════════════════════════════════════
 def _parse_pages_param(pages: str, total_pages: int) -> List[int]:
@@ -982,10 +774,10 @@ def health_check():
         "service": "ocr-service",
         "version": "2.0.0",
         "port": PORT,
-        "engine_configured": OCR_ENGINE,
         "engine_active": engine_name,
-        "monkey_model": MONKEY_MODEL_ID,
-        "device": _monkey_device or "n/a",
+        "engine_full_text": "ocr-nang-cao" if dong_co_moi.san_sang() else engine_name,
+        "ocr_version": dong_co_moi.phien_ban(),
+        "ocr_readers": dong_co_moi.so_bo_doc(),
     }
 
 
@@ -1019,7 +811,8 @@ async def extract_ocr(
     dpi = max(72, min(dpi, MAX_DPI))
 
     # ── 1. Đảm bảo có engine ──────────────────────────────────
-    engine = _ensure_engine()
+    use_new = dong_co_moi.cho_quet_nhanh()
+    engine = "paddleocr" if use_new else _ensure_engine()  # "paddleocr": đường đọc theo ảnh, nơi động cơ mới cắm vào
     if not engine:
         raise HTTPException(
             status_code=503,
@@ -1045,12 +838,16 @@ async def extract_ocr(
                 all_text_blocks_local: List[str] = []
                 effective_engine_local = engine
 
+                new_here = use_new and len(pages_to_process_local) <= dong_co_moi.EXTRACT_MAX_PAGES
+                if use_new and not new_here and not _load_paddle(set_active=False):
+                    raise RuntimeError("Không khởi tạo được PaddleOCR cho tệp nhiều trang")
+
                 for p_num in pages_to_process_local:
                     p_idx = p_num - 1
                     t_page = time.time()
 
                     try:
-                        pil_img = _render_page_to_image(doc, p_idx, dpi)
+                        pil_img = _render_page_to_image(doc, p_idx, dong_co_moi.DPI if new_here else dpi)
                     except Exception as render_err:
                         logger.error(f"[OCR] Render trang {p_num} lỗi: {render_err}")
                         continue
@@ -1059,41 +856,11 @@ async def extract_ocr(
                     avg_conf = 0.0
                     engine_used = engine
 
-                    if engine == "monkey":
-                        # Nếu chạy CPU và không ép MONKEY_FORCE_CPU_OCR=1 -> chuyển trực tiếp sang PaddleOCR đã pre-warm
-                        if _monkey_device == "cpu" and os.environ.get("MONKEY_FORCE_CPU_OCR") != "1":
-                            if _load_paddle(set_active=False):
-                                try:
-                                    page_text, avg_conf = _ocr_with_paddle(pil_img)
-                                    engine_used = "paddleocr_fallback"
-                                except Exception as pad_err:
-                                    logger.error(f"[PaddleOCR fallback] Trang {p_num} lỗi: {pad_err}")
-                            else:
-                                logger.error(f"[OCR] Trang {p_num}: không khởi tạo được PaddleOCR fallback")
-                        else:
-                            try:
-                                raw_md, avg_conf = _ocr_with_monkey(pil_img)
-                                page_text = _markdown_to_plain(raw_md)
-                            except Exception as mono_err:
-                                logger.warning(
-                                    f"[MonkeyOCRv2] Trang {p_num} lỗi: {mono_err}. "
-                                    "Thử PaddleOCR fallback..."
-                                )
-                                if _load_paddle(set_active=False):
-                                    try:
-                                        page_text, avg_conf = _ocr_with_paddle(pil_img)
-                                        engine_used = "paddleocr_fallback"
-                                    except Exception as pad_err:
-                                        logger.error(f"[PaddleOCR fallback] Trang {p_num} lỗi: {pad_err}")
-                                else:
-                                    logger.error(f"[OCR] Trang {p_num}: cả 2 engine đều thất bại")
-
-                    elif engine == "paddleocr":
-                        try:
-                            page_text, avg_conf = _ocr_with_paddle(pil_img)
-                            engine_used = "paddleocr"
-                        except Exception as pad_err:
-                            logger.error(f"[PaddleOCR] Trang {p_num} lỗi: {pad_err}")
+                    try:
+                        page_text, avg_conf = _ocr_with_paddle(pil_img, use_new=new_here)
+                        engine_used = "ocr-nang-cao" if new_here else "paddleocr"
+                    except Exception as pad_err:
+                        logger.error(f"[PaddleOCR] Trang {p_num} lỗi: {pad_err}")
 
                     effective_engine_local = engine_used
                     elapsed_page = round(time.time() - t_page, 2)
@@ -1177,6 +944,111 @@ async def extract_ocr(
 
 
 # ═══════════════════════════════════════════════════════════════
+# POST /api/ocr/pages — Đọc một nhóm trang (backend đọc ngầm toàn văn theo lượt)
+# ═══════════════════════════════════════════════════════════════
+class OcrPagesItem(BaseModel):
+    page: int                          # đánh số từ 1
+    text: str = ""
+    source: str = "ocr"                # "text": lấy thẳng lớp chữ | "ocr": đã đọc từ ảnh
+    confidence: float = 0.0
+    seconds: float = 0.0
+    layout: Optional[Dict[str, Any]] = None  # vị trí từng dòng; chỉ động cơ mới trả về
+    grade: Optional[str] = None        # "tốt" | "cần kiểm" | "kém"; chỉ động cơ mới trả về
+    issues: List[str] = []             # ghi chú chất lượng của động cơ (ảnh mờ, lớp chữ hỏng…)
+    review_count: int = 0              # số chỗ máy tự đánh dấu cần người kiểm
+
+
+class OcrPagesResponse(BaseModel):
+    success: bool
+    total_pages: int = 0
+    results: List[OcrPagesItem] = []   # chỉ gồm trang đã đọc xong, theo thứ tự yêu cầu
+    engine_version: Optional[str] = None  # phiên bản động cơ mới; None = đọc bằng động cơ cũ
+    elapsed_seconds: float = 0.0
+    error: Optional[str] = None
+
+
+def _ocr_one_page(pil_img) -> Tuple[str, float]:
+    """Đọc một ảnh trang bằng PaddleOCR + VietOCR."""
+    if not _ensure_engine():
+        raise RuntimeError("Không có OCR engine nào khả dụng")
+    return _ocr_with_paddle(pil_img)
+
+
+@app.post("/api/ocr/pages", response_model=OcrPagesResponse)
+async def extract_pages_with_budget(
+    file: UploadFile = File(...),
+    pages: str = Form(default="[1]"),
+    dpi: int = Form(default=DEFAULT_DPI),
+    budget_seconds: float = Form(default=0.0),
+    require_new: bool = Form(default=False),
+    timeout_seconds: float = Form(default=0.0),
+    profile: str = Form(default=""),
+):
+    """
+    Đọc lần lượt các trang yêu cầu. Trang văn bản số lấy thẳng lớp chữ (gần như không tốn thời gian);
+    trang quét (kể cả tệp có lớp chữ ẩn dưới ảnh) thì OCR. Đã quá `budget_seconds` (0 = không hạn)
+    thì dừng sau trang đang đọc, trả những trang đã xong. Luôn đọc xong ít nhất một trang.
+    """
+    t0 = time.time()
+    dpi = max(72, min(dpi, MAX_DPI))
+    content = await file.read()
+    if not content:
+        raise HTTPException(status_code=400, detail="Tệp tải lên rỗng")
+
+    def _work() -> Tuple[int, List[OcrPagesItem]]:
+        doc = pymupdf.open(stream=content, filetype="pdf")
+        try:
+            total = len(doc)
+            wanted = _parse_pages_param(pages, total)
+            out: List[OcrPagesItem] = []
+            for number in wanted:
+                if out and budget_seconds > 0 and time.time() - t0 >= budget_seconds:
+                    break
+                started = time.time()
+                page = doc[number - 1]
+                if not form_scan.page_is_scan(page):
+                    out.append(OcrPagesItem(
+                        page=number, text=page.get_text("text", sort=True).strip(), source="text",
+                        seconds=round(time.time() - started, 2),
+                    ))
+                    continue
+                img = _render_page_to_image(doc, number - 1, dpi)
+                text, conf = _ocr_one_page(img)
+                del img
+                out.append(OcrPagesItem(
+                    page=number, text=text, source="ocr", confidence=round(float(conf), 3),
+                    seconds=round(time.time() - started, 2),
+                ))
+            return total, out
+        finally:
+            doc.close()
+            gc.collect()
+
+    def _work_new() -> Tuple[int, List[OcrPagesItem], Optional[str]]:
+        # require_new (đọc ngầm): không đọc thay bằng động cơ cũ, bên gọi chờ rồi gọi lại
+        strict = require_new and bool(dong_co_moi.URL)
+        if strict and not dong_co_moi.san_sang():
+            raise RuntimeError("NEW_ENGINE_NOT_READY")
+        if dong_co_moi.san_sang():
+            try:
+                data = dong_co_moi.doc_trang(content, pages, budget_seconds, timeout_seconds, profile)
+                return data["total_pages"], [OcrPagesItem(**item) for item in data["results"]], data.get("engine_version")
+            except Exception as err:
+                if strict:
+                    raise
+                logger.warning(f"[POST /api/ocr/pages] Động cơ mới lỗi, đọc bằng động cơ cũ: {err}")
+        return (*_work(), None)
+
+    try:
+        total, results, version = await run_in_threadpool(_work_new)
+        return OcrPagesResponse(success=True, total_pages=total, results=results, engine_version=version,
+                                elapsed_seconds=round(time.time() - t0, 2))
+    except Exception as e:
+        logger.error(f"[POST /api/ocr/pages] Lỗi: {e}")
+        return OcrPagesResponse(success=False, elapsed_seconds=round(time.time() - t0, 2), error=str(e))
+
+
+# ═══════════════════════════════════════════════════════════════
 # GET /api/ocr/engines — Danh sách engine khả dụng
 # ═══════════════════════════════════════════════════════════════
 class OcrFormResponse(BaseModel):
@@ -1223,21 +1095,23 @@ async def extract_form_regions(
                 return {"mode": "text", "total_pages": total}
             if sign_page is not None and not 1 <= sign_page <= total:
                 raise ValueError(f"Trang {sign_page} nằm ngoài tài liệu ({total} trang)")
-            if not _load_paddle(set_active=False):
+            use_new = dong_co_moi.cho_quet_nhanh()
+            if not use_new and not _load_paddle(set_active=False):
                 raise RuntimeError("Không khởi tạo được PaddleOCR")
+            page_dpi = dong_co_moi.DPI if use_new else dpi
 
             def _read_signature(page_img) -> dict:
-                text, conf = _ocr_with_paddle(page_img, min_left=form_scan.SIGN_MIN_LEFT)
+                text, conf = _ocr_with_paddle(page_img, min_left=form_scan.SIGN_MIN_LEFT, use_new=use_new)
                 return {"sign_text": text, "sign_confidence": round(conf, 3)}
 
             if sign_page is not None:
-                found = _read_signature(_render_page_to_image(doc, sign_page - 1, dpi))
+                found = _read_signature(_render_page_to_image(doc, sign_page - 1, page_dpi))
                 return {"mode": "ocr", "total_pages": total, "sign_page": sign_page, **found}
 
-            first = _render_page_to_image(doc, 0, dpi)
+            first = _render_page_to_image(doc, 0, page_dpi)
             width, height = first.size
             head = first if full_first_page else first.crop((0, 0, width, int(height * FORM_HEAD_RATIO)))
-            head_text, head_conf = _ocr_with_paddle(head)
+            head_text, head_conf = _ocr_with_paddle(head, use_new=use_new)
             out = {"mode": "ocr", "total_pages": total,
                    "head_text": head_text, "head_confidence": round(head_conf, 3)}
 
@@ -1248,7 +1122,7 @@ async def extract_form_regions(
                     return out
                 # Bên gọi bản cũ (không gửi skip_sign): đọc sẵn trang cuối, còn lại để họ dò tiếp
                 index, method = next(entry for entry in order if entry[1] == "last_page")
-                page_img = first if index == 0 else _render_page_to_image(doc, index, dpi)
+                page_img = first if index == 0 else _render_page_to_image(doc, index, page_dpi)
                 out.update(_read_signature(page_img), sign_page=index + 1, sign_method=method,
                            sign_candidates=[{"page": i + 1, "method": m} for i, m in order if i != index])
             return out
@@ -1273,18 +1147,11 @@ async def extract_form_regions(
 @app.get("/api/ocr/engines")
 def list_engines():
     """Kiểm tra trạng thái từng OCR engine."""
-    monkey_ok = _monkey_model is not None
     paddle_ok = _paddle_engine is not None
 
     return {
-        "configured": OCR_ENGINE,
         "active": _active_engine or "none",
         "engines": {
-            "monkey_ocr_v2": {
-                "loaded": monkey_ok,
-                "model": MONKEY_MODEL_ID,
-                "device": _monkey_device or "n/a",
-            },
             "paddleocr": {
                 "loaded": paddle_ok,
                 "lang": "vi",
@@ -1309,23 +1176,12 @@ def weights_status():
     paddle_v5_complete = (os.path.isdir(v5_mobile_det_dir) or os.path.isdir(v5_server_det_dir)) and os.path.isdir(v5_rec_dir)
     paddle_complete = paddle_v5_complete or paddle_v3_complete
 
-    monkey_safetensors = os.path.join(LOCAL_MODEL_DIR, "model.safetensors")
-    monkey_complete = os.path.isdir(LOCAL_MODEL_DIR) and os.path.isfile(monkey_safetensors)
     vietocr_complete = os.path.isfile(LOCAL_VIETOCR_CONFIG) and os.path.isfile(LOCAL_VIETOCR_WEIGHTS)
 
     return {
         "status": "ok",
-        "air_gapped_ready": monkey_complete and paddle_complete and vietocr_complete,
+        "air_gapped_ready": paddle_complete and vietocr_complete,
         "engine_active": _active_engine or "not_loaded",
-        "monkey": {
-            "model_id": MONKEY_MODEL_ID,
-            "is_local_path": os.path.isdir(MONKEY_MODEL_ID),
-            "local_dir": LOCAL_MODEL_DIR,
-            "exists": monkey_complete,
-            "safetensors_present": os.path.isfile(monkey_safetensors),
-            "loaded": _monkey_model is not None,
-            "device": _monkey_device or "n/a",
-        },
         "paddleocr": {
             "local_dir": LOCAL_PADDLE_DIR,
             "exists": paddle_complete,

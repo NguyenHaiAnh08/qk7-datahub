@@ -1,0 +1,114 @@
+/* Lucian UX/UI Prompt #416 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#416
+   Phần nội dung panel. Thanh tab và chuyển động panel dùng chung components/common/SegmentedTabs. */
+
+.u416.u416sd {
+  padding: 12px;
+  border-radius: 22px;
+  background: var(--ux-surface);
+  box-shadow: 0 0 0 1px var(--ux-line), 0 1px 2px var(--ux-shadow), 0 18px 36px -24px var(--ux-shadow-strong);
+}
+:root.dark .u416.u416sd { --ux-surface: #111827; }
+
+.u416sd-pv { position: relative; height: 140px; margin-top: 8px; overflow: hidden; }
+.u416sd-pv > .u416-pn {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 10px 10px 6px;
+}
+.u416sd small { display: block; font-size: 12px; color: var(--ux-ink-3); }
+
+.u416sd-big { display: flex; align-items: baseline; gap: 8px; }
+.u416sd-big b { font-size: 36px; line-height: 1; font-weight: 800; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.u416sd-big > span { font-size: 12.5px; color: var(--ux-ink-3); }
+.u416sd-bar { height: 6px; margin: 14px 0 8px; border-radius: 99px; background: var(--ux-surface-3); overflow: hidden; }
+.u416sd-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--ux-accent), var(--ux-accent-2));
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  transition: transform .9s cubic-bezier(.3, 1.2, .4, 1) .15s;
+}
+.u416-pn.is-on .u416sd-bar i { transform: none; }
+
+.u416sd-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; min-width: 0; }
+.u416sd-row + .u416sd-row { border-top: 1px solid var(--ux-line); }
+.u416sd-row > div { flex: 1; min-width: 0; }
+.u416sd-row b { display: block; font-size: 12.5px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.u416sd-row small { margin-top: 1px; }
+.u416sd-av {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 50%;
+  background: #15803d;
+  color: #fff;
+}
+.u416sd-av.is-bad { background: #b91c1c; }
+.u416sd-av svg { width: 15px; height: 15px; stroke-width: 3; }
+.u416sd-none { margin: 0; text-align: center; font-size: 12.5px; color: var(--ux-ink-3); }
+
+.u416sd-st { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.u416sd-stk { display: flex; gap: 7px; }
+.u416sd-stk i {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: linear-gradient(140deg, #d97706, #b45309);
+  transform: translateX(-6px);
+  opacity: 0;
+  transition: transform .5s cubic-bezier(.3, 1.5, .5, 1), opacity .3s;
+}
+.u416-pn.is-on .u416sd-stk i { transform: none; opacity: 1; transition-delay: calc(.08s + var(--i) * 50ms); }
+.u416sd-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--ux-accent);
+  color: #fff;
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: transform .3s var(--ux-spring), filter .2s;
+}
+.u416sd-btn svg { width: 15px; height: 15px; }
+.u416sd-btn:hover { filter: brightness(1.1); }
+.u416sd-btn:active { transform: scale(.94); }
+.u416sd-btn:focus-visible { outline: 2px solid var(--ux-accent); outline-offset: 2px; }
+.u416sd-mb { margin: 14px 0 2px; font-size: 13px; font-weight: 700; color: var(--ux-ink); }
+
+.u416sd-steps { margin: 0; padding: 0; list-style: none; counter-reset: step; font-size: 12.5px; color: var(--ux-ink-2); }
+.u416sd-steps li { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; line-height: 1.45; counter-increment: step; }
+.u416sd-steps li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--ux-accent-soft);
+  color: var(--ux-accent);
+  font-size: 11px;
+  font-weight: 800;
+}
+:root.dark .u416sd-steps li::before { color: #34d399; }
+
+[data-device-mode='ipad'] .u416sd-btn { min-height: 44px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .u416sd-bar i,
+  .u416sd-stk i,
+  .u416sd-btn { transition: none !important; }
+}

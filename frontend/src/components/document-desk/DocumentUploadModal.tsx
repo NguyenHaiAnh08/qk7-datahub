@@ -22,7 +22,7 @@ import { TreeSelect } from 'antd';
 import { Dropzone } from './Dropzone';
 import { SegmentedTabs } from '../common/SegmentedTabs';
 import { DocumentItem, DocumentType, Unit, SecurityLevel } from '../../types';
-import { documentService, ParseDocumentResult, CheckDuplicateResult, ReviewField } from '../../services/documentService';
+import { documentService, ParseDocumentResult, CheckDuplicateResult, PendingDuplicate, ReviewField } from '../../services/documentService';
 import { buildUnitTree } from '../../utils/unitTree';
 import { PdfPagesViewer } from './PdfPagesViewer';
 import { DynamicWatermark } from '../common/DynamicWatermark';
@@ -33,6 +33,9 @@ import { fileService } from '../../services/fileService';
 import { FingerprintScanModal } from '../users/FingerprintScanModal';
 import { useAuth } from '../../hooks/useAuth';
 import { toast } from '../common/Toast';
+
+// Máy chủ không trả trích yếu của tài liệu cao hơn cấp mật người xem
+const HIDDEN_TITLE = '(trích yếu được ẩn do không đủ cấp mật)';
 
 // Máy chủ giới hạn 2 phút; cộng thêm thời gian tải tệp lên
 const PARSE_HARD_LIMIT_MS = 135_000;
@@ -131,8 +134,13 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
     );
   };
   const parsedFileRef = useRef<File | null>(null);
+  // Số thứ tự lần đọc: kết quả của tệp cũ về muộn thì bỏ, không đè lên tệp mới
+  const parseSeqRef = useRef(0);
   const [duplicateInfo, setDuplicateInfo] = useState<CheckDuplicateResult | null>(null);
   const [allowOverride, setAllowOverride] = useState(false);
+  // Bản trùng đang chờ duyệt: phải tích xác nhận riêng mới đăng tiếp
+  const [pendingDups, setPendingDups] = useState<PendingDuplicate[]>([]);
+  const [confirmPending, setConfirmPending] = useState(false);
   const [proposalReason, setProposalReason] = useState('Đề xuất chuẩn hóa thông tin văn bản');
 
   // ── PDF Real-time Local Preview & Split-Pane States ──
@@ -427,15 +435,30 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
   useEffect(() => {
     if (!selectedFile) {
       parsedFileRef.current = null;
+      parseSeqRef.current += 1;
       setParseResult(null);
       setParseError('');
       setDuplicateInfo(null);
       setAllowOverride(false);
+      setPendingDups([]);
+      setConfirmPending(false);
       return;
     }
     if (isEdit) return;
     if (parsedFileRef.current === selectedFile) return;
     parsedFileRef.current = selectedFile;
+    const seq = ++parseSeqRef.current;
+    const isCurrent = () => parseSeqRef.current === seq;
+
+    // Đổi sang tệp khác thì xóa sạch các ô của tệp trước, để dữ liệu mới điền vào (ô nào không đọc được sẽ để trống)
+    setCode('');
+    setTitle('');
+    setTypeId('');
+    setUnitId('');
+    setSecurityLevel('');
+    setSigner('');
+    setIssueDate('');
+    setSummary('');
 
     setParsing(true);
     setParseStatus('classifying');
@@ -445,6 +468,8 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
     setCheckedFields([]);
     setDuplicateInfo(null);
     setAllowOverride(false);
+    setPendingDups([]);
+    setConfirmPending(false);
 
     // Trước khi gọi API: trạng thái 'classifying'
     setParseStatus('classifying');
@@ -471,6 +496,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
 
     Promise.race([documentService.parseDocument(selectedFile), hardLimit])
       .then((parseRes) => {
+        if (!isCurrent()) return;
         if (parseRes.notice) toast.warning(parseRes.notice.message);
         setParseStatus('extracting');
         if (parseRes.success && parseRes.parsed) {
@@ -496,9 +522,11 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
 
         if (parseRes.duplicate_check) {
           setDuplicateInfo(parseRes.duplicate_check);
+          setPendingDups(parseRes.duplicate_check.matches.pending ?? []);
         }
       })
       .catch((err) => {
+        if (!isCurrent()) return;
         if (import.meta.env.DEV) console.warn('[parse PDF] Lỗi phân tích văn bản');
         setParseError(err?.message || 'Không thể đọc PDF. Vui lòng nhập tay.');
         setParseStatus('error');
@@ -507,7 +535,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
         clearTimeout(stageTimer);
         clearTimeout(timeoutTimer);
         clearTimeout(hardTimer);
-        setParsing(false);
+        if (isCurrent()) setParsing(false);
       });
   }, [selectedFile, isEdit, types, units]);
 
@@ -613,7 +641,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
           <div className="flex items-center gap-3 text-xs text-slate-600 dark:text-slate-400 bg-white dark:bg-slate-900 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
             <span className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-semibold">
               <ShieldCheck className="w-4 h-4" />
-              Watermark Động Trống Trải
+              Watermark Động Bảo Mật
             </span>
             <span className="text-slate-300 dark:text-slate-700">•</span>
             <span>Hỗ trợ PDF đến 50MB</span>
@@ -705,18 +733,22 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
     return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
   };
 
+  // Chuẩn bảng màu 5 cấp độ mật phân hệ Văn bản số (Cấp 1 Công khai Xanh lá, Cấp 2 Nội bộ Xanh lam)
   const getSecurityBadgeClass = (name: string) => {
     const lower = (name || '').toLowerCase();
     if (lower.includes('tuyệt mật')) {
-      return 'bg-red-500/15 text-red-700 dark:text-red-400 border-red-500/30';
+      return 'bg-red-700/15 text-[#b91c1c] dark:bg-red-500/20 dark:text-red-400 border-red-700/35';
     }
     if (lower.includes('tối mật')) {
-      return 'bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/25';
+      return 'bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/35';
     }
     if (lower.includes('mật')) {
-      return 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30';
+      return 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/35';
     }
-    return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30';
+    if (lower.includes('nội bộ')) {
+      return 'bg-sky-50 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300 border-sky-300 dark:border-sky-500/35';
+    }
+    return 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 border-emerald-300 dark:border-emerald-500/35';
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -765,6 +797,9 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
       if (allowOverride) {
         formData.append('force_upload', '1');
       }
+      if (confirmPending) {
+        formData.append('confirm_pending', '1');
+      }
 
       const saveRes: any = await onSave(formData, isEdit);
       if (onToast && !saveRes?.pending_approval) {
@@ -780,6 +815,12 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
     } catch (err: any) {
       if (import.meta.env.DEV) console.error('[DocumentUploadModal] Lỗi tiếp nhận văn bản');
       setError(err.message || 'Thao tác không thành công, vui lòng thử lại!');
+      // Máy chủ phát hiện bản trùng đang chờ (vd. vừa sửa số hiệu, hoặc người khác vừa đăng): hiện ô xác nhận
+      if (err.data?.code === 'PENDING_DUPLICATE') {
+        setPendingDups(err.data.pending ?? []);
+        setConfirmPending(false);
+        setError('');
+      }
       setShowConfirmModal(false);
     } finally {
       setSubmitting(false);
@@ -790,14 +831,14 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
     <AnimatePresence>
       <div
         key="split-pane-digitization-modal"
-        className="fixed inset-0 z-50 flex h-screen w-screen bg-slate-950/70 dark:bg-black/80 backdrop-blur-sm overflow-hidden select-none transition-colors"
+        className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 lg:p-0 h-screen w-screen bg-white/80 dark:bg-slate-950/75 backdrop-blur-md overflow-hidden select-none transition-colors duration-200"
       >
         <motion.div
           initial={{ opacity: 0, scale: 0.99 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.99 }}
           transition={{ duration: 0.18 }}
-          className="grid grid-cols-12 h-full w-full bg-white dark:bg-slate-900 overflow-hidden"
+          className="grid grid-cols-12 max-h-[92dvh] lg:max-h-none lg:h-full w-full max-w-2xl lg:max-w-none rounded-2xl lg:rounded-none shadow-2xl lg:shadow-none border border-slate-200 dark:border-slate-800 lg:border-0 bg-white dark:bg-slate-900 overflow-hidden"
         >
           {/* ══════════════════════════════════════════════════════════════════════
               KHUNG BÊN TRÁI: FORM NHẬP LIỆU & ĐỐI CHIẾU (35% - 40% width)
@@ -805,7 +846,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
               - Thanh cuộn dọc độc lập: overflow-y-auto
           ══════════════════════════════════════════════════════════════════════ */}
           <div
-            className={`col-span-12 lg:col-span-5 xl:col-span-4 2xl:col-span-4 flex-col h-full bg-slate-50/40 dark:bg-slate-900 border-r border-slate-200/90 dark:border-slate-800 z-10 shadow-lg lg:shadow-none overflow-hidden ${
+            className={`col-span-12 lg:col-span-5 xl:col-span-4 2xl:col-span-4 flex-col max-h-[92dvh] lg:max-h-none lg:h-full bg-slate-50/40 dark:bg-slate-900 border-r border-slate-200/90 dark:border-slate-800 z-10 shadow-lg lg:shadow-none overflow-hidden ${
               activeMobileTab === 'preview' ? 'hidden lg:flex' : 'flex'
             }`}
           >
@@ -848,8 +889,10 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                  className="qk7-ipad-action-icon p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                   title="Đóng (Esc)"
+                  aria-label="Đóng biểu mẫu (Esc)"
+                  data-tour="upload-close"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -858,6 +901,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
 
             {/* Scrollable Form Body: Cuộn độc lập không ảnh hưởng PDF bên phải */}
             <form
+              data-tour="upload-form"
               onSubmit={handleSubmit}
               className="flex-1 overflow-y-auto p-4 sm:p-5 lg:p-6 space-y-4 text-xs select-text bg-white dark:bg-slate-900"
               style={{ scrollbarWidth: 'thin' }}
@@ -870,7 +914,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
               )}
 
               {/* Dropzone Kéo/Thả Tệp */}
-              <div>
+              <div data-tour="upload-file">
                 <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1.5">
                   Tệp văn bản{' '}
                   {isEdit ? (
@@ -944,7 +988,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
                   <div className="text-[11px] text-rose-700 dark:text-rose-400 space-y-1 pl-6">
                     {duplicateInfo.matches.by_sha256.slice(0, 3).map((d) => (
                       <div key={d.file_id}>
-                        • <span className="font-mono font-medium">{d.document_code || d.file_id}</span> — {d.title}
+                        • <span className="font-mono font-medium">{d.document_code || d.file_id}</span> — {d.title ?? HIDDEN_TITLE}
                       </div>
                     ))}
                   </div>
@@ -969,7 +1013,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
                   <div className="text-[11px] text-amber-800 dark:text-amber-400 space-y-1 pl-6">
                     {duplicateInfo.matches.by_code.slice(0, 3).map((d) => (
                       <div key={d.file_id}>
-                        • <span className="font-mono font-medium">{d.document_code}</span> — {d.title}
+                        • <span className="font-mono font-medium">{d.document_code}</span> — {d.title ?? HIDDEN_TITLE}
                       </div>
                     ))}
                   </div>
@@ -979,8 +1023,38 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
                 </div>
               )}
 
+              {!parsing && pendingDups.length > 0 && (
+                <div role="alert" className="p-3 bg-amber-50 border border-amber-300 dark:bg-amber-500/10 dark:border-amber-500/30 rounded-xl space-y-2 shadow-2xs">
+                  <div className="flex items-center gap-2 font-semibold text-amber-800 dark:text-amber-400 text-xs">
+                    <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
+                    <span>
+                      {pendingDups.some((p) => p.same_code)
+                        ? 'Mã tài liệu này đang trong hàng chờ. Xác nhận muốn đăng tải?'
+                        : 'Tệp này đang trong hàng chờ. Xác nhận muốn đăng tải?'}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-amber-800 dark:text-amber-400 space-y-1 pl-6">
+                    {pendingDups.slice(0, 3).map((p) => (
+                      <div key={p.proposal_id}>
+                        • <span className="font-mono font-medium">{p.document_code || 'Chưa có số hiệu'}</span>
+                        {` — ${p.title ?? HIDDEN_TITLE}`}
+                      </div>
+                    ))}
+                  </div>
+                  <label className="flex items-center gap-2 text-[11px] text-amber-900 dark:text-amber-300 cursor-pointer pt-1 pl-6 font-medium">
+                    <input
+                      type="checkbox"
+                      checked={confirmPending}
+                      onChange={(e) => setConfirmPending(e.target.checked)}
+                      className="cursor-pointer"
+                    />
+                    <span>Tôi xác nhận vẫn đăng tải tài liệu này</span>
+                  </label>
+                </div>
+              )}
+
               {/* Khối Input: Số hiệu & Người ký */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div data-tour="upload-identity" className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1">
                     Số hiệu / Ký hiệu văn bản <span className="text-rose-500 font-bold">*</span>
@@ -1011,7 +1085,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
               </div>
 
               {/* Trích yếu nội dung văn bản */}
-              <div>
+              <div data-tour="upload-title">
                 <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1">
                   Trích yếu nội dung văn bản <span className="text-rose-500 font-bold">*</span>
                 </label>
@@ -1026,7 +1100,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
               </div>
 
               {/* Khối Input: Loại văn bản & Độ mật bảo quản */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div data-tour="upload-class" className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1">
                     Loại văn bản <span className="text-rose-500 font-bold">*</span>
@@ -1034,7 +1108,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
                   <select
                     value={typeId}
                     onChange={(e) => { setTypeId(e.target.value); markChecked('doc_type_code'); }}
-                    className={`w-full px-3 py-2 bg-slate-50/70 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 transition-colors shadow-2xs ${
+                    className={`qk7-ipad-touch-row w-full h-[38px] px-3 py-2 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 transition-colors shadow-2xs ${
                       typeId ? 'text-slate-900 dark:text-slate-100 font-medium' : 'text-slate-400 dark:text-slate-500'
                     }`}
                   >
@@ -1061,7 +1135,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
                   <select
                     value={securityLevel}
                     onChange={(e) => setSecurityLevel(e.target.value ? Number(e.target.value) : '')}
-                    className={`w-full px-3 py-2 bg-slate-50/70 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 transition-colors shadow-2xs ${
+                    className={`qk7-ipad-touch-row w-full h-[38px] px-3 py-2 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 dark:focus:border-emerald-500 dark:focus:ring-emerald-500/20 transition-colors shadow-2xs ${
                       securityLevel !== '' ? 'text-slate-900 dark:text-slate-100 font-medium' : 'text-slate-400 dark:text-slate-500'
                     }`}
                   >
@@ -1082,7 +1156,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
               </div>
 
               {/* Đơn vị ban hành (TreeSelect) */}
-              <div>
+              <div data-tour="upload-unit">
                 <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1">
                   Đơn vị ban hành <span className="text-rose-500 font-bold">*</span>
                 </label>
@@ -1144,7 +1218,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
               </div>
 
               {/* Ngày ban hành & Tóm tắt ghi chú */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div data-tour="upload-date" className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label
                     htmlFor="doc-issue-date-picker"
@@ -1178,7 +1252,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
             </form>
 
             {/* Sticky Footer Form Trái */}
-            <div className="p-4 border-t border-slate-200/90 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/95 backdrop-blur-sm flex items-center justify-between gap-3 shrink-0 shadow-2xs">
+            <div data-tour="upload-footer" className="p-4 border-t border-slate-200/90 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/95 backdrop-blur-sm flex items-center justify-between gap-3 shrink-0 shadow-2xs">
               <div className="min-w-0">
                 {!isFormValid && (
                   <span className="text-[11px] text-amber-700 dark:text-amber-400 flex items-center gap-1.5 font-medium truncate">
@@ -1198,7 +1272,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
                 <button
                   type="button"
                   onClick={handleSubmit}
-                  disabled={!isFormValid || submitting || (duplicateInfo?.sha_duplicate && !allowOverride)}
+                  disabled={!isFormValid || submitting || (duplicateInfo?.sha_duplicate && !allowOverride) || (pendingDups.length > 0 && !confirmPending)}
                   className={`px-4 py-2 font-bold text-xs rounded-xl flex items-center gap-1.5 transition ${
                     isFormValid
                       ? 'bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#166534] hover:to-[#15803d] text-white cursor-pointer shadow-md shadow-emerald-950/20 border border-amber-500/25'
@@ -1229,6 +1303,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
               - Thanh cuộn dọc độc lập: cuộn form trái không làm trôi PDF phải
           ══════════════════════════════════════════════════════════════════════ */}
           <div
+            data-tour="upload-preview"
             className={`col-span-12 lg:col-span-7 xl:col-span-8 2xl:col-span-8 flex-col h-full relative bg-slate-100 dark:bg-[#070b12] overflow-hidden transition-colors ${
               activeMobileTab === 'form' ? 'hidden lg:flex' : 'flex'
             }`}
@@ -1281,6 +1356,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
                   className="p-2 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 transition cursor-pointer flex items-center justify-center group shadow-2xs"
                   title="Đóng (Esc)"
                   aria-label="Đóng (Esc)"
+                  data-tour="upload-close"
                 >
                   <X className="w-5 h-5 group-hover:scale-110 transition-transform text-slate-600 dark:text-slate-300" />
                 </button>
@@ -1299,7 +1375,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
       {showConfirmModal && (
         <div
           key="confirm-modal"
-          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm"
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200"
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.95, y: 8 }}

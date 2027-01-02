@@ -1,0 +1,311 @@
+/* Lucian UX/UI Prompt #269 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#269
+ * Chuyển hóa sang chuẩn hệ màu Quân đội QK7 DataHub (Light / Dark Mode) */
+
+.u269 {
+  --u269-surface: #ffffff;
+  --u269-surface-2: #f1f5f9;
+  --u269-surface-3: #e2e8f0;
+  --u269-ink: #0f172a;
+  --u269-ink-2: #475569;
+  --u269-ink-3: #64748b;
+  --u269-line: rgba(15, 23, 42, .12);
+  --u269-danger: #e11d48;
+  --u269-danger-strong: #be123c;
+  --u269-danger-soft: rgba(225, 29, 72, .11);
+  --u269-danger-border: rgba(225, 29, 72, .3);
+  --u269-accent: #166534;
+  --u269-shadow-strong: rgba(15, 23, 42, .26);
+}
+
+html.dark .u269,
+[data-theme='dark'] .u269 {
+  --u269-surface: #131c2e;
+  --u269-surface-2: #1e293b;
+  --u269-surface-3: #334155;
+  --u269-ink: #f8fafc;
+  --u269-ink-2: #cbd5e1;
+  --u269-ink-3: #94a3b8;
+  --u269-line: rgba(255, 255, 255, .12);
+  --u269-danger: #fb7185;
+  --u269-danger-strong: #e11d48;
+  --u269-danger-soft: rgba(244, 63, 94, .16);
+  --u269-danger-border: rgba(244, 63, 94, .34);
+  --u269-accent: #34d399;
+  --u269-shadow-strong: rgba(0, 0, 0, .68);
+}
+
+.u269-md {
+  position: relative;
+  width: min(440px, 100%);
+  padding: 22px;
+  border-radius: 20px;
+  background: var(--u269-surface);
+  color: var(--u269-ink);
+  box-shadow:
+    0 0 0 1px var(--u269-danger-border),
+    0 30px 60px -22px var(--u269-shadow-strong);
+  text-align: left;
+  transition: transform .35s cubic-bezier(.3, 1.3, .5, 1), opacity .2s ease;
+}
+
+.u269-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.u269-ht {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -.015em;
+  color: var(--u269-ink);
+}
+
+.u269-ht i {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: var(--u269-danger-soft);
+  color: var(--u269-danger);
+  display: grid;
+  place-items: center;
+  font-style: normal;
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.u269-code {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--u269-ink-3);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .04em;
+}
+
+.u269-close {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--u269-ink-3);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color .15s ease, color .15s ease;
+}
+
+.u269-close:hover {
+  background: var(--u269-surface-2);
+  color: var(--u269-ink);
+}
+
+/* Khối cảnh báo mục tiêu có thể vỡ tan thành mảnh vụn (.u269-fr) khi xác nhận */
+.u269-stage {
+  position: relative;
+  margin-top: 14px;
+}
+
+.u269-pc {
+  position: relative;
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: var(--u269-danger-soft);
+  box-shadow: inset 0 0 0 1px var(--u269-danger-border);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--u269-ink-2);
+}
+
+.u269-pc b {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--u269-danger-strong);
+  margin-bottom: 4px;
+}
+
+html.dark .u269-pc b,
+[data-theme='dark'] .u269-pc b {
+  color: var(--u269-danger);
+}
+
+.u269-stage.is-gone .u269-pc {
+  visibility: hidden;
+}
+
+.u269-em {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  border: 1.5px dashed var(--u269-line);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--u269-ink-3);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .35s ease .15s;
+}
+
+.u269-stage.is-gone .u269-em {
+  opacity: 1;
+}
+
+.u269-fr {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.u269-fr span {
+  position: absolute;
+  border-radius: 3px;
+  background: var(--u269-danger-border);
+}
+
+.u269-desc {
+  margin: 14px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 600;
+  color: var(--u269-ink-2);
+}
+
+/* Khung hiển thị cụm chữ xác nhận tô đỏ từng ký tự khi gõ khớp */
+.u269-nm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  padding: 6px 11px;
+  border-radius: 9px;
+  background: var(--u269-surface-2);
+  box-shadow: inset 0 0 0 1px var(--u269-line);
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  color: var(--u269-ink-3);
+  user-select: all;
+}
+
+.u269-nm span {
+  white-space: pre;
+  transition: color .15s ease;
+}
+
+.u269-nm span.is-ok {
+  color: var(--u269-danger);
+}
+
+.u269-in {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin-top: 10px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--u269-surface-2);
+  box-shadow: inset 0 0 0 1.5px var(--u269-line);
+  color: var(--u269-ink);
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: .03em;
+  outline: none;
+  transition: box-shadow .18s ease, background-color .18s ease;
+}
+
+.u269-in::placeholder {
+  color: var(--u269-ink-3);
+  opacity: .65;
+}
+
+.u269-in:focus {
+  box-shadow: inset 0 0 0 2px var(--u269-danger);
+}
+
+.u269-in.is-shake {
+  animation: u269-sh .35s;
+}
+
+@keyframes u269-sh {
+  25%, 75% { transform: translateX(-4px); }
+  50% { transform: translateX(4px); }
+}
+
+.u269-bs {
+  display: flex;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.u269-bs button {
+  flex: 1;
+  min-height: 42px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 750;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: opacity .2s ease, background-color .15s ease, transform .12s ease;
+}
+
+.u269-bs button:active:not(:disabled) {
+  transform: scale(.97);
+}
+
+.u269-cx {
+  background: var(--u269-surface-2);
+  color: var(--u269-ink-2);
+}
+
+.u269-cx:hover:not(:disabled) {
+  background: var(--u269-surface-3);
+  color: var(--u269-ink);
+}
+
+.u269-go {
+  background: #e11d48;
+  color: #ffffff;
+}
+
+.u269-go:hover:not(:disabled) {
+  background: #be123c;
+}
+
+.u269-go:disabled {
+  opacity: .3;
+  cursor: not-allowed;
+}
+
+.u269 button:focus-visible,
+.u269 input:focus-visible {
+  outline: 2px solid var(--u269-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .u269-md,
+  .u269-em {
+    transition: none;
+  }
+  .u269-in.is-shake {
+    animation: none;
+  }
+}

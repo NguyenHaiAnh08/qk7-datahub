@@ -32,7 +32,7 @@ frontend/src/routes/
    ├─ portal.routes.tsx         # /portal (Trung tâm dữ liệu số / Văn bản số)
    ├─ myunit.routes.tsx         # /my-unit (Đơn vị của tôi)
    ├─ desk.routes.tsx           # /document-desk (Bàn làm việc văn thư)
-   ├─ ecosystem.routes.tsx      # /lectures, /classrooms, /materials, /library, /library/reading (+ redirect /thu-vien-so)
+   ├─ ecosystem.routes.tsx      # /lectures, /monitoring, /materials, /library, /library/reading (+ redirect /classrooms, /thu-vien-so)
    ├─ myApprovals.routes.tsx    # /my-approvals (Yêu cầu chỉnh sửa của tôi)
    ├─ admin.routes.tsx          # /admin-dashboard, /users, /admin/trash, /admin/sessions
    ├─ error.routes.tsx          # /400, /401, /403, /404, /500, /502, /503, /error/:code

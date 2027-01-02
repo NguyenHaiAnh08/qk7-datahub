@@ -1,0 +1,234 @@
+/* Lucian UX/UI Prompt #362 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#362 */
+
+.u362 {
+  --ux-surface: #ffffff;
+  --ux-surface-2: #f1f5f9;
+  --ux-ink: #0f172a;
+  --ux-ink-2: #475569;
+  --ux-ink-3: #64748b;
+  --ux-line: rgba(15, 23, 42, 0.09);
+  --ux-accent: #166534;
+  --ux-danger: #dc2626;
+  --ux-warn: #d97706;
+  --ux-shadow-strong: rgba(15, 23, 42, 0.24);
+
+  position: relative;
+  width: 312px;
+  max-width: calc(100vw - 32px);
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  border-radius: 24px;
+  background: var(--ux-surface);
+  color: var(--ux-ink);
+  box-shadow:
+    0 0 0 1px var(--ux-line),
+    0 24px 52px -20px var(--ux-shadow-strong);
+  overflow: hidden;
+  user-select: none;
+}
+
+html.dark .u362,
+:root[data-theme='dark'] .u362 {
+  --ux-surface: #111827;
+  --ux-surface-2: #1e293b;
+  --ux-ink: #f8fafc;
+  --ux-ink-2: #cbd5e1;
+  --ux-ink-3: #94a3b8;
+  --ux-line: rgba(255, 255, 255, 0.1);
+  --ux-accent: #10b981;
+  --ux-danger: #fb7185;
+  --ux-warn: #fbbf24;
+  --ux-shadow-strong: rgba(0, 0, 0, 0.72);
+}
+
+.u362,
+.u362 *,
+.u362 *::before,
+.u362 *::after {
+  box-sizing: border-box;
+}
+
+.u362-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.u362-al {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 850;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ux-ink);
+  line-height: 1.2;
+}
+
+.u362-sub {
+  margin: 3px 0 0;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ux-ink-3);
+  transition: color 0.2s ease;
+}
+
+.u362-sub.is-warn {
+  color: var(--ux-warn);
+}
+
+.u362-now-btn {
+  flex: none;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ux-accent) 12%, transparent);
+  color: var(--ux-accent);
+  font-size: 11.5px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.u362-now-btn:hover {
+  background: color-mix(in srgb, var(--ux-accent) 20%, transparent);
+}
+
+.u362-now-btn:active {
+  transform: scale(0.95);
+}
+
+.u362-pk {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 10px;
+  height: 216px;
+  -webkit-mask-image: linear-gradient(transparent, #000 28%, #000 72%, transparent);
+  mask-image: linear-gradient(transparent, #000 28%, #000 72%, transparent);
+}
+
+.u362-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 90px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--ux-surface-2);
+  box-shadow: inset 0 0 0 1px var(--ux-line);
+  pointer-events: none;
+}
+
+.u362-col {
+  position: relative;
+  width: 60px;
+  height: 216px;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  perspective: 300px;
+  outline: none;
+  border-radius: 12px;
+}
+
+.u362-col::-webkit-scrollbar {
+  display: none;
+}
+
+.u362-col:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--ux-accent);
+}
+
+.u362-col ul {
+  margin: 0;
+  padding: 90px 0;
+  list-style: none;
+}
+
+.u362-col li {
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  scroll-snap-align: center;
+  font-size: 23px;
+  font-weight: 780;
+  color: var(--ux-ink);
+  font-variant-numeric: tabular-nums;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  cursor: pointer;
+}
+
+.u362-col li[aria-selected='true'] {
+  color: var(--ux-accent);
+}
+
+.u362-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ux-line);
+}
+
+.u362-clear-btn {
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ux-ink-3);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.u362-clear-btn:hover {
+  background: var(--ux-surface-2);
+  color: var(--ux-danger);
+}
+
+.u362-done-btn {
+  height: 32px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ux-accent);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.u362-done-btn:hover {
+  opacity: 0.92;
+}
+
+.u362-done-btn:active {
+  transform: scale(0.96);
+}
+
+/* Popover wrapper override so rounded card matches .u362 */
+.qk7-u362-popover .ant-popover-inner {
+  padding: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border-radius: 24px !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .u362,
+  .u362 * {
+    transition-duration: 0.001ms !important;
+  }
+}

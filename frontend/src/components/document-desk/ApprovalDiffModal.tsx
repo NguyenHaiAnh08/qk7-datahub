@@ -17,9 +17,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Filter,
-  CheckCircle2,
-  FileCheck,
-  FileSpreadsheet,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { isUserAdmin } from '../../contexts/AuthContext';
@@ -61,7 +58,7 @@ export interface DiffProposalData {
   current_unit_name?: string;
   current_issued_date?: string;
   document_issuing_unit_id?: string;
-  new_stored_path?: string;
+  has_new_file?: boolean;
   new_original_name?: string;
   new_file_size?: number;
   deleted_reason?: string;
@@ -425,7 +422,7 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.25 }}
           onClick={() => !isProcessing && onClose()}
-          className="fixed inset-0 z-[100] bg-slate-950/60 backdrop-blur-sm cursor-pointer"
+          className="fixed inset-0 z-[100] bg-white/80 dark:bg-slate-950/75 backdrop-blur-md cursor-pointer transition-colors duration-200"
         />
 
         {/* ========================================================= */}
@@ -433,6 +430,7 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
         {/* ========================================================= */}
         <div className="fixed inset-0 z-[100] flex w-full h-full pointer-events-none">
           <motion.div
+            data-tour="proposals-modal"
             initial={{ x: '100%' }}
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
@@ -442,7 +440,7 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
             {/* ========================================================= */}
             {/* STICKY HEADER: TIÊU ĐỀ + MÃ + QUEUE SWITCHER             */}
             {/* ========================================================= */}
-            <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/90 dark:bg-slate-950/80 backdrop-blur-md shrink-0 z-20">
+            <div data-tour="diff-head" className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/90 dark:bg-slate-950/80 backdrop-blur-md shrink-0 z-20">
               <div className="flex items-center gap-3.5 min-w-0">
                 <div className="w-11 h-11 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0 shadow-xs">
                   <FileText className="w-5 h-5" />
@@ -515,8 +513,9 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
                   type="button"
                   onClick={onClose}
                   disabled={isProcessing}
-                  className="p-2.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer disabled:opacity-50"
+                  className="p-2.5 qk7-ipad-touch-btn rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer disabled:opacity-50"
                   title="Đóng khung duyệt (Esc)"
+                  data-tour="proposals-close"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -528,10 +527,12 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
             {/* ========================================================= */}
             <div className="flex-1 overflow-y-auto p-6 sm:p-8 space-y-6 bg-slate-50/50 dark:bg-slate-950/20">
               {/* 1. KHUNG THÔNG TIN CÁN BỘ ĐỀ XUẤT */}
-              <div className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+              <div data-tour="diff-proposer" className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-emerald-600 to-teal-800 text-white font-bold text-sm flex items-center justify-center shrink-0 shadow-md shadow-emerald-950/20 border-2 border-white dark:border-slate-800">
-                    {getInitials(activeProposal.requester_name)}
+                  <div className="w-12 h-12 rounded-full bg-emerald-700 bg-gradient-to-br from-emerald-600 to-teal-800 !text-white font-bold text-sm flex items-center justify-center shrink-0 shadow-md shadow-emerald-950/20 border-2 border-white dark:border-slate-800">
+                    <span className="!text-white select-none">
+                      {getInitials(activeProposal.requester_name)}
+                    </span>
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -614,7 +615,7 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
               })()}
 
               {/* 2. THANH TIÊU ĐỀ BẢNG ĐỐI CHIẾU */}
-              <div className="space-y-3">
+              <div data-tour="diff-table" className="space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5 flex-wrap">
                     <h3 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
@@ -736,7 +737,7 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
                       ))}
 
                       {/* Hàng đính kèm tệp PDF mới (nếu có) */}
-                      {activeProposal.new_stored_path && (
+                      {activeProposal.has_new_file && (
                         <tr className="hover:bg-blue-50/30 dark:hover:bg-blue-950/20 transition-colors">
                           <td className="w-[22%] min-w-[200px] p-4 sm:p-5 align-top bg-blue-50/20 dark:bg-blue-950/10 font-semibold text-xs text-blue-700 dark:text-blue-300">
                             <div className="flex items-center gap-2">
@@ -798,7 +799,7 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
             {/* ========================================================= */}
             {/* STICKY FOOTER & THAO TÁC PHÊ DUYỆT NHANH                 */}
             {/* ========================================================= */}
-            <div className="border-t border-slate-200 dark:border-slate-800 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-md px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-4 shrink-0 z-20">
+            <div data-tour="diff-footer" className="border-t border-slate-200 dark:border-slate-800 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-md px-5 sm:px-6 py-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 md:gap-4 shrink-0 z-20">
               {isRejecting ? (
                 /* KHUNG NHẬP LÝ DO TỪ CHỐI KÈM CHIP 1 CHẠM */
                 <div className="w-full space-y-3 animate-in fade-in zoom-in-95 duration-150">
@@ -874,7 +875,7 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
               ) : (
                 /* THANH THAO TÁC TIÊU CHUẨN */
                 <>
-                  <div className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 flex items-center gap-2">
+                  <div className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 flex items-center gap-2 min-w-0 flex-1 leading-snug">
                     {canApprove ? (
                       <span>
                         Chỉ huy / Quản trị viên chịu trách nhiệm về tính chính xác khi phê duyệt.
@@ -886,7 +887,7 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
                     )}
                   </div>
 
-                  <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
+                  <div className="flex items-center gap-3 w-full md:w-auto justify-end shrink-0">
                     {canApprove && !blockSelfApprove ? (
                       <>
                         {/* NÚT 1: TỪ CHỐI */}
@@ -894,9 +895,9 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
                           type="button"
                           onClick={() => setIsRejecting(true)}
                           disabled={isProcessing}
-                          className="flex-1 sm:flex-none px-5 py-2.5 border border-red-500/80 text-red-600 dark:text-red-400 hover:bg-red-500/10 font-bold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50"
+                          className="flex-1 md:flex-none min-h-[44px] px-5 py-2.5 border border-red-500/80 text-red-600 dark:text-red-400 hover:bg-red-500/10 font-bold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 whitespace-nowrap transition cursor-pointer disabled:opacity-50"
                         >
-                          <X className="w-4 h-4" />
+                          <X className="w-4 h-4 shrink-0" />
                           <span>Từ chối</span>
                         </button>
 
@@ -905,7 +906,7 @@ export const ApprovalDiffModal: React.FC<ApprovalDiffModalProps> = ({
                           type="button"
                           onClick={handleQuickApprove}
                           disabled={isProcessing}
-                          className="flex-1 sm:flex-none px-6 py-2.5 bg-[#166534] hover:bg-emerald-700 text-white font-bold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/20 transition cursor-pointer active:scale-95 disabled:opacity-50"
+                          className="flex-1 md:flex-none min-h-[44px] px-6 py-2.5 bg-[#166534] hover:bg-emerald-700 text-white font-bold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 whitespace-nowrap shadow-lg shadow-emerald-950/20 transition cursor-pointer active:scale-95 disabled:opacity-50"
                         >
                           {isProcessing ? (
                             <Loader2 className="w-4 h-4 animate-spin" />

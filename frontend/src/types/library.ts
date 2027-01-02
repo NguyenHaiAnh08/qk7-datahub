@@ -72,13 +72,64 @@ export interface LibraryListResponse {
   items: LibraryItem[];
 }
 
+export interface LibraryCommunityStats {
+  total_active_users: number;
+  active_readers: number;
+  active_readers_7d: number;
+  reading_sessions: number;
+  completed_sessions: number;
+  avg_progress_pct: number;
+  total_pages_read: number;
+  total_favorites: number;
+  total_bookmarks: number;
+}
+
+export interface LibraryCategoryCoverage {
+  category_id: string;
+  name: string;
+  total_books: number;
+  viewed_books: number;
+  total_views: number;
+}
+
+export interface LibraryDailyActivity {
+  day: string;
+  sessions: number;
+  readers: number;
+}
+
+export interface LibraryReaderDetail {
+  user_id: string;
+  full_name: string;
+  rank?: string | null;
+  position?: string | null;
+  unit_name?: string | null;
+  books_opened: number;
+  books_completed: number;
+  avg_progress_pct: number;
+  pages_read: number;
+  favorites_count: number;
+  bookmarks_count: number;
+  last_read_at?: string | null;
+}
+
 export interface LibraryStats {
   total: number;
   total_bytes: number;
   total_views?: number;
+  /** Số cuốn sách đã có ít nhất 1 lượt mở đọc trực tuyến */
+  books_viewed?: number;
   new_30_days: number;
   standardized: number;
   latest_at?: string | null;
+  /** Thống kê mức độ khai thác thư viện của toàn bộ độc giả (ẩn danh, không chứa PII) */
+  community?: LibraryCommunityStats | null;
+  /** Độ phủ và lượt đọc từng thể loại để đánh giá hiệu quả kho sách */
+  category_coverage?: LibraryCategoryCoverage[];
+  /** Chuỗi 7 ngày hoạt động đọc gần nhất */
+  daily_activity_7d?: LibraryDailyActivity[];
+  /** Chi tiết từng độc giả — chỉ server trả cho Admin / Chỉ huy / IT */
+  admin_analytics?: { readers: LibraryReaderDetail[] } | null;
   by_category: { category_id: string; name: string; count: number }[];
   by_unit: { unit_id: string | null; count: number }[];
   by_year: { year: number | null; count: number }[];

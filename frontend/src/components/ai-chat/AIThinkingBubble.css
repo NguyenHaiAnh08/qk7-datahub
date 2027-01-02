@@ -61,7 +61,7 @@
   display: grid;
   place-items: center;
   background: linear-gradient(135deg, #14532d 0%, #166534 55%, #10b981 100%);
-  color: #FFFFFF;
+  color: #FFFFFF !important;
   box-shadow: 0 4px 14px -4px rgba(22, 101, 52, 0.45);
 }
 

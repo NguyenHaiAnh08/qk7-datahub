@@ -172,10 +172,11 @@ module.exports = function createSessionModule({
       const r = await pool.request()
         .input('tok', sql.Char(64), tokenHash)
         .query(`
-          SELECT session_id, user_id, clearance_level_id, ip, expires_at, revoked, revoked_reason,
-                 last_seen_at, created_at
-          FROM USER_SESSION WITH (READCOMMITTED)   -- ✅ Bỏ NOLOCK
-          WHERE token = @tok
+          SELECT s.session_id, s.user_id, s.clearance_level_id, s.ip, s.expires_at, s.revoked, s.revoked_reason,
+                 s.last_seen_at, s.created_at, u.status AS user_status
+          FROM USER_SESSION s WITH (READCOMMITTED)   -- ✅ Bỏ NOLOCK
+          LEFT JOIN [USER] u ON u.user_id = s.user_id
+          WHERE s.token = @tok
         `);
 
       if (r.recordset.length === 0) {
@@ -190,6 +191,14 @@ module.exports = function createSessionModule({
         const reason = s.revoked_reason || 'REVOKED';
         cache.set(tokenHash, { valid: false, reason, cachedAt: Date.now() });
         return { valid: false, reason };
+      }
+
+      // ─── 3b. Tài khoản bị khoá (kể cả sửa thẳng trong CSDL) thì phiên đang mở cũng hết dùng ───
+      if (s.user_status && s.user_status !== 'active') {
+        await revokeSession({ token, revokedBy: null, reason: 'ACCOUNT_LOCKED' })
+          .catch((e) => console.error('[revokeSession]', e.message));
+        cache.set(tokenHash, { valid: false, reason: 'ACCOUNT_LOCKED', cachedAt: Date.now() });
+        return { valid: false, reason: 'ACCOUNT_LOCKED' };
       }
 
       // ─── 4. Check expired ───
@@ -307,20 +316,21 @@ module.exports = function createSessionModule({
    * Revoke tất cả session của 1 user (đổi mật khẩu, admin kill toàn bộ).
    * ✅ Targeted cache delete theo user_id, không bump global.
    */
-  async function revokeAllUserSessions(userId, revokedBy, reason, portal = null) {
+  async function revokeAllUserSessions(userId, revokedBy, reason, portal = null, keepToken = null) {
     const pool = await getPool();
     // portal != null → chỉ thu hồi phiên của cổng đó (đăng nhập lại cùng cổng không làm mất phiên cổng kia)
     const scoped = portal && (await hasPortalColumn());
     const rq = pool.request()
       .input('uid', sql.VarChar(50), userId)
       .input('rby', sql.VarChar(50), revokedBy || null)
-      .input('rsn', sql.NVarChar(200), reason || 'ADMIN_KILL');
+      .input('rsn', sql.NVarChar(200), reason || 'ADMIN_KILL')
+      .input('keep', sql.Char(64), keepToken ? hashToken(keepToken) : null); // phiên được giữ lại
     if (scoped) rq.input('portal', sql.VarChar(20), portal);
     const r = await rq.query(`
         UPDATE USER_SESSION
         SET revoked = 1, revoked_at = GETDATE(),
             revoked_by = @rby, revoked_reason = @rsn
-        WHERE user_id = @uid AND revoked = 0${scoped ? " AND ISNULL(portal, 'datahub') = @portal" : ''};
+        WHERE user_id = @uid AND revoked = 0 AND (@keep IS NULL OR token <> @keep)${scoped ? " AND ISNULL(portal, 'datahub') = @portal" : ''};
         SELECT @@ROWCOUNT AS n;
       `);
 

@@ -9,26 +9,24 @@ import {
   RotateCcw,
   Sparkles,
   FileText,
-  Shield,
-  ExternalLink,
   Fingerprint,
   Maximize2,
-  Info,
-  CheckCircle2,
-  ShieldAlert,
   ShieldCheck,
   Quote,
+  Lock,
+  LockOpen,
 } from 'lucide-react';
 import { AIThinkingBubble } from './AIThinkingBubble';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAIChat } from '../../contexts/AIChatContext';
 import { aiService, AICitation } from '../../services/aiService';
-import { fileService } from '../../services/fileService';
 import { toast } from '../common/Toast';
 import { FingerprintScanModal } from '../users/FingerprintScanModal';
+import { PinVerifyModal } from '../users/PinVerifyModal';
 import { DocumentPreviewModal } from '../document-desk/DocumentPreviewModal';
 import { DocumentItem } from '../../types';
+import { SecurityLevelBadge, parseSecurityLevel } from '../common/SecurityLevelBadge';
 
 interface ChatMessage {
   id: string;
@@ -37,6 +35,8 @@ interface ChatMessage {
   timestamp: string;
   citations?: AICitation[];
   requires_biometric?: boolean;
+  /** Câu hỏi sinh ra câu trả lời này, để báo sai */
+  question?: string;
   reasoning?: {
     mem?: string;
     think?: string;
@@ -46,7 +46,7 @@ interface ChatMessage {
 
 export const AIChatDrawer: React.FC = () => {
   const { isDark } = useTheme();
-  const { user } = useAuth();
+  const { user, isGuest } = useAuth();
   const { isChatOpen, setIsChatOpen, aiStatus, setAiStatus } = useAIChat();
 
   const [inputText, setInputText] = useState<string>('');
@@ -59,7 +59,44 @@ export const AIChatDrawer: React.FC = () => {
   // Lưu câu hỏi gần nhất của user để auto-retry sau khi quét vân tay
   const [lastQuery, setLastQuery] = useState<string>('');
   const [isDecryptingRetry, setIsDecryptingRetry] = useState<boolean>(false);
+  const [reportedIds, setReportedIds] = useState<string[]>([]);
+
+  const handleReportWrong = async (msg: ChatMessage) => {
+    setReportedIds((prev) => [...prev, msg.id]);
+    try {
+      await aiService.reportWrong(msg.question || '', msg.citations || []);
+      toast.success('Đã ghi nhận báo sai.');
+    } catch {
+      setReportedIds((prev) => prev.filter((x) => x !== msg.id));
+    }
+  };
   const lastUserQueryRef = useRef<string>('');
+  const abortRef = useRef<AbortController | null>(null);
+
+  const handleCopy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text.replace(/\*\*/g, ''));
+      toast.success('Đã sao chép câu trả lời.');
+    } catch {
+      toast.error('Trình duyệt không cho sao chép.');
+    }
+  };
+
+  // Trích dẫn từ tài liệu cấp 3 trở lên thì không cho sao chép ra ngoài
+  const canCopy = (msg: ChatMessage) =>
+    !(msg.citations || []).some((c) => parseSecurityLevel(c.security_level_id ?? c.security_level_name) >= 3);
+
+  // Mở khoá tài liệu cấp cao cho chat chung: mặc định chỉ tìm cấp 1-2. Quét vân tay (cấp 3) hoặc vân tay + PIN (cấp 4-5)
+  // thì token mở thêm các cấp tới cấp của tài khoản. Token chỉ nằm trong bộ nhớ, không hết hạn theo giờ, mất khi đăng xuất
+  // (máy chủ gắn token với phiên đăng nhập nên đăng nhập lại cũng không dùng được token cũ). Đóng khung chat không làm mất; có nút "Khoá lại".
+  const [unlock, setUnlock] = useState<{ token: string; level: number } | null>(null);
+  const [unlockScanOpen, setUnlockScanOpen] = useState<boolean>(false);
+  const [unlockPinOpen, setUnlockPinOpen] = useState<boolean>(false);
+  const accountLevel = Math.min(5, Math.max(1, user?.clearance_level_id || 1));
+  // Đăng xuất (hoặc đổi tài khoản) thì bỏ mở khoá
+  useEffect(() => {
+    setUnlock(null);
+  }, [user?.user_id]);
 
   // Lấy token vân tay còn hiệu lực nội bộ trong Chatbox (hạn 5 phút từ khi quét và đúng file)
   const getActiveFpToken = (forFileId?: string): string | null => {
@@ -80,6 +117,8 @@ export const AIChatDrawer: React.FC = () => {
     setIsChatOpen(false);
     setFpToken(null);
     setFpTokenExpiresAt(null);
+    setUnlockScanOpen(false);
+    setUnlockPinOpen(false);
     setTargetScanFileId('');
     setTargetScanDocCode('');
     setScanModalOpen(false);
@@ -116,7 +155,9 @@ export const AIChatDrawer: React.FC = () => {
       scrollToBottom();
       // Focus vào ô nhập liệu khi mở
       setTimeout(() => inputRef.current?.focus(), 150);
-      checkServiceStatus();
+      // Máy chủ chặn khách ở /api/ai nên không hỏi trạng thái (chỉ nhận về 401)
+      if (isGuest) setAiStatus('checking');
+      else checkServiceStatus();
     }
   }, [isChatOpen, messages, loading]);
 
@@ -175,6 +216,8 @@ export const AIChatDrawer: React.FC = () => {
   // Dọn dẹp phiên sinh trắc học khi Chatbox bị đóng qua bất kỳ luồng nào
   useEffect(() => {
     if (!isChatOpen) {
+      setUnlockScanOpen(false);
+      setUnlockPinOpen(false);
       setFpToken(null);
       setFpTokenExpiresAt(null);
       setTargetScanFileId('');
@@ -213,7 +256,7 @@ export const AIChatDrawer: React.FC = () => {
     fileIdOverride?: string
   ) => {
     const textToSend = (customPrompt || inputText).trim();
-    if (!textToSend || (loading && !isRetry)) return;
+    if (isGuest || !textToSend || (loading && !isRetry)) return;
 
     setLastQuery(textToSend);
     lastUserQueryRef.current = textToSend;
@@ -239,7 +282,7 @@ export const AIChatDrawer: React.FC = () => {
 
     const history = messages
       .filter((m) => m.id !== 'welcome')
-      .slice(-6)
+      .slice(-20)
       .map((m) => ({
         role: m.sender === 'user' ? 'user' : 'assistant',
         content: m.text,
@@ -249,12 +292,17 @@ export const AIChatDrawer: React.FC = () => {
     // Chỉ khi là retry sau khi quét vân tay (isRetry = true) thì mới dùng tokenOverride.
     const activeToken = isRetry ? tokenOverride : undefined;
 
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+
     try {
       const res = await aiService.chat({
         query: textToSend,
         history,
         fingerprint_token: activeToken,
         file_id: fileIdOverride,
+        unlock_token: unlock?.token,
+        signal: ctrl.signal,
       });
       const aiMsg: ChatMessage = {
         id: `ai-${Date.now()}`,
@@ -264,6 +312,7 @@ export const AIChatDrawer: React.FC = () => {
         citations: res.citations || [],
         requires_biometric: res.requires_biometric,
         reasoning: res.reasoning,
+        question: textToSend,
       };
 
       if (isRetry) {
@@ -283,7 +332,9 @@ export const AIChatDrawer: React.FC = () => {
       const errorMsg: ChatMessage = {
         id: `err-${Date.now()}`,
         sender: 'ai',
-        text: `⚠️ Đã có sự cố khi kết nối với Trợ lý AI: ${err.message || 'Lỗi không xác định'}.`,
+        text: ctrl.signal.aborted
+          ? 'Đã dừng câu hỏi này.'
+          : `⚠️ Đã có sự cố khi kết nối với Trợ lý AI: ${err.message || 'Lỗi không xác định'}.`,
         timestamp: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
       };
       setMessages((prev) => [...prev, errorMsg]);
@@ -341,6 +392,19 @@ export const AIChatDrawer: React.FC = () => {
     setPreviewOpen(true);
   };
 
+  // Bậc 1: quét vân tay mở thêm cấp 3. Bậc 2: nhập PIN mở thêm cấp 4-5 (tới cấp của tài khoản), không quét lại vân tay.
+  // Máy chủ cấp token theo từng bậc, không hết hạn theo giờ (mất khi đăng xuất), và kiểm lại ở mọi câu hỏi.
+  const handleUnlockSuccess = (token: string, level: number) => {
+    setUnlockScanOpen(false);
+    setUnlockPinOpen(false);
+    if (!token) return;
+    setUnlock({ token, level });
+    toast.success(`Đã mở khoá tài liệu đến cấp ${level}, giữ đến khi đăng xuất. Đồng chí hỏi lại để tìm cả tài liệu vừa mở.`, {
+      title: 'MỞ KHOÁ TÀI LIỆU CẤP CAO',
+      duration: 4000,
+    });
+  };
+
   const handleFingerprintSuccess = async (token: string) => {
     setScanModalOpen(false);
     const validToken = token || '';
@@ -378,7 +442,7 @@ export const AIChatDrawer: React.FC = () => {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.22 }}
               onClick={handleCloseChat}
-              className="fixed inset-0 bg-black/50 backdrop-blur-xs cursor-pointer"
+              className="fixed inset-0 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md cursor-pointer transition-colors duration-200"
               aria-label="Đóng khung chat trợ lý AI"
             />
 
@@ -399,8 +463,8 @@ export const AIChatDrawer: React.FC = () => {
               {/* HEADER KHUNG CHAT SANG TRỌNG & TƯƠI SÁNG Ở LIGHT MODE */}
               <div className="px-5 py-3.5 flex items-center justify-between border-b border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#0f172a] shrink-0 shadow-2xs">
                 <div className="flex items-center space-x-3 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#14532d] via-[#166534] to-[#15803d] border border-amber-400/40 flex items-center justify-center text-white shadow-xs shrink-0">
-                    <Bot className="w-5 h-5 stroke-[2.2]" />
+                  <div className="w-9 h-9 rounded-xl bg-emerald-700 bg-gradient-to-tr from-[#14532d] via-[#166534] to-[#15803d] border border-amber-400/40 flex items-center justify-center qk7-avatar-white !text-white shadow-xs shrink-0">
+                    <Bot className="w-5 h-5 stroke-[2.2] !text-white" />
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center space-x-2">
@@ -408,27 +472,41 @@ export const AIChatDrawer: React.FC = () => {
                       <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white truncate">
                         Trợ lý AI - Trung Tâm dữ liệu số
                       </h3>
-                      <span
-                        className={`inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
-                          aiStatus === 'online'
-                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30'
-                            : 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30'
-                        }`}
-                        title={aiStatus === 'online' ? 'DeepTutor Vector DB Sẵn Sàng' : 'Smart SQL Fallback'}
-                      >
+                      {!isGuest && (
                         <span
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            aiStatus === 'online' ? 'bg-emerald-500' : 'bg-amber-500'
+                          className={`inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                            aiStatus === 'online'
+                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30'
+                              : 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30'
                           }`}
-                        />
-                        <span>{aiStatus === 'online' ? 'DeepTutor RAG' : 'SQL Fallback'}</span>
-                      </span>
+                          title={aiStatus === 'online' ? 'DeepTutor Vector DB Sẵn Sàng' : 'Smart SQL Fallback'}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              aiStatus === 'online' ? 'bg-emerald-500' : 'bg-amber-500'
+                            }`}
+                          />
+                          <span>{aiStatus === 'online' ? 'DeepTutor RAG' : 'SQL Fallback'}</span>
+                        </span>
+                      )}
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate flex items-center space-x-1.5 mt-0.5">
                       <span>Trường Quân Sự QK7</span>
                       <span>•</span>
-                      <span className="text-amber-700 dark:text-amber-400 font-bold flex items-center gap-1">
-                        <ShieldCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                      <span
+                        className={`font-bold flex items-center gap-1 ${
+                          (user?.clearance_level_id || 1) >= 5
+                            ? 'text-[#b91c1c] dark:text-rose-400'
+                            : (user?.clearance_level_id || 1) === 4
+                            ? 'text-orange-700 dark:text-orange-400'
+                            : (user?.clearance_level_id || 1) === 3
+                            ? 'text-amber-700 dark:text-amber-400'
+                            : (user?.clearance_level_id || 1) === 2
+                            ? 'text-sky-700 dark:text-sky-400'
+                            : 'text-slate-600 dark:text-slate-400'
+                        }`}
+                      >
+                        <ShieldCheck className="w-3 h-3 shrink-0" />
                         {user?.clearance_name || `Cấp ${user?.clearance_level_id || 1}`}
                       </span>
                     </div>
@@ -446,7 +524,7 @@ export const AIChatDrawer: React.FC = () => {
                           badge: 'AI-RESET',
                         });
                       }}
-                      className="p-2 rounded-xl text-slate-500 hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                      className="p-2 qk7-ipad-touch-btn rounded-xl text-slate-500 hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                       aria-label="Làm mới hội thoại"
                     >
                       <RotateCcw className="w-4 h-4" />
@@ -456,7 +534,7 @@ export const AIChatDrawer: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleCloseChat}
-                    className="p-2 rounded-xl text-slate-500 hover:text-rose-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                    className="p-2 qk7-ipad-touch-btn rounded-xl text-slate-500 hover:text-rose-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                     aria-label="Đóng khung chat (ESC)"
                     title="Đóng (Esc)"
                   >
@@ -485,6 +563,11 @@ export const AIChatDrawer: React.FC = () => {
                         Hệ thống tra cứu thông minh tích hợp RAG, vector hóa dữ liệu quân sự và kiểm soát phân cấp bí mật 5 cấp độ.
                       </p>
                     </div>
+                    {isGuest && (
+                      <p className="max-w-sm mx-auto rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-3 text-xs font-semibold leading-relaxed text-amber-800 dark:text-amber-300">
+                        Trợ lý AI dành cho cán bộ đã đăng nhập. Đại biểu tham quan chưa đặt câu hỏi được.
+                      </p>
+                    )}
                   </div>
                 )}
 
@@ -530,9 +613,15 @@ export const AIChatDrawer: React.FC = () => {
                       ) : (
                         <AIMessageRenderer
                           text={msg.text}
-                          onOpenPage={(p) => {
-                            const matchingCit = msg.citations?.find((c) => c.page === p) || msg.citations?.[0];
-                            if (matchingCit) {
+                          onOpenPage={(p, n) => {
+                            // Nhãn [p.X:n] chỉ đích danh thẻ thứ n. Nhãn không số thì chỉ mở khi mọi thẻ cùng một tài liệu,
+                            // không đoán giữa nhiều tài liệu (mở nhầm tài liệu tệ hơn không mở).
+                            const cits = msg.citations || [];
+                            const oneDoc = new Set(cits.map((c) => c.file_id)).size === 1;
+                            const matchingCit = (n ? cits[n - 1] : undefined) || (oneDoc ? cits[0] : undefined);
+                            if (!matchingCit) {
+                              toast.info('Chưa xác định được tài liệu của trích dẫn này. Đồng chí bấm thẻ trích dẫn bên dưới.', { duration: 3500 });
+                            } else {
                               handleOpenPdf(
                                 matchingCit.file_id,
                                 p,
@@ -543,6 +632,40 @@ export const AIChatDrawer: React.FC = () => {
                             }
                           }}
                         />
+                      )}
+
+                      {/* Danh sách theo người ký còn tài liệu chưa hiện */}
+                      {msg.sender !== 'user' && msg.text.includes('gõ "xem thêm"') && (
+                        <button
+                          type="button"
+                          disabled={loading}
+                          onClick={() => handleSend('xem thêm')}
+                          className="mt-2.5 min-h-[44px] px-4 rounded-xl text-xs font-bold border border-emerald-700/40 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-700/10 cursor-pointer disabled:opacity-50"
+                        >
+                          Xem thêm
+                        </button>
+                      )}
+
+                      {msg.sender !== 'user' && msg.question && canCopy(msg) && (
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(msg.text)}
+                          className="mt-2.5 mr-2 min-h-[44px] px-3 rounded-xl text-[11px] font-bold border border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-emerald-700 hover:border-emerald-700/50 cursor-pointer"
+                        >
+                          Sao chép
+                        </button>
+                      )}
+
+                      {/* Báo câu trả lời sai: máy chủ lưu câu hỏi để sửa */}
+                      {msg.sender !== 'user' && msg.question && (
+                        <button
+                          type="button"
+                          disabled={reportedIds.includes(msg.id)}
+                          onClick={() => handleReportWrong(msg)}
+                          className="mt-2.5 min-h-[44px] px-3 rounded-xl text-[11px] font-bold border border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-red-700 hover:border-red-700/50 cursor-pointer disabled:opacity-60 disabled:cursor-default"
+                        >
+                          {reportedIds.includes(msg.id) ? 'Đã ghi nhận báo sai' : 'Báo câu trả lời sai'}
+                        </button>
                       )}
 
                       {/* NÚT QUÉT VÂN TAY NẾU CÓ CỜ requires_biometric */}
@@ -613,6 +736,7 @@ export const AIChatDrawer: React.FC = () => {
                                       <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 px-1.5 py-0.2 rounded bg-emerald-500/10 shrink-0">
                                         Trang {c.page || 1}
                                       </span>
+                                      <SecurityLevelBadge level={parseSecurityLevel(c.security_level_id ?? c.security_level_name)} />
                                     </div>
                                     <div className="text-xs font-bold text-slate-900 dark:text-white truncate group-hover/cit:text-emerald-600 dark:group-hover/cit:text-emerald-400 transition-colors mt-0.5">
                                       {c.title || c.document_code || 'Văn bản bảo mật'}
@@ -635,7 +759,7 @@ export const AIChatDrawer: React.FC = () => {
 
                 {/* Trạng thái AI đang suy nghĩ — bong bóng 3 dấu chấm nhấp nháy theo sóng */}
                 {loading && (
-                  <AIThinkingBubble isDecrypting={isDecryptingRetry} />
+                  <AIThinkingBubble isDecrypting={isDecryptingRetry} onStop={() => abortRef.current?.abort()} />
                 )}
 
                 <div ref={messagesEndRef} />
@@ -643,6 +767,54 @@ export const AIChatDrawer: React.FC = () => {
 
               {/* THANH NHẬP LIỆU GHIM CỐ ĐỊNH Ở ĐÁY (SẠCH SẼ, SÁNG SỦA Ở LIGHT MODE) */}
               <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f172a] shrink-0 shadow-2xs">
+                {/* Tài khoản cấp 3 trở lên: mặc định chỉ tìm cấp 1-2, có chỗ mở khoá tài liệu cấp cao. Không nêu số tài liệu đang ẩn. */}
+                {accountLevel >= 3 && (
+                  <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2">
+                    <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                      <SecurityLevelBadge level={1} />
+                      <SecurityLevelBadge level={2} />
+                      {unlock &&
+                        [3, 4, 5].filter((l) => l <= unlock.level).map((l) => <SecurityLevelBadge key={l} level={l} />)}
+                      {unlock && (
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                          giữ đến khi đăng xuất
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {!unlock && (
+                        <button
+                          type="button"
+                          onClick={() => setUnlockScanOpen(true)}
+                          className="min-h-[44px] px-3 rounded-xl text-xs font-bold border border-amber-500/50 text-amber-800 dark:text-amber-300 hover:bg-amber-500/10 flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <LockOpen className="w-4 h-4" />
+                          <span>Mở cấp 3 (vân tay)</span>
+                        </button>
+                      )}
+                      {unlock && accountLevel >= 4 && unlock.level < accountLevel && (
+                        <button
+                          type="button"
+                          onClick={() => setUnlockPinOpen(true)}
+                          className="min-h-[44px] px-3 rounded-xl text-xs font-bold border border-orange-500/50 text-orange-800 dark:text-orange-300 hover:bg-orange-500/10 flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <LockOpen className="w-4 h-4" />
+                          <span>{accountLevel === 4 ? 'Mở thêm cấp 4 (PIN)' : 'Mở thêm cấp 4-5 (PIN)'}</span>
+                        </button>
+                      )}
+                      {unlock && (
+                        <button
+                          type="button"
+                          onClick={() => setUnlock(null)}
+                          className="min-h-[44px] px-3 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Lock className="w-4 h-4" />
+                          <span>Khoá lại</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
                 <div
                   className={`flex items-end rounded-2xl px-3.5 py-2 border transition-all duration-200 ${
                     isDark
@@ -665,9 +837,9 @@ export const AIChatDrawer: React.FC = () => {
                         handleSend();
                       }
                     }}
-                    placeholder="Tra cứu quy định, văn thư, hỏi đáp kế hoạch tác chiến..."
+                    placeholder={isGuest ? 'Đăng nhập tài khoản cán bộ để đặt câu hỏi' : 'Tra cứu quy định, văn thư, hỏi đáp kế hoạch tác chiến...'}
                     className="flex-1 bg-transparent text-xs sm:text-sm focus:outline-none px-1 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 resize-none max-h-[120px] py-1.5 scrollbar-thin"
-                    disabled={loading}
+                    disabled={loading || isGuest}
                   />
 
                   <button
@@ -686,7 +858,7 @@ export const AIChatDrawer: React.FC = () => {
                   </button>
                 </div>
                 <div className="text-[10px] text-slate-400 dark:text-slate-500 text-center mt-2">
-                  Nhấn Enter để gửi • Shift + Enter để xuống dòng • Esc để đóng khung chat
+                  {isGuest ? 'Esc để đóng khung chat' : 'Nhấn Enter để gửi • Shift + Enter để xuống dòng • Esc để đóng khung chat'}
                 </div>
               </div>
             </motion.div>
@@ -699,6 +871,25 @@ export const AIChatDrawer: React.FC = () => {
         fileId={targetScanFileId}
         onSuccess={handleFingerprintSuccess}
         onCancel={() => setScanModalOpen(false)}
+      />
+
+      {/* Bậc vân tay: mã giả LEVEL:3 để máy chủ cấp token cấp 3, không theo tài liệu */}
+      <FingerprintScanModal
+        open={unlockScanOpen}
+        fileId="LEVEL:3"
+        onSuccess={(token) => handleUnlockSuccess(token, 3)}
+        onCancel={() => setUnlockScanOpen(false)}
+      />
+
+      {/* Bậc PIN: dựa trên token vân tay cấp 3 đang có, thêm cấp 4-5 */}
+      <PinVerifyModal
+        open={unlockPinOpen}
+        pinChallengeToken=""
+        unlockToken={unlock?.token}
+        securityLevelId={accountLevel}
+        documentLabel={accountLevel === 4 ? 'Tài liệu cấp 4' : 'Tài liệu cấp 4-5'}
+        onSuccess={(token) => handleUnlockSuccess(token, accountLevel)}
+        onCancel={() => setUnlockPinOpen(false)}
       />
 
       <DocumentPreviewModal
@@ -720,7 +911,7 @@ export const AIChatDrawer: React.FC = () => {
 // ==========================================
 interface AIMessageRendererProps {
   text: string;
-  onOpenPage?: (page: number) => void;
+  onOpenPage?: (page: number, citationNo?: number) => void;
 }
 
 /**
@@ -995,12 +1186,12 @@ const AIMessageRenderer: React.FC<AIMessageRendererProps> = ({ text, onOpenPage 
 // Hàm phân tích định dạng nội tuyến: In đậm, Mã nội tuyến, Trang trích dẫn
 function renderInlineFormatted(
   text: string,
-  onOpenPage?: (page: number) => void
+  onOpenPage?: (page: number, citationNo?: number) => void
 ): React.ReactNode {
   if (!text) return null;
 
   // Regex nhận diện **in đậm**, `mã`, [p.XX]
-  const regex = /(\*\*[^*]+\*\*|`[^`]+`|\[p\.\d+\])/g;
+  const regex = /(\*\*[^*]+\*\*|`[^`]+`|\[p\.\d+(?::\d+)?\])/g;
   const parts = text.split(regex);
 
   return parts.map((part, index) => {
@@ -1021,13 +1212,15 @@ function renderInlineFormatted(
         </code>
       );
     }
-    if (/^\[p\.\d+\]$/.test(part)) {
-      const pageNum = parseInt(part.replace(/[^\d]/g, ''), 10);
+    const tag = /^\[p\.(\d+)(?::(\d+))?\]$/.exec(part);
+    if (tag) {
+      const pageNum = Number(tag[1]);
+      const citationNo = tag[2] ? Number(tag[2]) : undefined;
       return (
         <button
           key={index}
           type="button"
-          onClick={() => onOpenPage?.(pageNum)}
+          onClick={() => onOpenPage?.(pageNum, citationNo)}
           className="inline-flex items-center gap-1 px-1.5 py-0.2 mx-0.5 rounded-md text-[10px] font-bold font-mono text-amber-900 bg-amber-500/15 border border-amber-600/30 dark:text-amber-300 dark:bg-amber-500/20 hover:bg-amber-500/30 transition-colors cursor-pointer align-baseline"
           title={`Bấm để mở xem Toàn màn hình tại trang ${pageNum}`}
         >

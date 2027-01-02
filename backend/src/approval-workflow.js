@@ -49,6 +49,9 @@ const EXCLUDED_PATHS = [
   /^\/api\/admin\/users\/[^/]+\/pin\/generate$/,
   // Lưu tiến độ đọc của chính mình: thao tác cá nhân, không cần duyệt
   /^\/api\/library\/[^/]+\/reading$/,
+  // Lượt xem, yêu thích, dấu trang: cũng là thao tác cá nhân (handler tự đòi đăng nhập, lọc theo người dùng)
+  /^\/api\/library\/[^/]+\/(view|favorite)$/,
+  /^\/api\/library\/[^/]+\/bookmarks(\/[^/]+)?$/,
   // Cảnh báo chụp màn hình: ghi nhật ký an ninh cho mọi người dùng, không qua duyệt
   /^\/api\/security\/screenshot-alert$/,
 ];
@@ -624,9 +627,55 @@ module.exports = function createApprovalWorkflow({
     );
   }
 
+  /**
+   * Phạm vi được xem của một người khi quyền DOC_VIEW đang bị khoá bảo vệ, dùng cho đường không đi qua enforceViewGate (chat AI là POST).
+   * Chỉ đọc: không tự tạo yêu cầu duyệt. null = không bị hạn chế.
+   * list: đã được duyệt xem trang danh sách. files: file_id của các văn bản đã được duyệt xem (còn hạn).
+   * Lỗi khi kiểm thì đóng an toàn: không được xem gì.
+   */
+  async function viewScope(user) {
+    try {
+      if (VIEW_GATE_MODE === 'false' || VIEW_GATE_MODE === 'dry-run') return null;
+      if (!user?.user_id || user.user_id === 'GUEST' || isProtectedAdmin(user)) return null;
+      await loadProtectedPermissions();
+      if (!isCodeProtected('DOC_VIEW')) return null;
+      if (!(await getUserPermissions(user.user_id)).includes('DOC_VIEW')) return null;
+      const permId = codeToIdMap.get('DOC_VIEW') || codeToIdMap.get(PROTECTION_ALIASES.DOC_VIEW) || 'DOC_VIEW';
+      const pool = await getPool();
+      const rows = (await pool.request()
+        .input('uid', sql.VarChar(50), user.user_id)
+        .input('perm', sql.VarChar(50), permId)
+        .input('minutes', sql.Int, VIEW_GRANT_MINUTES)
+        .query(`SELECT DISTINCT http_path FROM APPROVAL_REQUEST
+                WHERE requester_id = @uid AND http_method = 'GET' AND required_permission = @perm
+                  AND status IN ('APPROVED', 'EXECUTED') AND reviewed_at >= DATEADD(minute, -@minutes, GETDATE())`)).recordset || [];
+      let list = false;
+      const refs = [];
+      for (const { http_path: p } of rows) {
+        if (p === '/api/documents') { list = true; continue; }
+        const m = /^\/api\/documents\/([^/]+)/.exec(String(p || ''));
+        if (!m) continue;
+        try { refs.push(decodeURIComponent(m[1])); } catch { refs.push(m[1]); }
+      }
+      const files = new Set();
+      if (refs.length) {
+        // Đường dẫn có thể ghi file_id hoặc số hiệu văn bản
+        const found = await pool.request().input('refs', sql.NVarChar(sql.MAX), JSON.stringify(refs)).query(
+          `SELECT file_id FROM DOCUMENT WHERE file_id IN (SELECT id FROM OPENJSON(@refs) WITH (id VARCHAR(100) '$'))
+             OR document_code IN (SELECT id FROM OPENJSON(@refs) WITH (id NVARCHAR(100) '$'))`);
+        for (const d of found.recordset || []) files.add(String(d.file_id));
+      }
+      return { list, files };
+    } catch (err) {
+      console.error('[approval] viewScope:', err.message);
+      return { list: false, files: new Set() };
+    }
+  }
+
   return {
     approvalInterceptor,
     enforceViewGate,
+    viewScope,
     isPermissionLocked,
     loadProtectedPermissions,
     isProtectedAdmin,

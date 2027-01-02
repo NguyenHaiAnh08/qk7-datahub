@@ -9,7 +9,8 @@
     "start": "node --max-old-space-size=4096 server.js",
     "dev": "node server.js",
     "setup:passwords": "node setup-passwords.js",
-    "test": "node -c server.js && node -c pdf-parser.js"
+    "test:y-hoi": "node --test test/ai-intent.test.js",
+    "test": "node -c server.js && node -c pdf-parser.js && node --test test/xoa-sach.test.js test/protected-admin.test.js test/ai-dem-liet-ke.test.js test/ai-article.test.js test/ai-unlock.test.js test/unlock-pin.test.js test/clause-tree.test.js test/ai-clause.test.js test/ai-bo-luat.test.js test/ai-ngu-canh.test.js test/ai-sentence-vec.test.js test/ai-fact-check.test.js test/ai-structured.test.js test/ai-boundary.test.js test/ai-view-scope.test.js test/ai-injection.test.js test/ai-budget.test.js test/ai-causal.test.js test/ai-bang.test.js test/ocr-book.test.js test/redact-paths.test.js test/ai-reranker.test.js test/ai-chat-log.test.js test/ai-messages.test.js test/ai-nhan-cau.test.js test/page-quality.test.js test/form-scan-ten-tep.test.js test/ocr-edit.test.js test/ocr-o-bang.test.js test/ngay-hop-le.test.js test/ai-tra-cuu.test.js test/ai-doc-tools.test.js test/console-mau.test.js test/ai-khoi-phuc-dau.test.js test/ai-tach-ve.test.js test/ai-don-kho.test.js test/ai-hay-hoi.test.js test/ai-dap-thang.test.js test/ai-hoi-lai.test.js"
   },
   "keywords": [],
   "author": "",
@@ -24,7 +25,7 @@
     "dotenv": "^18.0.7",
     "express": "^5.2.1",
     "express-rate-limit": "^8.7.1",
-    "fast-xml-parser": "^5.12.0",
+    "fast-xml-parser": "^5.12.1",
     "firecrawl-pdf-inspector": "^1.0.0",
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.3",
@@ -37,6 +38,6 @@
     "sharp": "^0.35.5",
     "swagger-ui-express": "^5.0.1",
     "tesseract.js": "^7.0.0",
-    "ws": "^8.22.0"
+    "ws": "^8.23.1"
   }
 }

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Landmark, ShieldCheck } from 'lucide-react';
+import { Landmark } from 'lucide-react';
 import { BuildingManagerPanel } from '../components/lectures/BuildingManagerPanel';
 import { useAuth } from '../hooks/useAuth';
 

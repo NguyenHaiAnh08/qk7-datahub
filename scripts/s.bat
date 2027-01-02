@@ -34,8 +34,8 @@ echo ==========================================
 echo.
 
 REM --- Kiem tra va giai phong port 8000, 8001, 8002 neu bi chiem ---
-echo [0/3] Kiem tra va giai phong port %PORT_BACKEND%, 8001, %PORT_OCR%...
-powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $pids = (Get-NetTCPConnection -LocalPort %PORT_BACKEND%,8001,%PORT_OCR% -ErrorAction SilentlyContinue).OwningProcess | Where-Object { $_ -gt 0 } | Select-Object -Unique; if ($pids) { Write-Host ('[CANH BAO] Phat hien port dang bi chiem boi PID: ' + ($pids -join ', ') + '. Dang giai phong...'); Stop-Process -Id $pids -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 800; Write-Host '[OK] Da giai phong port thanh cong.' } else { Write-Host '[OK] Cac port dang san sang.' } } catch { Write-Host '[OK] Cac port dang san sang.' }; exit 0"
+echo [0/3] Kiem tra va giai phong port %PORT_BACKEND%, 8001, %PORT_OCR%, 8003, 8004...
+powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $pids = (Get-NetTCPConnection -LocalPort 8099,%PORT_BACKEND%,8001,%PORT_OCR%,8003,8004 -ErrorAction SilentlyContinue).OwningProcess | Where-Object { $_ -gt 0 } | Select-Object -Unique; if ($pids) { Write-Host ('[CANH BAO] Phat hien port dang bi chiem boi PID: ' + ($pids -join ', ') + '. Dang giai phong...'); Stop-Process -Id $pids -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 800; Write-Host '[OK] Da giai phong port thanh cong.' } else { Write-Host '[OK] Cac port dang san sang.' } } catch { Write-Host '[OK] Cac port dang san sang.' }; exit 0"
 echo.
 
 REM --- 1. Backend ---
@@ -59,7 +59,30 @@ if exist "%ROOT%boxchat\s.bat" (
     start "QK7 AI" cmd /k "cd /d "%ROOT%boxchat" && (if exist venv\Scripts\activate.bat call venv\Scripts\activate.bat) & python main.py"
 )
 
-REM --- 3. OCR Microservice (MonkeyOCRv2 / PaddleOCR) ---
+REM --- Dong co OCR moi (:8003, chi trong may). Chua cai dat thi ocr-service dung dong co cu ---
+if exist "%ROOT%ocr-nang-cao\venv\Scripts\python.exe" (
+    start "QK7 OCR nang cao" cmd /k "cd /d "%ROOT%ocr-nang-cao" && start.bat"
+) else (
+    echo [CANH BAO] Chua cai ocr-nang-cao ^(chay setup\ocr-nang-cao-setup.bat^). OCR dung dong co cu.
+)
+
+REM --- Reranker (:8004, chi trong may): xep lai cau nguon cho chat AI. Chi chay khi AI_RERANKER_ENABLED=1 (backend\.env) va co model ---
+REM Backend chi goi reranker khi co bat, nen bat co ma khong dung chi ton RAM. doi-ip.bat tu dat 1 khi may co model.
+if not defined RERANKER_MODEL_DIR set "RERANKER_MODEL_DIR=%ROOT%..\models\bge-reranker-v2-m3-int8"
+set "RERANKER_OFF=1"
+findstr /r /i /c:"^ *AI_RERANKER_ENABLED *= *1 *$" /c:"^ *AI_RERANKER_ENABLED *= *true *$" /c:"^ *AI_RERANKER_ENABLED *= *on *$" "%ROOT%.env" "%ROOT%backend\.env" >nul 2>&1
+if not errorlevel 1 set "RERANKER_OFF=0"
+if /i "%AI_RERANKER_ENABLED%"=="1" set "RERANKER_OFF=0"
+if "%RERANKER_OFF%"=="1" (
+    echo [OK] Reranker chua bat ^(AI_RERANKER_ENABLED khac 1^) - khong chay dich vu :8004. Muon dung: dat AI_RERANKER_ENABLED=1 trong backend\.env.
+) else if exist "%RERANKER_MODEL_DIR%\model.onnx" (
+    echo Khoi dong Reranker ^(:8004^)...
+    start "QK7 Reranker" cmd /k "cd /d "%ROOT%reranker-service" && start.bat"
+) else (
+    echo [CANH BAO] Khong co model reranker tai "%RERANKER_MODEL_DIR%". Chat AI xep hang cau nhu cu.
+)
+
+REM --- 3. OCR Microservice (PaddleOCR + VietOCR) ---
 echo [3/3] Khoi dong OCR Microservice (:%PORT_OCR%)...
 if exist "%ROOT%ocr-service\start-ocr.bat" (
     start "QK7 OCR" cmd /k "cd /d "%ROOT%ocr-service" && set "PORT=%PORT_OCR%" && set "OCR_PORT=%PORT_OCR%" && start-ocr.bat"
@@ -77,6 +100,12 @@ if errorlevel 1 (
     echo [OK] Da goi DNS noi bo - bam Yes o hop thoai Administrator neu duoc hoi.
 ) else (
     echo [CANH BAO] Khong tim thay scripts\start-dns.bat
+)
+
+REM --- 5. Bo giam sat: dich vu sap hoac treo thi tu khoi dong lai (bo cu da dong o buoc 0) ---
+if exist "%~dp0giam-sat.bat" (
+    start "QK7 Giam sat" cmd /c ""%~dp0giam-sat.bat""
+    echo [OK] Da mo bo giam sat dich vu.
 )
 
 echo.

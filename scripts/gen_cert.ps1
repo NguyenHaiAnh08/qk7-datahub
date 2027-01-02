@@ -39,7 +39,7 @@ Write-Host "  Che do: $Mode | IP: $Domain | Ten mien: $Hostname" -ForegroundColo
 Write-Host "=======================================================================" -ForegroundColor Cyan
 
 if ($Mode -eq "military-pki") {
-    $pkiScript = Join-Path $ScriptDir "setup-military-pki.ps1"
+    $pkiScript = Join-Path $ScriptDir "..\setup\setup-military-pki.ps1"
     if (-not (Test-Path $pkiScript)) {
         Write-Error "Khong tim thay $pkiScript"
         exit 1
@@ -61,7 +61,7 @@ if ($Mode -eq "military-pki") {
     }
     if (-not $mkcertExe) {
         Write-Warning "Khong tim thay 'mkcert' trong PATH hoac deploy\https\may-chu\. Tu dong chuyen sang che do Private Military PKI (OpenSSL Air-Gap)..."
-        $pkiScript = Join-Path $ScriptDir "setup-military-pki.ps1"
+        $pkiScript = Join-Path $ScriptDir "..\setup\setup-military-pki.ps1"
         if (Test-Path $pkiScript) {
             & $pkiScript -ServerIP $Domain -Hostname $Hostname
             exit $LASTEXITCODE

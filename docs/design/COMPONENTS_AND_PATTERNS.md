@@ -15,7 +15,9 @@ Tài liệu hướng dẫn cách lắp ráp màn hình nghiệp vụ nhất quá
   - Không dùng viền kẻ dọc chằng chịt; chỉ dùng đường phân cách hàng ngang mảnh (`#f1f5f9` Light / `#1e293b` Dark) và hover hàng nhẹ (`rgba(22,101,52,0.06)` Light / `rgba(16,185,129,0.12)` Dark).
   - Các cột **Mã hiệu, IP, Thời gian, Dung lượng, Số lượng** dùng `Be Vietnam Pro` kết hợp `tabular-nums` và căn lề nhất quán (cột số căn phải hoặc giữa theo chuẩn cột; cột văn bản căn trái), không dùng font monospace lập trình.
   - Dữ liệu `User-Agent` tại `SessionsPage` được phân tích gọn thành `HĐH • Trình duyệt` kèm icon thiết bị, không đổ nguyên chuỗi thô làm xô cột.
-- **Phân trang:** Toàn bộ bảng/lưới phân trang dùng thống nhất [`PaginationBar.tsx`](../../frontend/src/components/common/PaginationBar.tsx) kết hợp `PageTransitionStage.tsx` khi chuyển trang.
+- **Phân trang cố định toàn hệ thống (Lucian UX/UI Prompt #449 + #043):**
+  - Toàn bộ bảng, lưới thẻ, kệ sách và danh sách có phân trang trên mọi trang/modal/drawer **BẮT BUỘC** dùng duy nhất [`PaginationBar.tsx`](../../frontend/src/components/common/PaginationBar.tsx) (cửa sổ trượt tối đa 7 khe `1 2 3 4 5 ... N`, cuộn chữ số `#449`, viên thuốc trượt kéo giãn `#043`, neo vị trí cuộn chống nhảy trang) kết hợp [`PageTransitionStage.tsx`](../../frontend/src/components/common/PageTransitionStage.tsx) (`usePageTransition`) cho hiệu ứng sóng chuyển trang.
+  - Khi dùng Ant Design `<Table>`, bắt buộc đặt `pagination={false}` và gắn `PaginationBar` ở chân bảng. **Nghiêm cấm** tự tạo nút `Trước / Sau` thủ công hay dùng `<Pagination>` mặc định của Ant Design.
 
 ---
 
@@ -43,6 +45,11 @@ Mọi giao diện chạm tài liệu mật phải thể hiện rõ trạng thái
   - Thông báo lỗi validation hiển thị ngay dưới trường bị lỗi bằng màu Đỏ Quân Kỳ (`#b91c1c` / `#f87171`) kèm câu hướng dẫn sửa ngắn gọn.
 - **Sắp xếp thứ tự danh mục / quyền:**
   - Dùng kéo-thả trực quan với tay cầm `GripVertical` (như tab Cấu hình Quyền tại `AdminDashboardPage`), không bắt nhập số thứ tự thủ công.
+- **Nền mờ phía sau Modal / Drawer ("layout sau") thống nhất Light / Dark Mode:**
+  - Mọi Modal, Drawer, ConfirmDialog hoặc Overlay (`fixed inset-0`) bắt buộc dùng lớp phủ sáng mờ dịu ở Light Mode và tối mờ ở Dark Mode: `bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200`.
+  - Lớp phủ của Ant Design (`.ant-modal-mask`, `.ant-drawer-mask`) và ngăn kéo AI (`.ai-drawer-backdrop`) đồng bộ chuẩn `rgba(255, 255, 255, 0.8)` (Light) / `rgba(2, 6, 23, 0.75)` (Dark) trong `frontend/src/index.css`. Không dùng `bg-black/*` hay `bg-slate-950/*` đơn lẻ.
+- **Avatar người dùng & Chatbox:**
+  - Avatar hiển thị chữ viết tắt hoặc icon trên nền màu (Header, bảng quản trị, modal kiểm duyệt, Trợ lý AI Chatbox) bắt buộc dùng `qk7-avatar-white !text-white` để chữ luôn trắng rõ ràng ở cả Light Mode lẫn Dark Mode.
 - **Hành động Phá hủy (Xóa vĩnh viễn / Ngắt phiên / Hạ quyền):**
   - Sử dụng [`ConfirmDialog.tsx`](../../frontend/src/components/common/ConfirmDialog.tsx) tông màu Đỏ Quân Kỳ, ghi rõ đối tượng bị tác động (ví dụ: mã văn bản, số phiên) và yêu cầu xác nhận 2 bước với thao tác không thể hoàn tác.
 
@@ -115,3 +122,18 @@ Nhân sự `uiverse-galaxy` quản lý **3,802 thành phần UI thủ công** t�
   - **Tổng Quan Bài Giảng Số:** Xanh Dương Học Viện (`blue`).
   - **Tổng Quan Thư Viện Số:** Vàng Kim / Hổ Phách (`amber`).
 - Trạng thái thu gọn của cả 3 khung thống nhất dùng nút mở rộng **`Bấm để xem chi tiết`** màu xanh lá (`text-emerald-600 dark:text-emerald-400`).
+
+### 7.5. Trang Đăng nhập: Một Khung, Hai Cổng
+- [`DualGatewayPortal.tsx`](../../frontend/src/components/auth/DualGatewayPortal.tsx) giữ khung, logo và hai biểu mẫu. Dưới logo là thanh viên thuốc [`PortalPillTabs.tsx`](../../frontend/src/components/auth/PortalPillTabs.tsx) (Lucian UX/UI #039, MIT): *Trung Tâm Dữ Liệu Số* bên trái, mặc định; *Hệ Thống Quản Lý Đào Tạo* bên phải. Phím mũi tên trái/phải chuyển được.
+- Hai biểu mẫu trượt như hai trang liền nhau, cách nhau đúng một bề rộng khung nên không đè lên nhau. Bấm dồn thì đi tiếp từ chỗ đang đứng. Bật "giảm chuyển động" thì đổi ngay, không trượt.
+- Hai biểu mẫu luôn nằm sẵn trong trang nên chữ đã gõ được giữ khi chuyển cổng.
+- **Bài học về phần tử thừa:** ẩn một khối bằng `visibility: hidden` chưa đủ khi bên trong có nút dùng `transition-all`, vì nút giữ hình thêm đúng thời gian chuyển của nó. Phải kèm `opacity: 0` ở khối ngoài.
+
+### 7.6. Nút Gạt `SpringSwitch` & Cài đặt Nền Đăng nhập
+- [`SpringSwitch.tsx`](../../frontend/src/components/common/SpringSwitch.tsx) (Lucian UX/UI #433, MIT) là nút gạt bật/tắt dùng chung: núm giãn khi nhấn giữ rồi trượt sang, bấm được cả hàng, dùng được `Tab` và `Space`.
+- [`LoginSettings.tsx`](../../frontend/src/components/auth/LoginSettings.tsx): nút bánh răng cạnh nút Máy tính/iPad, mở khung hai nút gạt *Video chạy nền đăng nhập* và *Trống đồng xoay*. Cả hai luôn bật khi mở trang, **không lưu** lựa chọn.
+- Tắt video thì GIF mờ dần về ảnh tĩnh `videos/tech-matrix-bg-poster.webp` rồi được gỡ khỏi trang. Tắt trống đồng thì dừng tại góc đang xoay.
+
+### 7.7. Báo Thao tác Sai bằng Rung (`useShake`)
+- Hook [`useShake.ts`](../../frontend/src/hooks/useShake.ts) rung ngang phần tử 450ms; bật "giảm chuyển động" thì nhấp nháy tại chỗ.
+- Đang dùng cho hình vân tay khi quét không khớp, luôn đi kèm chữ *"Vân tay không khớp"*. Không dùng rung làm dấu hiệu duy nhất.

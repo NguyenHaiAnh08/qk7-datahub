@@ -16,7 +16,6 @@ import {
   Building,
   FileText,
   Shield,
-  Activity,
   RotateCw,
   Plus,
   Pencil,
@@ -27,33 +26,27 @@ import {
   HardDrive,
   History,
   Save,
-  ChevronLeft,
-  ChevronRight,
   Award,
   Briefcase,
   UserCheck,
-  Monitor,
   ShieldCheck,
   GripVertical,
-  Bell,
   AlertCircle,
-  Lock,
   GraduationCap,
-  BookOpen,
-  CheckCircle2,
-  Clock,
   ChevronDown,
   ChevronUp,
   Database,
   Fingerprint,
   Sparkles,
   ArrowUpDown,
+  ArrowUpRight,
   Library,
-  Eye,
 } from 'lucide-react';
 
 import { TrashPage } from './TrashPage';
 import { SessionsPage } from './SessionsPage';
+import { SystemHealthPage } from './SystemHealthPage';
+import { OcrProgressPage } from './OcrProgressPage';
 import { useAuth } from '../hooks/useAuth';
 import { useDeviceMode } from '../contexts/DeviceModeContext';
 import { Header } from '../components/common/Header';
@@ -63,8 +56,6 @@ import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { PaginationBar } from '../components/common/PaginationBar';
 import { usePageTransition } from '../components/common/PageTransitionStage';
 import { TacticalEmptyState } from '../components/common/TacticalEmptyState';
-import { StatCard } from '../components/dashboard/StatCard';
-import { DistributionChart } from '../components/dashboard/DistributionChart';
 import { UnitTreeTable, getUnitCategory } from '../components/dashboard/UnitTreeTable';
 import { SecurityAuditLog } from '../components/dashboard/SecurityAuditLog';
 import { UserTable } from '../components/users/UserTable';
@@ -79,20 +70,31 @@ import { ProtectedPermissionsConfigPage } from './ProtectedPermissionsConfigPage
 import { isApprovalRequired } from '../utils/approvalUtils';
 import { useApprovalContext } from '../contexts/ApprovalContext';
 import { PERMISSION_GROUP_CODES, getPermissionGroup, orderPermissionGroups } from '../constants/permissionGroups';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Tooltip } from 'antd';
+import { LibraryOverview } from '../components/library/LibraryOverview';
+import { LibraryProposalsAdminPanel, LibraryCategoriesAdminPanel } from '../components/library/LibraryAdminPanels';
+import { SchoolOverviewSection } from '../components/portal/SchoolOverviewSection';
+import { LectureOverviewSection } from '../components/lectures/LectureOverviewSection';
+import { TourButton } from '../components/common/TourButton';
+import { ROUTE_PATHS } from '../routes/routePaths';
 
 import { dashboardApi } from '../services/dashboardApi';
+import { documentsApi } from '../services/documentsApi';
 import { permissionService } from '../services/permissionService';
 import { usersApi } from '../services/usersApi';
 import { lectureService } from '../services/lectureService';
 import { libraryService } from '../services/libraryService';
+import { getMainIssuingUnits, getSchoolDepartmentsTree } from '../utils/unitTree';
 import { reviewStageOf } from '../types/lecture';
+import type { Lecture, Subject } from '../types/lecture';
 import type { LibraryItem, LibraryStats } from '../types/library';
 import { formatFileSize } from '../utils/formatFileSize';
 import {
   User,
   AdminStats,
+  DocumentItem,
+  MetaData,
   Role,
   Permission,
   Unit,
@@ -144,7 +146,7 @@ const getNextPositionId = (positions: MilitaryPosition[]): string => {
   return `P-${String(candidate).padStart(2, '0')}`;
 };
 
-// Cấu hình hiển thị chuẩn quân sự cho 5 Cấp Độ Bảo Mật Dữ Liệu
+// Cấu hình hiển thị chuẩn quân sự cho 5 Cấp Độ Bảo Mật Dữ Liệu (khớp 100% docs/design/DESIGN.md §2.2)
 const LEVEL_CONFIGS: Record<number, {
   label: string;
   badgeBg: string;
@@ -156,46 +158,46 @@ const LEVEL_CONFIGS: Record<number, {
 }> = {
   1: {
     label: 'Công khai',
-    badgeBg: 'bg-emerald-500/15',
-    badgeText: 'text-emerald-700 dark:text-emerald-300',
-    border: 'border-emerald-500/30',
-    badgeDot: 'bg-emerald-500',
+    badgeBg: 'bg-slate-100 dark:bg-slate-800/80',
+    badgeText: 'text-slate-700 dark:text-slate-300',
+    border: 'border-slate-300 dark:border-slate-700',
+    badgeDot: 'bg-slate-500',
     requires2FA: false,
     desc: 'Phổ biến rộng rãi, cán bộ chiến sĩ và công chúng được phép tiếp cận',
   },
   2: {
     label: 'Nội bộ',
-    badgeBg: 'bg-sky-500/15',
-    badgeText: 'text-sky-700 dark:text-sky-300',
-    border: 'border-sky-500/30',
-    badgeDot: 'bg-sky-500',
+    badgeBg: 'bg-emerald-500/15',
+    badgeText: 'text-[#166534] dark:text-emerald-300',
+    border: 'border-emerald-500/35',
+    badgeDot: 'bg-emerald-600',
     requires2FA: false,
     desc: 'Lưu hành trong nội bộ đơn vị, không công khai ra ngoài mạng diện rộng',
   },
   3: {
     label: 'Mật',
     badgeBg: 'bg-amber-500/15',
-    badgeText: 'text-amber-700 dark:text-amber-300',
-    border: 'border-amber-500/30',
+    badgeText: 'text-amber-800 dark:text-amber-300',
+    border: 'border-amber-500/35',
     badgeDot: 'bg-amber-500',
     requires2FA: true,
     desc: 'Bí mật quân sự; bắt buộc quét vân tay 2FA cấp token 5 phút để giải mã / xem',
   },
   4: {
     label: 'Tối mật',
-    badgeBg: 'bg-rose-500/15',
-    badgeText: 'text-rose-700 dark:text-rose-300',
-    border: 'border-rose-500/30',
-    badgeDot: 'bg-rose-500',
+    badgeBg: 'bg-orange-500/15',
+    badgeText: 'text-orange-800 dark:text-orange-300',
+    border: 'border-orange-500/35',
+    badgeDot: 'bg-orange-600',
     requires2FA: true,
     desc: 'Tài liệu tối mật tác chiến; chỉ dành cho cán bộ có thẩm quyền cấp 4 kèm vân tay',
   },
   5: {
     label: 'Tuyệt mật',
-    badgeBg: 'bg-purple-500/15',
-    badgeText: 'text-purple-700 dark:text-purple-300',
-    border: 'border-purple-500/30',
-    badgeDot: 'bg-purple-500',
+    badgeBg: 'bg-red-500/15',
+    badgeText: 'text-[#b91c1c] dark:text-red-300',
+    border: 'border-red-500/35',
+    badgeDot: 'bg-[#b91c1c]',
     requires2FA: true,
     desc: 'Mức mật tuyệt đối; kiểm soát nghiêm ngặt nhất với kiểm toán an ninh SOC thời gian thực',
   },
@@ -210,13 +212,13 @@ const PERMISSION_GROUPS = PERMISSION_GROUP_CODES.map((value) => ({
 }));
 
 const PERMISSION_TONES = [
-  { value: 'read',     label: '🟢 Read — Xem / tra cứu (an toàn)' },
-  { value: 'write',    label: '🟡 Write / Edit — Ghi / chỉnh sửa (cảnh báo)' },
-  { value: 'security', label: '🟣 Security — Bảo mật / phân quyền' },
-  { value: 'danger',   label: '🔴 Delete / Danger — Xóa / nguy hiểm (Đỏ Quân Kỳ)' },
+  { value: 'read',     label: 'Read — Xem / tra cứu (an toàn)' },
+  { value: 'write',    label: 'Write / Edit — Ghi / chỉnh sửa (cảnh báo)' },
+  { value: 'security', label: 'Security — Bảo mật / phân quyền' },
+  { value: 'danger',   label: 'Delete / Danger — Xóa / nguy hiểm (Đỏ Quân Kỳ)' },
 ];
 
-// Helper ánh xạ màu sắc chuẩn quân đội cho Group Badge
+// Helper ánh xạ màu sắc chuẩn quân đội cho Group Badge (loại bỏ màu tím AI purple/indigo/violet)
 const getPermissionGroupBadge = (groupCode?: string) => {
   const g = (groupCode || '').toUpperCase();
   if (g === 'DOCUMENT' || g === 'LIBRARY') {
@@ -226,22 +228,22 @@ const getPermissionGroupBadge = (groupCode?: string) => {
     return 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30';
   }
   if (g === 'ROLE') {
-    return 'bg-purple-500/15 text-purple-800 dark:text-purple-300 border-purple-500/30';
+    return 'bg-amber-500/15 text-amber-900 dark:text-amber-300 border-amber-500/35';
   }
   if (g === 'USER') {
-    return 'bg-blue-500/15 text-blue-800 dark:text-blue-300 border-blue-500/30';
+    return 'bg-sky-500/15 text-sky-800 dark:text-sky-300 border-sky-500/30';
   }
   if (g === 'FINGERPRINT') {
     return 'bg-teal-500/15 text-teal-800 dark:text-teal-300 border-teal-500/30';
   }
   if (g === 'AUDIT') {
-    return 'bg-indigo-500/15 text-indigo-800 dark:text-indigo-300 border-indigo-500/30';
+    return 'bg-slate-200/80 text-slate-800 dark:bg-slate-700/60 dark:text-slate-200 border-slate-300 dark:border-slate-600';
   }
   if (g === 'APPROVAL') {
     return 'bg-rose-500/15 text-rose-800 dark:text-rose-300 border-rose-500/30';
   }
   if (g === 'AI') {
-    return 'bg-violet-500/15 text-violet-800 dark:text-violet-300 border-violet-500/30';
+    return 'bg-cyan-500/15 text-cyan-800 dark:text-cyan-300 border-cyan-500/30';
   }
   return 'bg-sky-500/15 text-sky-800 dark:text-sky-300 border-sky-500/30';
 };
@@ -276,9 +278,10 @@ const buildPermissionFormData = (item?: Permission | null, defaultOrder = 0) => 
 // COMPONENT — CHỈ KHAI BÁO 1 LẦN
 // ============================================================
 export const AdminDashboardPage: React.FC = () => {
-  const { deviceMode, orientation, screenWidth } = useDeviceMode();
+  const { deviceMode, screenWidth } = useDeviceMode();
   const { user, isAdmin, hasPermission } = useAuth();
   const { count: approvalCount } = useApprovalContext();
+  const navigate = useNavigate();
 
   // ⭐ URL ↔ activeTab sync
   const [searchParams, setSearchParams] = useSearchParams();
@@ -322,8 +325,6 @@ export const AdminDashboardPage: React.FC = () => {
     }
   }, [visibleTabs, activeTab, handleTabChange]);
 
-  const isIPadLandscape = deviceMode === 'ipad' && orientation === 'landscape';
-  const isIPadPortrait = deviceMode === 'ipad' && orientation === 'portrait';
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
@@ -331,12 +332,19 @@ export const AdminDashboardPage: React.FC = () => {
     setSidebarCollapsed((prev) => !prev);
   };
 
-  const isPortraitMode = isIPadPortrait || (deviceMode === 'pc' && screenWidth < 1024);
-  const sidebarWidthClass = isIPadLandscape
-    ? (sidebarCollapsed ? 'w-[68px]' : 'w-[190px]')
-    : (sidebarCollapsed ? 'w-[76px]' : 'w-[260px]');
+  // Dùng Drawer trượt ngang khi ở iPad (mở từ nút cạnh "Trường Quân Sự Quân Khu 7" trên Header) hoặc màn hình PC hẹp (<1024px)
+  const isPortraitMode = deviceMode === 'ipad' || (deviceMode === 'pc' && screenWidth < 1024);
+  const currentTabInfo = useMemo(
+    () => visibleTabs.find((t) => t.id === activeTab) || visibleTabs[0],
+    [visibleTabs, activeTab]
+  );
+  const sidebarWidthClass = sidebarCollapsed ? 'w-[76px]' : 'w-[260px]';
 
   const [stats, setStats] = useState<AdminStats | null>(null);
+  const [adminDocs, setAdminDocs] = useState<DocumentItem[]>([]);
+  const [adminMeta, setAdminMeta] = useState<MetaData>({ types: [], units: [], levels: [] });
+  const [adminLectures, setAdminLectures] = useState<Lecture[]>([]);
+  const [adminSubjects, setAdminSubjects] = useState<Subject[]>([]);
   const [lectureStats, setLectureStats] = useState<{
     total: number;
     published: number;
@@ -353,39 +361,47 @@ export const AdminDashboardPage: React.FC = () => {
     readinessRate: number;
   } | null>(null);
   const [loadingLectureStats, setLoadingLectureStats] = useState(false);
+
+  const adminTqsDepartments = useMemo(
+    () => getSchoolDepartmentsTree(adminMeta.units),
+    [adminMeta.units]
+  );
+  const adminMainUnits = useMemo(
+    () => getMainIssuingUnits(adminMeta.units),
+    [adminMeta.units]
+  );
   const [libraryStats, setLibraryStats] = useState<LibraryStats | null>(null);
   const [libraryTopRead, setLibraryTopRead] = useState<LibraryItem[]>([]);
+  const [libraryTopFavorited, setLibraryTopFavorited] = useState<LibraryItem[]>([]);
   const [loadingLibraryStats, setLoadingLibraryStats] = useState(false);
   const [isDataSectionExpanded, setIsDataSectionExpanded] = useState(true);
   const [isLectureSectionExpanded, setIsLectureSectionExpanded] = useState(true);
   const [isLibrarySectionExpanded, setIsLibrarySectionExpanded] = useState(true);
   const [overviewRefreshKey, setOverviewRefreshKey] = useState(0);
-
-  const tabStripRef = React.useRef<HTMLDivElement>(null);
-
-  const scrollTabStrip = (direction: 'left' | 'right') => {
-    if (tabStripRef.current) {
-      tabStripRef.current.scrollBy({
-        left: direction === 'left' ? -220 : 220,
-        behavior: 'smooth',
-      });
-    }
-  };
-
-  const handleTabStripWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    if (e.deltaY !== 0 && tabStripRef.current) {
-      tabStripRef.current.scrollLeft += e.deltaY;
-    }
-  };
+  const [libProposalCount, setLibProposalCount] = useState(0);
+  const totalPendingSidebarCount = approvalCount + libProposalCount;
 
   useEffect(() => {
-    if (tabStripRef.current) {
-      const activeEl = tabStripRef.current.querySelector<HTMLElement>(`[data-tab-id="${activeTab}"]`);
-      if (activeEl) {
-        activeEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-      }
+    if (!hasPermission('APPROVAL_VALIDATE')) {
+      setLibProposalCount(0);
+      return;
     }
-  }, [activeTab]);
+    let cancelled = false;
+    documentsApi
+      .getPendingProposals()
+      .then((res) => {
+        if (!cancelled) {
+          const count = (res?.items || []).filter((p: any) => /^LIB-/i.test(p.file_id || '')).length;
+          setLibProposalCount(count);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [hasPermission, approvalCount]);
+
+  // (Dải tab ngang phụ bên dưới đã được lược bỏ theo yêu cầu — điều hướng danh mục iPad tập trung qua nút Header cạnh "Trường Quân Sự Quân Khu 7")
 
   // === LISTS ===
   const [usersList, setUsersList] = useState<User[]>([]);
@@ -613,8 +629,20 @@ const pinPendingCount = useMemo(
   // === LOADERS ===
   const loadStats = async () => {
     try {
-      const data = await dashboardApi.getStats();
-      setStats(data);
+      const [statsRes, docsRes, metaRes] = await Promise.allSettled([
+        // Người không có quyền (vd Chỉ huy mở tab phê duyệt) thì không gọi, kẻo nhận 403
+        hasPermission('SYSTEM_STATS_VIEW') ? dashboardApi.getStats() : Promise.resolve(null),
+        documentsApi.getDocuments({}),
+        dashboardApi.getMeta(),
+      ]);
+      if (statsRes.status === 'rejected') throw statsRes.reason;
+      if (statsRes.value) setStats(statsRes.value);
+      if (docsRes.status === 'fulfilled') {
+        setAdminDocs(docsRes.value?.items || []);
+      }
+      if (metaRes.status === 'fulfilled') {
+        setAdminMeta(metaRes.value || { types: [], units: [], levels: [] });
+      }
     } catch (err: any) {
       showToast('Lỗi tải thống kê: ' + err.message, 'error');
     }
@@ -646,10 +674,13 @@ const pinPendingCount = useMemo(
       const liveStudentsCount = liveItems.reduce((acc: number, curr: any) => acc + (curr.student_count || 0), 0);
       const liveVenueName = liveItems.length > 0 ? (liveItems[0].venue_name || liveItems[0].class_name) : undefined;
 
-      const subjectsCount = subjectsRes.status === 'fulfilled' ? (subjectsRes.value || []).length : 0;
+      const loadedSubjects = subjectsRes.status === 'fulfilled' ? (subjectsRes.value || []) : [];
+      const subjectsCount = loadedSubjects.length;
       const classesCount = classesRes.status === 'fulfilled' ? (classesRes.value || []).length : 0;
       const venuesCount = venuesRes.status === 'fulfilled' ? (venuesRes.value || []).length : 0;
 
+      setAdminLectures(active);
+      setAdminSubjects(loadedSubjects);
       setLectureStats({
         total,
         published,
@@ -667,6 +698,8 @@ const pinPendingCount = useMemo(
       });
     } catch (err: any) {
       console.warn('Không thể nạp thống kê bài giảng số:', err);
+      setAdminLectures([]);
+      setAdminSubjects([]);
       setLectureStats({
         total: 0,
         published: 0,
@@ -689,19 +722,25 @@ const pinPendingCount = useMemo(
   const loadLibraryStats = async () => {
     setLoadingLibraryStats(true);
     try {
-      const [statsRes, topRes] = await Promise.allSettled([
+      const [statsRes, topViewedRes, topFavRes] = await Promise.allSettled([
         libraryService.stats(),
-        libraryService.list({ sort: 'most_viewed', page: 1, page_size: 7 }),
+        libraryService.list({ sort: 'most_viewed', page: 1, page_size: 5 }),
+        libraryService.list({ sort: 'most_favorited', page: 1, page_size: 5 }),
       ]);
       if (statsRes.status === 'fulfilled') {
         setLibraryStats(statsRes.value);
       } else {
         throw statsRes.reason;
       }
-      if (topRes.status === 'fulfilled') {
-        setLibraryTopRead((topRes.value.items || []).filter((it) => (it.view_count ?? 0) > 0).slice(0, 7));
+      if (topViewedRes.status === 'fulfilled') {
+        setLibraryTopRead(topViewedRes.value.items || []);
       } else {
         setLibraryTopRead([]);
+      }
+      if (topFavRes.status === 'fulfilled') {
+        setLibraryTopFavorited(topFavRes.value.items || []);
+      } else {
+        setLibraryTopFavorited([]);
       }
     } catch (err: any) {
       console.warn('Không thể nạp thống kê thư viện số:', err);
@@ -709,9 +748,11 @@ const pinPendingCount = useMemo(
         total: 0,
         total_bytes: 0,
         total_views: 0,
+        books_viewed: 0,
         new_30_days: 0,
         standardized: 0,
         latest_at: null,
+        community: null,
         by_category: [],
         by_unit: [],
         by_year: [],
@@ -719,6 +760,7 @@ const pinPendingCount = useMemo(
         my_favorites: null,
       });
       setLibraryTopRead([]);
+      setLibraryTopFavorited([]);
     } finally {
       setLoadingLibraryStats(false);
     }
@@ -875,7 +917,9 @@ const pinPendingCount = useMemo(
       case 'positions':   loadPositions();   break;
       case 'logs':
       case 'sessions':
+      case 'health':
       case 'trash':
+      case 'ocr-progress':
         break;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1094,12 +1138,14 @@ const pinPendingCount = useMemo(
   // RENDER
   // ============================================================
   return (
-    <div className="h-screen flex flex-col overflow-hidden bg-slate-200 dark:bg-[#090e17] text-slate-900 dark:text-slate-100 font-sans selection:bg-amber-500 selection:text-slate-900 transition-colors duration-200">
+    <div className="h-[100dvh] flex flex-col overflow-hidden bg-slate-200 dark:bg-[#090e17] text-slate-900 dark:text-slate-100 font-sans selection:bg-amber-500 selection:text-slate-900 transition-colors duration-200">
       <Header
         activeNav="admin"
         title="Trường Quân Sự Quân Khu 7"
         subtitle="Trung tâm dữ liệu số"
         onToggleMobileMenu={() => setSidebarOpen(true)}
+        mobileMenuBadgeCount={totalPendingSidebarCount}
+        mobileMenuActiveLabel={currentTabInfo?.label}
       />
 
       <div className="flex-1 flex overflow-hidden relative">
@@ -1115,7 +1161,7 @@ const pinPendingCount = useMemo(
               }}
               collapsed={sidebarCollapsed}
               onToggleCollapse={toggleSidebarCollapsed}
-              counts={{ approvals: approvalCount }}
+              counts={{ approvals: approvalCount, 'lib-proposals': libProposalCount }}
             />
           </aside>
         )}
@@ -1123,9 +1169,10 @@ const pinPendingCount = useMemo(
         {isPortraitMode && (
           <Drawer
             placement="left"
-            width={270}
+            width={296}
             open={sidebarOpen}
             onClose={() => setSidebarOpen(false)}
+            closable={false}
             styles={{ body: { padding: 0 } }}
             className="qk7-sidebar-drawer"
           >
@@ -1137,77 +1184,18 @@ const pinPendingCount = useMemo(
               }}
               onClose={() => setSidebarOpen(false)}
               collapsed={false}
+              counts={{ approvals: approvalCount, 'lib-proposals': libProposalCount }}
             />
           </Drawer>
         )}
 
-        <main className="flex-1 min-w-0 overflow-y-auto p-3.5 sm:p-5 lg:p-6 xl:p-8 bg-slate-200 dark:bg-slate-950/60 space-y-5 scroll-smooth overscroll-contain">
-          {isPortraitMode && (
-            <div className="flex items-center gap-1.5 sm:gap-2 pb-2.5 border-b border-slate-200 dark:border-slate-800/80 select-none">
-              <button
-                type="button"
-                onClick={() => scrollTabStrip('left')}
-                className="shrink-0 p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-emerald-700 dark:hover:text-emerald-400 transition cursor-pointer"
-                title="Cuộn danh mục sang trái"
-                aria-label="Cuộn sang trái"
-              >
-                <ChevronLeft className="w-3.5 h-3.5" />
-              </button>
-
-              <div
-                ref={tabStripRef}
-                onWheel={handleTabStripWheel}
-                className="flex-1 flex items-center overflow-x-auto no-scrollbar gap-1.5 py-0.5 scroll-smooth"
-              >
-                {visibleTabs.map((tab) => {
-                  const Icon = tab.icon;
-                  const isActive = activeTab === tab.id;
-                  const isSectionStart = tab.id === 'approvals' || tab.id === 'lec-subjects' || tab.id === 'protection_config';
-                  return (
-                    <React.Fragment key={tab.id}>
-                      {isSectionStart && (
-                        <div className="h-4 w-px bg-slate-200 dark:bg-slate-800 shrink-0 mx-1" />
-                      )}
-                      <button
-                        data-tab-id={tab.id}
-                        onClick={() => handleTabChange(tab.id)}   // ✅ sync URL
-                        className={`whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition shrink-0 cursor-pointer ${
-                          isActive
-                            ? 'bg-[#166534] text-white shadow-xs dark:bg-emerald-600/25 dark:text-emerald-300 dark:border dark:border-emerald-500/40'
-                            : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                        }`}
-                      >
-                        <Icon className="w-3.5 h-3.5 shrink-0" />
-                        <span>{tab.label}</span>
-                        {tab.id === 'approvals' && approvalCount > 0 && (
-                          <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold">
-                            {approvalCount > 99 ? '99+' : approvalCount}
-                          </span>
-                        )}
-                      </button>
-                    </React.Fragment>
-                  );
-                })}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => scrollTabStrip('right')}
-                className="shrink-0 p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-emerald-700 dark:hover:text-emerald-400 transition cursor-pointer"
-                title="Cuộn danh mục sang phải"
-                aria-label="Cuộn sang phải"
-              >
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
-
+        <main data-tour="admin-content" data-tour-scroll data-tab={activeTab} className="flex-1 min-w-0 overflow-y-auto p-3.5 sm:p-5 lg:p-6 xl:p-8 pb-20 bg-slate-200 dark:bg-slate-950/60 space-y-5 scroll-smooth overscroll-contain">
           {/* ============== TAB PANELS ============== */}
 
           {activeTab === 'overview' && (
             <div className="space-y-6">
               {/* Header Tổng quan */}
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div data-tour="adm-head" className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div>
                   <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
                     <LayoutDashboard className="w-5 h-5 text-amber-500 dark:text-amber-400" /> Tổng Quan Hệ Thống
@@ -1216,22 +1204,26 @@ const pinPendingCount = useMemo(
                     Thống kê dữ liệu hoạt động thời gian thực trên toàn bộ các phân hệ
                   </p>
                 </div>
-                <button
-                  onClick={async () => {
-                    setOverviewRefreshKey((prev) => prev + 1);
-                    await Promise.all([loadStats(), loadLectureStats(), loadLibraryStats()]);
-                    showToast('Đã làm mới dữ liệu tổng quan!', 'success');
-                  }}
-                  className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shrink-0"
-                >
-                  <RotateCw className="w-3.5 h-3.5" /> Làm mới
-                </button>
+                <div className="flex items-center gap-2 flex-wrap shrink-0">
+                  <TourButton area="quantri" />
+                  <button
+                    data-tour="adm-refresh"
+                    onClick={async () => {
+                      setOverviewRefreshKey((prev) => prev + 1);
+                      await Promise.all([loadStats(), loadLectureStats(), loadLibraryStats()]);
+                      showToast('Đã làm mới dữ liệu tổng quan!', 'success');
+                    }}
+                    className="px-3.5 py-2 qk7-ipad-touch-row bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shrink-0"
+                  >
+                    <RotateCw className="w-3.5 h-3.5" /> Làm mới
+                  </button>
+                </div>
               </div>
 
               {/* ======================================================== */}
               {/* KHUNG 1: TỔNG QUAN VĂN BẢN SỐ (Tài liệu / Văn bản số)    */}
               {/* ======================================================== */}
-              <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs transition-all duration-300">
+              <div data-tour="adm-docs" className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs transition-all duration-300">
                 {/* Header Khung Văn bản số */}
                 <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800/80 mb-4">
                   <div className="flex items-center gap-3 min-w-0">
@@ -1253,11 +1245,20 @@ const pinPendingCount = useMemo(
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div data-tour="adm-docs-tools" className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => navigate(ROUTE_PATHS.PORTAL)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 qk7-ipad-touch-row rounded-xl border border-emerald-200/80 dark:border-emerald-500/30 bg-emerald-50/70 hover:bg-emerald-100/80 dark:bg-emerald-500/10 dark:hover:bg-emerald-500/20 text-xs font-semibold text-emerald-700 dark:text-emerald-400 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                    >
+                      <span className="hidden sm:inline">Mở Kho Văn Bản Số</span>
+                      <span className="sm:hidden">Mở kho</span>
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                    </button>
                     <button
                       type="button"
                       onClick={() => setIsDataSectionExpanded((prev) => !prev)}
-                      className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/80 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer select-none"
+                      className="px-3 py-1.5 qk7-ipad-touch-row rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/80 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer select-none"
                       title={isDataSectionExpanded ? 'Thu gọn khung Văn bản số' : 'Mở rộng khung Văn bản số'}
                     >
                       {isDataSectionExpanded ? (
@@ -1278,49 +1279,100 @@ const pinPendingCount = useMemo(
                 {/* Nội dung Khung Văn bản số */}
                 {isDataSectionExpanded ? (
                   <div className="space-y-4 animate-in fade-in duration-200">
-                    <div className={
-                      isIPadLandscape
-                        ? 'grid grid-cols-4 gap-3'
-                        : isIPadPortrait
-                          ? 'grid grid-cols-2 gap-3'
-                          : 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4'
-                    }>
-                      <StatCard label="Quân nhân & Người dùng" loading={!stats} value={stats?.users ?? "—"}      icon={<Users className="w-6 h-6" />}      color="blue"    subtext="Đã kích hoạt trên hệ thống" refreshKey={overviewRefreshKey} />
-                      <StatCard label="Văn bản & Tài liệu" loading={!stats} value={stats?.documents ?? "—"}  icon={<FileCheck className="w-6 h-6" />}  color="emerald" subtext="Lưu trữ trong kho số"       delay={0.05} refreshKey={overviewRefreshKey} />
-                      <StatCard label="Tổng dung lượng tệp" loading={!stats} value={stats ? formatFileSize(stats.totalSize) : "—"} icon={<HardDrive className="w-6 h-6" />} color="amber" subtext="Ổ đĩa dữ liệu an toàn"      delay={0.1}  refreshKey={overviewRefreshKey} />
-                      <StatCard label="Truy cập nhật ký 24h" loading={!stats} value={stats?.logs24h ?? "—"}    icon={<History className="w-6 h-6" />}    color="red"     subtext="Bản ghi kiểm toán an ninh" delay={0.15} refreshKey={overviewRefreshKey} />
+                    {/* Dải chỉ số vận hành hệ thống toàn trường (Quân nhân • Lưu trữ • Nhật ký 24h) */}
+                    <div data-tour="adm-docs-chips" className="p-3 sm:p-3.5 rounded-xl bg-gradient-to-r from-slate-50 via-slate-50/80 to-emerald-50/40 dark:from-slate-950/80 dark:via-slate-900/60 dark:to-emerald-950/20 border border-slate-200/80 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+                      <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (visibleTabs.some((t) => t.id === 'users')) {
+                              handleTabChange('users');
+                            }
+                          }}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 qk7-ipad-touch-row rounded-lg bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 hover:border-emerald-500/40 transition-colors cursor-pointer tabular-nums"
+                          title="Mở danh sách Quản lý Quân nhân"
+                        >
+                          <Users className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
+                          <span className="text-slate-500 dark:text-slate-400">Quân nhân:</span>
+                          <b className="font-bold text-slate-900 dark:text-white">{stats?.users ?? '—'}</b>
+                        </button>
+
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 tabular-nums">
+                          <FileCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                          <span className="text-slate-500 dark:text-slate-400">Kho số:</span>
+                          <b className="font-bold text-slate-900 dark:text-white">{stats?.documents ?? adminDocs.length} Văn bản</b>
+                        </span>
+
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 tabular-nums">
+                          <HardDrive className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                          <span className="text-slate-500 dark:text-slate-400">Dung lượng:</span>
+                          <b className="font-bold text-slate-900 dark:text-white">
+                            {stats ? formatFileSize(stats.totalSize) : '—'}
+                          </b>
+                        </span>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (visibleTabs.some((t) => t.id === 'logs')) {
+                              handleTabChange('logs');
+                            }
+                          }}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 qk7-ipad-touch-row rounded-lg bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 hover:border-rose-500/40 transition-colors cursor-pointer tabular-nums"
+                          title="Mở Nhật ký kiểm toán an ninh"
+                        >
+                          <History className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
+                          <span className="text-slate-500 dark:text-slate-400">Nhật ký 24h:</span>
+                          <b className="font-bold text-rose-700 dark:text-rose-400">{stats?.logs24h ?? '—'}</b>
+                        </button>
+                      </div>
                     </div>
 
-                    <div className={
-                      isIPadLandscape
-                        ? 'grid grid-cols-2 gap-4'
-                        : isIPadPortrait
-                          ? 'grid grid-cols-1 gap-4'
-                          : 'grid grid-cols-1 xl:grid-cols-2 gap-4'
-                    }>
-                      <DistributionChart
-                        title="Phân Bố Tài Liệu Theo Mức Bảo Mật"
-                        icon={<Shield className="w-4 h-4 text-amber-500 dark:text-amber-400" />}
-                        barColor="amber"
-                        items={(stats?.byLevel || []).map((x) => ({ id: x.lv, label: x.lvName, count: x.n }))}
-                        refreshKey={overviewRefreshKey}
-                      />
-                      <DistributionChart
-                        title="Phân Bố Tài Liệu Theo Thể Loại Văn Bản"
-                        icon={<FileText className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />}
-                        barColor="emerald"
-                        items={(stats?.byType || []).map((t) => ({ id: t.id, label: t.name, count: t.n }))}
-                        refreshKey={overviewRefreshKey}
-                      />
-                    </div>
+                    {/* Khối KPI Editorial + Bảng thi đua Bullet Đơn vị + Donut Cơ cấu + Biểu đồ vùng 6 tháng */}
+                    <SchoolOverviewSection
+                      mode="dashboard"
+                      documents={adminDocs}
+                      meta={adminMeta}
+                      tqsDepartments={adminTqsDepartments}
+                      mainUnits={adminMainUnits}
+                      selectedUnit=""
+                      selectedDepartment=""
+                      selectedType=""
+                      selectedLevel=""
+                      userClearanceLevel={user?.clearance_level_id || 5}
+                      user={user}
+                      refreshKey={overviewRefreshKey}
+                      onSelectDepartment={(unitId, isDeptOfTqs) =>
+                        navigate(
+                          isDeptOfTqs
+                            ? `${ROUTE_PATHS.PORTAL}?dept=${encodeURIComponent(unitId)}`
+                            : `${ROUTE_PATHS.PORTAL}?unit=${encodeURIComponent(unitId)}`
+                        )
+                      }
+                      onSelectType={(typeId) =>
+                        navigate(
+                          typeId
+                            ? `${ROUTE_PATHS.PORTAL}?type=${encodeURIComponent(typeId)}`
+                            : ROUTE_PATHS.PORTAL
+                        )
+                      }
+                      onSelectLevel={(lv) =>
+                        navigate(
+                          lv !== ''
+                            ? `${ROUTE_PATHS.PORTAL}?lv=${encodeURIComponent(String(lv))}`
+                            : ROUTE_PATHS.PORTAL
+                        )
+                      }
+                      onResetFilters={() => navigate(ROUTE_PATHS.PORTAL)}
+                    />
                   </div>
                 ) : (
-                  <div className="py-2 px-3 rounded-xl bg-slate-50 dark:bg-slate-950/40 border border-slate-100 dark:border-white/[0.04] text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between flex-wrap gap-2">
-                    <span className="font-medium">
-                      Quân nhân: <b className="text-slate-800 dark:text-slate-200">{stats?.users ?? '—'}</b> • 
-                      Văn bản: <b className="text-slate-800 dark:text-slate-200">{stats?.documents ?? '—'}</b> • 
-                      Dung lượng: <b className="text-slate-800 dark:text-slate-200">{stats ? formatFileSize(stats.totalSize) : '—'}</b> • 
-                      Nhật ký 24h: <b className="text-slate-800 dark:text-slate-200">{stats?.logs24h ?? '—'}</b>
+                  <div className="py-2.5 px-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/40 border border-slate-100 dark:border-white/[0.04] text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between flex-wrap gap-2">
+                    <span className="font-medium tabular-nums">
+                      Quân nhân: <b className="text-slate-800 dark:text-slate-200">{stats?.users ?? '—'}</b> •{' '}
+                      Văn bản: <b className="text-emerald-700 dark:text-emerald-400">{stats?.documents ?? '—'}</b> •{' '}
+                      Dung lượng: <b className="text-slate-800 dark:text-slate-200">{stats ? formatFileSize(stats.totalSize) : '—'}</b> •{' '}
+                      Nhật ký 24h: <b className="text-rose-700 dark:text-rose-400">{stats?.logs24h ?? '—'}</b>
                     </span>
                     <button
                       type="button"
@@ -1336,11 +1388,11 @@ const pinPendingCount = useMemo(
               {/* ======================================================== */}
               {/* KHUNG 2: TỔNG QUAN BÀI GIẢNG SỐ (Giảng đường / Học viện) */}
               {/* ======================================================== */}
-              <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs transition-all duration-300">
+              <div data-tour="adm-lec" className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs transition-all duration-300">
                 {/* Header Khung Bài giảng số */}
                 <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800/80 mb-4">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="p-2 rounded-xl bg-blue-500/10 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 border border-blue-500/20 shrink-0">
+                    <div className="p-2 rounded-xl bg-sky-500/10 dark:bg-sky-500/20 text-sky-700 dark:text-sky-400 border border-sky-500/20 shrink-0">
                       <GraduationCap className="w-5 h-5" />
                     </div>
                     <div className="min-w-0">
@@ -1348,21 +1400,21 @@ const pinPendingCount = useMemo(
                         <h3 className="text-base font-bold text-slate-900 dark:text-white truncate">
                           Tổng Quan Bài Giảng Số
                         </h3>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-500/20 dark:text-blue-300 border border-blue-300 dark:border-blue-500/30">
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 dark:bg-sky-500/20 dark:text-sky-300 border border-sky-300 dark:border-sky-500/30">
                           Học Viện Số
                         </span>
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                        Quản trị bài giảng điện tử, quy trình duyệt 2 tầng quân sự và sẵn sàng giảng dạy
+                        Quản trị bài giảng điện tử, quy trình duyệt 2 tầng quân sự và đối chiếu theo môn học
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div data-tour="adm-lec-tools" className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
                       onClick={() => setIsLectureSectionExpanded((prev) => !prev)}
-                      className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/80 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer select-none"
+                      className="px-3 py-1.5 qk7-ipad-touch-row rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/80 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer select-none"
                       title={isLectureSectionExpanded ? 'Thu gọn khung Bài giảng số' : 'Mở rộng khung Bài giảng số'}
                     >
                       {isLectureSectionExpanded ? (
@@ -1382,9 +1434,9 @@ const pinPendingCount = useMemo(
 
                 {/* Nội dung Khung Bài giảng số */}
                 {isLectureSectionExpanded ? (
-                  <div className="space-y-3.5 sm:space-y-4 animate-in fade-in duration-200">
+                  <div className="space-y-4 animate-in fade-in duration-200">
                     {/* TẦNG 1: TACTICAL LIVE STATUS BAR (Nhịp đập Giảng đường & Tác chiến Số) */}
-                    <div className="p-3 sm:p-3.5 rounded-xl bg-gradient-to-r from-slate-50 via-slate-50/80 to-blue-50/40 dark:from-slate-950/80 dark:via-slate-900/60 dark:to-blue-950/20 border border-slate-200/80 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div data-tour="adm-lec-status" className="p-3 sm:p-3.5 rounded-xl bg-gradient-to-r from-slate-50 via-slate-50/80 to-sky-50/40 dark:from-slate-950/80 dark:via-slate-900/60 dark:to-sky-950/20 border border-slate-200/80 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-xs">
                       {/* Chip 1: Trực chiến Giảng đường (Radar Pulse) */}
                       <div className="flex items-center gap-2.5 min-w-0">
                         {lectureStats && lectureStats.liveSchedulesCount > 0 ? (
@@ -1408,137 +1460,146 @@ const pinPendingCount = useMemo(
                         </span>
                       </div>
 
-                      {/* Các chỉ số mini tác chiến bên phải */}
-                      <div className="flex items-center gap-3.5 flex-wrap text-[11px] shrink-0 text-slate-500 dark:text-slate-400">
-                        {/* Mini Gauge: Tỷ lệ sẵn sàng */}
+                      {/* Các chỉ số tác chiến & danh mục học viện bên phải (không dùng shrink-0 để flex-wrap hoạt động đúng ở 820px) */}
+                      <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap text-[11.5px] min-w-0 max-w-full flex-1 sm:flex-initial text-slate-600 dark:text-slate-300 tabular-nums">
                         <div className="flex items-center gap-2">
-                          <span className="font-semibold text-slate-700 dark:text-slate-300">Sẵn sàng huấn luyện:</span>
+                          <span className="font-semibold text-slate-700 dark:text-slate-300">Sẵn sàng:</span>
                           <div className="flex items-center gap-1.5">
                             <div className="w-16 h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
                               <div
-                                className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500"
+                                className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-teal-500 transition-all duration-500"
                                 style={{ width: `${lectureStats?.readinessRate ?? 0}%` }}
                               />
                             </div>
-                            <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">{lectureStats?.readinessRate ?? 0}%</span>
+                            <span className="font-bold text-emerald-700 dark:text-emerald-400">
+                              {lectureStats?.readinessRate ?? 0}%
+                            </span>
                           </div>
                         </div>
 
-                        <span className="hidden md:inline text-slate-300 dark:text-slate-700">|</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (visibleTabs.some((t) => t.id === 'lec-subjects')) {
+                              handleTabChange('lec-subjects');
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 hover:border-sky-500/40 transition-colors cursor-pointer"
+                          title="Mở danh mục Môn học Quân sự"
+                        >
+                          <Award className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                          <span>Môn học:</span>
+                          <b className="text-slate-900 dark:text-white">{lectureStats?.subjectsCount ?? 0}</b>
+                        </button>
 
-                        {/* Chip Giáo án Cấp Mật */}
-                        <div className="flex items-center gap-1.5" title="Giáo án tác chiến Cấp 3 (Mật) & Cấp 4 (Tối Mật) yêu cầu 2FA vân tay">
-                          <ShieldCheck className="w-3.5 h-3.5 text-amber-500" />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (visibleTabs.some((t) => t.id === 'lec-classes')) {
+                              handleTabChange('lec-classes');
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 hover:border-sky-500/40 transition-colors cursor-pointer"
+                          title="Mở danh mục Lớp học & Giảng đường"
+                        >
+                          <Users className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                          <span>Lớp / Phòng:</span>
+                          <b className="text-slate-900 dark:text-white">
+                            {lectureStats ? `${lectureStats.classesCount}/${lectureStats.venuesCount}` : '—'}
+                          </b>
+                        </button>
+
+                        <span
+                          className="inline-flex items-center gap-1"
+                          title="Giáo án Cấp 3 (Mật) yêu cầu xác thực vân tay 2FA"
+                        >
+                          <ShieldCheck className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                           <span>Giáo án Mật:</span>
-                          <b className="font-mono text-slate-800 dark:text-slate-200">{lectureStats?.secretCount ?? 0} bài (2FA)</b>
-                        </div>
+                          <b className="text-slate-900 dark:text-white">{lectureStats?.secretCount ?? 0} bài</b>
+                        </span>
 
-                        <span className="hidden md:inline text-slate-300 dark:text-slate-700">|</span>
+                        <span
+                          className="inline-flex items-center gap-1"
+                          title="Gói bài giảng điện tử chuẩn SCORM đa phương tiện tương tác"
+                        >
+                          <Sparkles className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                          <span>SCORM:</span>
+                          <b className="text-slate-900 dark:text-white">{lectureStats?.scormCount ?? 0}</b>
+                        </span>
 
-                        {/* Chip SCORM Tương tác */}
-                        <div className="flex items-center gap-1.5" title="Gói bài giảng điện tử chuẩn SCORM đa phương tiện tương tác">
-                          <Sparkles className="w-3.5 h-3.5 text-blue-500" />
-                          <span>Gói SCORM:</span>
-                          <b className="font-mono text-slate-800 dark:text-slate-200">{lectureStats?.scormCount ?? 0} tương tác</b>
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => navigate(ROUTE_PATHS.LECTURES_COMPOSE)}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold text-sky-700 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-500/15 transition-colors cursor-pointer"
+                        >
+                          Mở Bài Giảng Số
+                          <ArrowUpRight className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                     </div>
 
-                    {/* TẦNG 2: LƯỚI 6 THẺ KPI TÁC CHIẾN (Bố cục 3 thẻ trên, 3 thẻ dưới) */}
-                    <div className={
-                      isIPadLandscape
-                        ? 'grid grid-cols-3 gap-3 sm:gap-3.5'
-                        : isIPadPortrait
-                          ? 'grid grid-cols-2 sm:grid-cols-3 gap-3'
-                          : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4'
-                    }>
-                      <StatCard
-                        label="Tổng số bài giảng"
-                        loading={loadingLectureStats || !lectureStats}
-                        value={lectureStats?.total ?? "—"}
-                        icon={<BookOpen className="w-5 h-5" />}
-                        color="blue"
-                        subtext="Toàn bộ phân hệ quản lý"
-                        delay={0.0}
+                    {/* TẦNG 2: KHỐI KPI EDITORIAL + LUỒNG DUYỆT 2 TẦNG + DONUT 3 GÓC NHÌN + CỘT NHÓM MÔN HỌC */}
+                    {loadingLectureStats && adminLectures.length === 0 ? (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+                        {[0, 1, 2, 3].map((idx) => (
+                          <div
+                            key={idx}
+                            className="h-36 rounded-2xl bg-slate-100/80 dark:bg-slate-800/40 animate-pulse border border-slate-200/70 dark:border-slate-800"
+                          />
+                        ))}
+                      </div>
+                    ) : (
+                      <LectureOverviewSection
+                        mode="dashboard"
+                        hideChartsToggle
+                        lectures={adminLectures}
+                        subjects={adminSubjects}
+                        statusFilter=""
+                        subjectFilter=""
                         refreshKey={overviewRefreshKey}
+                        onSelectStatus={(st) =>
+                          navigate(
+                            st
+                              ? `${ROUTE_PATHS.LECTURES_COMPOSE}?status=${encodeURIComponent(st)}`
+                              : ROUTE_PATHS.LECTURES_COMPOSE
+                          )
+                        }
+                        onSelectSubject={(subjId) =>
+                          navigate(
+                            subjId
+                              ? `${ROUTE_PATHS.LECTURES_COMPOSE}?subject=${encodeURIComponent(subjId)}`
+                              : ROUTE_PATHS.LECTURES_COMPOSE
+                          )
+                        }
+                        onResetFilters={() => navigate(ROUTE_PATHS.LECTURES_COMPOSE)}
                       />
-                      <StatCard
-                        label="Sẵn sàng giảng dạy"
-                        loading={loadingLectureStats || !lectureStats}
-                        value={lectureStats?.published ?? "—"}
-                        icon={<CheckCircle2 className="w-5 h-5" />}
-                        color="emerald"
-                        subtext="Đã xuất bản (Published)"
-                        delay={0.05}
-                        refreshKey={overviewRefreshKey}
-                      />
-                      <StatCard
-                        label="Đang chờ duyệt 2 tầng"
-                        loading={loadingLectureStats || !lectureStats}
-                        value={lectureStats?.pending ?? "—"}
-                        icon={<Clock className="w-5 h-5" />}
-                        color="amber"
-                        subtext="Cấp Khoa & BGH phê duyệt"
-                        delay={0.1}
-                        refreshKey={overviewRefreshKey}
-                      />
-                      <StatCard
-                        label="Bản nháp / Cần sửa"
-                        loading={loadingLectureStats || !lectureStats}
-                        value={lectureStats?.draft ?? "—"}
-                        icon={<FileText className="w-5 h-5" />}
-                        color="purple"
-                        subtext="Đang biên soạn & hoàn thiện"
-                        delay={0.15}
-                        refreshKey={overviewRefreshKey}
-                      />
-                      <StatCard
-                        label="Môn học Quân sự"
-                        loading={loadingLectureStats || !lectureStats}
-                        value={lectureStats?.subjectsCount ?? "—"}
-                        icon={<Award className="w-5 h-5" />}
-                        color="cyan"
-                        subtext="Chương trình đào tạo"
-                        delay={0.2}
-                        refreshKey={overviewRefreshKey}
-                      />
-                      <StatCard
-                        label="Lớp & Giảng đường"
-                        loading={loadingLectureStats || !lectureStats}
-                        value={lectureStats ? `${lectureStats.classesCount} / ${lectureStats.venuesCount}` : "—"}
-                        icon={<Users className="w-5 h-5" />}
-                        color="indigo"
-                        subtext="Lớp đào tạo / Phòng học"
-                        delay={0.25}
-                        refreshKey={overviewRefreshKey}
-                      />
-                    </div>
+                    )}
                   </div>
                 ) : (
                   <div className="py-2.5 px-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/40 border border-slate-100 dark:border-white/[0.04] text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between flex-wrap gap-2.5">
-                    <div className="flex items-center gap-2 flex-wrap font-medium">
+                    <div className="flex items-center gap-2 flex-wrap font-medium tabular-nums">
                       <span>
-                        Tổng số: <b className="text-slate-800 dark:text-slate-200 font-mono">{lectureStats?.total ?? '—'}</b>
+                        Tổng số: <b className="text-slate-800 dark:text-slate-200">{lectureStats?.total ?? '—'}</b>
                       </span>
                       <span>•</span>
                       <span>
-                        Sẵn sàng: <b className="text-emerald-700 dark:text-emerald-400 font-mono">{lectureStats?.published ?? '—'} ({lectureStats?.readinessRate ?? 0}%)</b>
+                        Sẵn sàng: <b className="text-emerald-700 dark:text-emerald-400">{lectureStats?.published ?? '—'} ({lectureStats?.readinessRate ?? 0}%)</b>
                       </span>
                       <span>•</span>
                       <span>
-                        Chờ duyệt: <b className="text-amber-700 dark:text-amber-400 font-mono">{lectureStats?.pending ?? '—'}</b>
+                        Chờ duyệt: <b className="text-amber-700 dark:text-amber-400">{lectureStats?.pending ?? '—'}</b>
                       </span>
                       <span>•</span>
                       <span>
-                        Bản nháp: <b className="text-purple-700 dark:text-purple-400 font-mono">{lectureStats?.draft ?? '—'}</b>
+                        Bản nháp: <b className="text-slate-700 dark:text-slate-300">{lectureStats?.draft ?? '—'}</b>
                       </span>
                       <span>•</span>
                       <span>
-                        Môn học: <b className="text-cyan-700 dark:text-cyan-400 font-mono">{lectureStats?.subjectsCount ?? '—'}</b>
+                        Môn học: <b className="text-teal-700 dark:text-teal-400">{lectureStats?.subjectsCount ?? '—'}</b>
                       </span>
                       <span>•</span>
                       <span>
-                        Lớp/Phòng: <b className="text-indigo-700 dark:text-indigo-400 font-mono">{lectureStats?.classesCount ?? '—'}/{lectureStats?.venuesCount ?? '—'}</b>
+                        Lớp/Phòng: <b className="text-sky-700 dark:text-sky-400">{lectureStats?.classesCount ?? '—'}/{lectureStats?.venuesCount ?? '—'}</b>
                       </span>
                       {lectureStats && lectureStats.liveSchedulesCount > 0 && (
                         <>
@@ -1567,20 +1628,9 @@ const pinPendingCount = useMemo(
               {(() => {
                 const libTotal = libraryStats?.total ?? 0;
                 const libStdRate = libTotal > 0 ? Math.round(((libraryStats?.standardized ?? 0) / libTotal) * 100) : 0;
-                const libUnitCount = (libraryStats?.by_unit || []).filter((u) => u.unit_id && u.count > 0).length;
-                const libCategoryItems = (libraryStats?.by_category || []).map((c) => ({
-                  id: c.category_id,
-                  label: c.name,
-                  count: c.count,
-                }));
-                const libTopReadItems = libraryTopRead.map((book) => ({
-                  id: book.file_id,
-                  label: book.title,
-                  count: book.view_count ?? 0,
-                }));
 
                 return (
-                  <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs transition-all duration-300">
+                  <div data-tour="adm-lib" className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs transition-all duration-300">
                     {/* Header Khung Thư viện số */}
                     <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800/80 mb-4">
                       <div className="flex items-center gap-3 min-w-0">
@@ -1597,16 +1647,16 @@ const pinPendingCount = useMemo(
                             </span>
                           </div>
                           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                            Giáo trình, sách chuyên khảo, lượt mở đọc trực tuyến và tỷ lệ chuẩn hóa biên mục
+                            Giáo trình, sách chuyên khảo, cơ cấu thể loại và bảng xếp hạng tài liệu nổi bật
                           </p>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div data-tour="adm-lib-tools" className="flex items-center gap-2 shrink-0">
                         <button
                           type="button"
                           onClick={() => setIsLibrarySectionExpanded((prev) => !prev)}
-                          className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/80 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer select-none"
+                          className="px-3 py-1.5 qk7-ipad-touch-row rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/80 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer select-none"
                           title={isLibrarySectionExpanded ? 'Thu gọn khung Thư viện số' : 'Mở rộng khung Thư viện số'}
                         >
                           {isLibrarySectionExpanded ? (
@@ -1625,94 +1675,40 @@ const pinPendingCount = useMemo(
                     </div>
 
                     {isLibrarySectionExpanded ? (
-                      <div className="space-y-4 animate-in fade-in duration-200">
-                        <div
-                          className={
-                            isIPadLandscape
-                              ? 'grid grid-cols-4 gap-3'
-                              : isIPadPortrait
-                                ? 'grid grid-cols-2 gap-3'
-                                : 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4'
+                      <div className="animate-in fade-in duration-200">
+                        <LibraryOverview
+                          mode="dashboard"
+                          stats={libraryStats}
+                          topViewed={libraryTopRead}
+                          topFavorited={libraryTopFavorited}
+                          rankingLoading={loadingLibraryStats}
+                          isGuest={!user || user.user_id === 'GUEST'}
+                          touch={deviceMode === 'ipad'}
+                          showCharts
+                          refreshKey={overviewRefreshKey}
+                          onSelectCategory={(catId) =>
+                            navigate(
+                              catId
+                                ? `${ROUTE_PATHS.LIBRARY}?category=${encodeURIComponent(catId)}`
+                                : ROUTE_PATHS.LIBRARY
+                            )
                           }
-                        >
-                          <StatCard
-                            label="Tổng tài liệu thư viện"
-                            loading={loadingLibraryStats || !libraryStats}
-                            value={libraryStats?.total ?? '—'}
-                            icon={<BookOpen className="w-6 h-6" />}
-                            color="emerald"
-                            subtext={
-                              libraryStats?.new_30_days
-                                ? `+${libraryStats.new_30_days} sách mới bổ sung gần đây`
-                                : 'Toàn bộ sách & giáo trình công khai'
-                            }
-                            delay={0.0}
-                            refreshKey={overviewRefreshKey}
-                          />
-                          <StatCard
-                            label="Tổng lượt mở đọc"
-                            loading={loadingLibraryStats || !libraryStats}
-                            value={libraryStats?.total_views ?? 0}
-                            icon={<Eye className="w-6 h-6" />}
-                            color="blue"
-                            subtext="Khai thác trực tuyến trên Phòng đọc 3D"
-                            delay={0.05}
-                            refreshKey={overviewRefreshKey}
-                          />
-                          <StatCard
-                            label="Dung lượng kho sách"
-                            loading={loadingLibraryStats || !libraryStats}
-                            value={libraryStats ? formatFileSize(libraryStats.total_bytes) : '—'}
-                            icon={<HardDrive className="w-6 h-6" />}
-                            color="amber"
-                            subtext={`${libUnitCount} đơn vị tham gia đóng góp`}
-                            delay={0.1}
-                            refreshKey={overviewRefreshKey}
-                          />
-                          <StatCard
-                            label="Chuẩn hóa biên mục"
-                            loading={loadingLibraryStats || !libraryStats}
-                            value={libraryStats ? `${libStdRate}%` : '—'}
-                            icon={<CheckCircle2 className="w-6 h-6" />}
-                            color="cyan"
-                            subtext={`${libraryStats?.standardized ?? 0}/${libTotal} đủ tác giả, đơn vị, năm`}
-                            delay={0.15}
-                            refreshKey={overviewRefreshKey}
-                          />
-                        </div>
-
-                        <div
-                          className={
-                            isIPadLandscape
-                              ? 'grid grid-cols-2 gap-4'
-                              : isIPadPortrait
-                                ? 'grid grid-cols-1 gap-4'
-                                : 'grid grid-cols-1 xl:grid-cols-2 gap-4'
+                          onSelectBook={(book) =>
+                            navigate(`${ROUTE_PATHS.LIBRARY}?book=${encodeURIComponent(book.file_id)}`)
                           }
-                        >
-                          <DistributionChart
-                            title="Phân Bố Sách Theo Thể Loại Thư Viện"
-                            icon={<Library className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />}
-                            barColor="emerald"
-                            items={libCategoryItems}
-                            refreshKey={overviewRefreshKey}
-                          />
-                          <DistributionChart
-                            title="Top Cuốn Sách Được Đọc Nhiều Nhất"
-                            icon={<Eye className="w-4 h-4 text-amber-500 dark:text-amber-400" />}
-                            barColor="amber"
-                            items={libTopReadItems}
-                            emptyMessage="Chưa có lượt mở đọc tài liệu thư viện"
-                            refreshKey={overviewRefreshKey}
-                          />
-                        </div>
+                          onSortBy={(nextSort) =>
+                            navigate(`${ROUTE_PATHS.LIBRARY}?sort=${encodeURIComponent(nextSort)}`)
+                          }
+                          onReset={() => navigate(ROUTE_PATHS.LIBRARY)}
+                          onOpenHistory={() => navigate(ROUTE_PATHS.LIBRARY_READING)}
+                        />
                       </div>
                     ) : (
                       <div className="py-2.5 px-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/40 border border-slate-100 dark:border-white/[0.04] text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between flex-wrap gap-2">
                         <span className="font-medium tabular-nums">
                           Tài liệu: <b className="text-slate-800 dark:text-slate-200">{libraryStats?.total ?? '—'}</b> •{' '}
-                          Lượt đọc: <b className="text-blue-700 dark:text-blue-400">{libraryStats?.total_views ?? 0}</b> •{' '}
-                          Dung lượng: <b className="text-slate-800 dark:text-slate-200">{libraryStats ? formatFileSize(libraryStats.total_bytes) : '—'}</b> •{' '}
+                          Lượt đọc: <b className="text-amber-700 dark:text-amber-400">{libraryStats?.total_views ?? 0}</b> •{' '}
+                          Độc giả: <b className="text-sky-700 dark:text-sky-400">{libraryStats?.community?.active_readers ?? 0}</b> •{' '}
                           Chuẩn hóa: <b className="text-emerald-700 dark:text-emerald-400">{libStdRate}%</b>
                         </span>
                         <button
@@ -1732,17 +1728,17 @@ const pinPendingCount = useMemo(
 
           {activeTab === 'users' && (
             <div className="space-y-4">
-              <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 sm:gap-4">
-                <div className="shrink-0">
-                  <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2 whitespace-nowrap">
+              <div data-tour="adm-users-head" className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 sm:gap-4">
+                <div className="min-w-0">
+                  <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
                     <Users className="w-5 h-5 text-amber-500 dark:text-amber-400 shrink-0" />
                     <span>Quản Lý Danh Sách Quân Nhân</span>
                   </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 whitespace-nowrap">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
                     Tổng số: {usersList.length} quân nhân • Phân quyền bảo mật theo cấp bậc
                   </p>
                 </div>
-                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+                <div data-tour="adm-users-tools" className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
   <div className="relative flex-1 sm:flex-initial">
     <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
     <input
@@ -1834,7 +1830,7 @@ const pinPendingCount = useMemo(
           {activeTab === 'roles' && (
             <div className="space-y-4">
               {/* Executive Header Banner */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-50/90 via-white to-amber-50/60 dark:from-slate-900 dark:via-slate-900 dark:to-amber-950/40 border border-amber-200/80 dark:border-slate-800 shadow-xs relative overflow-hidden">
+              <div data-tour="adm-roles-head" className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-50/90 via-white to-amber-50/60 dark:from-slate-900 dark:via-slate-900 dark:to-amber-950/40 border border-amber-200/80 dark:border-slate-800 shadow-xs relative overflow-hidden">
                 <div className="absolute right-0 top-0 bottom-0 w-80 bg-[radial-gradient(circle_at_top_right,rgba(245,158,11,0.12),transparent_70%)] pointer-events-none" />
                 <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="flex items-start gap-3.5 max-w-2xl">
@@ -1856,7 +1852,7 @@ const pinPendingCount = useMemo(
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 self-start lg:self-center shrink-0 flex-wrap">
+                  <div data-tour="adm-roles-actions" className="flex items-center gap-2 self-start lg:self-center shrink-0 flex-wrap">
                     <button
                       type="button"
                       onClick={() => {
@@ -1884,7 +1880,7 @@ const pinPendingCount = useMemo(
               </div>
 
               {/* Tactical Search & Toolbar */}
-              <div className="p-3 bg-white dark:bg-slate-900/90 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div data-tour="adm-roles-search" className="p-3 bg-white dark:bg-slate-900/90 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
                 <div className="relative w-full sm:w-80">
                   <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                   <input
@@ -1913,7 +1909,7 @@ const pinPendingCount = useMemo(
               </div>
 
               {/* Roles Table */}
-              <div className="bg-white dark:bg-slate-900/90 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs">
+              <div data-tour="adm-roles-table" className="bg-white dark:bg-slate-900/90 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300 min-w-[650px]">
                     <thead className="bg-slate-50 dark:bg-slate-900/95 text-slate-500 dark:text-slate-400 uppercase text-[11px] border-b border-slate-200 dark:border-slate-800 font-semibold tracking-wider">
@@ -1965,49 +1961,49 @@ const pinPendingCount = useMemo(
                               <td className="py-3.5 px-4 text-right whitespace-nowrap space-x-1.5">
                                 {isSuperAdmin ? (
                                   <Tooltip title="Role Admin bypass toàn quyền — không cần phân quyền" placement="top" arrow>
-                                    <button
-                                      disabled
-                                      className="p-1.5 bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-600 rounded-lg cursor-not-allowed opacity-60"
-                                    >
-                                      <ShieldCheck className="w-3.5 h-3.5" />
-                                    </button>
-                                  </Tooltip>
-                                ) : (
-                                  <Tooltip title="Phân quyền chi tiết cho vai trò này" placement="top" arrow>
-                                    <button
-                                      onClick={() => setRolePermModal({ open: true, role: r })}
-                                      className="p-1.5 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-700 dark:bg-amber-950/40 dark:hover:bg-amber-900/60 dark:text-amber-300 dark:border-amber-500/30 rounded-lg transition cursor-pointer active:scale-95 shadow-xs"
-                                    >
-                                      <ShieldCheck className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                                    </button>
-                                  </Tooltip>
-                                )}
-                                <Tooltip title="Sửa thông tin vai trò" placement="top" arrow>
-                                  <button
-                                    onClick={() => {
-                                      setGenericFormData({ ...r });
-                                      setGenericModal({ open: true, type: 'roles', item: r });
-                                    }}
-                                    className="p-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-transparent rounded-lg transition cursor-pointer active:scale-95 shadow-xs"
-                                  >
-                                    <Pencil className="w-3.5 h-3.5" />
-                                  </button>
-                                </Tooltip>
-                                {(() => {
-                                  const needsApproval = !isAdmin;
-                                  return (
-                                    <Tooltip
-                                      title={
-                                        needsApproval
-                                          ? '⚠️ Yêu cầu quyền Admin để xóa vai trò — bấm để gửi yêu cầu phê duyệt'
-                                          : 'Xóa vai trò'
-                                      }
-                                      placement="top"
-                                      arrow
-                                    >
                                       <button
-                                        onClick={() => handleGenericDelete('roles', r.role_id, r.name)}
-                                        className={`p-1.5 rounded-lg transition cursor-pointer active:scale-95 shadow-xs ${
+                                        disabled
+                                        className="p-1.5 qk7-ipad-action-icon bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-600 rounded-lg cursor-not-allowed opacity-60"
+                                      >
+                                        <ShieldCheck className="w-3.5 h-3.5" />
+                                      </button>
+                                    </Tooltip>
+                                  ) : (
+                                    <Tooltip title="Phân quyền chi tiết cho vai trò này" placement="top" arrow>
+                                      <button
+                                        onClick={() => setRolePermModal({ open: true, role: r })}
+                                        className="p-1.5 qk7-ipad-action-icon bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-700 dark:bg-amber-950/40 dark:hover:bg-amber-900/60 dark:text-amber-300 dark:border-amber-500/30 rounded-lg transition cursor-pointer active:scale-95 shadow-xs"
+                                      >
+                                        <ShieldCheck className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                                      </button>
+                                    </Tooltip>
+                                  )}
+                                  <Tooltip title="Sửa thông tin vai trò" placement="top" arrow>
+                                    <button
+                                      onClick={() => {
+                                        setGenericFormData({ ...r });
+                                        setGenericModal({ open: true, type: 'roles', item: r });
+                                      }}
+                                      className="p-1.5 qk7-ipad-action-icon bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-transparent rounded-lg transition cursor-pointer active:scale-95 shadow-xs"
+                                    >
+                                      <Pencil className="w-3.5 h-3.5" />
+                                    </button>
+                                  </Tooltip>
+                                  {(() => {
+                                    const needsApproval = !isAdmin;
+                                    return (
+                                      <Tooltip
+                                        title={
+                                          needsApproval
+                                            ? '⚠️ Yêu cầu quyền Admin để xóa vai trò — bấm để gửi yêu cầu phê duyệt'
+                                            : 'Xóa vai trò'
+                                        }
+                                        placement="top"
+                                        arrow
+                                      >
+                                        <button
+                                          onClick={() => handleGenericDelete('roles', r.role_id, r.name)}
+                                          className={`p-1.5 qk7-ipad-action-icon rounded-lg transition cursor-pointer active:scale-95 shadow-xs ${
                                           needsApproval
                                             ? 'bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-500 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-400 dark:border-slate-700 hover:text-amber-600 dark:hover:text-amber-400'
                                             : 'bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 dark:bg-rose-950/50 dark:hover:bg-rose-900/70 dark:text-rose-400 dark:border-transparent'
@@ -2033,7 +2029,7 @@ const pinPendingCount = useMemo(
                     {activeTab === 'permissions' && (
             <div className="space-y-4">
               {/* Executive Header Banner */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-50/90 via-white to-amber-50/60 dark:from-slate-900 dark:via-slate-900 dark:to-amber-950/40 border border-amber-200/80 dark:border-slate-800 shadow-xs relative overflow-hidden">
+              <div data-tour="adm-perm-head" className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-50/90 via-white to-amber-50/60 dark:from-slate-900 dark:via-slate-900 dark:to-amber-950/40 border border-amber-200/80 dark:border-slate-800 shadow-xs relative overflow-hidden">
                 <div className="absolute right-0 top-0 bottom-0 w-80 bg-[radial-gradient(circle_at_top_right,rgba(245,158,11,0.12),transparent_70%)] pointer-events-none" />
                 <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="flex items-start gap-3.5 max-w-2xl">
@@ -2060,7 +2056,7 @@ const pinPendingCount = useMemo(
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 self-start lg:self-center shrink-0 flex-wrap">
+                  <div data-tour="adm-perm-actions" className="flex items-center gap-2 self-start lg:self-center shrink-0 flex-wrap">
                     <button
                       type="button"
                       onClick={async () => {
@@ -2090,7 +2086,7 @@ const pinPendingCount = useMemo(
               </div>
 
               {/* Tactical Search & Group Filters Toolbar */}
-              <div className="p-3.5 bg-white dark:bg-slate-900/90 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
+              <div data-tour="adm-perm-search" className="p-3.5 bg-white dark:bg-slate-900/90 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
                   <div className="relative flex-1 max-w-md">
                     <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
@@ -2123,7 +2119,8 @@ const pinPendingCount = useMemo(
                 </div>
 
                 {/* Group Filter Chips */}
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-thin">
+                {/* Filter Chips theo Phân Nhóm — tự xuống hàng gọn gàng không bị cắt cụt chữ ở mép phải */}
+                <div data-tour="adm-perm-groups" className="flex flex-wrap items-center gap-1.5 pt-1">
                   <button
                     type="button"
                     onClick={() => setPermGroupFilter('ALL')}
@@ -2157,7 +2154,7 @@ const pinPendingCount = useMemo(
               </div>
 
               {/* Permissions Table with 100% Intact Drag & Drop */}
-              <div className="bg-white dark:bg-slate-900/90 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs transition-colors duration-200">
+              <div data-tour="adm-perm-table" className="bg-white dark:bg-slate-900/90 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs transition-colors duration-200">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300 min-w-[760px]">
                     <thead className="bg-slate-50 dark:bg-slate-900/95 text-slate-500 dark:text-slate-400 uppercase text-[11px] border-b border-slate-200 dark:border-slate-800 font-semibold tracking-wider">
@@ -2169,7 +2166,7 @@ const pinPendingCount = useMemo(
                         <th className="py-3.5 px-4 w-52 whitespace-nowrap">Tên Quyền / Mã Code</th>
                         <th className="py-3.5 px-4 min-w-[200px]">Mô Tả Chức Năng</th>
                         <th className="py-3.5 px-4 w-36 whitespace-nowrap">Phân Nhóm</th>
-                        <th className="py-3.5 px-4 text-right w-28 whitespace-nowrap">Thao Tác</th>
+                        <th className="py-3.5 px-4 text-right w-28 whitespace-nowrap qk7-sticky-action-th">Thao Tác</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-medium">
@@ -2261,7 +2258,7 @@ const pinPendingCount = useMemo(
                               </td>
 
                               {/* 5. Cột Thao tác */}
-                              <td className="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
+                              <td className="py-3 px-4 text-right whitespace-nowrap space-x-1.5 qk7-sticky-action-td">
                                 <Tooltip title="Chỉnh sửa quyền này" placement="top" arrow>
                                   <button
                                     type="button"
@@ -2269,7 +2266,7 @@ const pinPendingCount = useMemo(
                                       setGenericFormData(buildPermissionFormData(p));
                                       setGenericModal({ open: true, type: 'permissions', item: p });
                                     }}
-                                    className="p-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-transparent rounded-lg transition cursor-pointer active:scale-95 shadow-xs"
+                                    className="p-1.5 qk7-ipad-action-icon bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-transparent rounded-lg transition cursor-pointer active:scale-95 shadow-xs"
                                   >
                                     <Pencil className="w-3.5 h-3.5" />
                                   </button>
@@ -2280,7 +2277,7 @@ const pinPendingCount = useMemo(
                                     onClick={() =>
                                       handleGenericDelete('permissions', p.permission_id, p.name || p.code || p.permission_id)
                                     }
-                                    className="p-1.5 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 dark:bg-rose-950/50 dark:hover:bg-rose-900/70 dark:text-rose-400 dark:border-transparent rounded-lg transition cursor-pointer active:scale-95 shadow-xs"
+                                    className="p-1.5 qk7-ipad-action-icon bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 dark:bg-rose-950/50 dark:hover:bg-rose-900/70 dark:text-rose-400 dark:border-transparent rounded-lg transition cursor-pointer active:scale-95 shadow-xs"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
                                   </button>
@@ -2332,7 +2329,7 @@ const pinPendingCount = useMemo(
           {activeTab === 'doctypes' && (
             <div className="space-y-4">
               {/* ── 1. HEADER & ACTION CONTROLS (TRIAD MILITARY COMMAND SURFACE) ── */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 border-l-4 border-l-[#166534] dark:border-l-emerald-500 shadow-xs">
+              <div data-tour="adm-dt-head" className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 border-l-4 border-l-[#166534] dark:border-l-emerald-500 shadow-xs">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="flex items-start gap-3.5 min-w-0">
                     <div className="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/80 dark:border-emerald-500/30 flex items-center justify-center shrink-0 text-[#166534] dark:text-emerald-400">
@@ -2353,7 +2350,7 @@ const pinPendingCount = useMemo(
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 self-stretch sm:self-start lg:self-center shrink-0">
+                  <div data-tour="adm-dt-actions" className="flex items-center gap-2 self-stretch sm:self-start lg:self-center shrink-0">
                     <button
                       type="button"
                       onClick={() => loadDocTypes()}
@@ -2380,7 +2377,7 @@ const pinPendingCount = useMemo(
               </div>
 
               {/* ── 2. SEARCH, FILTER & SORT TOOLBAR ── */}
-              <div className="p-2.5 sm:p-3 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
+              <div data-tour="adm-dt-filters" className="p-2.5 sm:p-3 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
                 {/* Ô tìm kiếm */}
                 <div className="relative flex-1 min-w-0">
                   <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
@@ -2434,7 +2431,7 @@ const pinPendingCount = useMemo(
               </div>
 
               {/* ── 3. TACTICAL DATA TABLE ── */}
-              <div className="bg-white dark:bg-[#111827] rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs">
+              <div data-tour="adm-dt-table" className="bg-white dark:bg-[#111827] rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300 min-w-[660px]">
                     <thead className="bg-slate-50 dark:bg-slate-900/90 text-slate-500 dark:text-slate-400 uppercase text-[11px] border-b border-slate-200 dark:border-slate-800 font-semibold tracking-wider select-none">
@@ -2535,7 +2532,7 @@ const pinPendingCount = useMemo(
                                       setGenericFormData({ ...dt });
                                       setGenericModal({ open: true, type: 'doctypes', item: dt });
                                     }}
-                                    className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-slate-700 transition-colors cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#166534] dark:focus-visible:ring-emerald-400"
+                                    className="min-w-[34px] min-h-[34px] qk7-ipad-action-icon inline-flex items-center justify-center rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-slate-700 transition-colors cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#166534] dark:focus-visible:ring-emerald-400"
                                     title={`Chỉnh sửa loại văn bản "${dt.name}"`}
                                     aria-label={`Chỉnh sửa loại văn bản ${dt.name}`}
                                   >
@@ -2544,7 +2541,7 @@ const pinPendingCount = useMemo(
                                   <button
                                     type="button"
                                     onClick={() => handleGenericDelete('doctypes', dt.type_id, dt.name)}
-                                    className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-[#b91c1c] dark:bg-rose-950/50 dark:hover:bg-rose-900/70 dark:text-rose-400 dark:border-rose-800/50 transition-colors cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b91c1c] dark:focus-visible:ring-rose-400"
+                                    className="min-w-[34px] min-h-[34px] qk7-ipad-action-icon inline-flex items-center justify-center rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-[#b91c1c] dark:bg-rose-950/50 dark:hover:bg-rose-900/70 dark:text-rose-400 dark:border-rose-800/50 transition-colors cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b91c1c] dark:focus-visible:ring-rose-400"
                                     title={`Xóa loại văn bản "${dt.name}"`}
                                     aria-label={`Xóa loại văn bản ${dt.name}`}
                                   >
@@ -2596,7 +2593,7 @@ const pinPendingCount = useMemo(
           {activeTab === 'levels' && (
             <div className="space-y-4">
               {/* Executive Header Banner */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-50/90 via-white to-amber-50/60 dark:from-slate-900 dark:via-slate-900 dark:to-amber-950/40 border border-amber-200/80 dark:border-slate-800 shadow-xs relative overflow-hidden">
+              <div data-tour="adm-lv-head" className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-50/90 via-white to-amber-50/60 dark:from-slate-900 dark:via-slate-900 dark:to-amber-950/40 border border-amber-200/80 dark:border-slate-800 shadow-xs relative overflow-hidden">
                 <div className="absolute right-0 top-0 bottom-0 w-80 bg-[radial-gradient(circle_at_top_right,rgba(245,158,11,0.12),transparent_70%)] pointer-events-none" />
                 <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="flex items-start gap-3.5 max-w-2xl">
@@ -2618,7 +2615,7 @@ const pinPendingCount = useMemo(
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 self-start lg:self-center shrink-0">
+                  <div data-tour="adm-lv-actions" className="flex items-center gap-2 self-start lg:self-center shrink-0">
                     <button
                       type="button"
                       onClick={() => loadLevels()}
@@ -2643,7 +2640,7 @@ const pinPendingCount = useMemo(
               </div>
 
               {/* Bảng danh sách Cấp độ bảo mật */}
-              <div className="bg-white dark:bg-slate-900/90 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs">
+              <div data-tour="adm-lv-table" className="bg-white dark:bg-slate-900/90 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300 min-w-[700px]">
                     <thead className="bg-slate-50 dark:bg-slate-900/95 text-slate-500 dark:text-slate-400 uppercase text-[11px] border-b border-slate-200 dark:border-slate-800 font-semibold tracking-wider">
@@ -2709,7 +2706,7 @@ const pinPendingCount = useMemo(
                                   setGenericFormData({ ...lvl });
                                   setGenericModal({ open: true, type: 'levels', item: lvl });
                                 }}
-                                className="p-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-transparent rounded-lg mr-1.5 transition-all cursor-pointer btn-tactile active:scale-95"
+                                className="p-1.5 qk7-ipad-action-icon bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-transparent rounded-lg mr-1.5 transition-all cursor-pointer btn-tactile active:scale-95"
                                 title="Sửa mức bảo mật"
                               >
                                 <Pencil className="w-3.5 h-3.5" />
@@ -2717,7 +2714,7 @@ const pinPendingCount = useMemo(
                               <button
                                 type="button"
                                 onClick={() => handleGenericDelete('levels', lvl.level_id, lvl.name)}
-                                className="p-1.5 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 dark:bg-rose-950/50 dark:hover:bg-rose-900/70 dark:text-rose-400 dark:border-transparent rounded-lg transition-all cursor-pointer btn-tactile active:scale-95"
+                                className="p-1.5 qk7-ipad-action-icon bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 dark:bg-rose-950/50 dark:hover:bg-rose-900/70 dark:text-rose-400 dark:border-transparent rounded-lg transition-all cursor-pointer btn-tactile active:scale-95"
                                 title="Xóa mức bảo mật"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -2736,7 +2733,7 @@ const pinPendingCount = useMemo(
           {activeTab === 'ranks' && (
             <div className="space-y-4">
               {/* Executive Header Banner */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-50/90 via-white to-yellow-50/60 dark:from-slate-900 dark:via-slate-900 dark:to-amber-950/40 border border-amber-200/80 dark:border-slate-800 shadow-xs relative overflow-hidden">
+              <div data-tour="adm-rank-head" className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-50/90 via-white to-yellow-50/60 dark:from-slate-900 dark:via-slate-900 dark:to-amber-950/40 border border-amber-200/80 dark:border-slate-800 shadow-xs relative overflow-hidden">
                 <div className="absolute right-0 top-0 bottom-0 w-80 bg-[radial-gradient(circle_at_top_right,rgba(245,158,11,0.12),transparent_70%)] pointer-events-none" />
                 <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="flex items-start gap-3.5 max-w-2xl">
@@ -2758,7 +2755,7 @@ const pinPendingCount = useMemo(
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 self-start lg:self-center shrink-0">
+                  <div data-tour="adm-rank-actions" className="flex items-center gap-2 self-start lg:self-center shrink-0">
                     <button
                       type="button"
                       onClick={() => loadRanks()}
@@ -2783,7 +2780,7 @@ const pinPendingCount = useMemo(
               </div>
 
               {/* Tactical Filter Toolbar */}
-              <div className="p-3 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+              <div data-tour="adm-rank-filters" className="p-3 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
                 <div className="relative flex-1">
                   <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                   <input
@@ -2844,7 +2841,7 @@ const pinPendingCount = useMemo(
               </div>
 
               {/* Bảng Cấp Bậc Quân Hàm */}
-              <div className="bg-white dark:bg-slate-900/90 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs">
+              <div data-tour="adm-rank-table" className="bg-white dark:bg-slate-900/90 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300 min-w-[700px]">
                     <thead className="bg-slate-50 dark:bg-slate-900/95 text-slate-500 dark:text-slate-400 uppercase text-[11px] border-b border-slate-200 dark:border-slate-800 font-semibold tracking-wider">
@@ -2901,7 +2898,7 @@ const pinPendingCount = useMemo(
                                   setGenericFormData({ ...r });
                                   setGenericModal({ open: true, type: 'ranks', item: r });
                                 }}
-                                className="p-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-transparent rounded-lg mr-1.5 transition-all cursor-pointer btn-tactile active:scale-95"
+                                className="p-1.5 qk7-ipad-action-icon bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-transparent rounded-lg mr-1.5 transition-all cursor-pointer btn-tactile active:scale-95"
                                 title="Sửa cấp bậc"
                               >
                                 <Pencil className="w-3.5 h-3.5" />
@@ -2909,7 +2906,7 @@ const pinPendingCount = useMemo(
                               <button
                                 type="button"
                                 onClick={() => handleGenericDelete('ranks', r.rank_id, r.name)}
-                                className="p-1.5 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 dark:bg-rose-950/50 dark:hover:bg-rose-900/70 dark:text-rose-400 dark:border-transparent rounded-lg transition-all cursor-pointer btn-tactile active:scale-95"
+                                className="p-1.5 qk7-ipad-action-icon bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 dark:bg-rose-950/50 dark:hover:bg-rose-900/70 dark:text-rose-400 dark:border-transparent rounded-lg transition-all cursor-pointer btn-tactile active:scale-95"
                                 title="Xóa cấp bậc"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -2928,7 +2925,7 @@ const pinPendingCount = useMemo(
           {activeTab === 'positions' && (
             <div className="space-y-4">
               {/* Executive Header Banner */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-sky-50/90 via-white to-indigo-50/60 dark:from-slate-900 dark:via-slate-900 dark:to-sky-950/40 border border-sky-200/80 dark:border-slate-800 shadow-xs relative overflow-hidden">
+              <div data-tour="adm-pos-head" className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-sky-50/90 via-white to-sky-50/60 dark:from-slate-900 dark:via-slate-900 dark:to-sky-950/40 border border-sky-200/80 dark:border-slate-800 shadow-xs relative overflow-hidden">
                 <div className="absolute right-0 top-0 bottom-0 w-80 bg-[radial-gradient(circle_at_top_right,rgba(14,165,233,0.12),transparent_70%)] pointer-events-none" />
                 <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="flex items-start gap-3.5 max-w-2xl">
@@ -2950,7 +2947,7 @@ const pinPendingCount = useMemo(
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 self-start lg:self-center shrink-0">
+                  <div data-tour="adm-pos-actions" className="flex items-center gap-2 self-start lg:self-center shrink-0">
                     <button
                       type="button"
                       onClick={() => loadPositions()}
@@ -2975,7 +2972,7 @@ const pinPendingCount = useMemo(
               </div>
 
               {/* Tactical Filter Toolbar */}
-              <div className="p-3 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+              <div data-tour="adm-pos-filters" className="p-3 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
                 <div className="relative flex-1">
                   <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                   <input
@@ -3036,7 +3033,7 @@ const pinPendingCount = useMemo(
               </div>
 
               {/* Bảng Chức Vụ */}
-              <div className="bg-white dark:bg-slate-900/90 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs">
+              <div data-tour="adm-pos-table" className="bg-white dark:bg-slate-900/90 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300 min-w-[700px]">
                     <thead className="bg-slate-50 dark:bg-slate-900/95 text-slate-500 dark:text-slate-400 uppercase text-[11px] border-b border-slate-200 dark:border-slate-800 font-semibold tracking-wider">
@@ -3093,7 +3090,7 @@ const pinPendingCount = useMemo(
                                   setGenericFormData({ ...p });
                                   setGenericModal({ open: true, type: 'positions', item: p });
                                 }}
-                                className="p-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-transparent rounded-lg mr-1.5 transition-all cursor-pointer btn-tactile active:scale-95"
+                                className="p-1.5 qk7-ipad-action-icon bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-transparent rounded-lg mr-1.5 transition-all cursor-pointer btn-tactile active:scale-95"
                                 title="Sửa chức vụ"
                               >
                                 <Pencil className="w-3.5 h-3.5" />
@@ -3101,7 +3098,7 @@ const pinPendingCount = useMemo(
                               <button
                                 type="button"
                                 onClick={() => handleGenericDelete('positions', p.position_id, p.name)}
-                                className="p-1.5 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 dark:bg-rose-950/50 dark:hover:bg-rose-900/70 dark:text-rose-400 dark:border-transparent rounded-lg transition-all cursor-pointer btn-tactile active:scale-95"
+                                className="p-1.5 qk7-ipad-action-icon bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 dark:bg-rose-950/50 dark:hover:bg-rose-900/70 dark:text-rose-400 dark:border-transparent rounded-lg transition-all cursor-pointer btn-tactile active:scale-95"
                                 title="Xóa chức vụ"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -3119,6 +3116,8 @@ const pinPendingCount = useMemo(
 
           {activeTab === 'logs' && (<SecurityAuditLog showToast={showToast} />)}
           {activeTab === 'sessions' && <SessionsPage embedded />}
+          {activeTab === 'health' && <SystemHealthPage />}
+          {activeTab === 'ocr-progress' && <OcrProgressPage embedded />}
           {activeTab === 'trash' && <TrashPage embedded />}
           {activeTab === 'approvals' && (
             <ApprovalQueuePage />
@@ -3131,6 +3130,9 @@ const pinPendingCount = useMemo(
           {activeTab === 'lec-classes'    && <LectureCatalogsPage catalogType="classes" />}
           {activeTab === 'lec-classrooms' && <LectureCatalogsPage catalogType="classrooms" />}
           {activeTab === 'lec-buildings'  && <LectureBuildingsPage />}
+
+          {activeTab === 'lib-proposals'  && <LibraryProposalsAdminPanel onCountChange={setLibProposalCount} />}
+          {activeTab === 'lib-categories' && <LibraryCategoriesAdminPanel />}
         </main>
       </div>
 
@@ -3202,8 +3204,8 @@ const pinPendingCount = useMemo(
       {createPortal(
         <AnimatePresence>
           {genericModal.open && (
-            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
-              <motion.div
+            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200">
+              <motion.div data-tour="adm-generic-form"
                 initial={{ opacity: 0, scale: 0.95, y: 10 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 10 }}
@@ -3248,7 +3250,7 @@ const pinPendingCount = useMemo(
                       </p>
                     </div>
                   </div>
-                  <button
+                  <button data-tour="adm-generic-close"
                     type="button"
                     onClick={() => setGenericModal({ open: false, type: null, item: null })}
                     className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"

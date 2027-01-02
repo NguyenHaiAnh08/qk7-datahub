@@ -23,10 +23,16 @@ import {
   GraduationCap,
   Building2,
   Landmark,
+  FileSearch,
+  Clock,
+  Tags,
+  X,
+  HeartPulse,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../../hooks/useAuth';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useDeviceMode } from '../../contexts/DeviceModeContext';
 
 /** @deprecated Dùng chuỗi id trực tiếp — giữ type cũ để tương thích caller legacy. */
 export type AdminTab =
@@ -41,6 +47,7 @@ export type AdminTab =
   | 'positions'
   | 'logs'
   | 'sessions'
+  | 'health'
   | 'trash'
   | 'protection_config'
   | 'approvals'
@@ -81,6 +88,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
     items: [
       { id: 'approvals', label: 'Phê duyệt yêu cầu', icon: Bell, permission: 'APPROVAL_VALIDATE' },
       { id: 'doctypes',  label: 'Loại văn bản',      icon: FileText, permission: 'DOCTYPE_VIEW' },
+      { id: 'ocr-progress', label: 'Tiến độ đọc văn bản', icon: FileSearch, permission: 'AI_SYNC' },
     ],
   },
   {
@@ -93,24 +101,13 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
       { id: 'lec-buildings',  label: 'Khu giảng đường', icon: Landmark, permission: 'CLASSROOM_VIEW' },
     ],
   },
-  /*
-  // [KIẾN TRÚC MỞ RỘNG TƯƠNG LAI]
-  // Theo chuẩn quy hoạch khi kích hoạt phân hệ Học liệu số & Thư viện số:
-  {
-    id: 'learning_materials',
-    title: 'Học liệu số',
-    items: [
-      // { id: 'mat-catalog', label: 'Danh mục học liệu', icon: FolderKanban, permission: 'MATERIAL_VIEW' },
-    ],
-  },
   {
     id: 'digital_library',
     title: 'Thư viện số',
     items: [
-      // { id: 'lib-catalog', label: 'Sách & Ấn phẩm', icon: Library, permission: 'LIBRARY_VIEW' },
+      { id: 'lib-categories', label: 'Thể loại',          icon: Tags,  permission: 'LIB_CATEGORY_MANAGE' },
     ],
   },
-  */
   {
     id: 'system_security',
     title: 'Hệ thống & Bảo mật',
@@ -124,6 +121,7 @@ export const ADMIN_NAV_GROUPS: NavGroup[] = [
       { id: 'ranks',             label: 'Cấp bậc',       icon: Award,       permission: 'RANK_VIEW' },
       { id: 'positions',         label: 'Chức vụ',       icon: Briefcase,   permission: 'POSITION_VIEW' },
       { id: 'logs',              label: 'Nhật ký',       icon: Activity,    permission: 'AUDIT_VIEW' },
+      { id: 'health',            label: 'Sức khoẻ hệ thống', icon: HeartPulse, permission: 'AI_SYNC' },
       { id: 'sessions',          label: 'Phiên online',  icon: Monitor,     permission: 'SESSION_VIEW' },
       { id: 'trash',             label: 'Thùng rác',     icon: Trash2,      permission: 'DOC_TRASH_VIEW' },
     ],
@@ -155,6 +153,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const { hasPermission } = useAuth();
   const { isDark } = useTheme();
+  const { deviceMode } = useDeviceMode();
+  const isIPad = deviceMode === 'ipad';
   const currentTab = activeTab || activeId || 'overview';
 
   const handleSelect = (id: string) => {
@@ -198,10 +198,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
   }
 
   return (
-    <div className="h-full flex flex-col justify-between bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 transition-all duration-300 select-none overflow-x-hidden">
+    <div data-tour="adm-sidebar" className="h-full flex flex-col justify-between bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 transition-all duration-300 select-none overflow-x-hidden">
       <div className="p-2 sm:p-2.5 pb-4 space-y-1 overflow-y-auto overflow-x-hidden">
         {/* Sidebar Header with Toggle button */}
         <div
+          data-tour="adm-sidebar-head"
           className={`py-2 px-1 flex items-center ${
             collapsed ? 'justify-center' : 'justify-between'
           } border-b border-slate-100 dark:border-slate-800/80 mb-2`}
@@ -210,6 +211,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <span className="text-[11px] font-extrabold text-slate-700 dark:text-slate-200 uppercase tracking-wider truncate pl-1">
               Danh mục Quản trị
             </span>
+          )}
+          {!onToggleCollapse && onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-11 h-11 flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition cursor-pointer shrink-0"
+              title="Đóng danh mục quản trị"
+              aria-label="Đóng danh mục quản trị"
+            >
+              <X className="w-5 h-5" />
+            </button>
           )}
           {onToggleCollapse && (
             <Tooltip
@@ -227,19 +239,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
               }
               placement="right"
               mouseEnterDelay={0.08}
-              overlayClassName="qk7-sidebar-tooltip"
+              classNames={{ root: 'qk7-sidebar-tooltip' }}
               color={isDark ? '#0f172a' : '#ffffff'}
-              overlayInnerStyle={{
-                backgroundColor: isDark ? '#0f172a' : '#ffffff',
-                border: isDark ? '1px solid rgba(255, 255, 255, 0.12)' : '1px solid #e2e8f0',
-                borderRadius: 10,
-                padding: '8px 12px',
-                boxShadow: isDark
-                  ? '0 16px 36px -4px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.05)'
-                  : '0 12px 28px -4px rgba(15, 23, 42, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.05)',
+              styles={{
+                container: {
+                  backgroundColor: isDark ? '#0f172a' : '#ffffff',
+                  border: isDark ? '1px solid rgba(255, 255, 255, 0.12)' : '1px solid #e2e8f0',
+                  borderRadius: 10,
+                  padding: '8px 12px',
+                  boxShadow: isDark
+                    ? '0 16px 36px -4px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.05)'
+                    : '0 12px 28px -4px rgba(15, 23, 42, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.05)',
+                },
               }}
             >
               <button
+                type="button"
                 onClick={onToggleCollapse}
                 className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition cursor-pointer group"
                 title={!collapsed ? 'Thu gọn danh mục quản trị' : undefined}
@@ -260,7 +275,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           const isGroupCollapsed = !collapsed && !!collapsedGroups[group.id];
 
           return (
-            <div key={group.id} className="space-y-1">
+            <div key={group.id} data-tour={`adm-group-${group.id}`} className="space-y-1">
               {/* Tiêu đề nhóm khi Sidebar mở rộng (có tính năng click thu gọn / mở rộng) */}
               {group.title && !collapsed && (
                 <div
@@ -271,7 +286,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <button
                     type="button"
                     onClick={() => toggleGroupCollapse(group.id)}
-                    className="w-full flex items-center justify-between px-1.5 py-1.5 rounded-lg text-[11px] font-extrabold text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100/90 dark:hover:bg-slate-800/70 uppercase tracking-wider transition cursor-pointer select-none group"
+                    className={`w-full flex items-center justify-between px-1.5 ${
+                      isIPad ? 'min-h-[44px] py-2' : 'py-1.5'
+                    } rounded-lg text-[11px] font-extrabold text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100/90 dark:hover:bg-slate-800/70 uppercase tracking-wider transition cursor-pointer select-none group`}
                     title={isGroupCollapsed ? `Mở rộng ${group.title}` : `Thu gọn ${group.title}`}
                     aria-expanded={!isGroupCollapsed}
                   >
@@ -317,9 +334,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       const buttonElement = (
                         <button
                           key={item.id}
+                          data-tour={`adm-nav-${item.id}`}
                           onClick={() => handleSelect(item.id)}
                           className={`w-full flex items-center ${
-                            collapsed ? 'justify-center p-2.5 relative' : 'justify-start space-x-3 px-3 py-2'
+                            collapsed
+                              ? 'justify-center p-2.5 relative'
+                              : isIPad
+                              ? 'justify-start space-x-3 px-3 py-2.5 min-h-[44px]'
+                              : 'justify-start space-x-3 px-3 py-2'
                           } rounded-xl text-[13px] transition-all duration-150 cursor-pointer group select-none ${
                             isActive
                               ? collapsed
@@ -370,23 +392,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       if (collapsed) {
                         const isDigitalData = group.id === 'digital_data';
                         const isLectures = group.id === 'lecture_catalogs';
+                        const isLibraryGroup = group.id === 'digital_library';
                         const isSystemSec = group.id === 'system_security';
 
                         return (
                           <Tooltip
                             key={item.id}
-                            overlayClassName="qk7-sidebar-tooltip"
+                            classNames={{ root: 'qk7-sidebar-tooltip' }}
                             color={isDark ? '#0f172a' : '#ffffff'}
                             mouseEnterDelay={0.06}
                             placement="right"
-                            overlayInnerStyle={{
-                              backgroundColor: isDark ? '#0f172a' : '#ffffff',
-                              border: isDark ? '1px solid rgba(255, 255, 255, 0.12)' : '1px solid #e2e8f0',
-                              borderRadius: 10,
-                              padding: '8px 12px',
-                              boxShadow: isDark
-                                ? '0 16px 36px -4px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.05)'
-                                : '0 12px 28px -4px rgba(15, 23, 42, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.05)',
+                            styles={{
+                              container: {
+                                backgroundColor: isDark ? '#0f172a' : '#ffffff',
+                                border: isDark ? '1px solid rgba(255, 255, 255, 0.12)' : '1px solid #e2e8f0',
+                                borderRadius: 10,
+                                padding: '8px 12px',
+                                boxShadow: isDark
+                                  ? '0 16px 36px -4px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.05)'
+                                  : '0 12px 28px -4px rgba(15, 23, 42, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.05)',
+                              },
                             }}
                             title={
                               <div className="text-left py-0.5 select-none min-w-[125px]">
@@ -399,8 +424,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                                           ? 'text-emerald-700 dark:text-emerald-400'
                                           : isLectures
                                           ? 'text-sky-600 dark:text-sky-400'
+                                          : isLibraryGroup
+                                          ? 'text-teal-700 dark:text-teal-400'
                                           : isSystemSec
-                                          ? 'text-indigo-600 dark:text-indigo-400'
+                                          ? 'text-amber-700 dark:text-amber-400'
                                           : 'text-slate-500 dark:text-slate-400'
                                       }`}
                                     >
@@ -410,8 +437,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                                             ? 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.8)]'
                                             : isLectures
                                             ? 'bg-sky-500 shadow-[0_0_6px_rgba(14,165,233,0.8)]'
+                                            : isLibraryGroup
+                                            ? 'bg-teal-500 shadow-[0_0_6px_rgba(20,184,166,0.8)]'
                                             : isSystemSec
-                                            ? 'bg-indigo-500 shadow-[0_0_6px_rgba(99,102,241,0.8)]'
+                                            ? 'bg-amber-500 shadow-[0_0_6px_rgba(245,158,11,0.8)]'
                                             : 'bg-slate-400'
                                         }`}
                                       />

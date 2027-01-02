@@ -12,10 +12,11 @@ export const ROUTE_PATHS = {
   MY_APPROVALS: '/my-approvals',
   ADMIN_TRASH: '/admin/trash',
   ADMIN_SESSIONS: '/admin/sessions',
+  ADMIN_OCR: '/admin/ocr',
   LECTURES: '/lectures',
   LECTURES_COMPOSE: '/lectures/compose',
   LECTURES_HISTORY: '/lectures/history',
-  CLASSROOMS: '/classrooms',
+  CLASSROOMS: '/monitoring', // trang Giám sát tổng hợp
   MATERIALS: '/materials',
   LIBRARY: '/library',
   LIBRARY_READING: '/library/reading',

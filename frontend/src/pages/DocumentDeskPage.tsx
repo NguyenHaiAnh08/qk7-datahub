@@ -1,8 +1,10 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { Plus, RotateCw, FileCheck, Clock } from 'lucide-react';
+import { useApprovalContext } from '../contexts/ApprovalContext';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { Plus, FileCheck, Clock } from 'lucide-react';
 import { PendingProposalsModal, PendingProposalItem } from '../components/document-desk/PendingProposalsModal';
 import { Header } from '../components/common/Header';
-import { Toast, ToastState, toast } from '../components/common/Toast';
+import { TourButton } from '../components/common/TourButton';
+import { toast } from '../components/common/Toast';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { DocumentFilters } from '../components/document-desk/DocumentFilters';
 import { DocumentTable } from '../components/document-desk/DocumentTable';
@@ -15,7 +17,7 @@ import { useDebounce } from '../hooks/useDebounce';
 import { useAuth } from '../hooks/useAuth';
 import { isUserAdmin } from '../contexts/AuthContext';
 import { useSearchParams } from 'react-router-dom';
-import { DocumentItem, MetaData, DocumentType, Unit, SecurityLevel } from '../types';
+import { DocumentItem, MetaData } from '../types';
 import { isApprovalRequired } from '../utils/approvalUtils';
 import { isSchoolUnitId } from '../utils/unitTree';
 
@@ -31,7 +33,7 @@ const canUpload = hasPermission('DOC_UPLOAD');
   const [searchQuery, setSearchQuery] = useState('');
   const debouncedSearch = useDebounce(searchQuery, 500);
   const [selectedType, setSelectedType] = useState('');
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [selectedUnit, setSelectedUnit] = useState(searchParams.get('unit') || '');
   const [selectedDepartment, setSelectedDepartment] = useState<string>('');
   const [selectedLevel, setSelectedLevel] = useState<number>(0);
@@ -41,6 +43,8 @@ const canUpload = hasPermission('DOC_UPLOAD');
   // Documents State
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+  const requestIdRef = useRef(0);
   const [currentPage, setCurrentPage] = useState(1);
 
   // Modals State
@@ -67,6 +71,19 @@ const canUpload = hasPermission('DOC_UPLOAD');
     return isAdmin || isCommander || (user.permissions || []).includes('APPROVAL_VALIDATE');
   }, [user]);
 
+  // Đi từ chuông vào (?duyet=...): mở sẵn hộp duyệt
+  const wanted = searchParams.get('duyet');
+  useEffect(() => {
+    if (wanted) { loadPendingProposals(); setProposalsModalOpen(true); }
+  }, [wanted]);
+  const closeProposals = () => {
+    setProposalsModalOpen(false);
+    if (!wanted) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('duyet');
+    setSearchParams(next, { replace: true });
+  };
+  const requestCount = useApprovalContext().moduleCounts.documents || 0;
   const loadPendingProposals = useCallback(async () => {
     try {
       const res = await documentsApi.getPendingProposals();
@@ -103,6 +120,7 @@ const canUpload = hasPermission('DOC_UPLOAD');
 
   // Load Documents
   const loadDocuments = async () => {
+    const reqId = ++requestIdRef.current;
     setLoading(true);
     try {
       let queryUnit: string | undefined = undefined;
@@ -132,12 +150,18 @@ const canUpload = hasPermission('DOC_UPLOAD');
         from: dateFrom || undefined,
         to: dateTo || undefined,
       });
+      if (reqId !== requestIdRef.current) return;
       setDocuments(res.items || []);
       setCurrentPage(1);
     } catch (err: any) {
-      showToast('Lỗi tải tài liệu: ' + err.message, 'error');
+      if (reqId === requestIdRef.current) {
+        showToast('Lỗi tải tài liệu: ' + err.message, 'error');
+      }
     } finally {
-      setLoading(false);
+      if (reqId === requestIdRef.current) {
+        setLoading(false);
+        setHasLoadedOnce(true);
+      }
     }
   };
 
@@ -213,15 +237,6 @@ const canUpload = hasPermission('DOC_UPLOAD');
   };
 
   // Download Handler
-  const handlePreviewDocument = (doc: DocumentItem) => {
-    try {
-      if (typeof window !== 'undefined' && !window.document.fullscreenElement) {
-        window.document.documentElement.requestFullscreen().catch(() => {});
-      }
-    } catch (_) {}
-    setPreviewDoc(doc);
-  };
-
   const handleDownload = async (doc: DocumentItem, signal?: AbortSignal) => {
     const userClearance = user?.clearance_level_id || 1;
     const docLevel = doc.security_level_id || 1;
@@ -274,22 +289,6 @@ const canUpload = hasPermission('DOC_UPLOAD');
     });
   };
 
-  const handleDirectDownload = async (doc: DocumentItem) => {
-    try {
-      const release = await handleDownload(doc);
-      if (typeof release === 'function') {
-        release();
-      }
-    } catch (err: any) {
-      if (err?.name !== 'AbortError') {
-        toast.error('Lỗi tải văn bản: ' + (err.message || 'Không có quyền truy cập'), {
-          title: 'THẤT BẠI',
-          badge: 'DOWNLOAD-ERR',
-        });
-      }
-    }
-  };
-
   // Pagination calculation
   const totalPages = Math.max(1, Math.ceil(documents.length / ITEMS_PER_PAGE));
   const paginatedDocs = useMemo(() => {
@@ -307,9 +306,9 @@ const canUpload = hasPermission('DOC_UPLOAD');
       />
 
       {/* Main Container */}
-      <main className="flex-1 min-w-0 p-3.5 sm:p-5 lg:p-6 xl:p-8 max-w-7xl w-full mx-auto space-y-6">
+      <main className="flex-1 min-w-0 p-3.5 sm:p-5 lg:p-6 xl:p-8 pb-20 max-w-7xl w-full mx-auto space-y-6">
         {/* Top Action & Title Bar */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div data-tour="desk-hero" className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3.5">
           <div>
             <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2.5">
               <FileCheck className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
@@ -321,30 +320,35 @@ const canUpload = hasPermission('DOC_UPLOAD');
           </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
+          <TourButton area="vanban" />
           <button
+            type="button"
+            data-tour="desk-proposals"
             onClick={() => {
               loadPendingProposals();
               setProposalsModalOpen(true);
             }}
-            className="px-3.5 py-2.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 font-semibold rounded-lg text-xs flex items-center gap-2 border border-amber-500/30 transition-colors cursor-pointer shrink-0 active:scale-[0.98]"
+            className="qk7-ipad-touch-btn px-3.5 py-2.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 font-semibold rounded-lg text-xs flex items-center gap-2 border border-amber-500/30 transition-colors cursor-pointer shrink-0 active:scale-[0.98]"
             title="Xem và xét duyệt các đề xuất chỉnh sửa văn bản"
           >
             <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400" />
             <span>Đề Xuất Chờ Duyệt</span>
-            {pendingProposals.length + ownerWaiting > 0 && (
+            {pendingProposals.length + ownerWaiting + requestCount > 0 && (
               <span className="px-1.5 py-0.2 bg-amber-500 text-white rounded-full text-[10px] font-bold">
-                {pendingProposals.length + ownerWaiting}
+                {pendingProposals.length + ownerWaiting + requestCount}
               </span>
             )}
           </button>
 
           {canUpload && (
             <button
+              type="button"
+              data-tour="desk-upload"
               onClick={() => {
                 setEditingDoc(null);
                 setUploadModalOpen(true);
               }}
-              className="px-4 py-2.5 bg-[#166534] hover:bg-[#15803d] text-white font-semibold rounded-lg text-xs flex items-center gap-2 border border-emerald-600/40 transition-colors cursor-pointer shrink-0 active:scale-[0.98]"
+              className="qk7-ipad-touch-btn px-4 py-2.5 bg-[#166534] hover:bg-[#15803d] text-white font-semibold rounded-lg text-xs flex items-center gap-2 border border-emerald-600/40 transition-colors cursor-pointer shrink-0 active:scale-[0.98]"
             >
               <Plus className="w-4 h-4" />
               <span>Tiếp Nhận Văn Bản Mới</span>
@@ -375,6 +379,7 @@ const canUpload = hasPermission('DOC_UPLOAD');
           types={meta.types}
           units={meta.units}
           levels={meta.levels}
+          totalMatchingCount={documents.length}
           onReset={handleResetFilters}
           onRefresh={loadDocuments}
         />
@@ -383,10 +388,14 @@ const canUpload = hasPermission('DOC_UPLOAD');
         <DocumentTable
           documents={paginatedDocs}
           userClearanceLevel={user?.clearance_level_id || 1}
-          loading={loading}
+          loading={loading && !hasLoadedOnce}
+          fetching={loading && hasLoadedOnce}
+          filterKey={`${selectedUnit}|${selectedDepartment}|${selectedType}|${selectedLevel}|${dateFrom}|${dateTo}|${debouncedSearch}`}
           currentPage={currentPage}
           totalPages={totalPages}
           totalItems={documents.length}
+          searchQuery={searchQuery}
+          onClearFilters={handleResetFilters}
           onPageChange={setCurrentPage}
           onPreview={(doc) => setPreviewDoc(doc)}
           onDownload={handleDownload}
@@ -432,9 +441,10 @@ const canUpload = hasPermission('DOC_UPLOAD');
       {/* Pending Proposals Modal */}
       <PendingProposalsModal
         open={proposalsModalOpen}
+        module="documents"
         proposals={pendingProposals}
         canApprove={canApproveProposals}
-        onClose={() => setProposalsModalOpen(false)}
+        onClose={closeProposals}
         onRefresh={async () => {
           await loadPendingProposals();
           await loadDocuments();

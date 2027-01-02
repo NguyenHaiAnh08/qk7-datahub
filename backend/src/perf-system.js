@@ -237,11 +237,48 @@ const gpu = cached(10000, async () => {
   }
 });
 
+// Số câu chat AI đang được xử lý
+let chatActive = 0;
+function trackChat(req, res, next) {
+  chatActive++;
+  res.once('close', () => { chatActive--; });
+  next();
+}
+
+// Cổng nghe -> tên dịch vụ, để biết tiến trình python/node nào là của thành phần nào (chỉ Windows).
+const PORT_LABELS = { 8001: 'Chat AI', 8002: 'OCR', 8003: 'OCR nâng cao', 8004: 'Xếp hạng lại câu', 9001: 'Đầu đọc vân tay' };
+const owners = cached(10000, async () => {
+  if (process.platform !== 'win32') return { parent: new Map(), label: new Map() };
+  const script = `$p = @(Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId); `
+    + `$l = @(Get-NetTCPConnection -State Listen -LocalPort ${Object.keys(PORT_LABELS).join(',')} -ErrorAction SilentlyContinue | Select-Object LocalPort,OwningProcess); `
+    + '@{p=$p;l=$l} | ConvertTo-Json -Compress -Depth 3; exit 0';
+  const data = JSON.parse(await run('powershell', ['-NoProfile', '-NonInteractive', '-Command', script]));
+  return {
+    parent: new Map([].concat(data.p || []).map((x) => [x.ProcessId, x.ParentProcessId])),
+    label: new Map([].concat(data.l || []).map((x) => [x.OwningProcess, PORT_LABELS[x.LocalPort]])),
+  };
+});
+
+/** Gắn tên thành phần cho từng tiến trình; tiến trình con (bộ đọc OCR) nhận tên của tiến trình cha. */
+function labelProcesses(rows, own) {
+  return rows.map((p) => {
+    if (p.pid === process.pid) return { ...p, service: 'Máy chủ web' };
+    if (/sqlservr/i.test(p.name)) return { ...p, service: 'SQL Server' };
+    if (/ollama/i.test(p.name)) return { ...p, service: 'Ollama (model trên máy)' };
+    let pid = p.pid;
+    for (let i = 0; i < 4 && pid && own?.label; i++) {
+      if (own.label.has(pid)) return { ...p, service: own.label.get(pid) };
+      pid = own.parent.get(pid);
+    }
+    return { ...p, service: null };
+  });
+}
+
 function createReporter(getPool) {
   const database = databaseReader(getPool);
   const services = serviceReader(getPool);
   return async function report() {
-    const [p, d, f, db, s, g] = await Promise.all([processes(), disk(), folders(), database(), services(), gpu()]);
+    const [p, d, f, db, s, g, own] = await Promise.all([processes(), disk(), folders(), database(), services(), gpu(), owners()]);
     return {
       at: Date.now(),
       sample_ms: SAMPLE_MS,
@@ -252,9 +289,10 @@ function createReporter(getPool) {
       node: { pid: process.pid, version: process.version, uptime_s: process.uptime() },
       current: history[history.length - 1] || takeSample(),
       history: history.slice(-150),
-      processes: p, disk: d, folders: f, database: db, services: s, gpu: g,
+      processes: Array.isArray(p) ? labelProcesses(p, own) : p, disk: d, folders: f, database: db, services: s, gpu: g,
+      chat_active: chatActive,
     };
   };
 }
 
-module.exports = { start, createReporter };
+module.exports = { start, createReporter, trackChat, labelProcesses };

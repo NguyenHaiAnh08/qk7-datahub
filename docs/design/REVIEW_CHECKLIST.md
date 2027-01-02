@@ -16,6 +16,8 @@ Mọi thay đổi liên quan đến giao diện trong `frontend/src/` phải vư
 - [ ] **Ngôn ngữ tiếng Việt chuẩn hành chính-quân sự:** Ngắn gọn, tự nhiên, không văn phong dịch máy, đúng thuật ngữ QK7 DataHub.
 - [ ] **Thống nhất bo góc (`6px` / `8px` / `12px`)** theo `App.tsx ConfigProvider`, không trộn lẫn các bán kính ngẫu nhiên.
 - [ ] **Kỷ luật chuyển động (`150–250ms` cho thao tác thường):** Không có hiệu ứng tự chạy cản trở thao tác vào trang hoặc `transition: linear`.
+- [ ] **Phân trang chuẩn cố định (Lucian #449 + #043):** Mọi bảng/lưới/danh sách có phân trang bắt buộc sử dụng `PaginationBar.tsx` (7 khe trượt `1 2 3 4 5 ... N`) kèm `usePageTransition` (`PageTransitionStage.tsx`); không dùng `<Pagination>` AntD hoặc nút `Trước / Sau` tự chế.
+- [ ] **Chuyển trạng thái không để lại phần tử thừa:** Chuyển qua lại và bấm dồn nhiều lần, khối cũ không hiện lại, không đè lên khối mới, không nhảy vị trí.
 
 ---
 
@@ -29,9 +31,11 @@ Mọi thay đổi liên quan đến giao diện trong `frontend/src/` phải vư
 
 ---
 
-## 3. Chốt chặn 3 — Light Mode / Dark Mode & Trợ năng (Accessibility)
+## 3. Chốt chặn 3 — Light Mode / Dark Mode, Nền mờ Modal & Trợ năng (Accessibility)
 
-- [ ] **Light Mode (mặc định) & Dark Mode:** Chuyển qua lại mượt mà bằng `ThemeToggle`, không sót chữ trắng trên nền trắng hay chữ đen trên nền tối.
+- [ ] **Mặc định Light Mode mỗi phiên truy cập mới:** Mở tab mới hoặc khởi động lại hệ thống (`ThemeContext.tsx` + `theme-init.js`, khóa `sessionStorage` `qk7_theme_session`) luôn vào Light Mode; chuyển đổi Dark Mode mượt mà bằng `ThemeToggle` trong suốt phiên làm việc.
+- [ ] **Thống nhất nền mờ Modal / Drawer ("layout sau"):** Toàn bộ backdrop Modal/Drawer dùng chuẩn `bg-white/80 dark:bg-slate-950/75 backdrop-blur-md` (Light Mode nền trắng mờ dịu, Dark Mode nền tối mờ). Không sót `bg-black/*` hoặc `bg-slate-950/*` đơn lẻ làm tối sầm Light Mode.
+- [ ] **Tương phản Avatar & Chữ trắng:** Mọi avatar người dùng và chatbox (Header, bảng, modal, Trợ lý AI) gắn `qk7-avatar-white !text-white`, không bị chìm hoặc đổi thành chữ đen trên nền màu ở Light Mode.
 - [ ] **Tương phản WCAG AA:** Văn bản thường đạt tối thiểu `4.5:1`; chữ lớn và viền input/button đạt tối thiểu `3:1`.
 - [ ] **Bàn phím & Focus:** Di chuyển qua toàn bộ form, bảng, modal được bằng phím `Tab` / `Shift+Tab` / `Enter` / `Escape`; vòng `:focus-visible` hiển thị rõ ràng.
 - [ ] **Giảm chuyển động:** Bật `prefers-reduced-motion: reduce` không gây lỗi hiển thị hoặc mất nội dung.

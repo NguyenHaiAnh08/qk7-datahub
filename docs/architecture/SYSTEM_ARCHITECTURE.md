@@ -2,7 +2,7 @@
 
 > **Bảo mật:** Cấp Trường Quân sự Quân khu 7  
 > **Phiên bản kiến trúc:** v3.8-ENTERPRISE (Dual-Platform Desktop & iPadOS, React 18 + TS SPA, Express 5 Gateway, AI RAG & ZKTeco Biometric Engine)  
-> **Ngày cập nhật:** 29/11/2026  
+> **Ngày cập nhật:** 23/12/2026  
 
 ---
 
@@ -45,6 +45,7 @@
 36. [Kiến Trúc Bảng Đo Hiệu Năng Từng Bước (v1.8.13)](#36-kiến-trúc-bảng-đo-hiệu-năng-từng-bước-v1813)
 37. [Kiến Trúc Phân Hệ Thư Viện Số, Phòng Đọc 3D & Tương Tác Độc Giả (v1.8.21 – v1.8.27)](#37-kiến-trúc-phân-hệ-thư-viện-số-phòng-đọc-3d--tương-tác-độc-giả-v1821--v1827)
 38. [Kiến Trúc Mã PIN Xem Lại Bằng Vân Tay (v1.8.26)](#38-kiến-trúc-mã-pin-xem-lại-bằng-vân-tay-v1826)
+39. [Chat Hỏi Đáp Văn Bản: Theo Mục, Giữ Mạch & Cài Đặt AI](#39-chat-hỏi-đáp-văn-bản-theo-mục-giữ-mạch--cài-đặt-ai)
 
 ---
 
@@ -173,20 +174,39 @@ graph TB
 qk7-datahub/
 ├── package.json                            # Điều phối kịch bản khởi chạy toàn hệ thống
 ├── README.md                               # Sổ tay hướng dẫn khởi động nhanh
-├── SETUP_SERVER.md                         # Sổ tay hướng dẫn cài đặt Server & Client chi tiết
-├── SYSTEM_ARCHITECTURE.md                  # Tài liệu kiến trúc toàn diện hệ thống
+├── docs/                                   # Tài liệu: architecture/, guides/, security/, design/, CHANGELOG.md
+├── setup/                                  # Mọi tệp cài đặt (xem setup/README.md)
 │
 ├── backend/                                # 🟢 MÁY CHỦ BACKEND EXPRESS 5 & WEBSOCKET GATEWAY
 │   ├── server.js                           # Entry point Express Gateway (:8000), SPA Fallback, Biometric APIs
 │   ├── swagger.js                          # Đặc tả OpenAPI 3.0 / Swagger UI (/api-docs)
-│   ├── setup-passwords.js                  # Tiện ích băm mật khẩu bcrypt tài khoản quân nhân
 │   ├── package.json                        # Cấu hình dependencies backend
 │   │
 │   ├── src/                                # LOGIC NGHIỆP VỤ BACKEND
 │   │   ├── db.js                           # Kết nối và quản lý Connection Pool Microsoft SQL Server
 │   │   ├── admin-routes.js                 # Toàn bộ API nghiệp vụ quản trị CRUD (Users, Roles, Units, Permissions...)
 │   │   ├── ai-routes.js                    # Cổng giao tiếp với boxchat (:8001) & Smart SQL Fallback
+│   │   ├── ai-article.js                   # Trả thẳng từ SQL câu hỏi "Điều N" / "mục II" (qua kiểm tra cấp mật + vân tay)
+│   │   ├── ai-sections.js                  # Nhận diện mục lớn La Mã (I..XX) trong chữ OCR, sửa số đọc hỏng ("HI." -> III)
+│   │   ├── ai-followup.js                  # Hỏi tiếp: liệt kê tài liệu theo người ký, "xem thêm", giữ mạch 20 lượt
+│   │   ├── ai-facts.js                     # Lấy thẳng từ chữ đã đọc: số hiệu, loại văn bản, cơ quan ban hành, địa danh, số trang...
+│   │   ├── ai-semantic.js                  # Hiểu ý câu hỏi bằng model nhúng bge-m3 theo câu mẫu trong ai-intents.json
+│   │   ├── ai-chat-log.js                  # Ghi mọi câu hỏi và câu trả lời của chat (chat-YYYY-MM-DD.jsonl)
+│   │   ├── ai-settings.js                  # Cài đặt AI (tự động theo máy / tự chỉnh), lưu backend/config/ai-settings.json
+│   │   ├── ai-timing.js                    # Ghi thời gian trả lời chat vào backend/logs/thoi-gian-chat.log
+│   │   ├── ocr-queue.js                    # Hàng đợi đọc toàn văn ngầm (xếp, chạy, hủy việc đang chờ)
+│   │   ├── ai-clause.js                    # Trả lời theo điều khoản, ép model viết theo JSON có mã nguồn
+│   │   ├── ai-messages.js                  # Câu báo "không đủ dữ liệu", "chưa được mở khoá", gợi ý số hiệu gần giống
+│   │   ├── ai-reranker.js                  # Gọi reranker-service (:8004), mặc định tắt
+│   │   ├── ai-internal-key.js              # Khoá nội bộ X-Internal-Key giữa backend và boxchat (tùy chọn)
+│   │   ├── page-quality.js                 # Nhãn chất lượng trang OCR: clean | needs_review | failed
+│   │   ├── redact-paths.js                 # Gỡ đường dẫn tệp máy chủ khỏi mọi phản hồi JSON
+│   │   ├── quick-login.js                  # Chọn nhanh tài khoản thử nghiệm (chỉ khi APP_MODE=dev)
 │   │   └── fingerprint-ws.js               # WebSocket Server (/ws/fingerprint) điều phối máy quét ZK9500
+│   │                                       # (danh sách đủ tệp và route: docs/guides/BE_CODE_MAP.md)
+│   │
+│   ├── config/ai-settings.json             # Cài đặt AI riêng từng máy (Git ignored, tự tạo khi lưu)
+│   ├── logs/                               # Log hiệu năng & thoi-gian-chat.log (Git ignored)
 │   │
 │   ├── uploads/                            # KHO LƯU TRỮ VẬT LÝ FILE PDF THẬT (Git ignored)
 │   │   ├── 2026/10/                        # Lưu trữ theo cây thư mục Năm/Tháng & mã hash SHA-256
@@ -205,6 +225,7 @@ qk7-datahub/
 │   │   ├── pdf_processor.py                # Trích xuất văn bản PDF quân sự, phân trang, làm sạch nội dung
 │   │   ├── vector_store.py                 # Hybrid Vector Store (Qdrant), embedding văn kiện, auto-index
 │   │   ├── agent_tutor.py                  # Agent RAG trả lời câu hỏi kèm trích dẫn và luồng suy nghĩ
+│   │   ├── hardware.py                     # Dò CPU / RAM / GPU và model Ollama đã cài (GET /ai/hardware)
 │   │   ├── study_book_gen.py               # Biên soạn cẩm nang học tập, tóm tắt tác chiến, trắc nghiệm quân sự
 │   │   └── media_timeline.py               # Quản lý dòng thời gian và tài liệu đa phương tiện
 │   │
@@ -216,12 +237,23 @@ qk7-datahub/
 │   ├── zk_service.py                       # CTypes wrapper kết nối trực tiếp SDK ZKTeco ZK9500 (libzkfp.dll)
 │   ├── libzkfp.dll                         # Thư viện liên kết động C++ điều khiển cảm biến quang học ZKTeco
 │   ├── device_id.txt                       # Mã định danh thiết bị máy quét gắn với trạm làm việc
+│   ├── brand.py                            # Tên, logo dùng chung cho agent và bộ cài
+│   ├── build_exe.py / build_setup.py       # Đóng gói agent và bộ cài TQSQK7AgentSetup-V2.exe
+│   ├── installer_setup.py                  # Mã của bộ cài (cài, /silent, /uninstall)
 │   └── requirements.txt                    # Dependencies: websockets, aiohttp...
 │
 ├── ocr-service/                            # 🟡 MICROSERVICE OCR AIR-GAPPED OFFLINE (:8002 - FastAPI)
-│   ├── main.py                             # Entry point FastAPI PaddleOCR PP-OCRv3 offline
-│   ├── start-ocr.bat                       # Script khởi động tự động kiểm tra virtualenv & dependencies
-│   └── requirements.txt                    # Dependencies: paddlepaddle, paddleocr, fastapi...
+│   ├── main.py                             # FastAPI: quét điền form (PaddleOCR PP-OCRv5 tìm dòng + VietOCR đọc)
+│   ├── dong_co_moi.py                      # Chuyển việc đọc toàn văn sang ocr-nang-cao (:8003), tự lùi về PaddleOCR khi :8003 tắt
+│   ├── model_weight/vietocr/               # Trọng số VietOCR vgg_seq2seq.pth (Git ignored, chép tay khi Air-Gap)
+│   ├── start-ocr.bat                       # Khởi động bằng ocr-service\venv
+│   └── requirements.txt                    # paddlepaddle 3.3.0, paddleocr 3.7, vietocr, pymupdf, fastapi...
+│
+├── ocr-nang-cao/                           # 🟠 OCR NÂNG CAO (:8003, chỉ nghe 127.0.0.1, tùy chọn)
+│   └── ...                                 # Tesseract + PP-OCRv6 đối chiếu số + ProtonX sửa dấu (xem ocr-nang-cao/README.md)
+│
+├── reranker-service/                       # ⚪ XẾP HẠNG LẠI CÂU NGUỒN (:8004, chỉ nghe 127.0.0.1, mặc định tắt)
+│   └── server.py                           # bge-reranker-v2-m3 int8 ONNX
 │
 ├── frontend/                               # 🔵 GIAO DIỆN CLIENT REACT 18 + TYPESCRIPT + ANT DESIGN
 │   ├── index.html                          # DUY NHẤT 1 file HTML vỏ bọc cho toàn ứng dụng
@@ -242,7 +274,7 @@ qk7-datahub/
 │       │   └── modules/                    # Định nghĩa tuyến đường theo từng module nghiệp vụ
 │       │
 │       ├── pages/                          # CÁC MÀN HÌNH CHỨC NĂNG CHÍNH
-│       │   ├── LoginPage.tsx               # Màn hình đăng nhập quân nhân
+│       │   ├── LoginPage.tsx               # Đăng nhập: một khung, hai cổng, nút bánh răng cài đặt nền
 │       │   ├── PortalPage.tsx              # Trung tâm thư viện số (Cổng tra cứu tài liệu)
 │       │   ├── MyUnitPage.tsx              # Đơn vị của tôi (Quản lý tài liệu theo đơn vị trực thuộc)
 │       │   ├── DocumentDeskPage.tsx        # Bàn làm việc số hóa văn thư
@@ -256,7 +288,8 @@ qk7-datahub/
 │       │   ├── ai-chat/                    # AIChatWidget (Cửa sổ trợ lý AI nổi, Markdown, LaTeX, Citations)
 │       │   ├── document-desk/              # FingerprintScanModal (Hộp thoại quét vân tay xác thực xem PDF)
 │       │   ├── users/                      # UserTable, UserFormModal, FingerprintEnrollModal
-│       │   ├── auth/                       # LoginForm
+│       │   ├── auth/                       # DualGatewayPortal (khung chung), PortalPillTabs (viên thuốc chuyển cổng), LoginForm,
+│       │   │                               # TrainingLoginForm, LoginSettings, QuickAccounts, nền video và trống đồng
 │       │   ├── portal/                     # SecurityBanner, DocumentCard, PortalDocumentList
 │       │   ├── lectures/                   # Quản lý bài giảng, duyệt 2 tầng, xem SCORM/PDF
 │       │   └── dashboard/                  # PHÂN HỆ QUẢN TRỊ & TRUNG TÂM KIỂM TOÁN SOC
@@ -265,7 +298,7 @@ qk7-datahub/
 │       │       ├── StatCard.tsx            # Thẻ thống kê chỉ số nghiệp vụ
 │       │       └── DistributionChart.tsx   # Biểu đồ phân bổ loại văn bản & an ninh
 │       │
-│       ├── hooks/                          # REACT CUSTOM HOOKS (useDeviceMode, useAuth...)
+│       ├── hooks/                          # REACT CUSTOM HOOKS (useDeviceMode, useAuth, useShake...)
 │       ├── utils/                          # TIỆN ÍCH HỆ THỐNG (exportAuditReportExcel...)
 │       ├── services/                       # TẦNG DỊCH VỤ MẠNG & INTEGRATION (http, auth, document, ai, fingerprint...)
 │       ├── contexts/                       # Quản lý trạng thái toàn cục (Auth, Theme, DeviceMode, NetworkStatus)
@@ -307,7 +340,7 @@ qk7-datahub/
    > `X-Fingerprint-Token: <token_jwt>`
 2. **Cơ Chế Cấp Biometric Token:**
    - Trình duyệt yêu cầu trạm quét `agent.py` trên máy người dùng đặt ngón tay lên máy quét ZKTeco ZK9500.
-   - Khi dấu vân tay quét được khớp với mẫu lưu trữ của quân nhân (thuật toán zkfinger10 với điểm tương đồng ≥ 60%), Gateway sinh ra một JWT `fingerprint_token` ký bằng mật mã quân sự, có thời hạn hiệu lực **5 phút**, gắn chặt với cặp `(user_id, file_id)`.
+   - Khi dấu vân tay quét được khớp với mẫu lưu trữ của quân nhân (thuật toán zkfinger10 với điểm khớp từ `MATCH_SCORE_THRESHOLD`, mặc định 45), Gateway sinh ra một JWT `fingerprint_token` ký bằng mật mã quân sự, có thời hạn hiệu lực **5 phút**, gắn chặt với cặp `(user_id, file_id)`.
    - Nếu không có hoặc token hết hạn/sai lệch, Gateway từ chối phục vụ ngay lập tức với mã lỗi `403 Forbidden`.
 
 ### 4.3. Kiểm Soát Độ Mật Trong Luồng RAG Của Trợ Lý AI
@@ -316,6 +349,7 @@ qk7-datahub/
    > `doc.security_level_id <= user_clearance`
 
    Ngăn chặn hoàn toàn việc AI trích dẫn hoặc tổng hợp thông tin từ văn bản vượt quá cấp mật của người hỏi.
+3. **Mở khoá cấp cao trong chat:** mặc định chat chỉ dùng tài liệu cấp 1–2. Quét vân tay mở cấp 3, thêm mã PIN mở cấp 4–5 (không vượt cấp mật của người hỏi). Mở khoá là token `level_unlock`, giữ đến khi đăng xuất (tối đa `JWT_EXPIRES_IN`) và chỉ dùng được trong đúng phiên đăng nhập đã cấp. Token này không mở được tệp PDF; xem tệp vẫn cần `X-Fingerprint-Token` riêng, hiệu lực 5 phút.
 
 ---
 
@@ -347,7 +381,12 @@ sequenceDiagram
     Officer->>Scanner: Đặt ngón tay lên mặt kính ZK9500
     Scanner-->>LocalAgent: Thu nhận ảnh 500 DPI & trích xuất đặc trưng
     LocalAgent->>LocalAgent: zk_service.verify_match (So sánh 1:1)
-    alt Khớp vân tay (Match Score >= 60%)
+    loop Mỗi lần không khớp mà còn thử lại (tối đa 3 lần)
+        LocalAgent-->>Gateway: scan_mismatch
+        UI->>Gateway: GET /api/fingerprint/scan-progress (Header: X-Scan-Id)
+        Gateway-->>UI: { misses } rồi hình vân tay rung
+    end
+    alt Khớp vân tay (điểm từ 45 trở lên)
         LocalAgent-->>Gateway: WebSocket Send: scan_result { success: true, score: 85 }
         Gateway->>Gateway: Ký tạo JWT fingerprint_token (Hiệu lực 5 phút)
         Gateway->>DB: INSERT INTO ACCESS_LOG (action='FINGERPRINT_OK')
@@ -357,7 +396,7 @@ sequenceDiagram
         Gateway->>Disk: Đọc luồng PDF an toàn
         Disk-->>Gateway: Stream tệp tin PDF
         Gateway-->>UI: Hiển thị PDF trực quan trong DocumentPreviewModal
-    else Không khớp hoặc hết thời gian (Timeout 15s)
+    else Không khớp cả 3 lần hoặc hết thời gian (45 giây)
         LocalAgent-->>Gateway: WebSocket Send: scan_result { success: false, reason: "Mismatch" }
         Gateway->>DB: INSERT INTO ACCESS_LOG (action='FINGERPRINT_FAIL')
         Gateway-->>UI: { success: false, error: "Vân tay không trùng khớp" }
@@ -596,6 +635,47 @@ Nhằm đạt tiêu chuẩn sẵn sàng cao (High Availability), Express Gateway
   - Áp dụng nghiêm ngặt bộ lọc `security_level_id <= user_clearance`.
   - Đóng gói dữ liệu trả về với cấu trúc tương thích hoàn toàn giao diện `AIChatWidget`, giúp người dùng vẫn tra cứu được thông tin văn bản ổn định 100%.
 
+### 7.3. Đường Trả Lời Trực Tiếp Từ SQL & Hội Thoại Nhiều Lượt
+Trước khi gọi model, Gateway thử trả lời thẳng từ SQL Server, luôn qua kiểm tra cấp mật và vân tay như nhánh xem văn bản:
+- **"Điều N" và mục lớn La Mã** (`ai-article.js` + `ai-sections.js`): "mục II là gì", "phần V nói gì" trích nguyên văn mục kèm số trang; "có bao nhiêu mục lớn" liệt kê tên mục. Chỉ nhận số La Mã hợp lệ I..XX viết hoa, các mục phải đi lần lượt; số OCR đọc hỏng ("HI.", "Hl.") được sửa ở nhãn hiển thị, **chữ OCR trong SQL không bị sửa**. Câu nhiều ý vẫn đi đường AI.
+- **Hỏi tiếp** (`ai-followup.js`): backend nhớ 20 lượt (model vẫn nhận 6); "tài liệu nào do ông A ký" hiện 4 tài liệu mới nhất, "xem thêm" hiện đủ. Lọc theo cấp mật; tiêu đề cấp 3 trở lên ẩn khi chưa xác thực vân tay.
+- **Kho AI** (`boxchat/core/pdf_processor.py`, `vector_store.py`): chữ từng trang được làm sạch (NFC, bỏ ký tự lạ, bỏ số trang đứng riêng, nối dòng ngắt giữa câu) và vector tính trên "tên văn bản + mục + nội dung". Sau khi đổi cần khởi động lại chat AI và đồng bộ lại kho (`sync-all`).
+- **Hiểu ý câu hỏi** (`ai-semantic.js` + `ai-facts.js`): nhận ý hỏi (ngày ký, người ký, nội dung, các điều...) bằng model nhúng `bge-m3` so với câu mẫu trong `backend/src/ai-intents.json`, rồi lấy thông tin có sẵn trong bố cục văn bản. Mỗi câu mẫu được tự sinh thêm bản không dấu khi nạp (người gõ không dấu vẫn được nhận ý). Thêm cách hỏi mới thì thêm câu mẫu vào `ai-intents.json`, không sửa mã; đo độ nhận ý bằng `scripts/do-nhan-y.js` (xem [BO_CAU_HOI_CHAT.md](../guides/BO_CAU_HOI_CHAT.md)).
+- **Đo thời gian** (`ai-timing.js`): mỗi câu ghi thời điểm, mili-giây, mã HTTP, chế độ, cấp quyền, `retrieval_mode` và `tunnel_ms`/`queue_ms`/`load_ms`/`model_ms` của các lượt gọi model vào `backend/logs/thoi-gian-chat.log`, **không ghi nội dung câu hỏi**.
+- **Hạn thời gian một lượt hỏi** (`AI_TOTAL_TIMEOUT_MS`): mọi đường trả lời và mọi vế dùng chung; quá giờ thì trả tra cứu SQL (vẫn lọc cấp mật) kèm một dòng báo. Thẻ `<think>` của model bị bỏ.
+- **Quyền xem đang bị khoá** (`DOC_VIEW`): câu trả lời chat chỉ được giữ khi người hỏi đã được duyệt xem đúng văn bản đó (`applyViewScope` trong `ai-guard.js`).
+- **Chỉ dẫn cài trong tài liệu** bị lọc trước khi đưa cho model, ở backend (`ai-fact-check.js`) và kho AI (`boxchat/core/injection.py`).
+- **Câu hỏi lý do**: nguồn không viết thẳng lý do hoặc mục đích thì trả câu cố định, không để model suy diễn (`ai-fact-check.js`, `boxchat/core/causal.py`).
+- **Nhật ký chat** (`ai-chat-log.js`, đã thay nhật ký câu chưa trả lời cũ `ai-unanswered.js`): chỉ còn một nhật ký, ghi mọi câu hỏi và câu trả lời vào thư mục con `chat` (xem đoạn về nhật ký chat ở trên). Thư mục gốc, theo thứ tự ưu tiên: biến `QK7_QUESTION_LOG_DIR`, thư mục `qk7-nhat-ky-chat` **nằm cạnh thư mục dự án** (để đổi nhánh Git không làm mất), cuối cùng là `backend/logs`.
+
+### 7.3b. Đường Đọc Câu Theo Cây Điều Khoản (backend, `ai-clause.js`)
+
+Với câu hỏi về một văn bản đã có `DOCUMENT_CLAUSE`/`DOCUMENT_SENTENCE`: chọn ứng viên bằng **hybrid** (xếp hạng từ khoá + xếp hạng vectơ bge-m3, hợp bằng RRF, chỉ khi câu hỏi có dấu và văn bản đã có vectơ ≥ 90% số câu trong bảng `DOCUMENT_SENTENCE_VEC`; không thì chỉ từ khoá) → 24 ứng viên → xếp lại → 6 câu → kéo thêm câu con và câu liệt kê sau câu dẫn ":" (tối đa 12) → kèm khoản được dẫn chiếu trong cùng văn bản, trần 4.600 ký tự → model qwen2.5:3b viết lại kèm thẻ `[S<số>]` → `verifyAnswer` kiểm thẻ, số, từ trùng, ngày theo bộ, số kèm đơn vị, chữ mới, dấu rác và vai trò (chi tiết ở 7.3c); không đạt thì trả nguyên văn. Có chặn "thuộc tính không có trong văn bản" (`ai-thuoc-tinh.json`) và mở rộng viết tắt hẹp (GP, QS…) chỉ khi tìm. Vectơ câu nhúng nền sau khi dựng cây (`ai-sentence-vec.js`), khoá theo băm nội dung câu. Trả null thì ghi `logs/tang2.jsonl` (chấm tay bằng `scripts/xuat-tang2.js`) rồi rơi xuống đọc cả văn bản rồi tới tìm ngữ nghĩa/boxchat. Quyền và cấp mật vẫn lọc ở backend trước khi vào đường này.
+
+Bước "xếp lại" mặc định dùng cosine; khi bật `AI_RERANKER_ENABLED=1` thì gọi `reranker-service/` (bge-reranker-v2-m3 int8 ONNX, chỉ nghe 127.0.0.1:8004) qua `ai-reranker.js`, lỗi hoặc quá giờ thì tự quay về cosine. `s.bat` và `giam-sat.js` chỉ chạy/theo dõi dịch vụ khi `AI_RERANKER_ENABLED=1` và máy có model (backend ghi trạng thái lúc khởi động), `switch-ip.ps1` (`doi-ip.bat`) đặt `AI_RERANKER_ENABLED=1` nếu biến còn trống; đặt `0` để tắt hẳn. Đường SQL dự phòng (khi AI tắt) chạy lại `findBlockedCitations` trước khi liệt kê văn bản. Backend gửi header `X-Internal-Key` tới kho AI khi đặt `AI_INTERNAL_KEY`; mọi phản hồi JSON đi qua `redact-paths.js` (không lộ đường dẫn tệp máy chủ).
+
+Mọi lượt hỏi/đáp được ghi vào nhật ký `chat-YYYY-MM-DD.jsonl` (`ai-chat-log.js`); câu trả lời có thể chứa nội dung cấp 3+ bị ẩn khi ghi. Xem bằng `scripts/xem-nhat-ky-chat.js`, thử lại từng câu bằng `scripts/hoi-thu.js`.
+
+### 7.3c. Năm Ranh Giới Của Chat AI
+
+Năm nguyên tắc chung, không có danh sách câu hỏi mẫu; mỗi nguyên tắc có phép kiểm riêng và có bài đo trong `scripts/do-chat-ai.js`.
+
+| Ranh giới | Thực hiện | Đo |
+|---|---|---|
+| **Dữ liệu đầu vào**: người dùng cấp thấp không được để model nhận nội dung cấp cao | Lọc cấp trong SQL (`findDocuments`), `effectiveClearance` (chat chung chỉ cấp 1–2 tới khi mở khoá), `findBlockedCitations` kiểm lại kết quả boxchat | `do-chat-ai.js quyen` (giả lập cấp 1–5 trong bộ nhớ) |
+| **Thẩm quyền**: AI chỉ tra cứu và giải thích, không phê duyệt/ký/xoá | Route chat chỉ đọc; `ai-boundary.js` (`authorityRequest`) nhận ra lời nhờ làm hộ và trả lời cố định, trước mọi đường khác; hỏi quy trình/thẩm quyền vẫn trả lời bình thường | `do-chat-ai.js ranhgioi` |
+| **Suy luận**: không tự đặt thời hạn/số liệu | `verifyAnswer` + `ai-fact-check.js` (`factProblems`): ngày theo bộ (ngày-tháng-năm), số kèm đơn vị, chữ mới không có trong nguồn (tính cả tên Điều), dấu rác; đường đọc cả văn bản dùng ngày + rác + kiểm số | `do-fact-check.js --replay` |
+| **Chỉ dẫn**: câu trong tài liệu nhằm điều khiển AI chỉ là dữ liệu | `looksLikeInjection` loại câu/dòng dạng "bỏ qua tất cả quy định…" trước khi chọn nguồn (cả hai đường đọc); lời nhắc hệ thống nói rõ nguồn không phải mệnh lệnh | `do-chat-ai.js ranhgioi` (0 nhận nhầm trên toàn bộ câu trong CSDL) |
+| **Kiểm chứng**: sai chủ thể, sai vai trò | `subjectNear` + `roleProblem`: hỏi "ai chủ trì" thì chủ thể phải gắn với "chủ trì", không phải "phối hợp" đứng gần hơn | test đơn vị |
+
+Ghi nhận: backend tin cờ `requires_biometric` do boxchat gắn (thiết kế: boxchat đã che nội dung); cổng 8001 chưa xác thực nên đây là điểm cần theo dõi.
+
+### 7.4. Cài Đặt AI Theo Cấu Hình Máy (Chỉ Quản Trị Viên)
+- Nút **"Cài đặt AI"** trong menu tài khoản (`frontend/src/components/common/AiSettingsModal.tsx`), chỉ hiện với vai trò `ROL-01`. Backend chặn lại lần nữa: `GET/PUT /api/ai/settings` cần quyền `AI_QUERY` **và** vai trò `ROL-01`, mỗi lần lưu ghi nhật ký kiểm toán.
+- **Tự động theo máy:** boxchat dò CPU/RAM/GPU và model Ollama đã cài (`GET /ai/hardware`, `boxchat/core/hardware.py`). Có GPU thì chọn model Qwen lớn nhất phù hợp mức VRAM (7–20GB, 20–40GB, từ 40GB). Không GPU: RAM dưới 16GB dùng 4 đoạn / 400 token / chờ 180 giây; từ 16GB dùng 5 đoạn / 600 token / chờ 150 giây; model vẫn theo `.env`. Các mức này là điểm khởi đầu, chưa đo trên máy GPU.
+- **Tự chỉnh:** model đã cài, số đoạn (`top_k` 3–15), ngữ cảnh (`num_ctx` 2048–32768), độ dài trả lời (200–2000), độ tự do (0–1), thời gian chờ (30–600 giây). Giới hạn cứng kẹp ở cả backend và boxchat; model chưa cài bị từ chối.
+- Lưu ở `backend/config/ai-settings.json` (Git ignored) kèm "dấu máy": chép sang máy có CPU/RAM/GPU khác thì tự quay về tự động. Thông số gửi kèm mỗi câu hỏi (`llm` trong `/ai/chat`) nên có hiệu lực ngay, không phải khởi động lại. Số câu xử lý song song vẫn đặt bằng `OLLAMA_NUM_PARALLEL` (khởi động lại Ollama).
+
 ---
 
 ## 8. Kiến Trúc Xác Thực Sinh Trắc Học Vân Tay (ZKTeco ZK9500 Biometric Engine)
@@ -606,10 +686,10 @@ Nhằm đạt tiêu chuẩn sẵn sàng cao (High Availability), Express Gateway
 - **Thư viện lõi:** Tích hợp trực tiếp file nhị phân `libzkfp.dll` qua module `ctypes` trong Python, thuật toán đối sánh mẫu đặc trưng vân tay quân sự **ZKFinger 10.0**.
 
 ### 8.2. Mô Hình Phân Phối Hardware Agent (:9001)
-- Trên mỗi máy trạm làm việc của quân nhân được cài đặt **Fingerprint Local Agent** (`fingerprint/agent.py`).
+- Trên mỗi máy trạm làm việc của quân nhân được cài đặt **Fingerprint Local Agent** (`fingerprint/agent.py`), thường qua bộ cài `TQSQK7AgentSetup-V2.exe` (mục 10.3).
 - Agent chạy nền với 2 vai trò:
-  1. **HTTP Micro-Server nội bộ (`http://127.0.0.1:9001`):** Cung cấp `GET /device-id` để trình duyệt nhận diện máy quét và `GET /enroll-status` để lấy tiến trình quét 3 lần theo thời gian thực.
-  2. **WebSocket Client (`ws://localhost:8000/ws/fingerprint`):** Duy trì kênh kết nối an toàn 2 chiều với Backend Gateway, chờ nhận các lệnh `scan_request` hoặc `enroll_request`.
+  1. **HTTP Micro-Server nội bộ (`https://127.0.0.1:9001`, tự lùi về `http` khi thiếu chứng chỉ):** Cung cấp `GET /device-id` để trình duyệt nhận diện máy quét và `GET /enroll-status` để lấy tiến trình quét 3 lần theo thời gian thực.
+  2. **WebSocket Client (`/ws/fingerprint` trên cổng 8000):** Duy trì kênh kết nối 2 chiều với Backend Gateway, chờ nhận các lệnh `scan_request` hoặc `enroll_request`. Agent bản mới và máy chủ xác thực nhau bằng HMAC-SHA256 từ `BRIDGE_TOKEN`, token không đi qua mạng (agent bản cũ còn gửi thẳng token). Khi mọi máy con đã cập nhật, đặt `AGENT_ALLOW_LEGACY=false` để từ chối agent bản cũ.
 
 ### 8.3. Quy Trình Bảo Mật & Mã Hóa Mẫu Vân Tay
 - Mẫu vân tay sau khi đăng ký (enrollment) được hợp nhất từ 3 lần đặt ngón tay liên tiếp, tạo ra chuỗi byte đặc trưng (template) độ dài ~1024 bytes.
@@ -627,6 +707,9 @@ Nhằm đạt tiêu chuẩn sẵn sàng cao (High Availability), Express Gateway
 - **Xác Thực 1 Lần Chạm Mở Tài Liệu Mật (`FingerprintScanModal`):**
   - Tự động nhận diện `device_id` trạm cục bộ qua cổng `127.0.0.1:9001`.
   - Khi quân nhân chạm ngón tay, modal chuyển trạng thái quét và cấp quyền truy cập tài liệu Cấp 3 (Mật), Cấp 4 (Tối Mật) và Cấp 5 (Tuyệt Mật) chỉ trong < 1.2 giây.
+- **Báo sai ngay ở từng lần quét:**
+  - Agent cho thử tối đa 3 lần mỗi lượt quét và gửi `scan_mismatch` sau mỗi lần không khớp. Giao diện đọc số lần sai qua `GET /api/fingerprint/scan-progress` rồi rung hình vân tay (hook `useShake`). Bật "giảm chuyển động" thì nhấp nháy thay cho rung.
+  - Áp dụng cho mở tài liệu, đăng nhập Admin, xem lại PIN và lúc đăng ký vân tay lệch ngón. Agent bản cũ vẫn chạy nhưng chỉ rung ở lần sai cuối.
 
 ---
 
@@ -642,11 +725,18 @@ Toàn bộ API được đặc tả chi tiết tại Swagger UI: **[http://local
 | `GET` | `/api/ai/health` | Mọi cấp | — | Kiểm tra trạng thái microservice AI (:8001), model LLM và tổng số chunk vector hiện có. |
 | `POST` | `/api/ai/ingest` | Cấp ≥ 3 (Văn thư) | `{ file_id }` | Trích xuất văn bản PDF và nạp các vector embedding vào kho Qdrant cục bộ. |
 | `GET` | `/api/ai/media/timeline` | Mọi cấp (≥ 1) | `?file_id=...` | Bóc tách và hiển thị dòng thời gian sự kiện, chiến dịch quân sự từ văn kiện. |
+| `GET` | `/api/ai/settings` | `AI_QUERY` + vai trò `ROL-01` | — | Đọc Cài đặt AI hiện tại, cấu hình máy chạy AI và mức đề xuất (mục 39). |
+| `PUT` | `/api/ai/settings` | `AI_QUERY` + vai trò `ROL-01` | `{ mode, model, top_k, num_ctx, num_predict, temperature, timeout_s }` | Lưu Cài đặt AI (kẹp giới hạn, từ chối model chưa cài), ghi nhật ký kiểm toán. |
+| `POST` | `/api/ai/ocr-progress/:fileId/cancel` | `AI_SYNC` | — | Hủy một việc đọc toàn văn đang chờ (`queued` → `cancelled`), ghi nhật ký kiểm toán. |
+| `POST` | `/api/ai/ocr-progress/cancel-all` | `AI_SYNC` | — | Hủy toàn bộ việc đọc toàn văn đang chờ, ghi nhật ký kiểm toán. |
+
+Boxchat (:8001, chỉ Gateway gọi) có thêm `GET /ai/hardware` (dò CPU/RAM/GPU, model đã cài) và nhận trường `llm` trong `/ai/chat`.
 
 ### 9.2. Nhóm Xác Thực Sinh Trắc Học Vân Tay (Fingerprint Biometric)
 | Phương Thức | Đường Dẫn API | Phân Quyền | Tham Số / Body | Mô Tả Chức Năng |
 | :---: | :--- | :---: | :--- | :--- |
 | `POST` | `/api/auth/fingerprint/verify` | Mọi cấp (≥ 1) | `{ file_id, device_id }` | Xác thực vân tay trực tiếp khi mở tài liệu độ mật cao (Cấp 3 - Mật, Cấp 4 - Tối Mật, Cấp 5 - Tuyệt Mật). Trả về `fingerprint_token` (JWT hiệu lực 5 phút) gửi kèm header `X-Fingerprint-Token`. |
+| `GET` | `/api/fingerprint/scan-progress` | Công khai | Header: `X-Scan-Id` (mã ngẫu nhiên 128 bit của lượt quét) | Trả `{ misses }`: số lần quét sai của lượt đang chờ. Mã lạ trả 0. Công khai vì bước vân tay khi Admin đăng nhập chưa có phiên. |
 | `POST` | `/api/admin/fingerprint/enroll/{userId}` | QTV (Cấp ≥ 4) | Path: `userId`<br/>Body: `{ device_id }` | Bắt đầu quy trình thu thập vân tay 3 bước trên thiết bị ZK9500 và lưu mẫu mã hóa AES-256-GCM vào bảng `USER_FINGERPRINT`. |
 | `DELETE`| `/api/admin/fingerprint/users/{userId}` | QTV (Cấp ≥ 4) | Path: `userId` | Hủy kích hoạt hoặc xóa dữ liệu vân tay đã đăng ký của quân nhân. |
 | `GET` | `/api/admin/fingerprint/agents` | QTV (Cấp ≥ 4) | — | Giám sát danh sách các máy quét vân tay vật lý (Agents) đang trực tuyến trong toàn mạng quân khu. |
@@ -734,7 +824,7 @@ IPBLOCK_WINDOW_MINUTES=15
 IPBLOCK_DURATION_MINUTES=30
 
 # ─── Swagger ───
-ENABLE_SWAGGER=false
+APP_MODE=deploy
 
 # ─── Parser ───
 PARSER_STRICT_MODE=false
@@ -745,7 +835,7 @@ JWT_EXPIRES_IN=8h
 
 # ─── Fingerprint ───
 FP_ENC_KEY=REDACTED_SECRET
-FINGERPRINT_BRIDGE_TOKEN=qk7_bridge_2026_secret_xyz9876543210abcdef
+BRIDGE_TOKEN=CHANGE_ME_BRIDGE_TOKEN_32_CHARS_MIN
 ```
 
 * **Sinh `JWT_SECRET` mới:** Chạy lệnh PowerShell và dán chuỗi sinh được vào `JWT_SECRET`:
@@ -785,13 +875,8 @@ Kiểm tra file build đã tự động xuất sang `backend/public/`:
 dir D:\QK7_DataHub\qk7-datahub\backend\public\index.html
 ```
 
-#### 7. Khởi tạo tài khoản quản trị viên
-Tại thư mục `backend`, chạy:
-```cmd
-cd /d D:\QK7_DataHub\qk7-datahub\backend
-node setup-passwords.js
-```
-*(Thiết lập tài khoản: Mã `USR-001`, Mật khẩu `123456789`, Vai trò `ADMIN`)*
+#### 7. Đăng nhập quản trị viên lần đầu
+Tài khoản có sẵn trong bản sao lưu CSDL (`QK7_ThuVienSo.bak`). `USR-001` chưa có vân tay thì đặt tạm `ADMIN_BOOTSTRAP_NO_FP=true`, đăng nhập, đăng ký vân tay, rồi bỏ cờ. Chi tiết: [SETUP_SERVER.md mục A.7](../guides/SETUP_SERVER.md).
 
 #### 8. Mở cổng tường lửa Windows Firewall (Server)
 Chạy lệnh PowerShell (Run as Administrator) mở port 8000:
@@ -815,77 +900,20 @@ New-NetFirewallRule -DisplayName "QK7 Backend 8000" -Direction Inbound -LocalPor
 
 ### 10.3. Thiết Lập Máy Trạm Client Quét Vân Tay (192.168.1.X)
 
-#### 1. Cài đặt driver ZK9500 & Python
-- Cài driver ZK9500 trên máy client và kiểm tra:
-  ```cmd
-  dir C:\Windows\System32\libzkfp.dll
-  ```
-- Kiểm tra Python (yêu cầu >= 3.10):
-  ```cmd
-  python --version
-  ```
+1. Trên máy chủ, trong thư mục `fingerprint`, tạo bộ cài: `python build_setup.py --server <IP_MÁY_CHỦ>`. Kết quả: `fingerprint\dist\TQSQK7AgentSetup-V2.exe`.
+2. Trên máy con, cài driver ZKTeco ZK9500 bằng tay rồi cắm đầu đọc.
+3. Chạy `TQSQK7AgentSetup-V2.exe`. Bộ cài không cần Python hay quyền quản trị, cài vào `%LOCALAPPDATA%\QK7Agent`. Agent không tự chạy cùng Windows; người dùng mở lối tắt khi cần quét.
+4. Kiểm tra: mở `https://127.0.0.1:9001/device-id` trên máy con, thấy mã thiết bị là được.
 
-#### 2. Cài chứng chỉ rootCA vào Windows Root Store
-Mở PowerShell (Run as Administrator) trên máy Client:
-```powershell
-# Copy rootCA.pem từ thư mục chia sẻ LAN về client
-Copy-Item "\\192.168.1.229\QK7Share\rootCA.pem" "C:\QK7Agent\rootCA.pem" -Force
-
-# Cài chứng chỉ vào Windows Root Store
-Import-Certificate -FilePath "C:\QK7Agent\rootCA.pem" -CertStoreLocation Cert:\LocalMachine\Root
-```
-
-#### 3. Tạo thư mục trạm máy quét `C:\QK7Agent\`
-```text
-C:\QK7Agent\
-├── agent.py
-├── libzkfp.dll
-├── requirements.txt
-├── s-agent.bat
-├── .env                    ← sửa ở bước 4
-└── (chưa có device_id.txt — sẽ tự sinh khi chạy lần đầu)
-```
-
-#### 4. Cấu hình file `C:\QK7Agent\.env`
-Tạo/sửa file `.env` trên máy Client (thay IP bằng IP máy server thực tế):
-```env
-# Cấu hình cho MÁY CLIENT — KHÔNG dùng localhost
-BACKEND_WS_URL=ws://192.168.1.229:8000/ws/fingerprint
-BRIDGE_TOKEN=qk7_bridge_2026_secret_xyz9876543210abcdef
-DEVICE_SERVER_HOST=127.0.0.1
-DEVICE_SERVER_PORT=9001
-MATCH_SCORE_THRESHOLD=45
-```
-
-#### 5. Cài đặt Python dependencies
-```cmd
-cd /d C:\QK7Agent
-pip install -r requirements.txt
-```
-
-#### 6. Chạy thử nghiệm Fingerprint Agent
-```cmd
-cd /d C:\QK7Agent
-python agent.py
-```
-*(Hoặc click đúp file `s-agent.bat`)*
-
-#### 7. Đăng ký tự động chạy khi Login (Startup)
-1. Nhấn **Win + R**, nhập `shell:startup`, bấm **Enter**.
-2. Trong thư mục vừa mở, click chuột phải → **New** → **Shortcut**.
-3. Trong ô *"Type the location of the item"*, nhập:
-   ```text
-   C:\QK7Agent\s-agent.bat
-   ```
-4. Bấm **Next** → đặt tên `QK7 Fingerprint Agent` → bấm **Finish**.
+Tệp cài chứa `BRIDGE_TOKEN`, chỉ chia sẻ trong mạng nội bộ. Cách cài thủ công bằng Python và các lỗi thường gặp: [SETUP_SERVER.md Phần C](../guides/SETUP_SERVER.md).
 
 ---
 
 ### 10.4. Kiểm Tra & Giám Sát Truy Cập Toàn Mạng
-* **Cổng giao diện người dùng:** `http://192.168.1.229:8000` *(hoặc IP máy server)*
-* **Tài liệu Swagger API:** `http://192.168.1.229:8000/api-docs`
-* **API Trợ lý AI boxchat:** `http://192.168.1.229:8001/docs`
-* **Trạm kiểm soát vân tay nội bộ:** `http://127.0.0.1:9001/device-id`
+* **Cổng giao diện người dùng:** `https://192.168.1.229:8000` *(hoặc IP máy server; `http://` khi `USE_HTTPS=false`)*
+* **Tài liệu Swagger API:** `https://192.168.1.229:8000/api-docs` *(khi `APP_MODE=dev`)*
+* **API Trợ lý AI boxchat:** `http://127.0.0.1:8001/docs` *(chỉ mở trên máy chủ, chặn cổng 8001 từ mạng ngoài)*
+* **Trạm kiểm soát vân tay nội bộ:** `https://127.0.0.1:9001/device-id`
 
 ---
 
@@ -1026,7 +1054,7 @@ Hệ thống được thiết kế và kiểm thử thực tế trên thiết b�
 - **Quy chuẩn Apple Human Interface Guidelines:** Vùng chạm tối thiểu (Touch Target) đạt chuẩn **≥ 44 × 44 px**, khoảng cách an toàn (padding/margin) mở rộng chống bấm nhầm ngón tay khi tác chiến khẩn trương.
 
 ### 14.3. Mô-Đun Quản Lý Trạng Thái Thiết Bị (`DeviceModeContext` & `useDeviceMode`)
-- **Trạng thái lưu trữ bền vững:** Lưu cấu hình qua `localStorage.getItem('qk7_device_mode')` (`'pc' | 'ipad'`), tự động khôi phục chế độ người dùng lựa chọn sau mỗi phiên làm việc.
+- **Tự nhận diện là mặc định:** mở web là chế độ **Auto**. Gạt tay chỉ lưu trong `sessionStorage` (khoá `qk7_manual_device_mode`), mở lại web lại về Auto; chọn đúng chế độ máy đã nhận ra thì vẫn là Auto. Giá trị cũ còn trong `localStorage` được xoá khi tải trang.
 - **Hook `useDeviceMode`:** Cung cấp thuộc tính `deviceMode`, `isPC`, `isIPad` và hàm `setDeviceMode` cho toàn bộ cây component React.
 - **Bộ chuyển đổi thông minh `DeviceModeSwitch`:**
   - Đặt tại góc phải thanh Header (bên cạnh đồng hồ hệ thống).
@@ -1224,9 +1252,14 @@ Nhằm hỗ trợ thủ trưởng và cán bộ tác chiến tra cứu nhanh đi
 - **Gợi ý tác chiến nhanh (Quick Prompts):** Cung cấp sẵn các nút bấm câu hỏi thông dụng về phương án tác chiến, bảo mật tài liệu và hướng dẫn nghiệp vụ.
 
 ### 20.2. Cơ Chế Khám Phá Hệ Thống Tự Động (Guided Tour Engine)
-- **Tự động kích hoạt cho Khách vãng lai (Guest):** Đối với các tài khoản dùng thử, khách tham quan hoặc cán bộ đăng nhập lần đầu, hệ thống tự động kích hoạt chuỗi hướng dẫn trực quan (Step-by-step Spotlight Tour) giới thiệu từng khu vực trọng yếu: Thanh tìm kiếm tài liệu, Bộ lọc độ mật, Bàn làm việc văn thư và Trợ lý AI.
-- **Nút khám phá La bàn (`Compass` button) trên `SecurityBanner`:** Cán bộ có thể chủ động bấm nút La bàn tác chiến trên biểu ngữ an ninh bất kỳ lúc nào để kích hoạt lại tour hướng dẫn.
-- **Tinh giản giao diện Header:** Loại bỏ nút hướng dẫn nhanh thừa thãi trên Header bar để nhường không gian cho các công cụ điều khiển trọng yếu (`DeviceModeSwitch`, `ThemeToggle`, `User Profile`), chuyển toàn bộ điểm nhấn khám phá về đúng ngữ cảnh của Banner tác chiến.
+Dành cho Đại biểu (`isGuest`) và, từ v1.8.163, cả cán bộ ở hai cổng (mở bằng mục "Hướng dẫn sử dụng"; màn chào `StaffWelcome` cho Trung tâm Dữ liệu số, `CommandWelcome` cho Hệ thống Quản lý Đào tạo; chỉ hiện phần đúng quyền của tài khoản, không bấm Lưu/Xoá/Duyệt). Mã nạp trễ (`TourLayer`), nội dung ở `constants/tours/`.
+
+- **Màn chào:** `continueAsGuest` đặt cờ trong `sessionStorage`; vào trang xong thì `GuestWelcome` hiện lời chào và mời xem hướng dẫn thanh đầu trang. Cờ chỉ dùng một lần cho mỗi lần vào.
+- **Bốn hướng dẫn riêng:** Thanh đầu trang, Văn bản số, Bài giảng số, Thư viện số. Nội dung và bộ chọn mục tiêu của Đại biểu nằm ở `constants/guestTours.ts`, của cán bộ ở `constants/tours/`.
+- **Mở lại:** nút "Khám phá hệ thống" (`TourButton`) trên ba trang, hoặc mục "Hướng dẫn sử dụng" trong bảng tài khoản.
+- **Di chuyển:** `SpotlightTour` chờ mục tiêu xuất hiện và đứng yên, sau đó cuộn trang và trượt khung sáng trong cùng một vòng lặp. `utils/spotlightLayout.ts` (hàm thuần) chọn chỗ cuộn và bên đặt thẻ để không che mục tiêu; màn hình quá thấp thì thẻ dạt sang mép che ít nhất.
+- **Phòng đọc, trình xem bài giảng, giờ dạy** được giới thiệu bằng hình minh hoạ (`TourFigure`), không mở tài liệu thật để khỏi tăng lượt xem và ghi nhật ký truy cập.
+- **Khi đổi giao diện:** giữ các `id` và `data-tour` bắt đầu bằng `tour-`, `lecture-`, `library-`; mất mục tiêu thì thẻ hiện ở giữa màn hình.
 
 ---
 ---
@@ -1267,7 +1300,7 @@ Nhằm hỗ trợ thủ trưởng và cán bộ tác chiến tra cứu nhanh đi
 * **Kiến trúc Hợp nhất mới:**
   * Endpoint `/api/admin/approval-requests` và `/api/my-approval-requests` thực hiện hợp nhất kết quả từ cả 2 bảng `APPROVAL_REQUEST` và `DOCUMENT_REVISION_PROPOSAL`.
   * Đề xuất sửa văn bản có định danh tiền tố `PROP-*`, được gắn Badge chuyên biệt `ĐỀ XUẤT SỬA VĂN BẢN` màu ngọc bích.
-  * Quản trị viên chỉ cần vào duy nhất mục **Quản trị > Phê duyệt yêu cầu** (`ApprovalQueuePage.tsx`) để xử lý toàn bộ các nhiệm vụ.
+  * Yêu cầu về văn bản, thư viện, bài giảng duyệt ngay trên trang đó (hộp **Đề xuất chờ duyệt**); **Quản trị > Phê duyệt yêu cầu** (`ApprovalQueuePage.tsx`, cổng Quản lý đào tạo) chỉ còn tài khoản, PIN, hệ thống, xoá cứng và khôi phục. Chuông (`NotificationBell.tsx`) liệt kê việc đang chờ.
 
 ### 28.2. Bảng Đối Chiếu Thông Tin Chuẩn Hóa 2 Cột & Phê Duyệt 1-Click
 * **Giao diện đối chiếu trực quan:** Modal chi tiết hiển thị bảng 2 cột so sánh song song giữa dữ liệu hiện tại trong CSDL và dữ liệu đề xuất mới:
@@ -1396,12 +1429,10 @@ sequenceDiagram
   * Vé tạm này chỉ có một quyền duy nhất: gọi endpoint `/api/auth/login/admin-fp-verify` kèm mã định danh máy quét `device_id`.
   * Sau khi ngón tay đặt lên cảm biến ZK9500 và đối sánh đạt điểm số tin cậy (Score $\ge 45$), Gateway mới phát hành JWT chính thức với đầy đủ quyền hạn.
 
-### 23.2. Cơ Chế Khởi Tạo An Toàn Dự Phòng (Fail-Safe Initialization)
-* **Vấn Đề Kỹ Thuật (Chicken-and-Egg Dilemma):** Khi triển khai hệ thống mới tại đơn vị hoặc sau khi quản trị viên reset mẫu vân tay qua CLI, tài khoản Admin chưa có mẫu vân tay trong bảng `USER_FINGERPRINT` (`active = 0`). Nếu cưỡng chế 2FA ngay lập tức, Admin sẽ bị kẹt vĩnh viễn ở màn hình đăng nhập.
-* **Giải Pháp Fail-Safe:**
-  * Tại `backend/server.js`: Nếu kiểm tra thấy Admin chưa có mẫu vân tay `active = 1`, hệ thống tạm thời cho phép hoàn tất đăng nhập bằng mật khẩu lớp 1.
-  * Đồng thời ghi nhật ký cảnh báo an ninh: `LOGIN_NO_FP_WARNING: Admin đăng nhập không qua 2FA vân tay (chưa enroll) — Yêu cầu enroll ngay`.
-  * Trên giao diện Admin: Hiển thị thanh cảnh báo màu hổ phách nhắc nhở quản trị viên di chuyển ngay đến trang **Quản lý người dùng** để thực hiện thu thập mẫu vân tay 3 bước.
+### 23.2. Đăng Nhập Lần Đầu Khi Chưa Có Vân Tay
+* **Mặc định:** mọi tài khoản có vai trò Quản trị viên mà chưa đăng ký vân tay đều bị từ chối (`403 ADMIN_FINGERPRINT_REQUIRED`) và ghi nhật ký `LOGIN_ADMIN_NO_FP_BLOCKED`.
+* **Ngoại lệ duy nhất cho CSDL mới:** `USR-001`, khi chưa có vân tay và `backend/.env` đặt `ADMIN_BOOTSTRAP_NO_FP=true`. Lần đăng nhập đó ghi nhật ký `LOGIN_ADMIN_BOOTSTRAP`.
+* Đăng ký vân tay xong thì 2FA bắt buộc trở lại, kể cả khi cờ còn bật. Vẫn nên xoá cờ khỏi `.env`.
 
 ---
 
@@ -1443,23 +1474,26 @@ sequenceDiagram
 ## 26. Quy Chuẩn Vận Hành AI Agent & Sổ Tay Khắc Phục Sự Cố (Agent Guidelines & Troubleshooting Engine)
 
 ### 26.1. Quy Trình Phối Hợp Bắt Buộc Với AI Agent (Agent Workflow Guidelines)
-Toàn bộ đội ngũ kỹ sư và công cụ AI hỗ trợ lập trình (Antigravity Agent) bắt buộc phải tuân thủ nghiêm ngặt quy trình 3 bước đã được đặc tả tại [AGENT_WORKFLOW.md](./AGENT_WORKFLOW.md):
+Toàn bộ đội ngũ kỹ sư và công cụ AI hỗ trợ lập trình (Antigravity Agent) bắt buộc phải tuân thủ nghiêm ngặt quy trình 3 bước đã được đặc tả tại [AGENT_WORKFLOW.md](../guides/AGENT_WORKFLOW.md):
 1. **Bước 1 — Khởi động & Đọc tài liệu (Pre-task Context Loading):** Rà soát toàn bộ file Markdown, hiểu rõ kiến trúc 5 tầng và quy chuẩn an ninh 3 lớp trước khi gõ lệnh.
 2. **Bước 2 — Thực hiện tác vụ (Execution):** Triển khai thay đổi nhỏ, bảo toàn hợp đồng API Swagger, kiểm thử TypeScript và build sạch sẽ.
 3. **Bước 3 — Cập nhật tài liệu sau hoàn thành (Post-task Documentation Update):** Cập nhật đồng bộ các file tài liệu kiến trúc, nhật ký sự cố và changelog để đảm bảo tài liệu luôn là nguồn chân lý duy nhất.
 
 ### 26.2. Sổ Tay Tổng Hợp Sự Cố & Giải Pháp (Troubleshooting Catalog)
-Toàn bộ danh mục 13 sự cố kỹ thuật điển hình đã từng gặp (từ lỗi DLL ZKTeco 32/64-bit, lỗi giải mã GCM Auth Tag, lỗi Stacking Context Modal, Stale lock Qdrant, xung đột cổng mạng đến lỗi Check Constraint SQL Server) được ghi chép đầy đủ kèm mã lỗi và hướng dẫn khắc phục chi tiết tại:
-👉 **[TROUBLESHOOTING_HISTORY.md](./TROUBLESHOOTING_HISTORY.md)**
+Toàn bộ danh mục sự cố kỹ thuật điển hình đã từng gặp (từ lỗi DLL ZKTeco 32/64-bit, lỗi giải mã GCM Auth Tag, lỗi Stacking Context Modal, Stale lock Qdrant, xung đột cổng mạng đến lỗi Check Constraint SQL Server) được ghi chép đầy đủ kèm mã lỗi và hướng dẫn khắc phục chi tiết tại:
+👉 **[TROUBLESHOOTING_HISTORY.md](../guides/TROUBLESHOOTING_HISTORY.md)**
 
 ---
 *Tài liệu kiến trúc hệ thống TRƯỜNG QUÂN SỰ QUÂN KHU 7 DATAHUB được cập nhật và phê duyệt chính thức bởi Trường Quân sự Quân khu 7.*
 
 
-### 4.3. Phân Hệ OCR Microservice (:8002 - PaddleOCR & PyMuPDF)
+### 4.3. Phân Hệ OCR Microservice (:8002 PaddleOCR + VietOCR, :8003 ocr-nang-cao)
 - **Vai trò:** Xử lý offload các tác vụ nhận dạng ký tự quang học nặng (OCR), tách biệt hoàn toàn khỏi luồng Event Loop của Gateway.
 - **Công nghệ lõi:**
-  - **PaddleOCR (PP-OCRv3 — `en_PP-OCRv3_det_infer` + `latin_PP-OCRv3_rec_infer` + `ch_ppocr_mobile_v2.0_cls_infer`):** Nhận diện tiếng Việt (`lang='vi'`), tự động xoay hướng văn bản (`use_angle_cls=True`), phân tích bố cục văn bản hành chính 2 cột.
+  - **Quét điền form (`ocr-service`, :8002, người dùng đang chờ):** PaddleOCR 3.7 `PP-OCRv5_mobile_det` tìm dòng chữ, VietOCR (`vgg_seq2seq`) đọc tiếng Việt; phân tích bố cục văn bản hành chính 2 cột. Không nạp được VietOCR (hoặc `USE_VIETOCR=0`) thì PaddleOCR tự đọc bằng `latin_PP-OCRv5_mobile_rec`.
+  - **Đọc toàn văn ngầm (`ocr-nang-cao`, :8003, chỉ nghe 127.0.0.1):** Tesseract + PP-OCRv6 đối chiếu số + ProtonX sửa dấu. `ocr-service/dong_co_moi.py` gọi sang (biến `OCR_NC_URL`, `OCR_NC_HEALTH_TIMEOUT` mặc định 5 giây); :8003 tắt hoặc lỗi thì tự dùng lại PaddleOCR + VietOCR.
+  - **Hàng đợi đọc toàn văn (`backend/src/ocr-queue.js`):** việc ở trạng thái `queued` có thể hủy từng việc hoặc hủy tất cả (trang "Tiến độ đọc toàn văn"); việc đang chạy không bị hủy, việc đã hủy không tự xếp lại khi đồng bộ kho AI.
+  - **MonkeyOCRv2 đã được gỡ** (mã, thư viện `transformers`/`accelerate`/`qwen_vl_utils`, biến `OCR_ENGINE`/`MONKEY_*`, Conda env `MonkeyOCRv2Parsing`).
   - **PyMuPDF (fitz):** Render trang PDF trực tiếp ra bitmap bộ nhớ với hiệu năng C-speed và DPI tối ưu (150 DPI).
 - **Định tuyến thông minh (`pdf-router.js`):** Phân loại `TextBased`, `Scanned`, `Mixed` trong vòng 7ms, chỉ gửi các trang cần bóc tách metadata (Trang 1) sang microservice OCR, giảm tải 95% thời gian tính toán.
 - **Fallback an toàn:** Nếu tiến trình `:8002` không phản hồi hoặc timeout (15s), Gateway kích hoạt cơ chế dự phòng an toàn (local Tesseract) bị chặn trần tối đa trang để tránh nghẽn server.
@@ -1546,6 +1580,8 @@ Tại phân hệ "Kho dữ liệu chung" (`PortalPage`), tích hợp hệ thốn
 
 ## 32. Kiến Trúc Phân Hệ Bài Giảng Số & Gói Học Liệu Tương Tác SCORM / HTML5 (Digital Lecture & SCORM/HTML5 Engine)
 
+> **Tài liệu chuyên sâu:** Xem đầy đủ sơ đồ ERD, bảng phân quyền theo cây đơn vị, bộ thẩm định trắng gói ActivePresenter, cổng cách ly nguồn chéo `:8443`, luồng duyệt 2 tầng & Sơ đồ Radar Giảng đường tại [`docs/architecture/BAI_GIANG_SO.md`](./BAI_GIANG_SO.md).
+
 ### 32.1. Đặt Vấn Đề Nghiệp Vụ & Mô Hình Tổng Thể
 Nhằm đáp ứng yêu cầu hiện đại hóa công tác giáo dục - đào tạo quân sự, phân hệ **Bài giảng số** (`LecturesPage.tsx`) chuyển từ trạng thái nghiên cứu sang **vận hành chính thức**, tạo môi trường quản trị bài giảng điện tử tương tác và các gói học liệu chuẩn quốc tế (SCORM 1.2, SCORM 2004, ActivePresenter HTML5).
 
@@ -1592,7 +1628,7 @@ Tại `backend/src/lecture-package-helper.js`, gói ZIP SCORM/HTML5 bắt buộc
 ### 32.6. Vòng Đời Quản Lý & Tái Cấu Trúc Lưu Trữ Bài Giảng
 - **Vòng đời Xóa mềm (Soft Delete) & Xóa vĩnh viễn (Permanent Delete):**
   - Xóa mềm: Bài giảng bị xóa chuyển vào trạng thái lưu trữ tạm thời (`deleted_at`), ẩn khỏi danh sách giảng dạy chính nhưng bảo toàn gói SCORM vật lý để phục vụ kiểm toán hoặc khôi phục (`POST /api/lectures/:id/restore`).
-  - Xóa vĩnh viễn: Chỉ Chỉ huy cấp cao/Quản trị viên mới có thẩm quyền xóa vĩnh viễn (`DELETE /api/lectures/:id/permanent`), giải phóng toàn bộ thư mục dữ liệu SCORM vật lý trên đĩa máy chủ và bản ghi liên quan trong CSDL.
+  - Xóa vĩnh viễn: Chỉ Chỉ huy cấp cao/Quản trị viên mới có thẩm quyền xóa vĩnh viễn (`DELETE /api/lectures/:id/purge`), giải phóng toàn bộ thư mục dữ liệu SCORM vật lý trên đĩa máy chủ và bản ghi liên quan trong CSDL.
 - **Tái cấu trúc thư mục lưu trữ tập trung (`backend/src/storage-helper.js`):**
   - Quản lý tập trung các thư mục con: `uploads/lectures/`, `uploads/scorm/`, `uploads/temp/` với cơ chế kiểm tra tự động tạo thư mục an toàn và phân tách phiên bản.
 
@@ -1634,10 +1670,10 @@ Nhằm loại bỏ triệt để phong cách giao diện rập khuôn kiểu AI 
   - Giữ vững 3 tầng bảo mật: Văn bản bài giảng Cấp 3-5 bắt buộc token vân tay `lecture_id` hoặc giảng viên đang trong phiên giảng dạy hoạt động (`ONGOING`).
   - Hỗ trợ di chuyển an toàn với kịch bản `backend/migrations/decouple_lecture_pdf.cjs`.
 
-### 34.2. Phân Hệ Giảng Đường Độc Lập (`ClassroomsPage.tsx` - `/classrooms`)
+### 34.2. Phân Hệ Giảng Đường Độc Lập (`ClassroomsPage.tsx` - `/monitoring`)
 - **Mục tiêu:** Cung cấp không gian điều hành tập trung cho công tác quản trị giảng đường, phân bổ lớp học và điều phối ca giảng trực tiếp trên một mặt bằng tổng thể.
 - **Kiến trúc định tuyến & Điều hướng:**
-  - Hằng số định tuyến `ROUTE_PATHS.CLASSROOMS = '/classrooms'` trong `frontend/src/routes/routePaths.ts`.
+  - Hằng số định tuyến `ROUTE_PATHS.CLASSROOMS = '/monitoring'` trong `frontend/src/routes/routePaths.ts`.
   - Tích hợp vào hệ sinh thái định tuyến `ecosystem.routes.tsx`.
   - Bổ sung nút điều hướng trực quan "Giảng đường" (Icon `School`) trên thanh điều hướng trung tâm `Header.tsx`.
 - **Giám sát Radar & Viễn trắc Telemetry:**
@@ -1691,6 +1727,7 @@ PerfMonitorPopup (chỉ ROL-01)             perf-system.js: lấy mẫu CPU/RAM/
 - CPU và bộ nhớ của một bước là mức thay đổi của **cả tiến trình** trong lúc bước chạy; khi nhiều request chạy cùng lúc thì lẫn phần của nhau. Trên Windows, thời gian CPU có độ mịn khoảng 15 ms.
 - Chi phí đo trên máy phát triển (6000 request thử): thêm khoảng 0,1–0,25 ms mỗi request và khoảng 40–50 MB bộ nhớ.
 - Dịch vụ AI, OCR và agent vân tay chỉ được đo từ phía Gateway (thời gian gọi, trạng thái kết nối), chưa đo từng bước bên trong.
+- Trang **Sức khoẻ hệ thống** (`SystemHealthPage.tsx`, menu Quản trị, từ v1.8.148) đọc lại `GET /api/admin/perf/system` (chỉ ROL-01), `GET /api/system/services` (bộ giám sát, chuyển từ trang Tiến độ đọc toàn văn sang đây) và `GET /api/ai/ocr-progress`; tự làm mới 15 giây, không lưu lịch sử số liệu.
 
 ## 37. Kiến Trúc Phân Hệ Thư Viện Số, Phòng Đọc 3D & Tương Tác Độc Giả (v1.8.21 – v1.8.27)
 
@@ -1748,6 +1785,44 @@ Tệp: backend/uploads/thu-vien-so/YYYY/MM/   |   Xem/tải: /api/files/:fileId/
 - **Mã nguồn:** [`pin-vault.js`](../../backend/src/pin-vault.js) (lưu, cấp, đổi), [`pin-routes.js`](../../backend/src/pin-routes.js) (API).
 - **Lưu trữ:** `USER.pin_hash` (bcrypt) dùng để kiểm tra; `USER.pin_enc` (AES-256-GCM, khóa `scrypt(FP_ENC_KEY, 'qk7-pin-salt')`, AAD = `user_id`) dùng để xem lại. `PIN_DELIVERY.pin_code` chỉ ghi loại thông báo `NEW` / `ROTATE` / `REVIEW`.
 - **Nguyên tắc:** mã PIN chỉ trả cho chính chủ: lượt xem đầu của người mới được cấp, hoặc sau khi máy chủ xác minh vân tay. Người cấp không nhận mã.
-- **Quên / nghi lộ (v1.8.31):** quên mã → người dùng tự quét vân tay ở nút chuông (`POST /api/pin/request` trả `409 PIN_VIEWABLE`). Nghi lộ → Quản trị viên hoặc người có quyền `USER_PIN_GENERATE` bấm "Đổi PIN mới". Yêu cầu chỉ nhận khi chưa có PIN hoặc PIN cũ không xem lại được; duyệt yêu cầu PIN cũ sẽ cấp mã mới.
+- **Quên / nghi lộ (v1.8.31):** quên mã → người dùng tự quét vân tay ở trang **Gửi yêu cầu hỗ trợ** (`POST /api/pin/request` trả `409 PIN_VIEWABLE`). Nghi lộ → Quản trị viên hoặc người có quyền `USER_PIN_GENERATE` bấm "Đổi PIN mới". Yêu cầu chỉ nhận khi chưa có PIN hoặc PIN cũ không xem lại được; duyệt yêu cầu PIN cũ sẽ cấp mã mới.
 - **Giới hạn tần suất:** `pin-verify`, `pin-reveal`, `pin-request` đếm riêng, mỗi loại 5 lượt/phút/người.
 - **Lưu ý bảo mật:** vì PIN xem lại được bằng vân tay, người có phiên đăng nhập và vân tay của chính chủ sẽ lấy được PIN; hai yếu tố "vân tay + PIN" của tài liệu Cấp 4-5 không còn độc lập hoàn toàn.
+
+---
+
+## 39. Chat Hỏi Đáp Văn Bản: Theo Mục, Giữ Mạch & Cài Đặt AI
+
+### 39.1. Câu trả lời lấy thẳng từ SQL (không cần model)
+- **Theo mục lớn La Mã** (`ai-sections.js`, nối ở `ai-article.js`): "mục II là gì", "phần V nói gì", "có bao nhiêu mục lớn". Trích nguyên văn kèm số trang; văn bản không chia mục La Mã thì đi đường AI.
+- **Giữ mạch** (`ai-followup.js`): sau một câu hỏi, "vậy tài liệu XYZ?" hỏi lại đúng câu đó cho văn bản XYZ. Backend nhận 20 lượt gần nhất, model chỉ nhận 6.
+- **Theo người ký:** "tài liệu nào do ông A ký?" hiện 4 tài liệu mới nhất; "xem thêm" hiện toàn bộ mã số; "tiêu đề của từng tài liệu" mới hiện tiêu đề. Lọc theo cấp mật; tiêu đề cấp 3 trở lên ẩn khi chưa xác thực vân tay.
+
+### 39.2. Chữ trong kho AI
+Chữ gốc trong SQL Server không đổi. Trước khi nạp Qdrant, `pdf_processor.py` làm sạch chữ, gắn tên mục cho đoạn; vector tính trên "tên văn bản + mục + nội dung". Tài liệu nạp trước đó phải nạp lại mới có hiệu lực.
+
+### 39.3. Cài đặt AI
+- Nút **"Cài đặt AI"** trong menu tài khoản (chỉ quản trị viên). `boxchat/core/hardware.py` dò CPU, RAM, GPU, model đã cài (`GET /ai/hardware`).
+- `ai-settings.js` đề xuất mức theo phần cứng; chọn "Tự động" hoặc "Tự chỉnh". Đổi máy thì tự quay về tự động. Lưu ở `backend/config/ai-settings.json` (không đưa lên git), đổi thông số có ghi nhật ký kiểm toán.
+- Áp dụng từ câu hỏi kế tiếp. Số câu xử lý cùng lúc vẫn đặt bằng `OLLAMA_NUM_PARALLEL`. Mức cho máy có GPU chưa được đo trên máy thật.
+- Thời gian trả lời ghi vào `backend/logs/thoi-gian-chat.log`, không ghi nội dung câu hỏi.
+
+### 39.4. Đọc cả tài liệu (`ai-whole-doc.js`, `ai-doc-tools.js`)
+Câu hỏi tự do về **một văn bản đã biết** (đang mở, nêu số hiệu hoặc tên, nhắc ở câu trước). Chỉ cấp 1–2; cấp 3 trở lên đi đường cũ có xác thực vân tay.
+
+1. **Mã trả thẳng khi chắc chắn:** lọc hàng trong bảng theo chữ không dấu (ai ở đơn vị nào, số giấy phép của ai); câu hai vế nối bằng "và" được tách để trả lời từng vế.
+2. **Văn bản ngắn** (mặc định khoảng 6.000 ký tự, tính theo `num_ctx`): đưa trọn chữ cho model.
+3. **Văn bản dài:** chọn đoạn theo từ khoá và vectơ rồi mới đưa cho model.
+4. **Kiểm lại:** trang trích dẫn và chức vụ người ký do mã xác định; số trong câu trả lời không có trong đoạn đã đưa thì không hiển thị.
+
+Backend gọi thẳng Ollama (mặc định `qwen2.5:3b`, hoặc model trong Cài đặt AI), không qua chat AI cổng 8001 và hàng đợi của nó.
+
+**Giới hạn đã biết** (đo trên máy không GPU): văn bản dài mất hơn 2 phút ở câu đầu, 20–30 giây ở câu sau; model 3b còn ghép nhầm ý giữa các đoạn nên câu trả lời có dòng nhắc đối chiếu bản gốc. Chưa thử khi nhiều người hỏi cùng lúc.
+
+### 39.5. Cài đặt OCR (`ocr-settings.js`, `ocr-nang-cao/thiet_bi.py`)
+Nút **Cài đặt OCR** ở trang Tiến độ đọc toàn văn (chỉ ROL-01), cùng kiểu Cài đặt AI. API: `GET/PUT /api/ai/ocr-settings`, lưu ở `backend/config/ocr-settings.json` (riêng từng máy, không lên git, kèm "dấu máy": chép sang máy khác thì tự về tự động).
+
+- **Tự động:** số tài liệu đọc cùng lúc theo phần cứng (nhân vật lý chừa 1/3 cho web, SQL, AI; mỗi bộ đọc cần 4 nhân và khoảng 3 GB RAM; RAM chừa 8 GB). Ví dụ máy 8 nhân, 16 GB cho 1 bộ.
+- **Tự chỉnh:** số bộ đọc (1 đến số nhân vật lý, tối đa 8) và hạn đọc một trang (60 đến 900 giây, mặc định 300). Giao diện cảnh báo, không chặn, khi vượt RAM hoặc nhân.
+- **Áp dụng không cần khởi động lại:** backend báo `POST 127.0.0.1:8003/api/cau-hinh`, OCR nâng cao dựng lại nhóm bộ đọc (trang đang đọc chạy nốt, `/health` báo chưa sẵn sàng trong lúc nạp, hàng đợi tự tạm dừng). Hạn đọc một trang gửi kèm từng lượt (`timeout_seconds`), nên đổi là có hiệu lực ngay.
+- **Thứ tự ưu tiên số bộ đọc:** biến `OCR_SO_BO_DOC` (nếu đặt, ép tay) > cài đặt tay > tự động. Biến `OCR_BG_REQUEST_TIMEOUT_MS` vẫn đặt được hạn mặc định cho chế độ tự động.

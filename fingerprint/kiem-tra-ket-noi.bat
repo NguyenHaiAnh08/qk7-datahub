@@ -82,7 +82,7 @@ if ($tcpOk) {
         if ((Get-Date) -gt $x.NotAfter -or (Get-Date) -lt $x.NotBefore) { Bad 'Chung chi het han hoac chua den han theo dong ho may nay' 'Chinh ngay gio may nay cho dung (hoac cap lai chung chi)' }
         if ($global:qk7SslErr -eq 'None') { Ok 'Windows TIN chung chi cua May chu' }
         else {
-            Bad "Windows KHONG tin chung chi May chu ($($global:qk7SslErr))" "Chay lai QK7AgentSetup.exe va bam YES o hop thoai cai chung chi; hoac xoa file $installDir\.ca_installed roi mo lai agent. (Agent van co the chay vi no tu nap rootCA, nhung TRINH DUYET thi can tin)"
+            Bad "Windows KHONG tin chung chi May chu ($($global:qk7SslErr))" "Chay lai TQSQK7AgentSetup.exe va bam YES o hop thoai cai chung chi; hoac xoa file $installDir\.ca_installed roi mo lai agent. (Agent van co the chay vi no tu nap rootCA, nhung TRINH DUYET thi can tin)"
         }
 
         $w = New-Object IO.StreamWriter($ssl); $w.NewLine = "`r`n"
@@ -105,10 +105,12 @@ if ($tcpOk) {
 }
 
 Step '5. Agent tren may nay'
-$exe = Join-Path $installDir 'QK7FingerprintAgent.exe'
-if (Test-Path $exe) { Ok "Da cai agent: $exe" } else { Warn "Chua thay agent tai $installDir (chua cai bo cai, hoac dang chay ban khac)" }
-$proc = Get-Process QK7FingerprintAgent -ErrorAction SilentlyContinue
-if ($proc) { Ok 'Agent dang chay' } else { Warn 'Agent KHONG chay - mo shortcut "QK7 Fingerprint Agent" tren Desktop' }
+# Ten agent co dau tieng Viet: dau cham trong mau thay cho chu co dau, giu tep nay thuan ASCII
+$agentRe = '^(QK7FingerprintAgent|B. Qu.t V.n Tay - Trung T.m D. Li.u S.)$'
+$exe = (Get-ChildItem -LiteralPath $installDir -Filter *.exe -ErrorAction SilentlyContinue | Where-Object { $_.BaseName -match $agentRe } | Select-Object -First 1).FullName
+if ($exe) { Ok "Da cai agent: $exe" } else { Warn "Chua thay agent tai $installDir (chua cai bo cai, hoac dang chay ban khac)" }
+$proc = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match $agentRe }
+if ($proc) { Ok 'Agent dang chay' } else { Warn 'Agent KHONG chay - mo shortcut "Bo Quet Van Tay - Trung Tam Du Lieu So" tren Desktop' }
 if (Test-Path $envFile) {
     $u = (Select-String -Path $envFile -Pattern '^\s*BACKEND_WS_URL' | Select-Object -First 1).Line
     Warn "Co file .env ghi de cau hinh: $u  (xoa file nay neu dia chi sai)"

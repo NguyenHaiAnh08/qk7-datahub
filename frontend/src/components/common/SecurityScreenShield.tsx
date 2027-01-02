@@ -11,6 +11,7 @@ export interface SecurityScreenShieldProps {
   violationInfo: ViolationInfo | null;
   violationCount?: number;
   isAccountLocked?: boolean;
+  isPrivacyWarningOnly?: boolean;
   onDismiss: () => void;
   onLockoutLogout?: () => void;
 }
@@ -33,6 +34,7 @@ export const SecurityScreenShield: React.FC<SecurityScreenShieldProps> = ({
   violationInfo,
   violationCount = 1,
   isAccountLocked = false,
+  isPrivacyWarningOnly = false,
   onDismiss,
   onLockoutLogout,
 }) => {
@@ -40,7 +42,7 @@ export const SecurityScreenShield: React.FC<SecurityScreenShieldProps> = ({
 
   if (!active) return null;
 
-  const locked = isAccountLocked || violationCount > 3;
+  const locked = !isPrivacyWarningOnly && (isAccountLocked || violationCount > 3);
 
   const getTriggerLabel = () => {
     switch (violationInfo?.triggerType) {
@@ -49,11 +51,13 @@ export const SecurityScreenShield: React.FC<SecurityScreenShieldProps> = ({
       case 'ZALO_CAPTURE':
         return 'Tổ hợp phím Ctrl + Alt + S (Chụp ảnh Zalo)';
       case 'PRINT_SCREEN':
-        return 'Phím PrintScreen (Chụp toàn màn hình)';
+        return 'Phím PrintScreen / Thao tác In (Chụp màn hình)';
       case 'OS_SNIPPING':
-        return 'Công cụ cắt ảnh màn hình (Snipping Tool)';
+        return 'Công cụ / Phím tắt chụp ảnh màn hình (OS / Cmd+Shift)';
       case 'CLIPBOARD_PASTE':
         return 'Trích xuất hình ảnh trái phép vào bộ nhớ tạm';
+      case 'IPAD_FOCUS_GUARD':
+        return 'Rời tiêu điểm / Nghi vấn chụp ảnh trên iPadOS';
       default:
         return 'Phím tắt chụp màn hình hệ điều hành';
     }
@@ -67,6 +71,12 @@ export const SecurityScreenShield: React.FC<SecurityScreenShieldProps> = ({
 
   // Định dạng Huy hiệu theo cấp độ vi phạm
   const getBadgeContent = () => {
+    if (isPrivacyWarningOnly) {
+      return {
+        text: '🛡️ CẢNH BÁO AN NINH IPAD — CHE MỜ BẢO VỆ',
+        classes: 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-500/50 font-bold',
+      };
+    }
     if (locked) {
       return {
         text: '🚨 TÀI KHOẢN ĐÃ BỊ KHÓA TOÀN HỆ THỐNG',
@@ -128,12 +138,18 @@ export const SecurityScreenShield: React.FC<SecurityScreenShieldProps> = ({
             <h3 className={`text-sm sm:text-base font-black tracking-tight uppercase ${
               locked ? 'text-red-700 dark:text-red-400' : 'text-slate-900 dark:text-white'
             }`}>
-              {locked ? 'Đình Chỉ Truy Cập Do Vi Phạm Bảo Mật' : 'Phát Hiện Hành Vi Chụp Màn Hình'}
+              {locked
+                ? 'Đình Chỉ Truy Cập Do Vi Phạm Bảo Mật'
+                : isPrivacyWarningOnly
+                ? 'Phát Hiện Thoát Tiêu Điểm / Nghi Vấn Chụp Màn Hình'
+                : 'Phát Hiện Hành Vi Chụp Màn Hình'}
             </h3>
 
             <p className="text-[10.5px] text-rose-700 dark:text-rose-300 font-medium leading-relaxed max-w-xs mx-auto">
               {locked
                 ? `Đồng chí đã thực hiện hành vi chụp / trích xuất tài liệu quân sự vượt quá 3 lần (${violationCount} lần). Toàn bộ quyền truy cập đã bị đình chỉ.`
+                : isPrivacyWarningOnly
+                ? 'Trên iPadOS, hệ thống tự động che mờ nội dung tài liệu và xóa bộ nhớ tạm ngay khi màn hình rời tiêu điểm hoặc mở trình đánh dấu ảnh.'
                 : violationCount === 3
                 ? 'ĐÂY LÀ LẦN CẢNH BÁO THỨ 3 (NGƯỠNG TỐI ĐA)! Nếu tiếp tục vi phạm thêm 1 lần nữa, tài khoản sẽ lập tức BỊ KHÓA TOÀN HỆ THỐNG.'
                 : violationCount === 2
@@ -157,11 +173,19 @@ export const SecurityScreenShield: React.FC<SecurityScreenShieldProps> = ({
               </span>
             </div>
             <div className="flex justify-between items-start border-b border-slate-200 dark:border-slate-800/80 pb-1">
-              <span className="text-slate-500 dark:text-slate-400 font-medium text-[10.5px]">Số lần vi phạm:</span>
+              <span className="text-slate-500 dark:text-slate-400 font-medium text-[10.5px]">Trạng thái bảo vệ:</span>
               <span className={`font-black text-right text-[11px] ${
-                locked ? 'text-red-600 dark:text-red-400' : violationCount === 3 ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'
+                isPrivacyWarningOnly
+                  ? 'text-amber-600 dark:text-amber-400'
+                  : locked
+                  ? 'text-red-600 dark:text-red-400'
+                  : violationCount === 3
+                  ? 'text-rose-600 dark:text-rose-400'
+                  : 'text-amber-600 dark:text-amber-400'
               }`}>
-                {violationCount} / 3 lần {locked ? '(QUÁ HẠN MỨC - ĐÃ KHÓA)' : ''}
+                {isPrivacyWarningOnly
+                  ? 'Lá chắn iPadOS (Đã xóa Clipboard)'
+                  : `${violationCount} / 3 lần ${locked ? '(QUÁ HẠN MỨC - ĐÃ KHÓA)' : ''}`}
               </span>
             </div>
             <div className="flex justify-between items-start border-b border-slate-200 dark:border-slate-800/80 pb-1">
@@ -218,7 +242,9 @@ export const SecurityScreenShield: React.FC<SecurityScreenShieldProps> = ({
             >
               <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
               <span className="whitespace-nowrap truncate">
-                {violationCount >= 3
+                {isPrivacyWarningOnly
+                  ? 'Xác nhận và tiếp tục xem tài liệu'
+                  : violationCount >= 3
                   ? 'Tôi đã hiểu và cam kết không tái phạm (Lần 3/3)'
                   : violationCount === 2
                   ? 'Tôi đã hiểu và cam kết không tái phạm (Lần 2/3)'

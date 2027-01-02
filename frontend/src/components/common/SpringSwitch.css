@@ -1,0 +1,75 @@
+/* Lucian UX/UI Prompt #433 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#433
+   Chỉ lấy nút gạt; hình khối và chuyển động giữ nguyên bản gốc, màu đổi sang token QK7. */
+.u433 {
+  --u433-accent: #166534;
+  --u433-track: #cbd5e1;
+  --u433-line: rgba(15, 23, 42, 0.14);
+  --u433-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dark .u433 {
+  --u433-accent: #10b981;
+  --u433-track: #334155;
+  --u433-line: rgba(255, 255, 255, 0.16);
+}
+
+.u433-in {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.u433-sw {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: 54px;
+  height: 32px;
+  margin-left: auto;
+  border-radius: 999px;
+  background: var(--u433-track);
+  box-shadow: inset 0 0 0 1px var(--u433-line);
+  transition: background-color 0.3s var(--u433-ease);
+}
+
+.u433-sw::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2), 0 3px 8px -2px rgba(0, 0, 0, 0.25);
+  transition: transform 0.55s cubic-bezier(0.3, 1.5, 0.5, 1), width 0.3s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+
+.u433-in:checked + .u433-sw { background: var(--u433-accent); }
+.u433-in:checked + .u433-sw::after { transform: translateX(22px); }
+.u433.is-press .u433-sw::after { width: 33px; }
+.u433.is-press .u433-in:checked + .u433-sw::after { transform: translateX(15px); }
+
+.u433-in:focus-visible + .u433-sw {
+  outline: 2px solid var(--u433-accent);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .u433-sw,
+  .u433-sw::after {
+    transition-duration: 0.001ms;
+  }
+}

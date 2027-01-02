@@ -10,7 +10,7 @@
 //   • Người KHÁC USR-001: không được thực hiện BẤT KỲ thao tác ghi nào nhắm vào USR-001
 //     (sửa/xóa user, đổi tài khoản/mật khẩu, vai trò, quyền, vân tay, PIN, mở khóa, kill phiên) và
 //     không được sửa vai trò ROL-01 (tên, quyền).
-//   • Chính USR-001: được đổi mật khẩu/vân tay/PIN của mình, nhưng KHÔNG được tự xóa, tự khóa
+//   • Chính USR-001: được đổi mật khẩu/vân tay/PIN và hồ sơ (họ tên, cấp bậc, chức vụ, đơn vị) của mình, nhưng KHÔNG được tự xóa, tự khóa
 //     hay tự gỡ vai trò ROL-01 (chống thao tác nhầm làm mất quyền tối cao).
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -30,6 +30,16 @@ module.exports = function createProtectedAdminGuard({ sql, getPool, writeAccessL
     /^\/api\/admin\/users\/[^/]+\/pin\/generate$/,
     /^\/api\/admin\/fingerprint\/enroll\/[^/]+$/,
   ];
+
+  async function chiSuaHoSo(body = {}) {
+    const { status, clearance_level_id: cap } = body;
+    if (status !== undefined && status !== '' && status !== 'active') return false;
+    if (cap === undefined) return true;
+    const r = await (await getPool()).request()
+      .input('u', sql.VarChar(50), PROTECTED_ID)
+      .query('SELECT clearance_level_id FROM [USER] WHERE user_id = @u');
+    return Number(cap) === r.recordset[0]?.clearance_level_id;
+  }
 
   async function deny(req, res, reason) {
     try {
@@ -73,6 +83,10 @@ module.exports = function createProtectedAdminGuard({ sql, getPool, writeAccessL
       if (!target) {
         m = path.match(/^\/api\/admin\/sessions\/([^/]+)$/i);
         if (m && method === 'DELETE') {
+          // Mã phiên là GUID: sai dạng thì báo rõ, không để SQL lỗi chuyển kiểu
+          if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(m[1])) {
+            return res.status(400).json({ error: 'Mã phiên không hợp lệ', code: 'INVALID_SESSION_ID' });
+          }
           const pool = await getPool();
           const r = await pool.request()
             .input('s', sql.VarChar(100), decodeURIComponent(m[1]))
@@ -88,6 +102,8 @@ module.exports = function createProtectedAdminGuard({ sql, getPool, writeAccessL
 
       // Chính chủ: chỉ cho phép nhóm thao tác an toàn lên bản thân
       if (SELF_ONLY_OK.some((rx) => rx.test(path))) return next();
+      // Sửa hồ sơ của mình (họ tên, cấp bậc, chức vụ, đơn vị): được, miễn trạng thái và cấp mật giữ nguyên
+      if (method === 'PUT' && /^\/api\/admin\/users\/[^/]+$/i.test(path) && await chiSuaHoSo(req.body)) return next();
       if (/^\/api\/admin\/sessions\//i.test(path)) return next(); // tự đăng xuất phiên của mình
       return deny(req, res, `${PROTECTED_ID} không được tự xóa/khóa/gỡ vai trò của chính mình`);
     } catch (err) {

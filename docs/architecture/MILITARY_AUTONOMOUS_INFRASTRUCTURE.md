@@ -96,7 +96,7 @@ Toàn bộ cấu hình hạ tầng chuẩn quân đội đã được đóng gó
 ### 4.1. Trụ cột 1 — Hệ thống Tên miền Nội bộ Tự Chủ (`config/military-infra/dns/`)
 - **Cấu hình CoreDNS Air-Gapped:** [`config/military-infra/dns/Corefile`](../../config/military-infra/dns/Corefile) — Không chuyển tiếp truy vấn ra Internet, hỗ trợ đồng bộ Zone AXFR xuống các cụm DNS Slave tại Sư đoàn/Lữ đoàn/Quân khu.
 - **Tệp Zone Thẩm quyền RFC 1035:** [`config/military-infra/dns/tqsqk7.edu.zone`](../../config/military-infra/dns/tqsqk7.edu.zone).
-- **Script tự động hóa DNS:** [`scripts/setup-military-dns.ps1`](../../scripts/setup-military-dns.ps1).
+- **Script tự động hóa DNS:** [`setup/setup-military-dns.ps1`](../../setup/setup-military-dns.ps1).
 - **Khi đổi IP máy chủ trên mạng 1.000.000 thiết bị:** Chỉ cần chạy 1 dòng lệnh duy nhất trên Máy chủ DNS Quân đội:
   ```cmd
   dnscmd /RecordDelete tqsqk7.edu trungtamdulieuso A /f && dnscmd /RecordAdd tqsqk7.edu trungtamdulieuso 30 A <IP_MỚI>
@@ -105,7 +105,7 @@ Toàn bộ cấu hình hạ tầng chuẩn quân đội đã được đóng gó
 ### 4.2. Trụ cột 2 — Hạ tầng Khóa Công Khai Quân sự 2 Tầng (`config/military-infra/pki/`)
 - **Khởi tạo 2-Tier Military PKI (100% Offline):**
   ```powershell
-  powershell -ExecutionPolicy Bypass -File scripts\setup-military-pki.ps1 -ServerIP <IP_MÁY_CHỦ> -Hostname trungtamdulieuso.tqsqk7.edu
+  powershell -ExecutionPolicy Bypass -File setup\setup-military-pki.ps1 -ServerIP <IP_MÁY_CHỦ> -Hostname trungtamdulieuso.tqsqk7.edu
   ```
 - **Kiến trúc phân tầng bảo vệ khóa bí mật:**
   - **Tầng 1 — Offline Root CA** ([`root-ca.cnf`](../../config/military-infra/pki/root-ca.cnf)): RSA 4096-bit, SHA-384, hiệu lực **20 năm**. Sau khi ký Tầng 2, di chuyển tệp khóa bí mật `root-ca.key.pem` ra khỏi máy chủ Web và lưu trữ ngoại tuyến (HSM / két sắt).

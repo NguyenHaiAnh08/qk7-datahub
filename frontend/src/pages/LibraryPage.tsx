@@ -1,11 +1,14 @@
+import { useApprovalContext } from '../contexts/ApprovalContext';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, Input, Select, TreeSelect } from 'antd';
-import { BookOpenCheck, Clock, LayoutGrid, Library, List, Plus, RotateCw, Search, Tags, Trash2 } from 'lucide-react';
+import { BookOpenCheck, Clock, Library, Plus, RotateCw, Search, Trash2 } from 'lucide-react';
 import { Header } from '../components/common/Header';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { PaginationBar } from '../components/common/PaginationBar';
+import { TourButton } from '../components/common/TourButton';
 import { SegmentedTabs } from '../components/common/SegmentedTabs';
+import { GridListToggle, useGridListMorph } from '../components/common/GridListMorph';
 import { toast } from '../components/common/Toast';
 import { PendingProposalsModal, PendingProposalItem } from '../components/document-desk/PendingProposalsModal';
 import { LibraryTable } from '../components/library/LibraryTable';
@@ -13,8 +16,6 @@ import { LibraryShelfGrid, LibraryContinueStrip, LibraryCategoryShelf } from '..
 import { LibraryBookDetailModal } from '../components/library/LibraryBookDetailModal';
 import { LibraryBookReader } from '../components/library/LibraryBookReader';
 import { LibraryFormModal } from '../components/library/LibraryFormModal';
-import { LibraryCategoryModal } from '../components/library/LibraryCategoryModal';
-import { LibraryOverview } from '../components/library/LibraryOverview';
 import { READING_SAVED_EVENT } from '../hooks/useLibraryReading';
 import { ROUTE_PATHS } from '../routes/routePaths';
 import { libraryService, LIBRARY_ENGAGEMENT_EVENT, type LibraryEngagementDetail } from '../services/libraryService';
@@ -32,6 +33,7 @@ import type { LibraryCategory, LibraryItem, LibraryReadingItem, LibrarySaveRespo
 
 const PAGE_SIZE = 30;
 const DISPLAY_MODE_KEY = 'qk7_lib_display_mode';
+const VALID_LIBRARY_SORTS: ReadonlyArray<LibrarySort> = ['newest', 'most_viewed', 'most_favorited', 'title_asc'];
 const isLibraryProposal = (p: { file_id?: string }) => /^LIB-/i.test(p.file_id || '');
 
 type View = 'items' | 'trash';
@@ -63,34 +65,47 @@ export const LibraryPage: React.FC = () => {
   const [meta, setMeta] = useState<MetaData>({ types: [], units: [], levels: [] });
   const [categories, setCategories] = useState<LibraryCategory[]>([]);
 
+  const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState('');
   const q = useDebounce(search, 400);
-  const [category, setCategory] = useState<string>();
+  const [category, setCategory] = useState<string | undefined>(() => searchParams.get('category') || undefined);
   const [unit, setUnit] = useState<string>();
   const [year, setYear] = useState<number>();
-  const [sort, setSort] = useState<LibrarySort>('newest');
+  const [sort, setSort] = useState<LibrarySort>(() => {
+    const raw = searchParams.get('sort') as LibrarySort | null;
+    return raw && VALID_LIBRARY_SORTS.includes(raw) ? raw : 'newest';
+  });
   const [favoriteOnly, setFavoriteOnly] = useState<boolean>(false);
   const [stats, setStats] = useState<LibraryStats | null>(null);
   const [readingList, setReadingList] = useState<LibraryReadingItem[]>([]);
   const navigate = useNavigate();
   const [page, setPage] = useState(1);
+  const [loadedPage, setLoadedPage] = useState(1);
+  const filterContextKey = `${category || ''}:${favoriteOnly ? '1' : '0'}:${sort}:${unit || ''}:${year || ''}:${q.trim()}`;
+  const [shelfFilterKey, setShelfFilterKey] = useState(filterContextKey);
+  const loadedFilterKeyRef = useRef(filterContextKey);
+  const loadedPageRef = useRef(1);
+  loadedPageRef.current = loadedPage;
+  const hasItemsRef = useRef(false);
 
   const [items, setItems] = useState<LibraryItem[]>([]);
   const [total, setTotal] = useState(0);
   const [trashItems, setTrashItems] = useState<LibraryItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+  const [hasLoadedTrashOnce, setHasLoadedTrashOnce] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const requestRef = useRef(0);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<LibraryItem | null>(null);
-  const [categoryOpen, setCategoryOpen] = useState(false);
   const [detailBook, setDetailBook] = useState<LibraryItem | null>(null);
   const [readerState, setReaderState] = useState<{ item: LibraryItem; initialPage?: number } | null>(null);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [proposalsOpen, setProposalsOpen] = useState(false);
   const [proposals, setProposals] = useState<PendingProposalItem[]>([]);
   const [ownerWaiting, setOwnerWaiting] = useState(0);
+  const requestCount = useApprovalContext().moduleCounts.library || 0;
 
   const unitTree = useMemo(() => buildUnitTree(meta.units), [meta.units]);
   const readingByFileId = useMemo(
@@ -99,7 +114,10 @@ export const LibraryPage: React.FC = () => {
   );
   const canApprove = !isGuest && (direct || hasPermission('APPROVAL_VALIDATE'));
 
+  const { stageRef: morphStageRef, captureBeforeMorph } = useGridListMorph<HTMLDivElement>(displayMode === 'table');
+
   const changeDisplayMode = (mode: DisplayMode) => {
+    if (mode !== displayMode) captureBeforeMorph();
     setDisplayMode(mode);
     try {
       localStorage.setItem(DISPLAY_MODE_KEY, mode);
@@ -136,11 +154,15 @@ export const LibraryPage: React.FC = () => {
     }
   }, []);
 
+  // Danh sách đề xuất đi chung đường với văn bản số: máy chủ đòi DOC_VIEW
+  const canReadProposals = can('DOC_VIEW');
   const loadProposals = useCallback(async () => {
     if (isGuest) return;
     try {
-      const res = await documentsApi.getPendingProposals();
-      setProposals((res.items || []).filter(isLibraryProposal));
+      if (canReadProposals) {
+        const res = await documentsApi.getPendingProposals();
+        setProposals((res.items || []).filter(isLibraryProposal));
+      }
     } catch (err) {
       console.error('[library proposals]', err);
     }
@@ -150,7 +172,7 @@ export const LibraryPage: React.FC = () => {
     } catch {
       setOwnerWaiting(0);
     }
-  }, [isGuest]);
+  }, [isGuest, canReadProposals]);
 
   const loadItems = useCallback(async () => {
     const request = ++requestRef.current;
@@ -161,26 +183,49 @@ export const LibraryPage: React.FC = () => {
         const res = await libraryService.trash();
         if (request !== requestRef.current) return;
         setTrashItems(res.items || []);
+        setHasLoadedTrashOnce(true);
       } else {
-        const res = await libraryService.list({
-          q: q.trim() || undefined,
-          category,
-          unit,
-          include_children: unit ? 1 : undefined,
-          year,
-          sort,
-          favorite_only: favoriteOnly ? 1 : undefined,
-          page,
-          page_size: PAGE_SIZE,
-        });
+        // Chỉ kích hoạt nhịp rời đi của chuyển trang (#043) khi bấm qua lại số trang trên cùng 1 bộ lọc;
+        // nếu đổi thể loại / bộ lọc thì nhường hoàn toàn cho hiệu ứng lọc & sắp xếp lại (#292).
+        const isPurePageSwitching =
+          hasItemsRef.current &&
+          loadedPageRef.current !== page &&
+          loadedFilterKeyRef.current === filterContextKey;
+        const reducedMotion =
+          typeof window !== 'undefined' &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const exitBeatPromise =
+          isPurePageSwitching && !reducedMotion
+            ? new Promise<void>((resolve) => window.setTimeout(resolve, 185))
+            : Promise.resolve();
+
+        const [res] = await Promise.all([
+          libraryService.list({
+            q: q.trim() || undefined,
+            category,
+            unit,
+            include_children: unit ? 1 : undefined,
+            year,
+            sort,
+            favorite_only: favoriteOnly ? 1 : undefined,
+            page,
+            page_size: PAGE_SIZE,
+          }),
+          exitBeatPromise,
+        ]);
         if (request !== requestRef.current) return;
         // Vừa xóa dòng cuối của trang cuối → lùi về trang trước
         if (!res.items.length && res.total > 0 && page > 1) {
           setPage(Math.ceil(res.total / PAGE_SIZE));
           return;
         }
+        hasItemsRef.current = (res.items || []).length > 0;
+        loadedFilterKeyRef.current = filterContextKey;
         setItems(res.items || []);
         setTotal(res.total || 0);
+        setLoadedPage(page);
+        setShelfFilterKey(filterContextKey);
+        setHasLoadedOnce(true);
       }
     } catch (err: any) {
       if (request !== requestRef.current) return;
@@ -188,6 +233,8 @@ export const LibraryPage: React.FC = () => {
       setTotal(0);
       setTrashItems([]);
       setLoadError(err.message);
+      if (view === 'trash') setHasLoadedTrashOnce(true);
+      else setHasLoadedOnce(true);
     } finally {
       if (request === requestRef.current) setLoading(false);
     }
@@ -265,6 +312,29 @@ export const LibraryPage: React.FC = () => {
     loadItems();
   }, [loadItems, user?.user_id]);
 
+  // Hỗ trợ mở thẳng chi tiết sách khi điều hướng từ Tổng quan quản trị (?book=LIB-...)
+  useEffect(() => {
+    const targetBookId = searchParams.get('book');
+    if (!targetBookId) return;
+    let cancelled = false;
+    libraryService
+      .get(targetBookId)
+      .then((book) => {
+        if (!cancelled && book) setDetailBook(book);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) {
+          const next = new URLSearchParams(searchParams);
+          next.delete('book');
+          setSearchParams(next, { replace: true });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [searchParams, setSearchParams]);
+
   const refresh = async () => {
     await Promise.all([loadItems(), loadCategories(), loadProposals(), loadStats(), loadReading()]);
   };
@@ -278,6 +348,7 @@ export const LibraryPage: React.FC = () => {
     setSort('newest');
     setFavoriteOnly(false);
     setPage(1);
+    if (searchParams.toString()) setSearchParams({}, { replace: true });
   };
 
   const handleToggleFavorite = async (item: LibraryItem) => {
@@ -339,15 +410,27 @@ export const LibraryPage: React.FC = () => {
   };
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const pendingCount = proposals.length + ownerWaiting;
+  // Đi từ chuông vào (?duyet=...): mở sẵn hộp duyệt
+  const wanted = searchParams.get('duyet');
+  useEffect(() => {
+    if (wanted) { loadProposals(); setProposalsOpen(true); }
+  }, [wanted]);
+  const closeProposals = () => {
+    setProposalsOpen(false);
+    if (!wanted) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('duyet');
+    setSearchParams(next, { replace: true });
+  };
+  const pendingCount = proposals.length + ownerWaiting + requestCount;
   const toolbarButton = touch ? '!min-h-[44px]' : '!h-[38px]';
 
   return (
     <div className="min-h-screen bg-slate-200 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans selection:bg-emerald-500 selection:text-white transition-colors duration-200">
       <Header activeNav="library" title="Trường Quân Sự Quân Khu 7" subtitle="Trung tâm dữ liệu số" />
 
-      <main className="flex-1 min-w-0 p-3.5 sm:p-5 lg:p-6 max-w-[1360px] w-full mx-auto space-y-4">
-        <div className="bg-white dark:bg-[#111827] rounded-xl border border-slate-200 dark:border-white/[0.08] border-l-4 border-l-emerald-700 dark:border-l-emerald-500 px-4 py-3.5 sm:px-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+      <main className="flex-1 min-w-0 p-3.5 sm:p-5 lg:p-6 pb-20 max-w-[1360px] w-full mx-auto space-y-4">
+        <div id="tour-library-hero" className="bg-white dark:bg-[#111827] rounded-xl border border-slate-200 dark:border-white/[0.08] border-l-4 border-l-emerald-700 dark:border-l-emerald-500 px-4 py-3.5 sm:px-5 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <span className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/80 dark:border-emerald-500/25 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
               <Library className="w-5 h-5" />
@@ -362,6 +445,7 @@ export const LibraryPage: React.FC = () => {
             </div>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
+            <TourButton area="thuvien" />
             {!isGuest && (
               <Button className={toolbarButton} icon={<BookOpenCheck className="w-4 h-4" />} onClick={() => navigate(ROUTE_PATHS.LIBRARY_READING)}>
                 Tủ sách cá nhân
@@ -373,9 +457,6 @@ export const LibraryPage: React.FC = () => {
                 {pendingCount > 0 && <span className="px-1.5 rounded-full bg-amber-600 text-white text-xs font-bold tabular-nums">{pendingCount}</span>}
               </Button>
             )}
-            {can('LIB_CATEGORY_MANAGE') && (
-              <Button className={toolbarButton} icon={<Tags className="w-4 h-4" />} onClick={() => setCategoryOpen(true)}>Thể loại</Button>
-            )}
             {can('LIB_UPLOAD') && (
               <Button type="primary" className={toolbarButton} icon={<Plus className="w-4 h-4" />} onClick={() => { setEditing(null); setFormOpen(true); }}>
                 Đăng tải tài liệu
@@ -383,23 +464,6 @@ export const LibraryPage: React.FC = () => {
             )}
           </div>
         </div>
-
-        {view === 'items' && (
-          <LibraryOverview
-            stats={stats}
-            units={meta.units}
-            isGuest={isGuest}
-            showCharts
-            selectedUnit={unit}
-            selectedCategory={category}
-            selectedYear={year}
-            onSelectUnit={(v) => { setUnit(v); setPage(1); }}
-            onSelectCategory={(v) => { setCategory(v); setPage(1); }}
-            onSelectYear={(v) => { setYear(v); setPage(1); }}
-            onReset={clearFilters}
-            onOpenHistory={() => navigate(ROUTE_PATHS.LIBRARY_READING)}
-          />
-        )}
 
         {view === 'items' && !isGuest && readingList.length > 0 && (
           <LibraryContinueStrip
@@ -429,17 +493,17 @@ export const LibraryPage: React.FC = () => {
           )}
 
           {view === 'items' && (
-            <div className="flex items-center gap-2 flex-wrap">
-              <SegmentedTabs<DisplayMode>
-                ariaLabel="Chuyển giao diện kệ sách hoặc bảng quản trị"
-                surface="card"
-                size={touch ? 'md' : 'sm'}
+            <div id="tour-library-display" className="flex items-center gap-2 flex-wrap">
+              <GridListToggle<DisplayMode, DisplayMode>
+                ariaLabel="Chuyển giao diện kệ sách hoặc danh sách"
                 value={displayMode}
+                gridValue="shelf"
+                listValue="table"
+                gridLabel="Kệ sách"
+                listLabel="Danh sách"
+                showLabels
+                touch={touch}
                 onChange={changeDisplayMode}
-                items={[
-                  { value: 'shelf', label: 'Kệ sách', icon: <LayoutGrid className="w-4 h-4" />, activeTone: 'emerald' },
-                  { value: 'table', label: 'Dạng bảng', icon: <List className="w-4 h-4" />, activeTone: 'emerald' },
-                ]}
               />
             </div>
           )}
@@ -447,10 +511,10 @@ export const LibraryPage: React.FC = () => {
 
         <section className="bg-white dark:bg-[#111827] rounded-xl border border-slate-200 dark:border-white/[0.08] overflow-hidden">
           {view === 'items' ? (
-            <div className="p-3 flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-white/[0.08]">
+            <div className="p-3 grid grid-cols-1 sm:grid-cols-12 lg:flex lg:flex-nowrap items-center gap-2 border-b border-slate-200 dark:border-white/[0.08]">
               <Input
                 allowClear
-                className={`!flex-1 !min-w-[240px] ${touch ? '!min-h-[44px]' : ''}`}
+                className={`tour-library-search sm:col-span-12 lg:!flex-1 lg:!min-w-[220px] ${touch ? '!min-h-[44px]' : ''}`}
                 prefix={<Search className="w-4 h-4 text-slate-400" />}
                 placeholder="Tìm tên tài liệu, tác giả, mã, nhà xuất bản"
                 aria-label="Tìm trong thư viện"
@@ -461,7 +525,7 @@ export const LibraryPage: React.FC = () => {
               <TreeSelect
                 allowClear
                 showSearch={{ treeNodeFilterProp: 'name' }}
-                className={`w-full sm:!w-[230px] ${touch ? '!min-h-[44px]' : ''}`}
+                className={`tour-library-unit w-full sm:col-span-4 lg:!w-[220px] lg:shrink-0 ${touch ? '!min-h-[44px]' : ''}`}
                 placeholder="Tất cả đơn vị"
                 aria-label="Lọc theo đơn vị quản lý"
                 value={unit}
@@ -471,7 +535,7 @@ export const LibraryPage: React.FC = () => {
               />
               <Select
                 allowClear
-                className={`w-full sm:!w-[140px] ${touch ? '!min-h-[44px]' : ''}`}
+                className={`tour-library-year w-full sm:col-span-3 lg:!w-[135px] lg:shrink-0 ${touch ? '!min-h-[44px]' : ''}`}
                 placeholder="Tất cả năm"
                 aria-label="Lọc theo năm xuất bản"
                 value={year}
@@ -479,7 +543,7 @@ export const LibraryPage: React.FC = () => {
                 options={(stats?.by_year || []).filter((y) => y.year !== null).map((y) => ({ value: y.year as number, label: `Năm ${y.year}` }))}
               />
               <Select<LibrarySort>
-                className={`w-full sm:!w-[170px] ${touch ? '!min-h-[44px]' : ''}`}
+                className={`tour-library-sort w-full sm:col-span-3 lg:!w-[165px] lg:shrink-0 ${touch ? '!min-h-[44px]' : ''}`}
                 aria-label="Sắp xếp tài liệu"
                 value={sort}
                 onChange={(v) => { setSort(v); setPage(1); }}
@@ -490,7 +554,7 @@ export const LibraryPage: React.FC = () => {
                   { value: 'title_asc', label: 'Tên A → Z' },
                 ]}
               />
-              <Button className={toolbarButton} icon={<RotateCw className="w-4 h-4" />} onClick={refresh}>Tải lại</Button>
+              <Button className={`w-full sm:col-span-2 lg:w-auto lg:shrink-0 ${toolbarButton}`} icon={<RotateCw className="w-4 h-4" />} onClick={refresh}>Tải lại</Button>
             </div>
           ) : (
             <div className="p-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-white/[0.08]">
@@ -507,6 +571,7 @@ export const LibraryPage: React.FC = () => {
             <LibraryCategoryShelf
               categories={categories}
               totalCount={stats?.total ?? total}
+              showingCount={total}
               selectedCategory={category}
               favoriteOnly={favoriteOnly}
               favoriteCount={!isGuest ? (stats?.my_favorites ?? null) : null}
@@ -523,58 +588,67 @@ export const LibraryPage: React.FC = () => {
             </div>
           )}
 
-          {view === 'items' && displayMode === 'shelf' ? (
-            <LibraryShelfGrid
-              items={items}
-              loading={loading}
-              page={page}
-              activeSort={sort}
-              touch={touch}
-              readingByFileId={readingByFileId}
-              emptyTitle={hasFilters ? 'Không có tài liệu khớp bộ lọc' : 'Thư viện chưa có tài liệu'}
-              emptyDescription={
-                hasFilters
-                  ? 'Thử đổi từ khóa hoặc xóa bớt tiêu chí lọc.'
-                  : can('LIB_UPLOAD')
-                    ? 'Bấm "Đăng tải tài liệu" để thêm tài liệu đầu tiên.'
-                    : 'Chưa có tài liệu nào được đưa vào thư viện.'
-              }
-              onClearFilters={hasFilters ? clearFilters : undefined}
-              onSelect={(item) => setDetailBook(item)}
-              onRead={openReader}
-              onToggleFavorite={handleToggleFavorite}
-              onDownload={download}
-              onEdit={can('LIB_EDIT') ? (item) => { setEditing(item); setFormOpen(true); } : undefined}
-              onDelete={can('LIB_DELETE') ? (item) => setConfirm({ kind: 'delete', item }) : undefined}
-              onUpload={can('LIB_UPLOAD') && !hasFilters && page === 1 ? () => { setEditing(null); setFormOpen(true); } : undefined}
-            />
-          ) : (
-            <LibraryTable
-              items={view === 'trash' ? trashItems : items}
-              loading={loading}
-              trashMode={view === 'trash'}
-              touch={touch}
-              emptyTitle={view === 'trash' ? 'Thùng rác trống' : hasFilters ? 'Không có tài liệu khớp bộ lọc' : 'Thư viện chưa có tài liệu'}
-              emptyDescription={
-                view === 'trash' ? 'Tài liệu bị xóa hoặc bị từ chối duyệt sẽ nằm ở đây.'
-                  : hasFilters ? 'Thử đổi từ khóa hoặc xóa bớt tiêu chí lọc.'
-                    : can('LIB_UPLOAD') ? 'Bấm "Đăng tải tài liệu" để thêm tài liệu đầu tiên.'
+          <div id="tour-library-shelf" ref={morphStageRef} className="u308-stage">
+            {view === 'items' && displayMode === 'shelf' ? (
+              <LibraryShelfGrid
+                items={items}
+                loading={loading && !hasLoadedOnce}
+                fetching={loading && hasLoadedOnce}
+                page={loadedPage}
+                pendingPage={shelfFilterKey !== filterContextKey ? loadedPage : page}
+                transitionKey={shelfFilterKey}
+                activeSort={sort}
+                touch={touch}
+                readingByFileId={readingByFileId}
+                emptyTitle={hasFilters ? 'Không có tài liệu khớp bộ lọc' : 'Thư viện chưa có tài liệu'}
+                emptyDescription={
+                  hasFilters
+                    ? 'Thử đổi từ khóa hoặc xóa bớt tiêu chí lọc.'
+                    : can('LIB_UPLOAD')
+                      ? 'Bấm "Đăng tải tài liệu" để thêm tài liệu đầu tiên.'
                       : 'Chưa có tài liệu nào được đưa vào thư viện.'
-              }
-              onClearFilters={view === 'items' && hasFilters ? clearFilters : undefined}
-              onPreview={openReader}
-              onToggleFavorite={view === 'items' ? handleToggleFavorite : undefined}
-              onDownload={download}
-              onEdit={can('LIB_EDIT') ? (item) => { setEditing(item); setFormOpen(true); } : undefined}
-              onDelete={can('LIB_DELETE') ? (item) => setConfirm({ kind: 'delete', item }) : undefined}
-              onRestore={can('LIB_RESTORE') ? (item) => runAction(() => libraryService.restore(item.file_id), 'Đã khôi phục tài liệu.') : undefined}
-              onPurge={can('LIB_PURGE') ? (item) => setConfirm({ kind: 'purge', item }) : undefined}
-            />
-          )}
+                }
+                onClearFilters={hasFilters ? clearFilters : undefined}
+                onSelect={(item) => setDetailBook(item)}
+                onRead={openReader}
+                onToggleFavorite={handleToggleFavorite}
+                onDownload={download}
+                onEdit={can('LIB_EDIT') ? (item) => { setEditing(item); setFormOpen(true); } : undefined}
+                onDelete={can('LIB_DELETE') ? (item) => setConfirm({ kind: 'delete', item }) : undefined}
+                onUpload={can('LIB_UPLOAD') && !hasFilters && page === 1 ? () => { setEditing(null); setFormOpen(true); } : undefined}
+              />
+            ) : (
+              <LibraryTable
+                items={view === 'trash' ? trashItems : items}
+                loading={view === 'trash' ? (loading && !hasLoadedTrashOnce) : (loading && !hasLoadedOnce)}
+                fetching={view === 'items' && loading && hasLoadedOnce}
+                page={view === 'items' ? loadedPage : 1}
+                pendingPage={view === 'items' ? (shelfFilterKey !== filterContextKey ? loadedPage : page) : 1}
+                transitionKey={view === 'items' ? shelfFilterKey : 'trash'}
+                trashMode={view === 'trash'}
+                touch={touch}
+                emptyTitle={view === 'trash' ? 'Thùng rác trống' : hasFilters ? 'Không có tài liệu khớp bộ lọc' : 'Thư viện chưa có tài liệu'}
+                emptyDescription={
+                  view === 'trash' ? 'Tài liệu bị xóa hoặc bị từ chối duyệt sẽ nằm ở đây.'
+                    : hasFilters ? 'Thử đổi từ khóa hoặc xóa bớt tiêu chí lọc.'
+                      : can('LIB_UPLOAD') ? 'Bấm "Đăng tải tài liệu" để thêm tài liệu đầu tiên.'
+                        : 'Chưa có tài liệu nào được đưa vào thư viện.'
+                }
+                onClearFilters={view === 'items' && hasFilters ? clearFilters : undefined}
+                onPreview={openReader}
+                onToggleFavorite={view === 'items' ? handleToggleFavorite : undefined}
+                onDownload={download}
+                onEdit={can('LIB_EDIT') ? (item) => { setEditing(item); setFormOpen(true); } : undefined}
+                onDelete={can('LIB_DELETE') ? (item) => setConfirm({ kind: 'delete', item }) : undefined}
+                onRestore={can('LIB_RESTORE') ? (item) => runAction(() => libraryService.restore(item.file_id), 'Đã khôi phục tài liệu.') : undefined}
+                onPurge={can('LIB_PURGE') ? (item) => setConfirm({ kind: 'purge', item }) : undefined}
+              />
+            )}
+          </div>
 
           {view === 'items' && total > 0 && (
-            <div className="p-3 border-t border-slate-200 dark:border-white/[0.08] flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
-              <span className="tabular-nums">
+            <div id="tour-library-paging" className="p-3 sm:px-4 border-t border-slate-200 dark:border-white/[0.08] flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
+              <span className="tabular-nums font-medium">
                 {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} trong {total} tài liệu
               </span>
               {totalPages > 1 && <PaginationBar currentPage={page} totalPages={totalPages} onPageChange={setPage} />}
@@ -592,13 +666,6 @@ export const LibraryPage: React.FC = () => {
         canParse={can('LIB_PARSE')}
         onClose={() => { setFormOpen(false); setEditing(null); }}
         onSaved={onSaved}
-      />
-
-      <LibraryCategoryModal
-        open={categoryOpen}
-        categories={categories}
-        onClose={() => setCategoryOpen(false)}
-        onChanged={async () => { await Promise.all([loadCategories(), loadItems(), loadStats()]); }}
       />
 
       <LibraryBookDetailModal
@@ -624,9 +691,10 @@ export const LibraryPage: React.FC = () => {
 
       <PendingProposalsModal
         open={proposalsOpen}
+        module="library"
         proposals={proposals}
         canApprove={canApprove}
-        onClose={() => setProposalsOpen(false)}
+        onClose={closeProposals}
         onRefresh={refresh}
       />
 

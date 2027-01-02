@@ -22,20 +22,27 @@ import React, {
 } from 'react';
 import { approvalService } from '../services/approvalService';
 import { useAuth } from '../hooks/useAuth';
+import { approvalModuleOf, ApprovalModule } from '../utils/approvalUtils';
 
 export interface ApprovalContextValue {
   /** Số lượng yêu cầu đang chờ duyệt (status = PENDING) */
   count: number;
+  /** Số yêu cầu xin phép theo từng trang (không tính đề xuất nội dung) */
+  moduleCounts: Partial<Record<ApprovalModule, number>>;
   /** Đang trong chu kỳ fetch (dùng cho spinner) */
   isPolling: boolean;
   /** Buộc làm mới ngay lập tức (sau khi approve/reject) */
   refresh: () => Promise<void>;
+  /** Nhận số từ trang vừa tự tải danh sách, để menu khớp ngay với trang mà không gọi API lần nữa */
+  syncCount: (count: number) => void;
 }
 
 const ApprovalContext = createContext<ApprovalContextValue>({
   count: 0,
+  moduleCounts: {},
   isPolling: false,
   refresh: async () => {},
+  syncCount: () => {},
 });
 
 export const useApprovalContext = (): ApprovalContextValue =>
@@ -59,6 +66,7 @@ export const ApprovalProvider: React.FC<ApprovalProviderProps> = ({
   const enabled = isAuthenticated && canApprove;
 
   const [count, setCount] = useState<number>(0);
+  const [moduleCounts, setModuleCounts] = useState<ApprovalContextValue['moduleCounts']>({});
   const [isPolling, setIsPolling] = useState<boolean>(false);
 
   const refresh = useCallback(async () => {
@@ -68,11 +76,16 @@ export const ApprovalProvider: React.FC<ApprovalProviderProps> = ({
     }
     try {
       setIsPolling(true);
-      const res = await approvalService.listPending();
+      const res = await approvalService.listPending({ silent: true, skipErrorNotification: true });
       setCount(res.items?.length || 0);
+      const theoTrang: ApprovalContextValue['moduleCounts'] = {};
+      for (const item of res.items || []) {
+        const m = approvalModuleOf(item);
+        if (m !== 'admin' && m !== 'proposal') theoTrang[m] = (theoTrang[m] || 0) + 1;
+      }
+      setModuleCounts(theoTrang);
     } catch {
-      // silent — không dispatch toast để tránh spam
-      // Nếu lỗi 401 → HttpErrorListener đã xử lý
+      // Chạy nền nên im lặng: giữ số cũ, lần sau tải lại
     } finally {
       setIsPolling(false);
     }
@@ -87,13 +100,20 @@ export const ApprovalProvider: React.FC<ApprovalProviderProps> = ({
     // Fetch ngay lần đầu
     refresh();
 
-    // Poll định kỳ
-    const timer = pollMs > 0 ? setInterval(refresh, pollMs) : null;
-    return () => { if (timer) clearInterval(timer); };
+    // Poll định kỳ; tab đang ẩn thì nghỉ, mở lại thì tải ngay
+    const refreshIfVisible = () => {
+      if (!document.hidden) refresh();
+    };
+    const timer = pollMs > 0 ? setInterval(refreshIfVisible, pollMs) : null;
+    document.addEventListener('visibilitychange', refreshIfVisible);
+    return () => {
+      if (timer) clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshIfVisible);
+    };
   }, [enabled, pollMs, refresh]);
 
   return (
-    <ApprovalContext.Provider value={{ count, isPolling, refresh }}>
+    <ApprovalContext.Provider value={{ count, moduleCounts, isPolling, refresh, syncCount: setCount }}>
       {children}
     </ApprovalContext.Provider>
   );

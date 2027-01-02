@@ -19,6 +19,7 @@ import { CompactDownloadButton } from '../common/CompactDownloadButton';
 import { HeartBurstButton } from '../common/HeartBurstButton';
 import { TacticalEmptyState } from '../common/TacticalEmptyState';
 import { usePageTransition } from '../common/PageTransitionStage';
+import { FilterReflowCount, useFilterReflow } from '../common/FilterReflowGallery';
 import { libraryService } from '../../services/libraryService';
 import { isNewLibraryBook } from '../../utils/libraryPreview';
 import type { LibraryCategory, LibraryItem, LibraryReadingItem, LibrarySort } from '../../types/library';
@@ -84,6 +85,7 @@ function useHorizontalPager(itemCount: number, stepGapPx = 12) {
 export interface LibraryCategoryShelfProps {
   categories: LibraryCategory[];
   totalCount: number;
+  showingCount?: number;
   selectedCategory?: string;
   favoriteOnly?: boolean;
   favoriteCount?: number | null;
@@ -100,6 +102,7 @@ export interface LibraryCategoryShelfProps {
 export const LibraryCategoryShelf: React.FC<LibraryCategoryShelfProps> = ({
   categories,
   totalCount,
+  showingCount,
   selectedCategory,
   favoriteOnly = false,
   favoriteCount,
@@ -161,7 +164,6 @@ export const LibraryCategoryShelf: React.FC<LibraryCategoryShelfProps> = ({
   if (!categories.length || (!activeOnly.length && !onToggleFavoriteOnly)) return null;
 
   const visibleCategories = activeOnly.slice(safePage * perPage, safePage * perPage + perPage);
-  const chipHeight = touch ? 'min-h-[42px] px-3.5 text-[13px]' : 'h-8 px-3 text-xs';
   const navBtnClass = `shrink-0 inline-flex items-center justify-center rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 shadow-xs transition-all duration-150 cursor-pointer hover:border-emerald-600/50 hover:text-emerald-800 dark:hover:text-emerald-400 hover:bg-emerald-50/60 dark:hover:bg-emerald-500/10 active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:border-slate-200 dark:disabled:hover:border-white/10 disabled:hover:bg-white dark:disabled:hover:bg-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 ${
     touch ? 'w-10 h-10' : 'w-8 h-8'
   }`;
@@ -169,62 +171,38 @@ export const LibraryCategoryShelf: React.FC<LibraryCategoryShelfProps> = ({
 
   return (
     <div
-      className="px-3 py-2.5 border-b border-slate-200/80 dark:border-white/[0.06] bg-slate-50/90 dark:bg-slate-900/50 flex items-center gap-2"
-      role="tablist"
+      id="tour-library-categories"
+      className="u292 px-3 py-2.5 border-b border-slate-200/80 dark:border-white/[0.06] bg-slate-50/90 dark:bg-slate-900/50 flex items-center gap-2 flex-wrap sm:flex-nowrap"
+      role="group"
       aria-label="Lọc nhanh theo thể loại sách"
     >
-      {/* Nhóm lọc chính ghim cố định bên trái: luôn hiện trọn vẹn "Tất cả" và "Yêu thích", không bao giờ bị che */}
-      <div className="flex items-center gap-2 shrink-0">
+      {/* Nhóm lọc chính ghim cố định bên trái chuẩn Lucian #292: luôn hiện trọn vẹn "Tất cả" và "Yêu thích" */}
+      <div className="flex items-center gap-1.5 shrink-0">
         <button
           type="button"
-          role="tab"
-          aria-selected={isAllActive}
+          aria-pressed={isAllActive}
           onClick={() => {
             if (favoriteOnly) onToggleFavoriteOnly?.();
             onSelect(undefined);
           }}
-          className={`${chipHeight} shrink-0 inline-flex items-center gap-1.5 rounded-full font-semibold transition-all duration-150 cursor-pointer border ${
-            isAllActive
-              ? 'bg-emerald-800 dark:bg-emerald-600 text-white border-emerald-800 dark:border-emerald-600 shadow-xs'
-              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/10 hover:border-emerald-600/50 hover:text-emerald-800 dark:hover:text-emerald-400'
-          }`}
+          className={`u292-f${touch ? ' is-touch' : ''}`}
         >
           <span>Tất cả</span>
-          <span
-            className={`px-1.5 py-0.5 rounded-full text-[10.5px] font-bold tabular-nums ${
-              isAllActive
-                ? 'bg-white/20 text-white'
-                : 'bg-slate-100 dark:bg-white/[0.08] text-slate-500 dark:text-slate-400'
-            }`}
-          >
-            {totalCount}
-          </span>
+          <span className="u292-badge">{totalCount}</span>
         </button>
 
         {onToggleFavoriteOnly && (
           <button
             type="button"
-            role="tab"
-            aria-selected={favoriteOnly}
+            aria-pressed={favoriteOnly}
+            data-tone="rose"
             onClick={onToggleFavoriteOnly}
-            className={`${chipHeight} shrink-0 inline-flex items-center gap-1.5 rounded-full font-semibold transition-all duration-150 cursor-pointer border ${
-              favoriteOnly
-                ? 'bg-rose-700 dark:bg-rose-600 text-white border-rose-700 dark:border-rose-600 shadow-xs'
-                : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/10 hover:border-rose-500/50 hover:text-rose-700 dark:hover:text-rose-400'
-            }`}
+            className={`u292-f${touch ? ' is-touch' : ''}`}
           >
             <Heart className={`w-3.5 h-3.5 ${favoriteOnly ? 'fill-white text-white' : 'text-rose-600 dark:text-rose-400'}`} />
             <span>Yêu thích</span>
             {typeof favoriteCount === 'number' && (
-              <span
-                className={`px-1.5 py-0.5 rounded-full text-[10.5px] font-bold tabular-nums ${
-                  favoriteOnly
-                    ? 'bg-white/20 text-white'
-                    : 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300'
-                }`}
-              >
-                {favoriteCount}
-              </span>
+              <span className="u292-badge">{favoriteCount}</span>
             )}
           </button>
         )}
@@ -249,7 +227,7 @@ export const LibraryCategoryShelf: React.FC<LibraryCategoryShelfProps> = ({
 
           <div
             ref={slotRef}
-            className="flex-1 min-w-0 flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {visibleCategories.map((cat) => {
               const active = selectedCategory === cat.category_id;
@@ -258,27 +236,12 @@ export const LibraryCategoryShelf: React.FC<LibraryCategoryShelfProps> = ({
                 <button
                   key={cat.category_id}
                   type="button"
-                  role="tab"
-                  aria-selected={active}
+                  aria-pressed={active}
                   onClick={() => onSelect(active ? undefined : cat.category_id)}
-                  className={`${chipHeight} shrink-0 inline-flex items-center gap-1.5 rounded-full font-semibold transition-all duration-150 cursor-pointer border ${
-                    active
-                      ? 'bg-emerald-800 dark:bg-emerald-600 text-white border-emerald-800 dark:border-emerald-600 shadow-xs'
-                      : muted
-                        ? 'bg-white/70 dark:bg-slate-900/50 text-slate-400 dark:text-slate-500 border-slate-200/70 dark:border-white/[0.06] hover:border-emerald-600/40 hover:text-slate-700 dark:hover:text-slate-300'
-                        : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/10 hover:border-emerald-600/50 hover:text-emerald-800 dark:hover:text-emerald-400'
-                  }`}
+                  className={`u292-f shrink-0${touch ? ' is-touch' : ''}${muted ? ' is-muted' : ''}`}
                 >
                   <span className="whitespace-nowrap">{cat.name}</span>
-                  <span
-                    className={`px-1.5 py-0.5 rounded-full text-[10.5px] font-bold tabular-nums ${
-                      active
-                        ? 'bg-white/20 text-white'
-                        : 'bg-slate-100 dark:bg-white/[0.08] text-slate-500 dark:text-slate-400'
-                    }`}
-                  >
-                    {cat.item_count}
-                  </span>
+                  <span className="u292-badge">{cat.item_count}</span>
                 </button>
               );
             })}
@@ -298,6 +261,12 @@ export const LibraryCategoryShelf: React.FC<LibraryCategoryShelfProps> = ({
           )}
         </>
       )}
+
+      {typeof showingCount === 'number' && (
+        <div className="flex items-center pl-2 sm:border-l border-slate-200 dark:border-white/10 shrink-0 ml-auto sm:ml-0">
+          <FilterReflowCount count={showingCount} prefix="Hiển thị" suffix="cuốn" />
+        </div>
+      )}
     </div>
   );
 };
@@ -305,7 +274,13 @@ export const LibraryCategoryShelf: React.FC<LibraryCategoryShelfProps> = ({
 export interface LibraryShelfGridProps {
   items: LibraryItem[];
   loading: boolean;
+  /** Đang tải trang mới trong lúc giữ sách cũ để chạy hiệu ứng sóng Lucian #043 */
+  fetching?: boolean;
   page?: number;
+  /** Trang đích người dùng vừa bấm (phục vụ pha trượt đi trước khi trang mới xuất hiện) */
+  pendingPage?: number;
+  /** Khóa ngữ cảnh lọc/sắp xếp để kích hoạt hiệu ứng sóng khi đổi thể loại */
+  transitionKey?: string | number;
   activeSort?: LibrarySort;
   touch?: boolean;
   readingByFileId?: Map<string, LibraryReadingItem>;
@@ -331,7 +306,10 @@ export interface LibraryShelfGridProps {
 export const LibraryShelfGrid: React.FC<LibraryShelfGridProps> = ({
   items,
   loading,
+  fetching = false,
   page = 1,
+  pendingPage,
+  transitionKey,
   activeSort = 'newest',
   touch = false,
   readingByFileId,
@@ -346,11 +324,25 @@ export const LibraryShelfGrid: React.FC<LibraryShelfGridProps> = ({
   onDelete,
   onUpload,
 }) => {
-  const gridRef = usePageTransition<HTMLDivElement>(page, { cols: 5, mode: 'grid' });
+  const gridRef = usePageTransition<HTMLDivElement>(page, {
+    cols: touch ? 3 : 5,
+    mode: 'grid',
+    pendingPage,
+    fetching,
+  });
 
-  if (loading) {
+  // Lucian #292 Filter-and-reflow khi đổi thể loại / yêu thích / sắp xếp (truyền fetching để giữ nguyên snapshot sách cũ cho tới khi sách mới về)
+  const itemsKey = useMemo(() => items.map((i) => i.file_id).join(','), [items]);
+  useFilterReflow<HTMLDivElement>(itemsKey, String(transitionKey ?? ''), {
+    externalRef: gridRef,
+    fetching,
+    enabled: !pendingPage || pendingPage === page,
+    page,
+  });
+
+  if (loading && items.length === 0) {
     return (
-      <div className="p-4 sm:p-5 bg-slate-100/75 dark:bg-[#0b1220]/70 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+      <div className={`p-4 sm:p-5 bg-slate-100/75 dark:bg-[#0b1220]/70 grid ${touch ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'} gap-4`}>
         {Array.from({ length: 10 }).map((_, idx) => (
           <div
             key={idx}
@@ -368,30 +360,20 @@ export const LibraryShelfGrid: React.FC<LibraryShelfGridProps> = ({
     );
   }
 
-  if (items.length === 0) {
-    return (
-      <div className="p-5 bg-slate-50/60 dark:bg-[#0b1220]/50">
-        <TacticalEmptyState
-          title={emptyTitle}
-          description={emptyDescription}
-          onClearFilters={onClearFilters}
-          icon={<BookOpen className="w-8 h-8 text-emerald-700 dark:text-emerald-400" />}
-          compact
-        />
-      </div>
-    );
-  }
-
   const miniBtn = `inline-flex items-center justify-center rounded-lg border transition-colors cursor-pointer ${
-    touch ? 'w-10 h-10' : 'w-7 h-7'
+    touch ? 'w-11 h-11' : 'w-7 h-7'
   }`;
 
   const showUploadSlot = Boolean(onUpload && items.length > 0 && items.length < 5);
 
   return (
     <div className="p-4 sm:p-5 bg-slate-100/75 dark:bg-[#0b1220]/70">
-      <div ref={gridRef} className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-        {items.map((item) => {
+      <div
+        ref={gridRef}
+        aria-live="polite"
+        className={`u043 grid ${touch ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'} gap-4`}
+      >
+        {items.map((item, idx) => {
           const progress = readingByFileId?.get(item.file_id);
           const pct = progress
             ? progress.completed
@@ -405,6 +387,9 @@ export const LibraryShelfGrid: React.FC<LibraryShelfGridProps> = ({
           return (
             <article
               key={item.file_id}
+              data-u292-id={item.file_id}
+              data-u308-card={item.file_id}
+              data-tour={idx === 0 ? 'library-card' : undefined}
               onClick={() => onSelect(item)}
               role="button"
               tabIndex={0}
@@ -414,10 +399,13 @@ export const LibraryShelfGrid: React.FC<LibraryShelfGridProps> = ({
                   onSelect(item);
                 }
               }}
-              className="group rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111827] shadow-[0_2px_8px_-4px_rgba(15,23,42,0.12)] dark:shadow-[0_4px_14px_-6px_rgba(0,0,0,0.65)] hover:border-emerald-700/55 dark:hover:border-emerald-400/55 hover:shadow-[0_14px_28px_-12px_rgba(15,23,42,0.28)] dark:hover:shadow-[0_16px_30px_-10px_rgba(0,0,0,0.85)] hover:-translate-y-1.5 transition-all duration-200 flex flex-col cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600"
+              className="group rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-[#111827] shadow-[0_2px_8px_-4px_rgba(15,23,42,0.12)] dark:shadow-[0_4px_14px_-6px_rgba(0,0,0,0.65)] hover:border-emerald-700/55 dark:hover:border-emerald-400/55 hover:shadow-[0_14px_28px_-12px_rgba(15,23,42,0.28)] dark:hover:shadow-[0_16px_30px_-10px_rgba(0,0,0,0.85)] hover:-translate-y-1.5 transition-[border-color,box-shadow,transform] duration-200 flex flex-col cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600"
             >
               {/* Khung ảnh bìa sách vật lý: nếp gáy trái + viền xấp giấy phải + Tem MỚI + Số trang (không đè nhãn thể loại lên bìa) */}
-              <div className="relative aspect-[2/2.82] rounded-t-[11px] bg-slate-100 dark:bg-slate-800 overflow-hidden border-b border-slate-200/90 dark:border-slate-700/80">
+              <div
+                data-u308-ph={item.file_id}
+                className="relative aspect-[2/2.82] rounded-t-[11px] bg-slate-100 dark:bg-slate-800 overflow-hidden border-b border-slate-200/90 dark:border-slate-700/80"
+              >
                 <LibraryCover
                   url={libraryService.coverUrl(item.file_id, item.cover_version)}
                   alt={`Bìa ${item.title}`}
@@ -553,6 +541,7 @@ export const LibraryShelfGrid: React.FC<LibraryShelfGridProps> = ({
 
                 {/* Hàng chân thẻ: Tiến độ / Đọc nhanh + Thao tác phụ */}
                 <div
+                  data-tour={idx === 0 ? 'library-actions' : undefined}
                   className="pt-2 border-t border-slate-100 dark:border-white/[0.06] flex items-center justify-between gap-1.5"
                   onClick={(e) => e.stopPropagation()}
                 >
@@ -560,7 +549,7 @@ export const LibraryShelfGrid: React.FC<LibraryShelfGridProps> = ({
                     <button
                       type="button"
                       onClick={() => onRead(item, !progress.completed ? progress.last_page : undefined)}
-                      className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline tabular-nums cursor-pointer truncate"
+                      className={`inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline tabular-nums cursor-pointer truncate ${touch ? 'min-h-[44px] px-1.5 -ml-1.5' : ''}`}
                     >
                       {progress.completed ? (
                         <>
@@ -574,7 +563,7 @@ export const LibraryShelfGrid: React.FC<LibraryShelfGridProps> = ({
                     <button
                       type="button"
                       onClick={() => onRead(item)}
-                      className="inline-flex items-center gap-1 text-xs font-bold text-emerald-800 dark:text-emerald-400 hover:underline cursor-pointer"
+                      className={`inline-flex items-center gap-1 text-xs font-bold text-emerald-800 dark:text-emerald-400 hover:underline cursor-pointer ${touch ? 'min-h-[44px] px-2 -ml-2' : ''}`}
                     >
                       <BookOpen className="w-3.5 h-3.5" /> Đọc
                     </button>
@@ -623,7 +612,7 @@ export const LibraryShelfGrid: React.FC<LibraryShelfGridProps> = ({
           <button
             type="button"
             onClick={onUpload}
-            className="group rounded-xl border-2 border-dashed border-slate-300/90 dark:border-white/15 bg-white/60 dark:bg-slate-900/35 hover:bg-white dark:hover:bg-[#111827] hover:border-emerald-600/60 dark:hover:border-emerald-400/50 transition-all duration-200 p-5 flex flex-col items-center justify-center text-center gap-3 min-h-[280px] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600"
+            className="u292-empty-enter group rounded-xl border-2 border-dashed border-slate-300/90 dark:border-white/15 bg-white/60 dark:bg-slate-900/35 hover:bg-white dark:hover:bg-[#111827] hover:border-emerald-600/60 dark:hover:border-emerald-400/50 transition-all duration-200 p-5 flex flex-col items-center justify-center text-center gap-3 min-h-[280px] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600"
           >
             <span className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/80 dark:border-emerald-500/25 text-emerald-700 dark:text-emerald-400 flex items-center justify-center transition-transform duration-200 group-hover:scale-105">
               <Plus className="w-6 h-6" />
@@ -639,6 +628,16 @@ export const LibraryShelfGrid: React.FC<LibraryShelfGridProps> = ({
           </button>
         )}
       </div>
+
+      {items.length === 0 && !loading && (
+        <TacticalEmptyState
+          title={emptyTitle}
+          description={emptyDescription}
+          onClearFilters={onClearFilters}
+          icon={<BookOpen className="w-8 h-8 text-emerald-700 dark:text-emerald-400" />}
+          compact
+        />
+      )}
     </div>
   );
 };
@@ -683,7 +682,7 @@ export const LibraryContinueStrip: React.FC<LibraryContinueStripProps> = ({
     : 'w-full sm:w-[calc((100%-12px)/2)] lg:w-[calc((100%-24px)/3)]';
 
   return (
-    <section className="bg-white dark:bg-[#111827] rounded-xl border border-slate-200 dark:border-white/[0.08] p-3.5 sm:p-4 space-y-3">
+    <section data-tour="library-continue" className="bg-white dark:bg-[#111827] rounded-xl border border-slate-200 dark:border-white/[0.08] p-3.5 sm:p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -697,7 +696,7 @@ export const LibraryContinueStrip: React.FC<LibraryContinueStripProps> = ({
         <button
           type="button"
           onClick={onOpenAll}
-          className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+          className={`inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 hover:underline rounded-lg transition-colors cursor-pointer ${touch ? 'min-h-[44px] px-2.5 -mr-2.5' : 'min-h-[28px] py-1 px-2 -mr-2'}`}
         >
           Mở tủ sách cá nhân <ArrowRight className="w-3.5 h-3.5" />
         </button>

@@ -35,8 +35,18 @@ export interface ToastOptions {
   action?: ToastAction;
 }
 
-const DEFAULT_DURATION_MS = 4500;
-const MAX_VISIBLE_TOASTS = 5;
+const DEFAULT_DURATION_MS = 2600;
+const IMPORTANT_DURATION_MS = 4500;
+const MAX_VISIBLE_TOASTS = 3;
+
+const resolveDefaultDuration = (type: ToastType, explicitDuration?: number): number => {
+  if (type === 'loading') return explicitDuration ?? Infinity;
+  if (explicitDuration !== undefined) return explicitDuration;
+  if (type === 'error' || type === 'danger' || type === 'securityAlert') {
+    return IMPORTANT_DURATION_MS;
+  }
+  return DEFAULT_DURATION_MS;
+};
 
 const genToastId = () =>
   'toast-' + Date.now() + '-' + Math.random().toString(36).substring(2, 7);
@@ -52,10 +62,7 @@ export const showAnimatedToast = (
 ): string => {
   const id = options?.id || genToastId();
   if (typeof window !== 'undefined') {
-    const duration =
-      type === 'loading'
-        ? options?.duration ?? Infinity
-        : options?.duration ?? DEFAULT_DURATION_MS;
+    const duration = resolveDefaultDuration(type, options?.duration);
     window.dispatchEvent(
       new CustomEvent('qk7:animated-toast', {
         detail: {
@@ -264,17 +271,19 @@ const getToastVisuals = (type: ToastType) => {
 interface ToastStackViewportProps {
   items: InternalToast[];
   onDismiss: (id: string, dir?: 1 | -1) => void;
+  onClearAll?: () => void;
   liveAnnouncement: string;
 }
 
 const ToastStackViewport: React.FC<ToastStackViewportProps> = ({
   items,
   onDismiss,
+  onClearAll,
   liveAnnouncement,
 }) => {
   const zoneRef = useRef<HTMLDivElement | null>(null);
   const elMapRef = useRef<Map<string, HTMLDivElement>>(new Map());
-  const timingMapRef = useRef<Map<string, { left: number; duration: number }>>(new Map());
+  const timingMapRef = useRef<Map<string, { left: number; duration: number; timestamp?: number }>>(new Map());
   const openRef = useRef<boolean>(false);
   const itemsRef = useRef<InternalToast[]>(items);
   itemsRef.current = items;
@@ -286,22 +295,28 @@ const ToastStackViewport: React.FC<ToastStackViewportProps> = ({
     down: boolean;
   } | null>(null);
 
-  // Sync timing metadata whenever items list or duration changes
+  // Sync timing metadata whenever items list or duration/timestamp changes
   useEffect(() => {
     const activeIds = new Set<string>();
     items.forEach((item) => {
       activeIds.add(item.id);
       const existing = timingMapRef.current.get(item.id);
-      const targetDur =
-        item.type === 'loading'
-          ? item.duration ?? Infinity
-          : item.duration ?? DEFAULT_DURATION_MS;
+      const targetDur = resolveDefaultDuration(item.type, item.duration);
       if (!existing) {
-        timingMapRef.current.set(item.id, { left: targetDur, duration: targetDur });
-      } else if (existing.duration !== targetDur) {
-        // Khi loading chuyển sang success/error: nạp lại bộ đếm thời gian mới
+        timingMapRef.current.set(item.id, {
+          left: targetDur,
+          duration: targetDur,
+          timestamp: item.timestamp,
+        });
+      } else if (
+        existing.duration !== targetDur ||
+        (item.timestamp !== undefined && existing.timestamp !== item.timestamp) ||
+        existing.left <= 0
+      ) {
+        // Khi loading chuyển sang success/error hoặc khi dedupe cập nhật đè: nạp lại bộ đếm mới
         existing.duration = targetDur;
         existing.left = targetDur;
+        existing.timestamp = item.timestamp;
         const el = elMapRef.current.get(item.id);
         if (el) el.style.setProperty('--left', '1');
       }
@@ -363,7 +378,8 @@ const ToastStackViewport: React.FC<ToastStackViewportProps> = ({
     return () => cancelAnimationFrame(raf);
   }, [items, applyLayout]);
 
-  // Exact #070 rAF countdown loop (chỉ đếm lùi thẻ trên cùng khi không mở quạt)
+  // Đếm lùi song song trên tất cả toast đang hiển thị khi không rê chuột;
+  // nếu có >= 2 toast thường cùng lúc thì rút gọn nhịp để không bắt người dùng chờ lâu
   useEffect(() => {
     let rafId = 0;
     let last = performance.now();
@@ -374,22 +390,26 @@ const ToastStackViewport: React.FC<ToastStackViewportProps> = ({
 
       if (!openRef.current) {
         const activeList = itemsRef.current.filter((t) => !t.leaving);
-        if (activeList.length > 0) {
-          const front = activeList[0];
-          const timing = timingMapRef.current.get(front.id);
-          if (timing && timing.left !== Infinity && timing.duration !== Infinity) {
-            timing.left -= dt;
-            const ratio = Math.max(0, timing.left / timing.duration);
-            const el = elMapRef.current.get(front.id);
-            if (el) {
-              el.style.setProperty('--left', ratio.toFixed(3));
-            }
-            if (timing.left <= 0) {
-              timing.left = Infinity;
-              onDismiss(front.id);
-            }
+        const crowded = activeList.length >= 2;
+        activeList.forEach((toastItem, idx) => {
+          const timing = timingMapRef.current.get(toastItem.id);
+          if (!timing || timing.left === Infinity || timing.duration === Infinity) return;
+          const isUrgent =
+            toastItem.type === 'error' ||
+            toastItem.type === 'danger' ||
+            toastItem.type === 'securityAlert';
+          const speed = !isUrgent && crowded && idx > 0 ? 1.5 : 1;
+          timing.left -= dt * speed;
+          const ratio = Math.max(0, timing.left / timing.duration);
+          const el = elMapRef.current.get(toastItem.id);
+          if (el) {
+            el.style.setProperty('--left', ratio.toFixed(3));
           }
-        }
+          if (timing.left <= 0) {
+            timing.left = Infinity;
+            onDismiss(toastItem.id);
+          }
+        });
       }
 
       rafId = requestAnimationFrame(loop);
@@ -498,6 +518,20 @@ const ToastStackViewport: React.FC<ToastStackViewportProps> = ({
         <div className="u070-live" aria-live="polite">
           {liveAnnouncement}
         </div>
+
+        {activeCount >= 2 && onClearAll && (
+          <button
+            type="button"
+            className="u070-clear"
+            onClick={(e) => {
+              e.stopPropagation();
+              onClearAll();
+            }}
+            aria-label={`Đóng tất cả ${activeCount} thông báo`}
+          >
+            Xóa tất cả ({activeCount})
+          </button>
+        )}
 
         {items.map((item) => {
           const vis = getToastVisuals(item.type);
@@ -657,7 +691,30 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setItems((prev) => {
       const active = prev.filter((t) => !t.leaving);
       const leaving = prev.filter((t) => t.leaving);
-      // Mới nhất luôn ở vị trí 0 (trồi lên phía trước); cũ hơn xếp gọn ra sau
+
+      // Khử trùng lặp: nếu đã có toast cùng id hoặc cùng (type + title + message), cập nhật đè & đẩy lên đầu
+      const dupIndex = active.findIndex(
+        (t) =>
+          t.id === entry.id ||
+          (t.type === entry.type &&
+            (t.title || '') === (entry.title || '') &&
+            t.message.trim() === entry.message.trim())
+      );
+
+      if (dupIndex !== -1) {
+        const matched = active[dupIndex];
+        const merged: InternalToast = {
+          ...matched,
+          ...entry,
+          id: matched.id,
+          timestamp: Date.now(),
+          entering: false,
+        };
+        const rest = active.filter((_, i) => i !== dupIndex);
+        return [merged, ...rest, ...leaving];
+      }
+
+      // Mới nhất luôn ở vị trí 0 (trồi lên phía trước); giới hạn tối đa MAX_VISIBLE_TOASTS
       const nextActive = [entry, ...active].slice(0, MAX_VISIBLE_TOASTS);
       return [...nextActive, ...leaving];
     });
@@ -676,10 +733,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const addToast = useCallback(
     (message: string, type: ToastType = 'success', options?: ToastOptions) => {
       const id = options?.id || genToastId();
-      const duration =
-        type === 'loading'
-          ? options?.duration ?? Infinity
-          : options?.duration ?? DEFAULT_DURATION_MS;
+      const duration = resolveDefaultDuration(type, options?.duration);
       pushInternal({
         id,
         message,
@@ -701,12 +755,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         prev.map((t) => {
           if (t.id !== id) return t;
           const nextType = patch.type ?? t.type;
-          const nextDuration =
-            patch.duration !== undefined
-              ? patch.duration
-              : nextType === 'loading'
-              ? Infinity
-              : DEFAULT_DURATION_MS;
+          const nextDuration = resolveDefaultDuration(nextType, patch.duration);
           return {
             ...t,
             ...patch,
@@ -727,15 +776,13 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const handleAdd = (event: Event) => {
       const detail = (event as CustomEvent<ToastItem>).detail;
       if (!detail) return;
+      const type = detail.type || 'success';
       pushInternal({
         id: detail.id || genToastId(),
         message: detail.message,
-        type: detail.type || 'success',
+        type,
         title: detail.title,
-        duration:
-          detail.type === 'loading'
-            ? detail.duration ?? Infinity
-            : detail.duration ?? DEFAULT_DURATION_MS,
+        duration: resolveDefaultDuration(type, detail.duration),
         badge: detail.badge,
         action: detail.action,
         timestamp: detail.timestamp || Date.now(),
@@ -784,6 +831,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       <ToastStackViewport
         items={items}
         onDismiss={dismissWithAnim}
+        onClearAll={clearAll}
         liveAnnouncement={liveAnnouncement}
       />
     </ToastContext.Provider>

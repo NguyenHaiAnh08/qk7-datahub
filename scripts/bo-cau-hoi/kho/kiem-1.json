@@ -1,0 +1,8213 @@
+{
+ "ghi_chu": "Sinh bởi scripts/tao-bo-hay-hoi.js; đáp án đọc từ nội dung văn bản",
+ "cau": [
+  {
+   "id": "H0001",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "103/2022/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999039677-JALG",
+   "q": "Cho hỏi Nghị định 103 là chữ ký của vị lãnh đạo nào?",
+   "can": [
+    "Vũ Đức Đam"
+   ]
+  },
+  {
+   "id": "H0002",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "103/2022/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999039677-JALG",
+   "q": "Ai đặt bút ký Nghị định 103/2022/NĐ-CP?",
+   "can": [
+    "Vũ Đức Đam"
+   ]
+  },
+  {
+   "id": "H0003",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "103/2022/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999039677-JALG",
+   "q": "đồng chí nào ký Nghị định 103 thế",
+   "can": [
+    "Vũ Đức Đam"
+   ]
+  },
+  {
+   "id": "H0004",
+   "loai": "hh-nguoi-ky-khong-dau",
+   "van_ban": [
+    "103/2022/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999039677-JALG",
+   "q": "ai dat but ky nghi dinh 103/2022/nd-cp?",
+   "can": [
+    "Vũ Đức Đam"
+   ]
+  },
+  {
+   "id": "H0005",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "103/2022/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999039677-JALG",
+   "q": "Nghị định 103 được ban hành từ bao giờ?",
+   "can": [
+    "12 tháng 12 năm 2022|12/12/2022|12-12-2022"
+   ]
+  },
+  {
+   "id": "H0006",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "103/2022/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999039677-JALG",
+   "q": "Nghị định 103/2022/NĐ-CP ra đời ngày mấy?",
+   "can": [
+    "12 tháng 12 năm 2022|12/12/2022|12-12-2022"
+   ]
+  },
+  {
+   "id": "H0007",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "103/2022/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999039677-JALG",
+   "q": "ngày ra Nghị định 103 là ngày nào",
+   "can": [
+    "12 tháng 12 năm 2022|12/12/2022|12-12-2022"
+   ]
+  },
+  {
+   "id": "H0008",
+   "loai": "hh-ngay-ban-hanh-khong-dau",
+   "van_ban": [
+    "103/2022/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999039677-JALG",
+   "q": "nghi dinh 103/2022/nd-cp ra doi ngay may?",
+   "can": [
+    "12 tháng 12 năm 2022|12/12/2022|12-12-2022"
+   ]
+  },
+  {
+   "id": "H0009",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "103/2022/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999039677-JALG",
+   "q": "Từ khi nào phải áp dụng Nghị định 103?",
+   "can": [
+    "1 tháng 2 năm 2023|1/2/2023|1-2-2023|1 tháng 02 năm 2023|1/02/2023|1-02-2023|01 tháng 2 năm 2023|01/2/2023|01-2-2023|01 tháng 02 năm 2023|01/02/2023|01-02-2023"
+   ]
+  },
+  {
+   "id": "H0010",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "103/2022/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999039677-JALG",
+   "q": "bao giờ Nghị định 103 mới có hiệu lực",
+   "can": [
+    "1 tháng 2 năm 2023|1/2/2023|1-2-2023|1 tháng 02 năm 2023|1/02/2023|1-02-2023|01 tháng 2 năm 2023|01/2/2023|01-2-2023|01 tháng 02 năm 2023|01/02/2023|01-02-2023"
+   ]
+  },
+  {
+   "id": "H0011",
+   "loai": "hh-hieu-luc-khong-dau",
+   "van_ban": [
+    "103/2022/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999039677-JALG",
+   "q": "bao gio nghi dinh 103 moi co hieu luc",
+   "can": [
+    "1 tháng 2 năm 2023|1/2/2023|1-2-2023|1 tháng 02 năm 2023|1/02/2023|1-02-2023|01 tháng 2 năm 2023|01/2/2023|01-2-2023|01 tháng 02 năm 2023|01/02/2023|01-02-2023"
+   ]
+  },
+  {
+   "id": "H0012",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "103/2022/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999039677-JALG",
+   "q": "Nghị định 103 viết về chuyện gì?",
+   "can": [
+    "đào tạo, bồi dưỡng|trường của cơ quan nhà nước"
+   ]
+  },
+  {
+   "id": "H0013",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "103/2022/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999039677-JALG",
+   "q": "Nghị định 103 đề cập vấn đề gì",
+   "can": [
+    "đào tạo, bồi dưỡng|trường của cơ quan nhà nước"
+   ]
+  },
+  {
+   "id": "H0014",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "103/2022/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999039677-JALG",
+   "q": "Chủ đề của Nghị định 103/2022/NĐ-CP là gì?",
+   "can": [
+    "đào tạo, bồi dưỡng|trường của cơ quan nhà nước"
+   ]
+  },
+  {
+   "id": "H0015",
+   "loai": "hh-ve-viec-gi-khong-dau",
+   "van_ban": [
+    "103/2022/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999039677-JALG",
+   "q": "nghi dinh 103 de cap van de gi",
+   "can": [
+    "đào tạo, bồi dưỡng|trường của cơ quan nhà nước"
+   ]
+  },
+  {
+   "id": "H0016",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "103/2022/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999039677-JALG",
+   "q": "Nêu các ý chính của Nghị định 103",
+   "can": [
+    "đào tạo, bồi dưỡng|trường của cơ quan nhà nước"
+   ]
+  },
+  {
+   "id": "H0017",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "103/2022/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999039677-JALG",
+   "q": "nội dung chủ yếu của Nghị định 103",
+   "can": [
+    "đào tạo, bồi dưỡng|trường của cơ quan nhà nước"
+   ]
+  },
+  {
+   "id": "H0018",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "103/2022/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999039677-JALG",
+   "q": "Đọc Nghị định 103 cần lưu ý gì?",
+   "can": [
+    "đào tạo, bồi dưỡng|trường của cơ quan nhà nước"
+   ]
+  },
+  {
+   "id": "H0019",
+   "loai": "hh-tom-tat-khong-dau",
+   "van_ban": [
+    "103/2022/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999039677-JALG",
+   "q": "noi dung chu yeu cua nghi dinh 103",
+   "can": [
+    "đào tạo, bồi dưỡng|trường của cơ quan nhà nước"
+   ]
+  },
+  {
+   "id": "H0020",
+   "loai": "hh-thay-the",
+   "van_ban": [
+    "103/2022/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999039677-JALG",
+   "q": "Nghị định 103 thay cho văn bản nào trước đó?",
+   "can": [
+    "125/2011"
+   ]
+  },
+  {
+   "id": "H0021",
+   "loai": "hh-thay-the",
+   "van_ban": [
+    "103/2022/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999039677-JALG",
+   "q": "văn bản nào bị Nghị định 103 thay thế",
+   "can": [
+    "125/2011"
+   ]
+  },
+  {
+   "id": "H0022",
+   "loai": "hh-thay-the-khong-dau",
+   "van_ban": [
+    "103/2022/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999039677-JALG",
+   "q": "van ban nao bi nghi dinh 103 thay the",
+   "can": [
+    "125/2011"
+   ]
+  },
+  {
+   "id": "H0023",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "103/2022/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999039677-JALG",
+   "q": "Có văn bản nào nói về trường đào tạo, bồi dưỡng của cơ quan nhà nước, tổ chức chính trị không?",
+   "can": [
+    "103/2022/NĐ-CP"
+   ]
+  },
+  {
+   "id": "H0024",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "103/2022/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999039677-JALG",
+   "q": "cho xem tài liệu liên quan đến trường đào tạo, bồi dưỡng của cơ quan nhà nước, tổ chức chính trị",
+   "can": [
+    "103/2022/NĐ-CP"
+   ]
+  },
+  {
+   "id": "H0025",
+   "loai": "hh-tim-van-ban-khong-dau",
+   "van_ban": [
+    "103/2022/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999039677-JALG",
+   "q": "cho xem tai lieu lien quan den truong dao tao, boi duong cua co quan nha nuoc, to chuc chinh tri",
+   "can": [
+    "103/2022/NĐ-CP"
+   ]
+  },
+  {
+   "id": "H0026",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "116/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999079368-OD8I",
+   "q": "Cho hỏi Nghị định 116 là chữ ký của vị lãnh đạo nào?",
+   "can": [
+    "Mai Văn Chính"
+   ]
+  },
+  {
+   "id": "H0027",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "116/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999079368-OD8I",
+   "q": "Ai đặt bút ký Nghị định 116/2026/NĐ-CP?",
+   "can": [
+    "Mai Văn Chính"
+   ]
+  },
+  {
+   "id": "H0028",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "116/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999079368-OD8I",
+   "q": "đồng chí nào ký Nghị định 116 thế",
+   "can": [
+    "Mai Văn Chính"
+   ]
+  },
+  {
+   "id": "H0029",
+   "loai": "hh-nguoi-ky-khong-dau",
+   "van_ban": [
+    "116/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999079368-OD8I",
+   "q": "ai dat but ky nghi dinh 116/2026/nd-cp?",
+   "can": [
+    "Mai Văn Chính"
+   ]
+  },
+  {
+   "id": "H0030",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "116/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999079368-OD8I",
+   "q": "Nghị định 116 được ban hành từ bao giờ?",
+   "can": [
+    "2 tháng 4 năm 2026|2/4/2026|2-4-2026|2 tháng 04 năm 2026|2/04/2026|2-04-2026|02 tháng 4 năm 2026|02/4/2026|02-4-2026|02 tháng 04 năm 2026|02/04/2026|02-04-2026"
+   ]
+  },
+  {
+   "id": "H0031",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "116/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999079368-OD8I",
+   "q": "Nghị định 116/2026/NĐ-CP ra đời ngày mấy?",
+   "can": [
+    "2 tháng 4 năm 2026|2/4/2026|2-4-2026|2 tháng 04 năm 2026|2/04/2026|2-04-2026|02 tháng 4 năm 2026|02/4/2026|02-4-2026|02 tháng 04 năm 2026|02/04/2026|02-04-2026"
+   ]
+  },
+  {
+   "id": "H0032",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "116/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999079368-OD8I",
+   "q": "ngày ra Nghị định 116 là ngày nào",
+   "can": [
+    "2 tháng 4 năm 2026|2/4/2026|2-4-2026|2 tháng 04 năm 2026|2/04/2026|2-04-2026|02 tháng 4 năm 2026|02/4/2026|02-4-2026|02 tháng 04 năm 2026|02/04/2026|02-04-2026"
+   ]
+  },
+  {
+   "id": "H0033",
+   "loai": "hh-ngay-ban-hanh-khong-dau",
+   "van_ban": [
+    "116/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999079368-OD8I",
+   "q": "nghi dinh 116/2026/nd-cp ra doi ngay may?",
+   "can": [
+    "2 tháng 4 năm 2026|2/4/2026|2-4-2026|2 tháng 04 năm 2026|2/04/2026|2-04-2026|02 tháng 4 năm 2026|02/4/2026|02-4-2026|02 tháng 04 năm 2026|02/04/2026|02-04-2026"
+   ]
+  },
+  {
+   "id": "H0034",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "116/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999079368-OD8I",
+   "q": "Từ khi nào phải áp dụng Nghị định 116?",
+   "can": [
+    "8 tháng 4 năm 2026|8/4/2026|8-4-2026|8 tháng 04 năm 2026|8/04/2026|8-04-2026|08 tháng 4 năm 2026|08/4/2026|08-4-2026|08 tháng 04 năm 2026|08/04/2026|08-04-2026"
+   ]
+  },
+  {
+   "id": "H0035",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "116/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999079368-OD8I",
+   "q": "bao giờ Nghị định 116 mới có hiệu lực",
+   "can": [
+    "8 tháng 4 năm 2026|8/4/2026|8-4-2026|8 tháng 04 năm 2026|8/04/2026|8-04-2026|08 tháng 4 năm 2026|08/4/2026|08-4-2026|08 tháng 04 năm 2026|08/04/2026|08-04-2026"
+   ]
+  },
+  {
+   "id": "H0036",
+   "loai": "hh-hieu-luc-khong-dau",
+   "van_ban": [
+    "116/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999079368-OD8I",
+   "q": "bao gio nghi dinh 116 moi co hieu luc",
+   "can": [
+    "8 tháng 4 năm 2026|8/4/2026|8-4-2026|8 tháng 04 năm 2026|8/04/2026|8-04-2026|08 tháng 4 năm 2026|08/4/2026|08-4-2026|08 tháng 04 năm 2026|08/04/2026|08-04-2026"
+   ]
+  },
+  {
+   "id": "H0037",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "116/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999079368-OD8I",
+   "q": "Nghị định 116 viết về chuyện gì?",
+   "can": [
+    "Văn hóa"
+   ]
+  },
+  {
+   "id": "H0038",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "116/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999079368-OD8I",
+   "q": "Nghị định 116 đề cập vấn đề gì",
+   "can": [
+    "Văn hóa"
+   ]
+  },
+  {
+   "id": "H0039",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "116/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999079368-OD8I",
+   "q": "Chủ đề của Nghị định 116/2026/NĐ-CP là gì?",
+   "can": [
+    "Văn hóa"
+   ]
+  },
+  {
+   "id": "H0040",
+   "loai": "hh-ve-viec-gi-khong-dau",
+   "van_ban": [
+    "116/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999079368-OD8I",
+   "q": "nghi dinh 116 de cap van de gi",
+   "can": [
+    "Văn hóa"
+   ]
+  },
+  {
+   "id": "H0041",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "116/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999079368-OD8I",
+   "q": "Nêu các ý chính của Nghị định 116",
+   "can": [
+    "Văn hóa"
+   ]
+  },
+  {
+   "id": "H0042",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "116/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999079368-OD8I",
+   "q": "nội dung chủ yếu của Nghị định 116",
+   "can": [
+    "Văn hóa"
+   ]
+  },
+  {
+   "id": "H0043",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "116/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999079368-OD8I",
+   "q": "Đọc Nghị định 116 cần lưu ý gì?",
+   "can": [
+    "Văn hóa"
+   ]
+  },
+  {
+   "id": "H0044",
+   "loai": "hh-tom-tat-khong-dau",
+   "van_ban": [
+    "116/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999079368-OD8I",
+   "q": "noi dung chu yeu cua nghi dinh 116",
+   "can": [
+    "Văn hóa"
+   ]
+  },
+  {
+   "id": "H0045",
+   "loai": "hh-can-cu",
+   "van_ban": [
+    "116/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999079368-OD8I",
+   "q": "Nghị định 116 viện dẫn những luật nào làm căn cứ?",
+   "can": [
+    "63/2025/QH15"
+   ]
+  },
+  {
+   "id": "H0046",
+   "loai": "hh-can-cu",
+   "van_ban": [
+    "116/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999079368-OD8I",
+   "q": "cơ sở pháp lý của Nghị định 116",
+   "can": [
+    "63/2025/QH15"
+   ]
+  },
+  {
+   "id": "H0047",
+   "loai": "hh-can-cu-khong-dau",
+   "van_ban": [
+    "116/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999079368-OD8I",
+   "q": "co so phap ly cua nghi dinh 116",
+   "can": [
+    "63/2025/QH15"
+   ]
+  },
+  {
+   "id": "H0048",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "116/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999079368-OD8I",
+   "q": "Có văn bản nào nói về sửa đổi thủ tục hành chính thuộc quản lý của Bộ Văn hóa, Thể thao và Du lịch không?",
+   "can": [
+    "116/2026/NĐ-CP"
+   ]
+  },
+  {
+   "id": "H0049",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "116/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999079368-OD8I",
+   "q": "cho xem tài liệu liên quan đến sửa đổi thủ tục hành chính thuộc quản lý của Bộ Văn hóa, Thể thao và Du lịch",
+   "can": [
+    "116/2026/NĐ-CP"
+   ]
+  },
+  {
+   "id": "H0050",
+   "loai": "hh-tim-van-ban-khong-dau",
+   "van_ban": [
+    "116/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999079368-OD8I",
+   "q": "cho xem tai lieu lien quan den sua doi thu tuc hanh chinh thuoc quan ly cua bo van hoa, the thao va du lich",
+   "can": [
+    "116/2026/NĐ-CP"
+   ]
+  },
+  {
+   "id": "H0051",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "126/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999786082-LE57",
+   "q": "Cho hỏi Thông tư 126 là chữ ký của vị lãnh đạo nào?",
+   "can": [
+    "Phan Văn Giang"
+   ]
+  },
+  {
+   "id": "H0052",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "126/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999786082-LE57",
+   "q": "Ai đặt bút ký Thông tư 126/2026/TT-BQP?",
+   "can": [
+    "Phan Văn Giang"
+   ]
+  },
+  {
+   "id": "H0053",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "126/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999786082-LE57",
+   "q": "đồng chí nào ký Thông tư 126 thế",
+   "can": [
+    "Phan Văn Giang"
+   ]
+  },
+  {
+   "id": "H0054",
+   "loai": "hh-nguoi-ky-khong-dau",
+   "van_ban": [
+    "126/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999786082-LE57",
+   "q": "ai dat but ky thong tu 126/2026/tt-bqp?",
+   "can": [
+    "Phan Văn Giang"
+   ]
+  },
+  {
+   "id": "H0055",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "126/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999786082-LE57",
+   "q": "Thông tư 126 được ban hành từ bao giờ?",
+   "can": [
+    "2 tháng 9 năm 2026|2/9/2026|2-9-2026|2 tháng 09 năm 2026|2/09/2026|2-09-2026|02 tháng 9 năm 2026|02/9/2026|02-9-2026|02 tháng 09 năm 2026|02/09/2026|02-09-2026"
+   ]
+  },
+  {
+   "id": "H0056",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "126/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999786082-LE57",
+   "q": "Thông tư 126/2026/TT-BQP ra đời ngày mấy?",
+   "can": [
+    "2 tháng 9 năm 2026|2/9/2026|2-9-2026|2 tháng 09 năm 2026|2/09/2026|2-09-2026|02 tháng 9 năm 2026|02/9/2026|02-9-2026|02 tháng 09 năm 2026|02/09/2026|02-09-2026"
+   ]
+  },
+  {
+   "id": "H0057",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "126/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999786082-LE57",
+   "q": "ngày ra Thông tư 126 là ngày nào",
+   "can": [
+    "2 tháng 9 năm 2026|2/9/2026|2-9-2026|2 tháng 09 năm 2026|2/09/2026|2-09-2026|02 tháng 9 năm 2026|02/9/2026|02-9-2026|02 tháng 09 năm 2026|02/09/2026|02-09-2026"
+   ]
+  },
+  {
+   "id": "H0058",
+   "loai": "hh-ngay-ban-hanh-khong-dau",
+   "van_ban": [
+    "126/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999786082-LE57",
+   "q": "thong tu 126/2026/tt-bqp ra doi ngay may?",
+   "can": [
+    "2 tháng 9 năm 2026|2/9/2026|2-9-2026|2 tháng 09 năm 2026|2/09/2026|2-09-2026|02 tháng 9 năm 2026|02/9/2026|02-9-2026|02 tháng 09 năm 2026|02/09/2026|02-09-2026"
+   ]
+  },
+  {
+   "id": "H0059",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "126/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999786082-LE57",
+   "q": "Từ khi nào phải áp dụng Thông tư 126?",
+   "can": [
+    "2 tháng 9 năm 2026|2/9/2026|2-9-2026|2 tháng 09 năm 2026|2/09/2026|2-09-2026|02 tháng 9 năm 2026|02/9/2026|02-9-2026|02 tháng 09 năm 2026|02/09/2026|02-09-2026"
+   ]
+  },
+  {
+   "id": "H0060",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "126/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999786082-LE57",
+   "q": "bao giờ Thông tư 126 mới có hiệu lực",
+   "can": [
+    "2 tháng 9 năm 2026|2/9/2026|2-9-2026|2 tháng 09 năm 2026|2/09/2026|2-09-2026|02 tháng 9 năm 2026|02/9/2026|02-9-2026|02 tháng 09 năm 2026|02/09/2026|02-09-2026"
+   ]
+  },
+  {
+   "id": "H0061",
+   "loai": "hh-hieu-luc-khong-dau",
+   "van_ban": [
+    "126/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999786082-LE57",
+   "q": "bao gio thong tu 126 moi co hieu luc",
+   "can": [
+    "2 tháng 9 năm 2026|2/9/2026|2-9-2026|2 tháng 09 năm 2026|2/09/2026|2-09-2026|02 tháng 9 năm 2026|02/9/2026|02-9-2026|02 tháng 09 năm 2026|02/09/2026|02-09-2026"
+   ]
+  },
+  {
+   "id": "H0062",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "126/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999786082-LE57",
+   "q": "Thông tư 126 viết về chuyện gì?",
+   "can": [
+    "mật mã dân sự"
+   ]
+  },
+  {
+   "id": "H0063",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "126/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999786082-LE57",
+   "q": "Thông tư 126 đề cập vấn đề gì",
+   "can": [
+    "mật mã dân sự"
+   ]
+  },
+  {
+   "id": "H0064",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "126/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999786082-LE57",
+   "q": "Chủ đề của Thông tư 126/2026/TT-BQP là gì?",
+   "can": [
+    "mật mã dân sự"
+   ]
+  },
+  {
+   "id": "H0065",
+   "loai": "hh-ve-viec-gi-khong-dau",
+   "van_ban": [
+    "126/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999786082-LE57",
+   "q": "thong tu 126 de cap van de gi",
+   "can": [
+    "mật mã dân sự"
+   ]
+  },
+  {
+   "id": "H0066",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "126/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999786082-LE57",
+   "q": "Nêu các ý chính của Thông tư 126",
+   "can": [
+    "mật mã dân sự"
+   ]
+  },
+  {
+   "id": "H0067",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "126/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999786082-LE57",
+   "q": "nội dung chủ yếu của Thông tư 126",
+   "can": [
+    "mật mã dân sự"
+   ]
+  },
+  {
+   "id": "H0068",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "126/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999786082-LE57",
+   "q": "Đọc Thông tư 126 cần lưu ý gì?",
+   "can": [
+    "mật mã dân sự"
+   ]
+  },
+  {
+   "id": "H0069",
+   "loai": "hh-tom-tat-khong-dau",
+   "van_ban": [
+    "126/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999786082-LE57",
+   "q": "noi dung chu yeu cua thong tu 126",
+   "can": [
+    "mật mã dân sự"
+   ]
+  },
+  {
+   "id": "H0070",
+   "loai": "hh-can-cu",
+   "van_ban": [
+    "126/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999786082-LE57",
+   "q": "Thông tư 126 viện dẫn những luật nào làm căn cứ?",
+   "can": [
+    "05/2011/QH13|05/2007/QH12"
+   ]
+  },
+  {
+   "id": "H0071",
+   "loai": "hh-can-cu",
+   "van_ban": [
+    "126/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999786082-LE57",
+   "q": "cơ sở pháp lý của Thông tư 126",
+   "can": [
+    "05/2011/QH13|05/2007/QH12"
+   ]
+  },
+  {
+   "id": "H0072",
+   "loai": "hh-can-cu-khong-dau",
+   "van_ban": [
+    "126/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999786082-LE57",
+   "q": "co so phap ly cua thong tu 126",
+   "can": [
+    "05/2011/QH13|05/2007/QH12"
+   ]
+  },
+  {
+   "id": "H0073",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "126/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999786082-LE57",
+   "q": "Có văn bản nào nói về danh mục sản phẩm mật mã dân sự có mức độ rủi ro cao không?",
+   "can": [
+    "126/2026/TT-BQP"
+   ]
+  },
+  {
+   "id": "H0074",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "126/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999786082-LE57",
+   "q": "cho xem tài liệu liên quan đến danh mục sản phẩm mật mã dân sự có mức độ rủi ro cao",
+   "can": [
+    "126/2026/TT-BQP"
+   ]
+  },
+  {
+   "id": "H0075",
+   "loai": "hh-tim-van-ban-khong-dau",
+   "van_ban": [
+    "126/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999786082-LE57",
+   "q": "cho xem tai lieu lien quan den danh muc san pham mat ma dan su co muc do rui ro cao",
+   "can": [
+    "126/2026/TT-BQP"
+   ]
+  },
+  {
+   "id": "H0076",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "135/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999810058-60FH",
+   "q": "Cho hỏi Thông tư 135 là chữ ký của vị lãnh đạo nào?",
+   "can": [
+    "Nguyễn Văn Hiền"
+   ]
+  },
+  {
+   "id": "H0077",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "135/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999810058-60FH",
+   "q": "Ai đặt bút ký Thông tư 135/2026/TT-BQP?",
+   "can": [
+    "Nguyễn Văn Hiền"
+   ]
+  },
+  {
+   "id": "H0078",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "135/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999810058-60FH",
+   "q": "đồng chí nào ký Thông tư 135 thế",
+   "can": [
+    "Nguyễn Văn Hiền"
+   ]
+  },
+  {
+   "id": "H0079",
+   "loai": "hh-nguoi-ky-khong-dau",
+   "van_ban": [
+    "135/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999810058-60FH",
+   "q": "ai dat but ky thong tu 135/2026/tt-bqp?",
+   "can": [
+    "Nguyễn Văn Hiền"
+   ]
+  },
+  {
+   "id": "H0080",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "135/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999810058-60FH",
+   "q": "Thông tư 135 được ban hành từ bao giờ?",
+   "can": [
+    "17 tháng 9 năm 2026|17/9/2026|17-9-2026|17 tháng 09 năm 2026|17/09/2026|17-09-2026"
+   ]
+  },
+  {
+   "id": "H0081",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "135/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999810058-60FH",
+   "q": "Thông tư 135/2026/TT-BQP ra đời ngày mấy?",
+   "can": [
+    "17 tháng 9 năm 2026|17/9/2026|17-9-2026|17 tháng 09 năm 2026|17/09/2026|17-09-2026"
+   ]
+  },
+  {
+   "id": "H0082",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "135/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999810058-60FH",
+   "q": "ngày ra Thông tư 135 là ngày nào",
+   "can": [
+    "17 tháng 9 năm 2026|17/9/2026|17-9-2026|17 tháng 09 năm 2026|17/09/2026|17-09-2026"
+   ]
+  },
+  {
+   "id": "H0083",
+   "loai": "hh-ngay-ban-hanh-khong-dau",
+   "van_ban": [
+    "135/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999810058-60FH",
+   "q": "thong tu 135/2026/tt-bqp ra doi ngay may?",
+   "can": [
+    "17 tháng 9 năm 2026|17/9/2026|17-9-2026|17 tháng 09 năm 2026|17/09/2026|17-09-2026"
+   ]
+  },
+  {
+   "id": "H0084",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "135/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999810058-60FH",
+   "q": "Từ khi nào phải áp dụng Thông tư 135?",
+   "can": [
+    "2 tháng 11 năm 2026|2/11/2026|2-11-2026|02 tháng 11 năm 2026|02/11/2026|02-11-2026"
+   ]
+  },
+  {
+   "id": "H0085",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "135/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999810058-60FH",
+   "q": "bao giờ Thông tư 135 mới có hiệu lực",
+   "can": [
+    "2 tháng 11 năm 2026|2/11/2026|2-11-2026|02 tháng 11 năm 2026|02/11/2026|02-11-2026"
+   ]
+  },
+  {
+   "id": "H0086",
+   "loai": "hh-hieu-luc-khong-dau",
+   "van_ban": [
+    "135/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999810058-60FH",
+   "q": "bao gio thong tu 135 moi co hieu luc",
+   "can": [
+    "2 tháng 11 năm 2026|2/11/2026|2-11-2026|02 tháng 11 năm 2026|02/11/2026|02-11-2026"
+   ]
+  },
+  {
+   "id": "H0087",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "135/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999810058-60FH",
+   "q": "Thông tư 135 viết về chuyện gì?",
+   "can": [
+    "kiểm định"
+   ]
+  },
+  {
+   "id": "H0088",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "135/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999810058-60FH",
+   "q": "Thông tư 135 đề cập vấn đề gì",
+   "can": [
+    "kiểm định"
+   ]
+  },
+  {
+   "id": "H0089",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "135/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999810058-60FH",
+   "q": "Chủ đề của Thông tư 135/2026/TT-BQP là gì?",
+   "can": [
+    "kiểm định"
+   ]
+  },
+  {
+   "id": "H0090",
+   "loai": "hh-ve-viec-gi-khong-dau",
+   "van_ban": [
+    "135/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999810058-60FH",
+   "q": "thong tu 135 de cap van de gi",
+   "can": [
+    "kiểm định"
+   ]
+  },
+  {
+   "id": "H0091",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "135/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999810058-60FH",
+   "q": "Nêu các ý chính của Thông tư 135",
+   "can": [
+    "kiểm định"
+   ]
+  },
+  {
+   "id": "H0092",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "135/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999810058-60FH",
+   "q": "nội dung chủ yếu của Thông tư 135",
+   "can": [
+    "kiểm định"
+   ]
+  },
+  {
+   "id": "H0093",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "135/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999810058-60FH",
+   "q": "Đọc Thông tư 135 cần lưu ý gì?",
+   "can": [
+    "kiểm định"
+   ]
+  },
+  {
+   "id": "H0094",
+   "loai": "hh-tom-tat-khong-dau",
+   "van_ban": [
+    "135/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999810058-60FH",
+   "q": "noi dung chu yeu cua thong tu 135",
+   "can": [
+    "kiểm định"
+   ]
+  },
+  {
+   "id": "H0095",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "135/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999810058-60FH",
+   "q": "Có văn bản nào nói về kiểm định an toàn kỹ thuật xe cơ giới và khí thải xe mô tô trong quân đội không?",
+   "can": [
+    "135/2026/TT-BQP"
+   ]
+  },
+  {
+   "id": "H0096",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "135/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999810058-60FH",
+   "q": "cho xem tài liệu liên quan đến kiểm định an toàn kỹ thuật xe cơ giới và khí thải xe mô tô trong quân đội",
+   "can": [
+    "135/2026/TT-BQP"
+   ]
+  },
+  {
+   "id": "H0097",
+   "loai": "hh-tim-van-ban-khong-dau",
+   "van_ban": [
+    "135/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999810058-60FH",
+   "q": "cho xem tai lieu lien quan den kiem dinh an toan ky thuat xe co gioi va khi thai xe mo to trong quan doi",
+   "can": [
+    "135/2026/TT-BQP"
+   ]
+  },
+  {
+   "id": "H0098",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "137/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999828844-N958",
+   "q": "Cho hỏi Thông tư 137 là chữ ký của vị lãnh đạo nào?",
+   "can": [
+    "Nguyễn Văn Hiền"
+   ]
+  },
+  {
+   "id": "H0099",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "137/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999828844-N958",
+   "q": "Ai đặt bút ký Thông tư 137/2026/TT-BQP?",
+   "can": [
+    "Nguyễn Văn Hiền"
+   ]
+  },
+  {
+   "id": "H0100",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "137/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999828844-N958",
+   "q": "đồng chí nào ký Thông tư 137 thế",
+   "can": [
+    "Nguyễn Văn Hiền"
+   ]
+  },
+  {
+   "id": "H0101",
+   "loai": "hh-nguoi-ky-khong-dau",
+   "van_ban": [
+    "137/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999828844-N958",
+   "q": "ai dat but ky thong tu 137/2026/tt-bqp?",
+   "can": [
+    "Nguyễn Văn Hiền"
+   ]
+  },
+  {
+   "id": "H0102",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "137/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999828844-N958",
+   "q": "Thông tư 137 được ban hành từ bao giờ?",
+   "can": [
+    "20 tháng 9 năm 2026|20/9/2026|20-9-2026|20 tháng 09 năm 2026|20/09/2026|20-09-2026"
+   ]
+  },
+  {
+   "id": "H0103",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "137/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999828844-N958",
+   "q": "Thông tư 137/2026/TT-BQP ra đời ngày mấy?",
+   "can": [
+    "20 tháng 9 năm 2026|20/9/2026|20-9-2026|20 tháng 09 năm 2026|20/09/2026|20-09-2026"
+   ]
+  },
+  {
+   "id": "H0104",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "137/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999828844-N958",
+   "q": "ngày ra Thông tư 137 là ngày nào",
+   "can": [
+    "20 tháng 9 năm 2026|20/9/2026|20-9-2026|20 tháng 09 năm 2026|20/09/2026|20-09-2026"
+   ]
+  },
+  {
+   "id": "H0105",
+   "loai": "hh-ngay-ban-hanh-khong-dau",
+   "van_ban": [
+    "137/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999828844-N958",
+   "q": "thong tu 137/2026/tt-bqp ra doi ngay may?",
+   "can": [
+    "20 tháng 9 năm 2026|20/9/2026|20-9-2026|20 tháng 09 năm 2026|20/09/2026|20-09-2026"
+   ]
+  },
+  {
+   "id": "H0106",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "137/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999828844-N958",
+   "q": "Từ khi nào phải áp dụng Thông tư 137?",
+   "can": [
+    "5 tháng 11 năm 2026|5/11/2026|5-11-2026|05 tháng 11 năm 2026|05/11/2026|05-11-2026"
+   ]
+  },
+  {
+   "id": "H0107",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "137/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999828844-N958",
+   "q": "bao giờ Thông tư 137 mới có hiệu lực",
+   "can": [
+    "5 tháng 11 năm 2026|5/11/2026|5-11-2026|05 tháng 11 năm 2026|05/11/2026|05-11-2026"
+   ]
+  },
+  {
+   "id": "H0108",
+   "loai": "hh-hieu-luc-khong-dau",
+   "van_ban": [
+    "137/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999828844-N958",
+   "q": "bao gio thong tu 137 moi co hieu luc",
+   "can": [
+    "5 tháng 11 năm 2026|5/11/2026|5-11-2026|05 tháng 11 năm 2026|05/11/2026|05-11-2026"
+   ]
+  },
+  {
+   "id": "H0109",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "137/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999828844-N958",
+   "q": "Thông tư 137 viết về chuyện gì?",
+   "can": [
+    "chứng nhận chất lượng"
+   ]
+  },
+  {
+   "id": "H0110",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "137/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999828844-N958",
+   "q": "Thông tư 137 đề cập vấn đề gì",
+   "can": [
+    "chứng nhận chất lượng"
+   ]
+  },
+  {
+   "id": "H0111",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "137/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999828844-N958",
+   "q": "Chủ đề của Thông tư 137/2026/TT-BQP là gì?",
+   "can": [
+    "chứng nhận chất lượng"
+   ]
+  },
+  {
+   "id": "H0112",
+   "loai": "hh-ve-viec-gi-khong-dau",
+   "van_ban": [
+    "137/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999828844-N958",
+   "q": "thong tu 137 de cap van de gi",
+   "can": [
+    "chứng nhận chất lượng"
+   ]
+  },
+  {
+   "id": "H0113",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "137/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999828844-N958",
+   "q": "Nêu các ý chính của Thông tư 137",
+   "can": [
+    "chứng nhận chất lượng"
+   ]
+  },
+  {
+   "id": "H0114",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "137/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999828844-N958",
+   "q": "nội dung chủ yếu của Thông tư 137",
+   "can": [
+    "chứng nhận chất lượng"
+   ]
+  },
+  {
+   "id": "H0115",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "137/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999828844-N958",
+   "q": "Đọc Thông tư 137 cần lưu ý gì?",
+   "can": [
+    "chứng nhận chất lượng"
+   ]
+  },
+  {
+   "id": "H0116",
+   "loai": "hh-tom-tat-khong-dau",
+   "van_ban": [
+    "137/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999828844-N958",
+   "q": "noi dung chu yeu cua thong tu 137",
+   "can": [
+    "chứng nhận chất lượng"
+   ]
+  },
+  {
+   "id": "H0117",
+   "loai": "hh-thay-the",
+   "van_ban": [
+    "137/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999828844-N958",
+   "q": "Thông tư 137 thay cho văn bản nào trước đó?",
+   "can": [
+    "67/2024"
+   ]
+  },
+  {
+   "id": "H0118",
+   "loai": "hh-thay-the",
+   "van_ban": [
+    "137/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999828844-N958",
+   "q": "văn bản nào bị Thông tư 137 thay thế",
+   "can": [
+    "67/2024"
+   ]
+  },
+  {
+   "id": "H0119",
+   "loai": "hh-thay-the-khong-dau",
+   "van_ban": [
+    "137/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999828844-N958",
+   "q": "van ban nao bi thong tu 137 thay the",
+   "can": [
+    "67/2024"
+   ]
+  },
+  {
+   "id": "H0120",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "137/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999828844-N958",
+   "q": "Có văn bản nào nói về chứng nhận chất lượng an toàn kỹ thuật xe cơ giới nhập khẩu, sản xuất, lắp ráp không?",
+   "can": [
+    "137/2026/TT-BQP"
+   ]
+  },
+  {
+   "id": "H0121",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "137/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999828844-N958",
+   "q": "cho xem tài liệu liên quan đến chứng nhận chất lượng an toàn kỹ thuật xe cơ giới nhập khẩu, sản xuất, lắp ráp",
+   "can": [
+    "137/2026/TT-BQP"
+   ]
+  },
+  {
+   "id": "H0122",
+   "loai": "hh-tim-van-ban-khong-dau",
+   "van_ban": [
+    "137/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999828844-N958",
+   "q": "cho xem tai lieu lien quan den chung nhan chat luong an toan ky thuat xe co gioi nhap khau, san xuat, lap rap",
+   "can": [
+    "137/2026/TT-BQP"
+   ]
+  },
+  {
+   "id": "H0123",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "14/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999101906-MBL9",
+   "q": "Cho hỏi Nghị định 14 là chữ ký của vị lãnh đạo nào?",
+   "can": [
+    "Trần Hồng Hà"
+   ]
+  },
+  {
+   "id": "H0124",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "14/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999101906-MBL9",
+   "q": "Ai đặt bút ký Nghị định 14/2026/NĐ-CP?",
+   "can": [
+    "Trần Hồng Hà"
+   ]
+  },
+  {
+   "id": "H0125",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "14/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999101906-MBL9",
+   "q": "đồng chí nào ký Nghị định 14 thế",
+   "can": [
+    "Trần Hồng Hà"
+   ]
+  },
+  {
+   "id": "H0126",
+   "loai": "hh-nguoi-ky-khong-dau",
+   "van_ban": [
+    "14/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999101906-MBL9",
+   "q": "ai dat but ky nghi dinh 14/2026/nd-cp?",
+   "can": [
+    "Trần Hồng Hà"
+   ]
+  },
+  {
+   "id": "H0127",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "14/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999101906-MBL9",
+   "q": "Nghị định 14 được ban hành từ bao giờ?",
+   "can": [
+    "13 tháng 1 năm 2026|13/1/2026|13-1-2026|13 tháng 01 năm 2026|13/01/2026|13-01-2026"
+   ]
+  },
+  {
+   "id": "H0128",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "14/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999101906-MBL9",
+   "q": "Nghị định 14/2026/NĐ-CP ra đời ngày mấy?",
+   "can": [
+    "13 tháng 1 năm 2026|13/1/2026|13-1-2026|13 tháng 01 năm 2026|13/01/2026|13-01-2026"
+   ]
+  },
+  {
+   "id": "H0129",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "14/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999101906-MBL9",
+   "q": "ngày ra Nghị định 14 là ngày nào",
+   "can": [
+    "13 tháng 1 năm 2026|13/1/2026|13-1-2026|13 tháng 01 năm 2026|13/01/2026|13-01-2026"
+   ]
+  },
+  {
+   "id": "H0130",
+   "loai": "hh-ngay-ban-hanh-khong-dau",
+   "van_ban": [
+    "14/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999101906-MBL9",
+   "q": "nghi dinh 14/2026/nd-cp ra doi ngay may?",
+   "can": [
+    "13 tháng 1 năm 2026|13/1/2026|13-1-2026|13 tháng 01 năm 2026|13/01/2026|13-01-2026"
+   ]
+  },
+  {
+   "id": "H0131",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "14/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999101906-MBL9",
+   "q": "Nghị định 14 viết về chuyện gì?",
+   "can": [
+    "Xây dựng"
+   ]
+  },
+  {
+   "id": "H0132",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "14/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999101906-MBL9",
+   "q": "Nghị định 14 đề cập vấn đề gì",
+   "can": [
+    "Xây dựng"
+   ]
+  },
+  {
+   "id": "H0133",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "14/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999101906-MBL9",
+   "q": "Chủ đề của Nghị định 14/2026/NĐ-CP là gì?",
+   "can": [
+    "Xây dựng"
+   ]
+  },
+  {
+   "id": "H0134",
+   "loai": "hh-ve-viec-gi-khong-dau",
+   "van_ban": [
+    "14/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999101906-MBL9",
+   "q": "nghi dinh 14 de cap van de gi",
+   "can": [
+    "Xây dựng"
+   ]
+  },
+  {
+   "id": "H0135",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "14/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999101906-MBL9",
+   "q": "Nêu các ý chính của Nghị định 14",
+   "can": [
+    "Xây dựng"
+   ]
+  },
+  {
+   "id": "H0136",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "14/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999101906-MBL9",
+   "q": "nội dung chủ yếu của Nghị định 14",
+   "can": [
+    "Xây dựng"
+   ]
+  },
+  {
+   "id": "H0137",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "14/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999101906-MBL9",
+   "q": "Đọc Nghị định 14 cần lưu ý gì?",
+   "can": [
+    "Xây dựng"
+   ]
+  },
+  {
+   "id": "H0138",
+   "loai": "hh-tom-tat-khong-dau",
+   "van_ban": [
+    "14/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999101906-MBL9",
+   "q": "noi dung chu yeu cua nghi dinh 14",
+   "can": [
+    "Xây dựng"
+   ]
+  },
+  {
+   "id": "H0139",
+   "loai": "hh-can-cu",
+   "van_ban": [
+    "14/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999101906-MBL9",
+   "q": "Nghị định 14 viện dẫn những luật nào làm căn cứ?",
+   "can": [
+    "63/2025/QH15"
+   ]
+  },
+  {
+   "id": "H0140",
+   "loai": "hh-can-cu",
+   "van_ban": [
+    "14/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999101906-MBL9",
+   "q": "cơ sở pháp lý của Nghị định 14",
+   "can": [
+    "63/2025/QH15"
+   ]
+  },
+  {
+   "id": "H0141",
+   "loai": "hh-can-cu-khong-dau",
+   "van_ban": [
+    "14/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999101906-MBL9",
+   "q": "co so phap ly cua nghi dinh 14",
+   "can": [
+    "63/2025/QH15"
+   ]
+  },
+  {
+   "id": "H0142",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "14/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999101906-MBL9",
+   "q": "Có văn bản nào nói về cắt giảm thủ tục hành chính thuộc quản lý của Bộ Xây dựng không?",
+   "can": [
+    "14/2026/NĐ-CP"
+   ]
+  },
+  {
+   "id": "H0143",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "14/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999101906-MBL9",
+   "q": "cho xem tài liệu liên quan đến cắt giảm thủ tục hành chính thuộc quản lý của Bộ Xây dựng",
+   "can": [
+    "14/2026/NĐ-CP"
+   ]
+  },
+  {
+   "id": "H0144",
+   "loai": "hh-tim-van-ban-khong-dau",
+   "van_ban": [
+    "14/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999101906-MBL9",
+   "q": "cho xem tai lieu lien quan den cat giam thu tuc hanh chinh thuoc quan ly cua bo xay dung",
+   "can": [
+    "14/2026/NĐ-CP"
+   ]
+  },
+  {
+   "id": "H0145",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "15/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999154034-97M5",
+   "q": "Cho hỏi Nghị định 15 là chữ ký của vị lãnh đạo nào?",
+   "can": [
+    "Nguyễn Chí Dũng"
+   ]
+  },
+  {
+   "id": "H0146",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "15/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999154034-97M5",
+   "q": "Ai đặt bút ký Nghị định 15/2026/NĐ-CP?",
+   "can": [
+    "Nguyễn Chí Dũng"
+   ]
+  },
+  {
+   "id": "H0147",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "15/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999154034-97M5",
+   "q": "đồng chí nào ký Nghị định 15 thế",
+   "can": [
+    "Nguyễn Chí Dũng"
+   ]
+  },
+  {
+   "id": "H0148",
+   "loai": "hh-nguoi-ky-khong-dau",
+   "van_ban": [
+    "15/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999154034-97M5",
+   "q": "ai dat but ky nghi dinh 15/2026/nd-cp?",
+   "can": [
+    "Nguyễn Chí Dũng"
+   ]
+  },
+  {
+   "id": "H0149",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "15/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999154034-97M5",
+   "q": "Nghị định 15 được ban hành từ bao giờ?",
+   "can": [
+    "14 tháng 1 năm 2026|14/1/2026|14-1-2026|14 tháng 01 năm 2026|14/01/2026|14-01-2026"
+   ]
+  },
+  {
+   "id": "H0150",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "15/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999154034-97M5",
+   "q": "Nghị định 15/2026/NĐ-CP ra đời ngày mấy?",
+   "can": [
+    "14 tháng 1 năm 2026|14/1/2026|14-1-2026|14 tháng 01 năm 2026|14/01/2026|14-01-2026"
+   ]
+  },
+  {
+   "id": "H0151",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "15/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999154034-97M5",
+   "q": "ngày ra Nghị định 15 là ngày nào",
+   "can": [
+    "14 tháng 1 năm 2026|14/1/2026|14-1-2026|14 tháng 01 năm 2026|14/01/2026|14-01-2026"
+   ]
+  },
+  {
+   "id": "H0152",
+   "loai": "hh-ngay-ban-hanh-khong-dau",
+   "van_ban": [
+    "15/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999154034-97M5",
+   "q": "nghi dinh 15/2026/nd-cp ra doi ngay may?",
+   "can": [
+    "14 tháng 1 năm 2026|14/1/2026|14-1-2026|14 tháng 01 năm 2026|14/01/2026|14-01-2026"
+   ]
+  },
+  {
+   "id": "H0153",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "15/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999154034-97M5",
+   "q": "Từ khi nào phải áp dụng Nghị định 15?",
+   "can": [
+    "ngày ký|ngày ban hành|14 tháng 1 năm 2026|14/1/2026|14-1-2026|14 tháng 01 năm 2026|14/01/2026|14-01-2026"
+   ]
+  },
+  {
+   "id": "H0154",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "15/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999154034-97M5",
+   "q": "bao giờ Nghị định 15 mới có hiệu lực",
+   "can": [
+    "ngày ký|ngày ban hành|14 tháng 1 năm 2026|14/1/2026|14-1-2026|14 tháng 01 năm 2026|14/01/2026|14-01-2026"
+   ]
+  },
+  {
+   "id": "H0155",
+   "loai": "hh-hieu-luc-khong-dau",
+   "van_ban": [
+    "15/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999154034-97M5",
+   "q": "bao gio nghi dinh 15 moi co hieu luc",
+   "can": [
+    "ngày ký|ngày ban hành|14 tháng 1 năm 2026|14/1/2026|14-1-2026|14 tháng 01 năm 2026|14/01/2026|14-01-2026"
+   ]
+  },
+  {
+   "id": "H0156",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "15/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999154034-97M5",
+   "q": "Nghị định 15 viết về chuyện gì?",
+   "can": [
+    "Khoa học và Công nghệ"
+   ]
+  },
+  {
+   "id": "H0157",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "15/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999154034-97M5",
+   "q": "Nghị định 15 đề cập vấn đề gì",
+   "can": [
+    "Khoa học và Công nghệ"
+   ]
+  },
+  {
+   "id": "H0158",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "15/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999154034-97M5",
+   "q": "Chủ đề của Nghị định 15/2026/NĐ-CP là gì?",
+   "can": [
+    "Khoa học và Công nghệ"
+   ]
+  },
+  {
+   "id": "H0159",
+   "loai": "hh-ve-viec-gi-khong-dau",
+   "van_ban": [
+    "15/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999154034-97M5",
+   "q": "nghi dinh 15 de cap van de gi",
+   "can": [
+    "Khoa học và Công nghệ"
+   ]
+  },
+  {
+   "id": "H0160",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "15/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999154034-97M5",
+   "q": "Nêu các ý chính của Nghị định 15",
+   "can": [
+    "Khoa học và Công nghệ"
+   ]
+  },
+  {
+   "id": "H0161",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "15/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999154034-97M5",
+   "q": "nội dung chủ yếu của Nghị định 15",
+   "can": [
+    "Khoa học và Công nghệ"
+   ]
+  },
+  {
+   "id": "H0162",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "15/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999154034-97M5",
+   "q": "Đọc Nghị định 15 cần lưu ý gì?",
+   "can": [
+    "Khoa học và Công nghệ"
+   ]
+  },
+  {
+   "id": "H0163",
+   "loai": "hh-tom-tat-khong-dau",
+   "van_ban": [
+    "15/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999154034-97M5",
+   "q": "noi dung chu yeu cua nghi dinh 15",
+   "can": [
+    "Khoa học và Công nghệ"
+   ]
+  },
+  {
+   "id": "H0164",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "15/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999154034-97M5",
+   "q": "Có văn bản nào nói về cắt giảm thủ tục hành chính thuộc quản lý của Bộ Khoa học và Công nghệ không?",
+   "can": [
+    "15/2026/NĐ-CP"
+   ]
+  },
+  {
+   "id": "H0165",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "15/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999154034-97M5",
+   "q": "cho xem tài liệu liên quan đến cắt giảm thủ tục hành chính thuộc quản lý của Bộ Khoa học và Công nghệ",
+   "can": [
+    "15/2026/NĐ-CP"
+   ]
+  },
+  {
+   "id": "H0166",
+   "loai": "hh-tim-van-ban-khong-dau",
+   "van_ban": [
+    "15/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999154034-97M5",
+   "q": "cho xem tai lieu lien quan den cat giam thu tuc hanh chinh thuoc quan ly cua bo khoa hoc va cong nghe",
+   "can": [
+    "15/2026/NĐ-CP"
+   ]
+  },
+  {
+   "id": "H0167",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "159/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999851394-27HO",
+   "q": "Cho hỏi Thông tư 159 là chữ ký của vị lãnh đạo nào?",
+   "can": [
+    "Phạm Hoài Nam"
+   ]
+  },
+  {
+   "id": "H0168",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "159/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999851394-27HO",
+   "q": "Ai đặt bút ký Thông tư 159/2026/TT-BQP?",
+   "can": [
+    "Phạm Hoài Nam"
+   ]
+  },
+  {
+   "id": "H0169",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "159/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999851394-27HO",
+   "q": "đồng chí nào ký Thông tư 159 thế",
+   "can": [
+    "Phạm Hoài Nam"
+   ]
+  },
+  {
+   "id": "H0170",
+   "loai": "hh-nguoi-ky-khong-dau",
+   "van_ban": [
+    "159/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999851394-27HO",
+   "q": "ai dat but ky thong tu 159/2026/tt-bqp?",
+   "can": [
+    "Phạm Hoài Nam"
+   ]
+  },
+  {
+   "id": "H0171",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "159/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999851394-27HO",
+   "q": "Thông tư 159 được ban hành từ bao giờ?",
+   "can": [
+    "5 tháng 10 năm 2026|5/10/2026|5-10-2026|05 tháng 10 năm 2026|05/10/2026|05-10-2026"
+   ]
+  },
+  {
+   "id": "H0172",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "159/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999851394-27HO",
+   "q": "Thông tư 159/2026/TT-BQP ra đời ngày mấy?",
+   "can": [
+    "5 tháng 10 năm 2026|5/10/2026|5-10-2026|05 tháng 10 năm 2026|05/10/2026|05-10-2026"
+   ]
+  },
+  {
+   "id": "H0173",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "159/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999851394-27HO",
+   "q": "ngày ra Thông tư 159 là ngày nào",
+   "can": [
+    "5 tháng 10 năm 2026|5/10/2026|5-10-2026|05 tháng 10 năm 2026|05/10/2026|05-10-2026"
+   ]
+  },
+  {
+   "id": "H0174",
+   "loai": "hh-ngay-ban-hanh-khong-dau",
+   "van_ban": [
+    "159/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999851394-27HO",
+   "q": "thong tu 159/2026/tt-bqp ra doi ngay may?",
+   "can": [
+    "5 tháng 10 năm 2026|5/10/2026|5-10-2026|05 tháng 10 năm 2026|05/10/2026|05-10-2026"
+   ]
+  },
+  {
+   "id": "H0175",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "159/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999851394-27HO",
+   "q": "Từ khi nào phải áp dụng Thông tư 159?",
+   "can": [
+    "19 tháng 11 năm 2026|19/11/2026|19-11-2026"
+   ]
+  },
+  {
+   "id": "H0176",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "159/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999851394-27HO",
+   "q": "bao giờ Thông tư 159 mới có hiệu lực",
+   "can": [
+    "19 tháng 11 năm 2026|19/11/2026|19-11-2026"
+   ]
+  },
+  {
+   "id": "H0177",
+   "loai": "hh-hieu-luc-khong-dau",
+   "van_ban": [
+    "159/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999851394-27HO",
+   "q": "bao gio thong tu 159 moi co hieu luc",
+   "can": [
+    "19 tháng 11 năm 2026|19/11/2026|19-11-2026"
+   ]
+  },
+  {
+   "id": "H0178",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "159/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999851394-27HO",
+   "q": "Thông tư 159 viết về chuyện gì?",
+   "can": [
+    "công nghiệp quốc phòng"
+   ]
+  },
+  {
+   "id": "H0179",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "159/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999851394-27HO",
+   "q": "Thông tư 159 đề cập vấn đề gì",
+   "can": [
+    "công nghiệp quốc phòng"
+   ]
+  },
+  {
+   "id": "H0180",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "159/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999851394-27HO",
+   "q": "Chủ đề của Thông tư 159/2026/TT-BQP là gì?",
+   "can": [
+    "công nghiệp quốc phòng"
+   ]
+  },
+  {
+   "id": "H0181",
+   "loai": "hh-ve-viec-gi-khong-dau",
+   "van_ban": [
+    "159/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999851394-27HO",
+   "q": "thong tu 159 de cap van de gi",
+   "can": [
+    "công nghiệp quốc phòng"
+   ]
+  },
+  {
+   "id": "H0182",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "159/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999851394-27HO",
+   "q": "Nêu các ý chính của Thông tư 159",
+   "can": [
+    "công nghiệp quốc phòng"
+   ]
+  },
+  {
+   "id": "H0183",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "159/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999851394-27HO",
+   "q": "nội dung chủ yếu của Thông tư 159",
+   "can": [
+    "công nghiệp quốc phòng"
+   ]
+  },
+  {
+   "id": "H0184",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "159/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999851394-27HO",
+   "q": "Đọc Thông tư 159 cần lưu ý gì?",
+   "can": [
+    "công nghiệp quốc phòng"
+   ]
+  },
+  {
+   "id": "H0185",
+   "loai": "hh-tom-tat-khong-dau",
+   "van_ban": [
+    "159/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999851394-27HO",
+   "q": "noi dung chu yeu cua thong tu 159",
+   "can": [
+    "công nghiệp quốc phòng"
+   ]
+  },
+  {
+   "id": "H0186",
+   "loai": "hh-doi-tuong",
+   "van_ban": [
+    "159/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999851394-27HO",
+   "q": "Những ai phải tuân theo Thông tư 159?",
+   "can": [
+    "công nghiệp quốc phòng nòng cốt"
+   ]
+  },
+  {
+   "id": "H0187",
+   "loai": "hh-doi-tuong",
+   "van_ban": [
+    "159/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999851394-27HO",
+   "q": "đối tượng áp dụng của Thông tư 159",
+   "can": [
+    "công nghiệp quốc phòng nòng cốt"
+   ]
+  },
+  {
+   "id": "H0188",
+   "loai": "hh-doi-tuong-khong-dau",
+   "van_ban": [
+    "159/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999851394-27HO",
+   "q": "doi tuong ap dung cua thong tu 159",
+   "can": [
+    "công nghiệp quốc phòng nòng cốt"
+   ]
+  },
+  {
+   "id": "H0189",
+   "loai": "hh-can-cu",
+   "van_ban": [
+    "159/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999851394-27HO",
+   "q": "Thông tư 159 viện dẫn những luật nào làm căn cứ?",
+   "can": [
+    "93/2025/QH15"
+   ]
+  },
+  {
+   "id": "H0190",
+   "loai": "hh-can-cu",
+   "van_ban": [
+    "159/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999851394-27HO",
+   "q": "cơ sở pháp lý của Thông tư 159",
+   "can": [
+    "93/2025/QH15"
+   ]
+  },
+  {
+   "id": "H0191",
+   "loai": "hh-can-cu-khong-dau",
+   "van_ban": [
+    "159/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999851394-27HO",
+   "q": "co so phap ly cua thong tu 159",
+   "can": [
+    "93/2025/QH15"
+   ]
+  },
+  {
+   "id": "H0192",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "159/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999851394-27HO",
+   "q": "Có văn bản nào nói về danh mục các ngành khoa học và công nghệ trong lĩnh vực công nghiệp quốc phòng không?",
+   "can": [
+    "159/2026/TT-BQP"
+   ]
+  },
+  {
+   "id": "H0193",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "159/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999851394-27HO",
+   "q": "cho xem tài liệu liên quan đến danh mục các ngành khoa học và công nghệ trong lĩnh vực công nghiệp quốc phòng",
+   "can": [
+    "159/2026/TT-BQP"
+   ]
+  },
+  {
+   "id": "H0194",
+   "loai": "hh-tim-van-ban-khong-dau",
+   "van_ban": [
+    "159/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1797999851394-27HO",
+   "q": "cho xem tai lieu lien quan den danh muc cac nganh khoa hoc va cong nghe trong linh vuc cong nghiep quoc phong",
+   "can": [
+    "159/2026/TT-BQP"
+   ]
+  },
+  {
+   "id": "H0195",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "16/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999197899-SAJE",
+   "q": "Cho hỏi Nghị định 16 là chữ ký của vị lãnh đạo nào?",
+   "can": [
+    "Lê Minh Khái"
+   ]
+  },
+  {
+   "id": "H0196",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "16/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999197899-SAJE",
+   "q": "Ai đặt bút ký Nghị định 16/2023/NĐ-CP?",
+   "can": [
+    "Lê Minh Khái"
+   ]
+  },
+  {
+   "id": "H0197",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "16/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999197899-SAJE",
+   "q": "đồng chí nào ký Nghị định 16 thế",
+   "can": [
+    "Lê Minh Khái"
+   ]
+  },
+  {
+   "id": "H0198",
+   "loai": "hh-nguoi-ky-khong-dau",
+   "van_ban": [
+    "16/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999197899-SAJE",
+   "q": "ai dat but ky nghi dinh 16/2023/nd-cp?",
+   "can": [
+    "Lê Minh Khái"
+   ]
+  },
+  {
+   "id": "H0199",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "16/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999197899-SAJE",
+   "q": "Nghị định 16 được ban hành từ bao giờ?",
+   "can": [
+    "25 tháng 4 năm 2023|25/4/2023|25-4-2023|25 tháng 04 năm 2023|25/04/2023|25-04-2023"
+   ]
+  },
+  {
+   "id": "H0200",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "16/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999197899-SAJE",
+   "q": "Nghị định 16/2023/NĐ-CP ra đời ngày mấy?",
+   "can": [
+    "25 tháng 4 năm 2023|25/4/2023|25-4-2023|25 tháng 04 năm 2023|25/04/2023|25-04-2023"
+   ]
+  },
+  {
+   "id": "H0201",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "16/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999197899-SAJE",
+   "q": "ngày ra Nghị định 16 là ngày nào",
+   "can": [
+    "25 tháng 4 năm 2023|25/4/2023|25-4-2023|25 tháng 04 năm 2023|25/04/2023|25-04-2023"
+   ]
+  },
+  {
+   "id": "H0202",
+   "loai": "hh-ngay-ban-hanh-khong-dau",
+   "van_ban": [
+    "16/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999197899-SAJE",
+   "q": "nghi dinh 16/2023/nd-cp ra doi ngay may?",
+   "can": [
+    "25 tháng 4 năm 2023|25/4/2023|25-4-2023|25 tháng 04 năm 2023|25/04/2023|25-04-2023"
+   ]
+  },
+  {
+   "id": "H0203",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "16/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999197899-SAJE",
+   "q": "Từ khi nào phải áp dụng Nghị định 16?",
+   "can": [
+    "ngày ký|ngày ban hành|25 tháng 4 năm 2023|25/4/2023|25-4-2023|25 tháng 04 năm 2023|25/04/2023|25-04-2023"
+   ]
+  },
+  {
+   "id": "H0204",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "16/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999197899-SAJE",
+   "q": "bao giờ Nghị định 16 mới có hiệu lực",
+   "can": [
+    "ngày ký|ngày ban hành|25 tháng 4 năm 2023|25/4/2023|25-4-2023|25 tháng 04 năm 2023|25/04/2023|25-04-2023"
+   ]
+  },
+  {
+   "id": "H0205",
+   "loai": "hh-hieu-luc-khong-dau",
+   "van_ban": [
+    "16/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999197899-SAJE",
+   "q": "bao gio nghi dinh 16 moi co hieu luc",
+   "can": [
+    "ngày ký|ngày ban hành|25 tháng 4 năm 2023|25/4/2023|25-4-2023|25 tháng 04 năm 2023|25/04/2023|25-04-2023"
+   ]
+  },
+  {
+   "id": "H0206",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "16/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999197899-SAJE",
+   "q": "Nghị định 16 viết về chuyện gì?",
+   "can": [
+    "phục vụ quốc phòng"
+   ]
+  },
+  {
+   "id": "H0207",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "16/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999197899-SAJE",
+   "q": "Nghị định 16 đề cập vấn đề gì",
+   "can": [
+    "phục vụ quốc phòng"
+   ]
+  },
+  {
+   "id": "H0208",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "16/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999197899-SAJE",
+   "q": "Chủ đề của Nghị định 16/2023/NĐ-CP là gì?",
+   "can": [
+    "phục vụ quốc phòng"
+   ]
+  },
+  {
+   "id": "H0209",
+   "loai": "hh-ve-viec-gi-khong-dau",
+   "van_ban": [
+    "16/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999197899-SAJE",
+   "q": "nghi dinh 16 de cap van de gi",
+   "can": [
+    "phục vụ quốc phòng"
+   ]
+  },
+  {
+   "id": "H0210",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "16/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999197899-SAJE",
+   "q": "Nêu các ý chính của Nghị định 16",
+   "can": [
+    "phục vụ quốc phòng"
+   ]
+  },
+  {
+   "id": "H0211",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "16/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999197899-SAJE",
+   "q": "nội dung chủ yếu của Nghị định 16",
+   "can": [
+    "phục vụ quốc phòng"
+   ]
+  },
+  {
+   "id": "H0212",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "16/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999197899-SAJE",
+   "q": "Đọc Nghị định 16 cần lưu ý gì?",
+   "can": [
+    "phục vụ quốc phòng"
+   ]
+  },
+  {
+   "id": "H0213",
+   "loai": "hh-tom-tat-khong-dau",
+   "van_ban": [
+    "16/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999197899-SAJE",
+   "q": "noi dung chu yeu cua nghi dinh 16",
+   "can": [
+    "phục vụ quốc phòng"
+   ]
+  },
+  {
+   "id": "H0214",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "16/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999197899-SAJE",
+   "q": "Có văn bản nào nói về doanh nghiệp trực tiếp phục vụ quốc phòng, an ninh không?",
+   "can": [
+    "16/2023/NĐ-CP"
+   ]
+  },
+  {
+   "id": "H0215",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "16/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999197899-SAJE",
+   "q": "cho xem tài liệu liên quan đến doanh nghiệp trực tiếp phục vụ quốc phòng, an ninh",
+   "can": [
+    "16/2023/NĐ-CP"
+   ]
+  },
+  {
+   "id": "H0216",
+   "loai": "hh-tim-van-ban-khong-dau",
+   "van_ban": [
+    "16/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999197899-SAJE",
+   "q": "cho xem tai lieu lien quan den doanh nghiep truc tiep phuc vu quoc phong, an ninh",
+   "can": [
+    "16/2023/NĐ-CP"
+   ]
+  },
+  {
+   "id": "H0217",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "166/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000927319-GW9J",
+   "q": "Cho hỏi Thông tư 166 là chữ ký của vị lãnh đạo nào?",
+   "can": [
+    "Nguyễn Quang Ngọc"
+   ]
+  },
+  {
+   "id": "H0218",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "166/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000927319-GW9J",
+   "q": "Ai đặt bút ký Thông tư 166/2026/TT-BQP?",
+   "can": [
+    "Nguyễn Quang Ngọc"
+   ]
+  },
+  {
+   "id": "H0219",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "166/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000927319-GW9J",
+   "q": "đồng chí nào ký Thông tư 166 thế",
+   "can": [
+    "Nguyễn Quang Ngọc"
+   ]
+  },
+  {
+   "id": "H0220",
+   "loai": "hh-nguoi-ky-khong-dau",
+   "van_ban": [
+    "166/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000927319-GW9J",
+   "q": "ai dat but ky thong tu 166/2026/tt-bqp?",
+   "can": [
+    "Nguyễn Quang Ngọc"
+   ]
+  },
+  {
+   "id": "H0221",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "166/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000927319-GW9J",
+   "q": "Thông tư 166 được ban hành từ bao giờ?",
+   "can": [
+    "19 tháng 10 năm 2026|19/10/2026|19-10-2026"
+   ]
+  },
+  {
+   "id": "H0222",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "166/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000927319-GW9J",
+   "q": "Thông tư 166/2026/TT-BQP ra đời ngày mấy?",
+   "can": [
+    "19 tháng 10 năm 2026|19/10/2026|19-10-2026"
+   ]
+  },
+  {
+   "id": "H0223",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "166/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000927319-GW9J",
+   "q": "ngày ra Thông tư 166 là ngày nào",
+   "can": [
+    "19 tháng 10 năm 2026|19/10/2026|19-10-2026"
+   ]
+  },
+  {
+   "id": "H0224",
+   "loai": "hh-ngay-ban-hanh-khong-dau",
+   "van_ban": [
+    "166/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000927319-GW9J",
+   "q": "thong tu 166/2026/tt-bqp ra doi ngay may?",
+   "can": [
+    "19 tháng 10 năm 2026|19/10/2026|19-10-2026"
+   ]
+  },
+  {
+   "id": "H0225",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "166/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000927319-GW9J",
+   "q": "Từ khi nào phải áp dụng Thông tư 166?",
+   "can": [
+    "19 tháng 10 năm 2026|19/10/2026|19-10-2026"
+   ]
+  },
+  {
+   "id": "H0226",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "166/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000927319-GW9J",
+   "q": "bao giờ Thông tư 166 mới có hiệu lực",
+   "can": [
+    "19 tháng 10 năm 2026|19/10/2026|19-10-2026"
+   ]
+  },
+  {
+   "id": "H0227",
+   "loai": "hh-hieu-luc-khong-dau",
+   "van_ban": [
+    "166/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000927319-GW9J",
+   "q": "bao gio thong tu 166 moi co hieu luc",
+   "can": [
+    "19 tháng 10 năm 2026|19/10/2026|19-10-2026"
+   ]
+  },
+  {
+   "id": "H0228",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "166/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000927319-GW9J",
+   "q": "Thông tư 166 viết về chuyện gì?",
+   "can": [
+    "bảo hiểm"
+   ]
+  },
+  {
+   "id": "H0229",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "166/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000927319-GW9J",
+   "q": "Thông tư 166 đề cập vấn đề gì",
+   "can": [
+    "bảo hiểm"
+   ]
+  },
+  {
+   "id": "H0230",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "166/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000927319-GW9J",
+   "q": "Chủ đề của Thông tư 166/2026/TT-BQP là gì?",
+   "can": [
+    "bảo hiểm"
+   ]
+  },
+  {
+   "id": "H0231",
+   "loai": "hh-ve-viec-gi-khong-dau",
+   "van_ban": [
+    "166/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000927319-GW9J",
+   "q": "thong tu 166 de cap van de gi",
+   "can": [
+    "bảo hiểm"
+   ]
+  },
+  {
+   "id": "H0232",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "166/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000927319-GW9J",
+   "q": "Nêu các ý chính của Thông tư 166",
+   "can": [
+    "bảo hiểm"
+   ]
+  },
+  {
+   "id": "H0233",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "166/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000927319-GW9J",
+   "q": "nội dung chủ yếu của Thông tư 166",
+   "can": [
+    "bảo hiểm"
+   ]
+  },
+  {
+   "id": "H0234",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "166/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000927319-GW9J",
+   "q": "Đọc Thông tư 166 cần lưu ý gì?",
+   "can": [
+    "bảo hiểm"
+   ]
+  },
+  {
+   "id": "H0235",
+   "loai": "hh-tom-tat-khong-dau",
+   "van_ban": [
+    "166/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000927319-GW9J",
+   "q": "noi dung chu yeu cua thong tu 166",
+   "can": [
+    "bảo hiểm"
+   ]
+  },
+  {
+   "id": "H0236",
+   "loai": "hh-can-cu",
+   "van_ban": [
+    "166/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000927319-GW9J",
+   "q": "Thông tư 166 viện dẫn những luật nào làm căn cứ?",
+   "can": [
+    "41/2024/QH15"
+   ]
+  },
+  {
+   "id": "H0237",
+   "loai": "hh-can-cu",
+   "van_ban": [
+    "166/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000927319-GW9J",
+   "q": "cơ sở pháp lý của Thông tư 166",
+   "can": [
+    "41/2024/QH15"
+   ]
+  },
+  {
+   "id": "H0238",
+   "loai": "hh-can-cu-khong-dau",
+   "van_ban": [
+    "166/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000927319-GW9J",
+   "q": "co so phap ly cua thong tu 166",
+   "can": [
+    "41/2024/QH15"
+   ]
+  },
+  {
+   "id": "H0239",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "166/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000927319-GW9J",
+   "q": "Có văn bản nào nói về quản lý thu, chi bảo hiểm xã hội, bảo hiểm y tế trong Bộ Quốc phòng không?",
+   "can": [
+    "166/2026/TT-BQP"
+   ]
+  },
+  {
+   "id": "H0240",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "166/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000927319-GW9J",
+   "q": "cho xem tài liệu liên quan đến quản lý thu, chi bảo hiểm xã hội, bảo hiểm y tế trong Bộ Quốc phòng",
+   "can": [
+    "166/2026/TT-BQP"
+   ]
+  },
+  {
+   "id": "H0241",
+   "loai": "hh-tim-van-ban-khong-dau",
+   "van_ban": [
+    "166/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000927319-GW9J",
+   "q": "cho xem tai lieu lien quan den quan ly thu, chi bao hiem xa hoi, bao hiem y te trong bo quoc phong",
+   "can": [
+    "166/2026/TT-BQP"
+   ]
+  },
+  {
+   "id": "H0242",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "177/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000023654-J2OX",
+   "q": "Cho hỏi Thông tư 177 là chữ ký của vị lãnh đạo nào?",
+   "can": [
+    "Nguyễn Văn Gấu"
+   ]
+  },
+  {
+   "id": "H0243",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "177/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000023654-J2OX",
+   "q": "Ai đặt bút ký Thông tư 177/2026/TT-BQP?",
+   "can": [
+    "Nguyễn Văn Gấu"
+   ]
+  },
+  {
+   "id": "H0244",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "177/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000023654-J2OX",
+   "q": "đồng chí nào ký Thông tư 177 thế",
+   "can": [
+    "Nguyễn Văn Gấu"
+   ]
+  },
+  {
+   "id": "H0245",
+   "loai": "hh-nguoi-ky-khong-dau",
+   "van_ban": [
+    "177/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000023654-J2OX",
+   "q": "ai dat but ky thong tu 177/2026/tt-bqp?",
+   "can": [
+    "Nguyễn Văn Gấu"
+   ]
+  },
+  {
+   "id": "H0246",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "177/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000023654-J2OX",
+   "q": "Thông tư 177 được ban hành từ bao giờ?",
+   "can": [
+    "29 tháng 10 năm 2026|29/10/2026|29-10-2026"
+   ]
+  },
+  {
+   "id": "H0247",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "177/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000023654-J2OX",
+   "q": "Thông tư 177/2026/TT-BQP ra đời ngày mấy?",
+   "can": [
+    "29 tháng 10 năm 2026|29/10/2026|29-10-2026"
+   ]
+  },
+  {
+   "id": "H0248",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "177/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000023654-J2OX",
+   "q": "ngày ra Thông tư 177 là ngày nào",
+   "can": [
+    "29 tháng 10 năm 2026|29/10/2026|29-10-2026"
+   ]
+  },
+  {
+   "id": "H0249",
+   "loai": "hh-ngay-ban-hanh-khong-dau",
+   "van_ban": [
+    "177/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000023654-J2OX",
+   "q": "thong tu 177/2026/tt-bqp ra doi ngay may?",
+   "can": [
+    "29 tháng 10 năm 2026|29/10/2026|29-10-2026"
+   ]
+  },
+  {
+   "id": "H0250",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "177/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000023654-J2OX",
+   "q": "Từ khi nào phải áp dụng Thông tư 177?",
+   "can": [
+    "12 tháng 12 năm 2026|12/12/2026|12-12-2026"
+   ]
+  },
+  {
+   "id": "H0251",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "177/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000023654-J2OX",
+   "q": "bao giờ Thông tư 177 mới có hiệu lực",
+   "can": [
+    "12 tháng 12 năm 2026|12/12/2026|12-12-2026"
+   ]
+  },
+  {
+   "id": "H0252",
+   "loai": "hh-hieu-luc-khong-dau",
+   "van_ban": [
+    "177/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000023654-J2OX",
+   "q": "bao gio thong tu 177 moi co hieu luc",
+   "can": [
+    "12 tháng 12 năm 2026|12/12/2026|12-12-2026"
+   ]
+  },
+  {
+   "id": "H0253",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "177/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000023654-J2OX",
+   "q": "Thông tư 177 viết về chuyện gì?",
+   "can": [
+    "giao dịch điện tử"
+   ]
+  },
+  {
+   "id": "H0254",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "177/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000023654-J2OX",
+   "q": "Thông tư 177 đề cập vấn đề gì",
+   "can": [
+    "giao dịch điện tử"
+   ]
+  },
+  {
+   "id": "H0255",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "177/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000023654-J2OX",
+   "q": "Chủ đề của Thông tư 177/2026/TT-BQP là gì?",
+   "can": [
+    "giao dịch điện tử"
+   ]
+  },
+  {
+   "id": "H0256",
+   "loai": "hh-ve-viec-gi-khong-dau",
+   "van_ban": [
+    "177/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000023654-J2OX",
+   "q": "thong tu 177 de cap van de gi",
+   "can": [
+    "giao dịch điện tử"
+   ]
+  },
+  {
+   "id": "H0257",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "177/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000023654-J2OX",
+   "q": "Nêu các ý chính của Thông tư 177",
+   "can": [
+    "giao dịch điện tử"
+   ]
+  },
+  {
+   "id": "H0258",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "177/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000023654-J2OX",
+   "q": "nội dung chủ yếu của Thông tư 177",
+   "can": [
+    "giao dịch điện tử"
+   ]
+  },
+  {
+   "id": "H0259",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "177/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000023654-J2OX",
+   "q": "Đọc Thông tư 177 cần lưu ý gì?",
+   "can": [
+    "giao dịch điện tử"
+   ]
+  },
+  {
+   "id": "H0260",
+   "loai": "hh-tom-tat-khong-dau",
+   "van_ban": [
+    "177/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000023654-J2OX",
+   "q": "noi dung chu yeu cua thong tu 177",
+   "can": [
+    "giao dịch điện tử"
+   ]
+  },
+  {
+   "id": "H0261",
+   "loai": "hh-thay-the",
+   "van_ban": [
+    "177/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000023654-J2OX",
+   "q": "Thông tư 177 thay cho văn bản nào trước đó?",
+   "can": [
+    "136/2020"
+   ]
+  },
+  {
+   "id": "H0262",
+   "loai": "hh-thay-the",
+   "van_ban": [
+    "177/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000023654-J2OX",
+   "q": "văn bản nào bị Thông tư 177 thay thế",
+   "can": [
+    "136/2020"
+   ]
+  },
+  {
+   "id": "H0263",
+   "loai": "hh-thay-the-khong-dau",
+   "van_ban": [
+    "177/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000023654-J2OX",
+   "q": "van ban nao bi thong tu 177 thay the",
+   "can": [
+    "136/2020"
+   ]
+  },
+  {
+   "id": "H0264",
+   "loai": "hh-can-cu",
+   "van_ban": [
+    "177/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000023654-J2OX",
+   "q": "Thông tư 177 viện dẫn những luật nào làm căn cứ?",
+   "can": [
+    "41/2024/QH15"
+   ]
+  },
+  {
+   "id": "H0265",
+   "loai": "hh-can-cu",
+   "van_ban": [
+    "177/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000023654-J2OX",
+   "q": "cơ sở pháp lý của Thông tư 177",
+   "can": [
+    "41/2024/QH15"
+   ]
+  },
+  {
+   "id": "H0266",
+   "loai": "hh-can-cu-khong-dau",
+   "van_ban": [
+    "177/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000023654-J2OX",
+   "q": "co so phap ly cua thong tu 177",
+   "can": [
+    "41/2024/QH15"
+   ]
+  },
+  {
+   "id": "H0267",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "177/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000023654-J2OX",
+   "q": "Có văn bản nào nói về giao dịch điện tử lĩnh vực bảo hiểm xã hội trong Bộ Quốc phòng không?",
+   "can": [
+    "177/2026/TT-BQP"
+   ]
+  },
+  {
+   "id": "H0268",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "177/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000023654-J2OX",
+   "q": "cho xem tài liệu liên quan đến giao dịch điện tử lĩnh vực bảo hiểm xã hội trong Bộ Quốc phòng",
+   "can": [
+    "177/2026/TT-BQP"
+   ]
+  },
+  {
+   "id": "H0269",
+   "loai": "hh-tim-van-ban-khong-dau",
+   "van_ban": [
+    "177/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000023654-J2OX",
+   "q": "cho xem tai lieu lien quan den giao dich dien tu linh vuc bao hiem xa hoi trong bo quoc phong",
+   "can": [
+    "177/2026/TT-BQP"
+   ]
+  },
+  {
+   "id": "H0270",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "18/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999318159-3IE4",
+   "q": "Cho hỏi Nghị định 18 là chữ ký của vị lãnh đạo nào?",
+   "can": [
+    "Hồ Quốc Dũng"
+   ]
+  },
+  {
+   "id": "H0271",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "18/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999318159-3IE4",
+   "q": "Ai đặt bút ký Nghị định 18/2026/NĐ-CP?",
+   "can": [
+    "Hồ Quốc Dũng"
+   ]
+  },
+  {
+   "id": "H0272",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "18/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999318159-3IE4",
+   "q": "đồng chí nào ký Nghị định 18 thế",
+   "can": [
+    "Hồ Quốc Dũng"
+   ]
+  },
+  {
+   "id": "H0273",
+   "loai": "hh-nguoi-ky-khong-dau",
+   "van_ban": [
+    "18/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999318159-3IE4",
+   "q": "ai dat but ky nghi dinh 18/2026/nd-cp?",
+   "can": [
+    "Hồ Quốc Dũng"
+   ]
+  },
+  {
+   "id": "H0274",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "18/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999318159-3IE4",
+   "q": "Nghị định 18 được ban hành từ bao giờ?",
+   "can": [
+    "14 tháng 1 năm 2026|14/1/2026|14-1-2026|14 tháng 01 năm 2026|14/01/2026|14-01-2026"
+   ]
+  },
+  {
+   "id": "H0275",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "18/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999318159-3IE4",
+   "q": "Nghị định 18/2026/NĐ-CP ra đời ngày mấy?",
+   "can": [
+    "14 tháng 1 năm 2026|14/1/2026|14-1-2026|14 tháng 01 năm 2026|14/01/2026|14-01-2026"
+   ]
+  },
+  {
+   "id": "H0276",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "18/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999318159-3IE4",
+   "q": "ngày ra Nghị định 18 là ngày nào",
+   "can": [
+    "14 tháng 1 năm 2026|14/1/2026|14-1-2026|14 tháng 01 năm 2026|14/01/2026|14-01-2026"
+   ]
+  },
+  {
+   "id": "H0277",
+   "loai": "hh-ngay-ban-hanh-khong-dau",
+   "van_ban": [
+    "18/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999318159-3IE4",
+   "q": "nghi dinh 18/2026/nd-cp ra doi ngay may?",
+   "can": [
+    "14 tháng 1 năm 2026|14/1/2026|14-1-2026|14 tháng 01 năm 2026|14/01/2026|14-01-2026"
+   ]
+  },
+  {
+   "id": "H0278",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "18/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999318159-3IE4",
+   "q": "Từ khi nào phải áp dụng Nghị định 18?",
+   "can": [
+    "15 tháng 1 năm 2026|15/1/2026|15-1-2026|15 tháng 01 năm 2026|15/01/2026|15-01-2026"
+   ]
+  },
+  {
+   "id": "H0279",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "18/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999318159-3IE4",
+   "q": "bao giờ Nghị định 18 mới có hiệu lực",
+   "can": [
+    "15 tháng 1 năm 2026|15/1/2026|15-1-2026|15 tháng 01 năm 2026|15/01/2026|15-01-2026"
+   ]
+  },
+  {
+   "id": "H0280",
+   "loai": "hh-hieu-luc-khong-dau",
+   "van_ban": [
+    "18/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999318159-3IE4",
+   "q": "bao gio nghi dinh 18 moi co hieu luc",
+   "can": [
+    "15 tháng 1 năm 2026|15/1/2026|15-1-2026|15 tháng 01 năm 2026|15/01/2026|15-01-2026"
+   ]
+  },
+  {
+   "id": "H0281",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "18/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999318159-3IE4",
+   "q": "Nghị định 18 viết về chuyện gì?",
+   "can": [
+    "Tư pháp"
+   ]
+  },
+  {
+   "id": "H0282",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "18/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999318159-3IE4",
+   "q": "Nghị định 18 đề cập vấn đề gì",
+   "can": [
+    "Tư pháp"
+   ]
+  },
+  {
+   "id": "H0283",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "18/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999318159-3IE4",
+   "q": "Chủ đề của Nghị định 18/2026/NĐ-CP là gì?",
+   "can": [
+    "Tư pháp"
+   ]
+  },
+  {
+   "id": "H0284",
+   "loai": "hh-ve-viec-gi-khong-dau",
+   "van_ban": [
+    "18/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999318159-3IE4",
+   "q": "nghi dinh 18 de cap van de gi",
+   "can": [
+    "Tư pháp"
+   ]
+  },
+  {
+   "id": "H0285",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "18/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999318159-3IE4",
+   "q": "Nêu các ý chính của Nghị định 18",
+   "can": [
+    "Tư pháp"
+   ]
+  },
+  {
+   "id": "H0286",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "18/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999318159-3IE4",
+   "q": "nội dung chủ yếu của Nghị định 18",
+   "can": [
+    "Tư pháp"
+   ]
+  },
+  {
+   "id": "H0287",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "18/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999318159-3IE4",
+   "q": "Đọc Nghị định 18 cần lưu ý gì?",
+   "can": [
+    "Tư pháp"
+   ]
+  },
+  {
+   "id": "H0288",
+   "loai": "hh-tom-tat-khong-dau",
+   "van_ban": [
+    "18/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999318159-3IE4",
+   "q": "noi dung chu yeu cua nghi dinh 18",
+   "can": [
+    "Tư pháp"
+   ]
+  },
+  {
+   "id": "H0289",
+   "loai": "hh-can-cu",
+   "van_ban": [
+    "18/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999318159-3IE4",
+   "q": "Nghị định 18 viện dẫn những luật nào làm căn cứ?",
+   "can": [
+    "63/2025/QH15"
+   ]
+  },
+  {
+   "id": "H0290",
+   "loai": "hh-can-cu",
+   "van_ban": [
+    "18/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999318159-3IE4",
+   "q": "cơ sở pháp lý của Nghị định 18",
+   "can": [
+    "63/2025/QH15"
+   ]
+  },
+  {
+   "id": "H0291",
+   "loai": "hh-can-cu-khong-dau",
+   "van_ban": [
+    "18/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999318159-3IE4",
+   "q": "co so phap ly cua nghi dinh 18",
+   "can": [
+    "63/2025/QH15"
+   ]
+  },
+  {
+   "id": "H0292",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "18/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999318159-3IE4",
+   "q": "Có văn bản nào nói về cắt giảm thủ tục hành chính thuộc quản lý của Bộ Tư pháp không?",
+   "can": [
+    "18/2026/NĐ-CP"
+   ]
+  },
+  {
+   "id": "H0293",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "18/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999318159-3IE4",
+   "q": "cho xem tài liệu liên quan đến cắt giảm thủ tục hành chính thuộc quản lý của Bộ Tư pháp",
+   "can": [
+    "18/2026/NĐ-CP"
+   ]
+  },
+  {
+   "id": "H0294",
+   "loai": "hh-tim-van-ban-khong-dau",
+   "van_ban": [
+    "18/2026/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999318159-3IE4",
+   "q": "cho xem tai lieu lien quan den cat giam thu tuc hanh chinh thuoc quan ly cua bo tu phap",
+   "can": [
+    "18/2026/NĐ-CP"
+   ]
+  },
+  {
+   "id": "H0295",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "181/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000069430-UCPS",
+   "q": "Cho hỏi Thông tư 181 là chữ ký của vị lãnh đạo nào?",
+   "can": [
+    "Nguyễn Văn Hiền"
+   ]
+  },
+  {
+   "id": "H0296",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "181/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000069430-UCPS",
+   "q": "Ai đặt bút ký Thông tư 181/2026/TT-BQP?",
+   "can": [
+    "Nguyễn Văn Hiền"
+   ]
+  },
+  {
+   "id": "H0297",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "181/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000069430-UCPS",
+   "q": "đồng chí nào ký Thông tư 181 thế",
+   "can": [
+    "Nguyễn Văn Hiền"
+   ]
+  },
+  {
+   "id": "H0298",
+   "loai": "hh-nguoi-ky-khong-dau",
+   "van_ban": [
+    "181/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000069430-UCPS",
+   "q": "ai dat but ky thong tu 181/2026/tt-bqp?",
+   "can": [
+    "Nguyễn Văn Hiền"
+   ]
+  },
+  {
+   "id": "H0299",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "181/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000069430-UCPS",
+   "q": "Thông tư 181 được ban hành từ bao giờ?",
+   "can": [
+    "4 tháng 11 năm 2026|4/11/2026|4-11-2026|04 tháng 11 năm 2026|04/11/2026|04-11-2026"
+   ]
+  },
+  {
+   "id": "H0300",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "181/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000069430-UCPS",
+   "q": "Thông tư 181/2026/TT-BQP ra đời ngày mấy?",
+   "can": [
+    "4 tháng 11 năm 2026|4/11/2026|4-11-2026|04 tháng 11 năm 2026|04/11/2026|04-11-2026"
+   ]
+  },
+  {
+   "id": "H0301",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "181/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000069430-UCPS",
+   "q": "ngày ra Thông tư 181 là ngày nào",
+   "can": [
+    "4 tháng 11 năm 2026|4/11/2026|4-11-2026|04 tháng 11 năm 2026|04/11/2026|04-11-2026"
+   ]
+  },
+  {
+   "id": "H0302",
+   "loai": "hh-ngay-ban-hanh-khong-dau",
+   "van_ban": [
+    "181/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000069430-UCPS",
+   "q": "thong tu 181/2026/tt-bqp ra doi ngay may?",
+   "can": [
+    "4 tháng 11 năm 2026|4/11/2026|4-11-2026|04 tháng 11 năm 2026|04/11/2026|04-11-2026"
+   ]
+  },
+  {
+   "id": "H0303",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "181/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000069430-UCPS",
+   "q": "Từ khi nào phải áp dụng Thông tư 181?",
+   "can": [
+    "20 tháng 12 năm 2026|20/12/2026|20-12-2026"
+   ]
+  },
+  {
+   "id": "H0304",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "181/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000069430-UCPS",
+   "q": "bao giờ Thông tư 181 mới có hiệu lực",
+   "can": [
+    "20 tháng 12 năm 2026|20/12/2026|20-12-2026"
+   ]
+  },
+  {
+   "id": "H0305",
+   "loai": "hh-hieu-luc-khong-dau",
+   "van_ban": [
+    "181/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000069430-UCPS",
+   "q": "bao gio thong tu 181 moi co hieu luc",
+   "can": [
+    "20 tháng 12 năm 2026|20/12/2026|20-12-2026"
+   ]
+  },
+  {
+   "id": "H0306",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "181/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000069430-UCPS",
+   "q": "Thông tư 181 viết về chuyện gì?",
+   "can": [
+    "khoa học, công nghệ"
+   ]
+  },
+  {
+   "id": "H0307",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "181/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000069430-UCPS",
+   "q": "Thông tư 181 đề cập vấn đề gì",
+   "can": [
+    "khoa học, công nghệ"
+   ]
+  },
+  {
+   "id": "H0308",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "181/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000069430-UCPS",
+   "q": "Chủ đề của Thông tư 181/2026/TT-BQP là gì?",
+   "can": [
+    "khoa học, công nghệ"
+   ]
+  },
+  {
+   "id": "H0309",
+   "loai": "hh-ve-viec-gi-khong-dau",
+   "van_ban": [
+    "181/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000069430-UCPS",
+   "q": "thong tu 181 de cap van de gi",
+   "can": [
+    "khoa học, công nghệ"
+   ]
+  },
+  {
+   "id": "H0310",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "181/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000069430-UCPS",
+   "q": "Nêu các ý chính của Thông tư 181",
+   "can": [
+    "khoa học, công nghệ"
+   ]
+  },
+  {
+   "id": "H0311",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "181/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000069430-UCPS",
+   "q": "nội dung chủ yếu của Thông tư 181",
+   "can": [
+    "khoa học, công nghệ"
+   ]
+  },
+  {
+   "id": "H0312",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "181/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000069430-UCPS",
+   "q": "Đọc Thông tư 181 cần lưu ý gì?",
+   "can": [
+    "khoa học, công nghệ"
+   ]
+  },
+  {
+   "id": "H0313",
+   "loai": "hh-tom-tat-khong-dau",
+   "van_ban": [
+    "181/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000069430-UCPS",
+   "q": "noi dung chu yeu cua thong tu 181",
+   "can": [
+    "khoa học, công nghệ"
+   ]
+  },
+  {
+   "id": "H0314",
+   "loai": "hh-doi-tuong",
+   "van_ban": [
+    "181/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000069430-UCPS",
+   "q": "Những ai phải tuân theo Thông tư 181?",
+   "can": [
+    "cơ quan, đơn vị, doanh nghiệp"
+   ]
+  },
+  {
+   "id": "H0315",
+   "loai": "hh-doi-tuong",
+   "van_ban": [
+    "181/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000069430-UCPS",
+   "q": "đối tượng áp dụng của Thông tư 181",
+   "can": [
+    "cơ quan, đơn vị, doanh nghiệp"
+   ]
+  },
+  {
+   "id": "H0316",
+   "loai": "hh-doi-tuong-khong-dau",
+   "van_ban": [
+    "181/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000069430-UCPS",
+   "q": "doi tuong ap dung cua thong tu 181",
+   "can": [
+    "cơ quan, đơn vị, doanh nghiệp"
+   ]
+  },
+  {
+   "id": "H0317",
+   "loai": "hh-thay-the",
+   "van_ban": [
+    "181/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000069430-UCPS",
+   "q": "Thông tư 181 thay cho văn bản nào trước đó?",
+   "can": [
+    "44/2014"
+   ]
+  },
+  {
+   "id": "H0318",
+   "loai": "hh-thay-the",
+   "van_ban": [
+    "181/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000069430-UCPS",
+   "q": "văn bản nào bị Thông tư 181 thay thế",
+   "can": [
+    "44/2014"
+   ]
+  },
+  {
+   "id": "H0319",
+   "loai": "hh-thay-the-khong-dau",
+   "van_ban": [
+    "181/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000069430-UCPS",
+   "q": "van ban nao bi thong tu 181 thay the",
+   "can": [
+    "44/2014"
+   ]
+  },
+  {
+   "id": "H0320",
+   "loai": "hh-can-cu",
+   "van_ban": [
+    "181/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000069430-UCPS",
+   "q": "Thông tư 181 viện dẫn những luật nào làm căn cứ?",
+   "can": [
+    "93/2025/QH15"
+   ]
+  },
+  {
+   "id": "H0321",
+   "loai": "hh-can-cu",
+   "van_ban": [
+    "181/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000069430-UCPS",
+   "q": "cơ sở pháp lý của Thông tư 181",
+   "can": [
+    "93/2025/QH15"
+   ]
+  },
+  {
+   "id": "H0322",
+   "loai": "hh-can-cu-khong-dau",
+   "van_ban": [
+    "181/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000069430-UCPS",
+   "q": "co so phap ly cua thong tu 181",
+   "can": [
+    "93/2025/QH15"
+   ]
+  },
+  {
+   "id": "H0323",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "181/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000069430-UCPS",
+   "q": "Có văn bản nào nói về quản lý nhiệm vụ khoa học, công nghệ và đổi mới sáng tạo trong Bộ Quốc phòng không?",
+   "can": [
+    "181/2026/TT-BQP"
+   ]
+  },
+  {
+   "id": "H0324",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "181/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000069430-UCPS",
+   "q": "cho xem tài liệu liên quan đến quản lý nhiệm vụ khoa học, công nghệ và đổi mới sáng tạo trong Bộ Quốc phòng",
+   "can": [
+    "181/2026/TT-BQP"
+   ]
+  },
+  {
+   "id": "H0325",
+   "loai": "hh-tim-van-ban-khong-dau",
+   "van_ban": [
+    "181/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000069430-UCPS",
+   "q": "cho xem tai lieu lien quan den quan ly nhiem vu khoa hoc, cong nghe va doi moi sang tao trong bo quoc phong",
+   "can": [
+    "181/2026/TT-BQP"
+   ]
+  },
+  {
+   "id": "H0326",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000114770-JV82",
+   "q": "Cho hỏi Thông tư 216 là chữ ký của vị lãnh đạo nào?",
+   "can": [
+    "Nguyễn Tân Cương"
+   ]
+  },
+  {
+   "id": "H0327",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000114770-JV82",
+   "q": "Ai đặt bút ký Thông tư 216/2026/TT-BQP?",
+   "can": [
+    "Nguyễn Tân Cương"
+   ]
+  },
+  {
+   "id": "H0328",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000114770-JV82",
+   "q": "đồng chí nào ký Thông tư 216 thế",
+   "can": [
+    "Nguyễn Tân Cương"
+   ]
+  },
+  {
+   "id": "H0329",
+   "loai": "hh-nguoi-ky-khong-dau",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000114770-JV82",
+   "q": "ai dat but ky thong tu 216/2026/tt-bqp?",
+   "can": [
+    "Nguyễn Tân Cương"
+   ]
+  },
+  {
+   "id": "H0330",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000114770-JV82",
+   "q": "Thông tư 216 được ban hành từ bao giờ?",
+   "can": [
+    "2 tháng 12 năm 2026|2/12/2026|2-12-2026|02 tháng 12 năm 2026|02/12/2026|02-12-2026"
+   ]
+  },
+  {
+   "id": "H0331",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000114770-JV82",
+   "q": "Thông tư 216/2026/TT-BQP ra đời ngày mấy?",
+   "can": [
+    "2 tháng 12 năm 2026|2/12/2026|2-12-2026|02 tháng 12 năm 2026|02/12/2026|02-12-2026"
+   ]
+  },
+  {
+   "id": "H0332",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000114770-JV82",
+   "q": "ngày ra Thông tư 216 là ngày nào",
+   "can": [
+    "2 tháng 12 năm 2026|2/12/2026|2-12-2026|02 tháng 12 năm 2026|02/12/2026|02-12-2026"
+   ]
+  },
+  {
+   "id": "H0333",
+   "loai": "hh-ngay-ban-hanh-khong-dau",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000114770-JV82",
+   "q": "thong tu 216/2026/tt-bqp ra doi ngay may?",
+   "can": [
+    "2 tháng 12 năm 2026|2/12/2026|2-12-2026|02 tháng 12 năm 2026|02/12/2026|02-12-2026"
+   ]
+  },
+  {
+   "id": "H0334",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000114770-JV82",
+   "q": "Từ khi nào phải áp dụng Thông tư 216?",
+   "can": [
+    "16 tháng 1 năm 2027|16/1/2027|16-1-2027|16 tháng 01 năm 2027|16/01/2027|16-01-2027"
+   ]
+  },
+  {
+   "id": "H0335",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000114770-JV82",
+   "q": "bao giờ Thông tư 216 mới có hiệu lực",
+   "can": [
+    "16 tháng 1 năm 2027|16/1/2027|16-1-2027|16 tháng 01 năm 2027|16/01/2027|16-01-2027"
+   ]
+  },
+  {
+   "id": "H0336",
+   "loai": "hh-hieu-luc-khong-dau",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000114770-JV82",
+   "q": "bao gio thong tu 216 moi co hieu luc",
+   "can": [
+    "16 tháng 1 năm 2027|16/1/2027|16-1-2027|16 tháng 01 năm 2027|16/01/2027|16-01-2027"
+   ]
+  },
+  {
+   "id": "H0337",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000114770-JV82",
+   "q": "Thông tư 216 viết về chuyện gì?",
+   "can": [
+    "thiết bị phát tín hiệu"
+   ]
+  },
+  {
+   "id": "H0338",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000114770-JV82",
+   "q": "Thông tư 216 đề cập vấn đề gì",
+   "can": [
+    "thiết bị phát tín hiệu"
+   ]
+  },
+  {
+   "id": "H0339",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000114770-JV82",
+   "q": "Chủ đề của Thông tư 216/2026/TT-BQP là gì?",
+   "can": [
+    "thiết bị phát tín hiệu"
+   ]
+  },
+  {
+   "id": "H0340",
+   "loai": "hh-ve-viec-gi-khong-dau",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000114770-JV82",
+   "q": "thong tu 216 de cap van de gi",
+   "can": [
+    "thiết bị phát tín hiệu"
+   ]
+  },
+  {
+   "id": "H0341",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000114770-JV82",
+   "q": "Nêu các ý chính của Thông tư 216",
+   "can": [
+    "thiết bị phát tín hiệu"
+   ]
+  },
+  {
+   "id": "H0342",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000114770-JV82",
+   "q": "nội dung chủ yếu của Thông tư 216",
+   "can": [
+    "thiết bị phát tín hiệu"
+   ]
+  },
+  {
+   "id": "H0343",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000114770-JV82",
+   "q": "Đọc Thông tư 216 cần lưu ý gì?",
+   "can": [
+    "thiết bị phát tín hiệu"
+   ]
+  },
+  {
+   "id": "H0344",
+   "loai": "hh-tom-tat-khong-dau",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000114770-JV82",
+   "q": "noi dung chu yeu cua thong tu 216",
+   "can": [
+    "thiết bị phát tín hiệu"
+   ]
+  },
+  {
+   "id": "H0345",
+   "loai": "hh-doi-tuong",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000114770-JV82",
+   "q": "Những ai phải tuân theo Thông tư 216?",
+   "can": [
+    "cơ quan, đơn vị và cá nhân"
+   ]
+  },
+  {
+   "id": "H0346",
+   "loai": "hh-doi-tuong",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000114770-JV82",
+   "q": "đối tượng áp dụng của Thông tư 216",
+   "can": [
+    "cơ quan, đơn vị và cá nhân"
+   ]
+  },
+  {
+   "id": "H0347",
+   "loai": "hh-doi-tuong-khong-dau",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000114770-JV82",
+   "q": "doi tuong ap dung cua thong tu 216",
+   "can": [
+    "cơ quan, đơn vị và cá nhân"
+   ]
+  },
+  {
+   "id": "H0348",
+   "loai": "hh-thay-the",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000114770-JV82",
+   "q": "Thông tư 216 thay cho văn bản nào trước đó?",
+   "can": [
+    "167/2018"
+   ]
+  },
+  {
+   "id": "H0349",
+   "loai": "hh-thay-the",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000114770-JV82",
+   "q": "văn bản nào bị Thông tư 216 thay thế",
+   "can": [
+    "167/2018"
+   ]
+  },
+  {
+   "id": "H0350",
+   "loai": "hh-thay-the-khong-dau",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000114770-JV82",
+   "q": "van ban nao bi thong tu 216 thay the",
+   "can": [
+    "167/2018"
+   ]
+  },
+  {
+   "id": "H0351",
+   "loai": "hh-can-cu",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000114770-JV82",
+   "q": "Thông tư 216 viện dẫn những luật nào làm căn cứ?",
+   "can": [
+    "36/2024/QH15"
+   ]
+  },
+  {
+   "id": "H0352",
+   "loai": "hh-can-cu",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000114770-JV82",
+   "q": "cơ sở pháp lý của Thông tư 216",
+   "can": [
+    "36/2024/QH15"
+   ]
+  },
+  {
+   "id": "H0353",
+   "loai": "hh-can-cu-khong-dau",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000114770-JV82",
+   "q": "co so phap ly cua thong tu 216",
+   "can": [
+    "36/2024/QH15"
+   ]
+  },
+  {
+   "id": "H0354",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000114770-JV82",
+   "q": "Có văn bản nào nói về thiết bị phát tín hiệu của xe quân sự được quyền ưu tiên không?",
+   "can": [
+    "216/2026/TT-BQP"
+   ]
+  },
+  {
+   "id": "H0355",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000114770-JV82",
+   "q": "cho xem tài liệu liên quan đến thiết bị phát tín hiệu của xe quân sự được quyền ưu tiên",
+   "can": [
+    "216/2026/TT-BQP"
+   ]
+  },
+  {
+   "id": "H0356",
+   "loai": "hh-tim-van-ban-khong-dau",
+   "van_ban": [
+    "216/2026/TT-BQP"
+   ],
+   "file_id": "DOC-1798000114770-JV82",
+   "q": "cho xem tai lieu lien quan den thiet bi phat tin hieu cua xe quan su duoc quyen uu tien",
+   "can": [
+    "216/2026/TT-BQP"
+   ]
+  },
+  {
+   "id": "H0357",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999438106-1448",
+   "q": "Cho hỏi Nghị định 343 là chữ ký của vị lãnh đạo nào?",
+   "can": [
+    "Phạm Minh Chính"
+   ]
+  },
+  {
+   "id": "H0358",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999438106-1448",
+   "q": "Ai đặt bút ký Nghị định 343/2025/NĐ-CP?",
+   "can": [
+    "Phạm Minh Chính"
+   ]
+  },
+  {
+   "id": "H0359",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999438106-1448",
+   "q": "đồng chí nào ký Nghị định 343 thế",
+   "can": [
+    "Phạm Minh Chính"
+   ]
+  },
+  {
+   "id": "H0360",
+   "loai": "hh-nguoi-ky-khong-dau",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999438106-1448",
+   "q": "ai dat but ky nghi dinh 343/2025/nd-cp?",
+   "can": [
+    "Phạm Minh Chính"
+   ]
+  },
+  {
+   "id": "H0361",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999438106-1448",
+   "q": "Nghị định 343 được ban hành từ bao giờ?",
+   "can": [
+    "28 tháng 12 năm 2025|28/12/2025|28-12-2025"
+   ]
+  },
+  {
+   "id": "H0362",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999438106-1448",
+   "q": "Nghị định 343/2025/NĐ-CP ra đời ngày mấy?",
+   "can": [
+    "28 tháng 12 năm 2025|28/12/2025|28-12-2025"
+   ]
+  },
+  {
+   "id": "H0363",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999438106-1448",
+   "q": "ngày ra Nghị định 343 là ngày nào",
+   "can": [
+    "28 tháng 12 năm 2025|28/12/2025|28-12-2025"
+   ]
+  },
+  {
+   "id": "H0364",
+   "loai": "hh-ngay-ban-hanh-khong-dau",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999438106-1448",
+   "q": "nghi dinh 343/2025/nd-cp ra doi ngay may?",
+   "can": [
+    "28 tháng 12 năm 2025|28/12/2025|28-12-2025"
+   ]
+  },
+  {
+   "id": "H0365",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999438106-1448",
+   "q": "Từ khi nào phải áp dụng Nghị định 343?",
+   "can": [
+    "1 tháng 1 năm 2026|1/1/2026|1-1-2026|1 tháng 01 năm 2026|1/01/2026|1-01-2026|01 tháng 1 năm 2026|01/1/2026|01-1-2026|01 tháng 01 năm 2026|01/01/2026|01-01-2026"
+   ]
+  },
+  {
+   "id": "H0366",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999438106-1448",
+   "q": "bao giờ Nghị định 343 mới có hiệu lực",
+   "can": [
+    "1 tháng 1 năm 2026|1/1/2026|1-1-2026|1 tháng 01 năm 2026|1/01/2026|1-01-2026|01 tháng 1 năm 2026|01/1/2026|01-1-2026|01 tháng 01 năm 2026|01/01/2026|01-01-2026"
+   ]
+  },
+  {
+   "id": "H0367",
+   "loai": "hh-hieu-luc-khong-dau",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999438106-1448",
+   "q": "bao gio nghi dinh 343 moi co hieu luc",
+   "can": [
+    "1 tháng 1 năm 2026|1/1/2026|1-1-2026|1 tháng 01 năm 2026|1/01/2026|1-01-2026|01 tháng 1 năm 2026|01/1/2026|01-1-2026|01 tháng 01 năm 2026|01/01/2026|01-01-2026"
+   ]
+  },
+  {
+   "id": "H0368",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999438106-1448",
+   "q": "Nghị định 343 viết về chuyện gì?",
+   "can": [
+    "điều dưỡng"
+   ]
+  },
+  {
+   "id": "H0369",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999438106-1448",
+   "q": "Nghị định 343 đề cập vấn đề gì",
+   "can": [
+    "điều dưỡng"
+   ]
+  },
+  {
+   "id": "H0370",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999438106-1448",
+   "q": "Chủ đề của Nghị định 343/2025/NĐ-CP là gì?",
+   "can": [
+    "điều dưỡng"
+   ]
+  },
+  {
+   "id": "H0371",
+   "loai": "hh-ve-viec-gi-khong-dau",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999438106-1448",
+   "q": "nghi dinh 343 de cap van de gi",
+   "can": [
+    "điều dưỡng"
+   ]
+  },
+  {
+   "id": "H0372",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999438106-1448",
+   "q": "Nêu các ý chính của Nghị định 343",
+   "can": [
+    "điều dưỡng"
+   ]
+  },
+  {
+   "id": "H0373",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999438106-1448",
+   "q": "nội dung chủ yếu của Nghị định 343",
+   "can": [
+    "điều dưỡng"
+   ]
+  },
+  {
+   "id": "H0374",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999438106-1448",
+   "q": "Đọc Nghị định 343 cần lưu ý gì?",
+   "can": [
+    "điều dưỡng"
+   ]
+  },
+  {
+   "id": "H0375",
+   "loai": "hh-tom-tat-khong-dau",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999438106-1448",
+   "q": "noi dung chu yeu cua nghi dinh 343",
+   "can": [
+    "điều dưỡng"
+   ]
+  },
+  {
+   "id": "H0376",
+   "loai": "hh-doi-tuong",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999438106-1448",
+   "q": "Những ai phải tuân theo Nghị định 343?",
+   "can": [
+    "nghỉ hưu"
+   ]
+  },
+  {
+   "id": "H0377",
+   "loai": "hh-doi-tuong",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999438106-1448",
+   "q": "đối tượng áp dụng của Nghị định 343",
+   "can": [
+    "nghỉ hưu"
+   ]
+  },
+  {
+   "id": "H0378",
+   "loai": "hh-doi-tuong-khong-dau",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999438106-1448",
+   "q": "doi tuong ap dung cua nghi dinh 343",
+   "can": [
+    "nghỉ hưu"
+   ]
+  },
+  {
+   "id": "H0379",
+   "loai": "hh-can-cu",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999438106-1448",
+   "q": "Nghị định 343 viện dẫn những luật nào làm căn cứ?",
+   "can": [
+    "63/2025/QH15"
+   ]
+  },
+  {
+   "id": "H0380",
+   "loai": "hh-can-cu",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999438106-1448",
+   "q": "cơ sở pháp lý của Nghị định 343",
+   "can": [
+    "63/2025/QH15"
+   ]
+  },
+  {
+   "id": "H0381",
+   "loai": "hh-can-cu-khong-dau",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999438106-1448",
+   "q": "co so phap ly cua nghi dinh 343",
+   "can": [
+    "63/2025/QH15"
+   ]
+  },
+  {
+   "id": "H0382",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999438106-1448",
+   "q": "Có văn bản nào nói về chế độ ăn điều dưỡng, chăm sóc bệnh hiểm nghèo cho sĩ quan quân đội nghỉ hưu không?",
+   "can": [
+    "343/2025/NĐ-CP"
+   ]
+  },
+  {
+   "id": "H0383",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999438106-1448",
+   "q": "cho xem tài liệu liên quan đến chế độ ăn điều dưỡng, chăm sóc bệnh hiểm nghèo cho sĩ quan quân đội nghỉ hưu",
+   "can": [
+    "343/2025/NĐ-CP"
+   ]
+  },
+  {
+   "id": "H0384",
+   "loai": "hh-tim-van-ban-khong-dau",
+   "van_ban": [
+    "343/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999438106-1448",
+   "q": "cho xem tai lieu lien quan den che do an dieu duong, cham soc benh hiem ngheo cho si quan quan doi nghi huu",
+   "can": [
+    "343/2025/NĐ-CP"
+   ]
+  },
+  {
+   "id": "H0385",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "363/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999510827-E34N",
+   "q": "Cho hỏi Nghị định 363 là chữ ký của vị lãnh đạo nào?",
+   "can": [
+    "Phạm Thị Thanh Trà"
+   ]
+  },
+  {
+   "id": "H0386",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "363/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999510827-E34N",
+   "q": "Ai đặt bút ký Nghị định 363/2025/NĐ-CP?",
+   "can": [
+    "Phạm Thị Thanh Trà"
+   ]
+  },
+  {
+   "id": "H0387",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "363/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999510827-E34N",
+   "q": "đồng chí nào ký Nghị định 363 thế",
+   "can": [
+    "Phạm Thị Thanh Trà"
+   ]
+  },
+  {
+   "id": "H0388",
+   "loai": "hh-nguoi-ky-khong-dau",
+   "van_ban": [
+    "363/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999510827-E34N",
+   "q": "ai dat but ky nghi dinh 363/2025/nd-cp?",
+   "can": [
+    "Phạm Thị Thanh Trà"
+   ]
+  },
+  {
+   "id": "H0389",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "363/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999510827-E34N",
+   "q": "Nghị định 363 được ban hành từ bao giờ?",
+   "can": [
+    "31 tháng 12 năm 2025|31/12/2025|31-12-2025"
+   ]
+  },
+  {
+   "id": "H0390",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "363/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999510827-E34N",
+   "q": "Nghị định 363/2025/NĐ-CP ra đời ngày mấy?",
+   "can": [
+    "31 tháng 12 năm 2025|31/12/2025|31-12-2025"
+   ]
+  },
+  {
+   "id": "H0391",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "363/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999510827-E34N",
+   "q": "ngày ra Nghị định 363 là ngày nào",
+   "can": [
+    "31 tháng 12 năm 2025|31/12/2025|31-12-2025"
+   ]
+  },
+  {
+   "id": "H0392",
+   "loai": "hh-ngay-ban-hanh-khong-dau",
+   "van_ban": [
+    "363/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999510827-E34N",
+   "q": "nghi dinh 363/2025/nd-cp ra doi ngay may?",
+   "can": [
+    "31 tháng 12 năm 2025|31/12/2025|31-12-2025"
+   ]
+  },
+  {
+   "id": "H0393",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "363/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999510827-E34N",
+   "q": "Từ khi nào phải áp dụng Nghị định 363?",
+   "can": [
+    "31 tháng 12 năm 2025|31/12/2025|31-12-2025"
+   ]
+  },
+  {
+   "id": "H0394",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "363/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999510827-E34N",
+   "q": "bao giờ Nghị định 363 mới có hiệu lực",
+   "can": [
+    "31 tháng 12 năm 2025|31/12/2025|31-12-2025"
+   ]
+  },
+  {
+   "id": "H0395",
+   "loai": "hh-hieu-luc-khong-dau",
+   "van_ban": [
+    "363/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999510827-E34N",
+   "q": "bao gio nghi dinh 363 moi co hieu luc",
+   "can": [
+    "31 tháng 12 năm 2025|31/12/2025|31-12-2025"
+   ]
+  },
+  {
+   "id": "H0396",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "363/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999510827-E34N",
+   "q": "Nghị định 363 viết về chuyện gì?",
+   "can": [
+    "nhân tài"
+   ]
+  },
+  {
+   "id": "H0397",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "363/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999510827-E34N",
+   "q": "Nghị định 363 đề cập vấn đề gì",
+   "can": [
+    "nhân tài"
+   ]
+  },
+  {
+   "id": "H0398",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "363/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999510827-E34N",
+   "q": "Chủ đề của Nghị định 363/2025/NĐ-CP là gì?",
+   "can": [
+    "nhân tài"
+   ]
+  },
+  {
+   "id": "H0399",
+   "loai": "hh-ve-viec-gi-khong-dau",
+   "van_ban": [
+    "363/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999510827-E34N",
+   "q": "nghi dinh 363 de cap van de gi",
+   "can": [
+    "nhân tài"
+   ]
+  },
+  {
+   "id": "H0400",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "363/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999510827-E34N",
+   "q": "Nêu các ý chính của Nghị định 363",
+   "can": [
+    "nhân tài"
+   ]
+  },
+  {
+   "id": "H0401",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "363/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999510827-E34N",
+   "q": "nội dung chủ yếu của Nghị định 363",
+   "can": [
+    "nhân tài"
+   ]
+  },
+  {
+   "id": "H0402",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "363/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999510827-E34N",
+   "q": "Đọc Nghị định 363 cần lưu ý gì?",
+   "can": [
+    "nhân tài"
+   ]
+  },
+  {
+   "id": "H0403",
+   "loai": "hh-tom-tat-khong-dau",
+   "van_ban": [
+    "363/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999510827-E34N",
+   "q": "noi dung chu yeu cua nghi dinh 363",
+   "can": [
+    "nhân tài"
+   ]
+  },
+  {
+   "id": "H0404",
+   "loai": "hh-can-cu",
+   "van_ban": [
+    "363/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999510827-E34N",
+   "q": "Nghị định 363 viện dẫn những luật nào làm căn cứ?",
+   "can": [
+    "63/2025/QH15"
+   ]
+  },
+  {
+   "id": "H0405",
+   "loai": "hh-can-cu",
+   "van_ban": [
+    "363/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999510827-E34N",
+   "q": "cơ sở pháp lý của Nghị định 363",
+   "can": [
+    "63/2025/QH15"
+   ]
+  },
+  {
+   "id": "H0406",
+   "loai": "hh-can-cu-khong-dau",
+   "van_ban": [
+    "363/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999510827-E34N",
+   "q": "co so phap ly cua nghi dinh 363",
+   "can": [
+    "63/2025/QH15"
+   ]
+  },
+  {
+   "id": "H0407",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "363/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999510827-E34N",
+   "q": "Có văn bản nào nói về thu hút, trọng dụng nhân tài trong Quân đội không?",
+   "can": [
+    "363/2025/NĐ-CP"
+   ]
+  },
+  {
+   "id": "H0408",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "363/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999510827-E34N",
+   "q": "cho xem tài liệu liên quan đến thu hút, trọng dụng nhân tài trong Quân đội",
+   "can": [
+    "363/2025/NĐ-CP"
+   ]
+  },
+  {
+   "id": "H0409",
+   "loai": "hh-tim-van-ban-khong-dau",
+   "van_ban": [
+    "363/2025/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999510827-E34N",
+   "q": "cho xem tai lieu lien quan den thu hut, trong dung nhan tai trong quan doi",
+   "can": [
+    "363/2025/NĐ-CP"
+   ]
+  },
+  {
+   "id": "H0410",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "5041/QĐ-BQP"
+   ],
+   "file_id": "DOC-1798000527116-ZHCA",
+   "q": "Cho hỏi Quyết định 5041 là chữ ký của vị lãnh đạo nào?",
+   "can": [
+    "Nguyễn Văn Gấu"
+   ]
+  },
+  {
+   "id": "H0411",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "5041/QĐ-BQP"
+   ],
+   "file_id": "DOC-1798000527116-ZHCA",
+   "q": "Ai đặt bút ký Quyết định 5041/QĐ-BQP?",
+   "can": [
+    "Nguyễn Văn Gấu"
+   ]
+  },
+  {
+   "id": "H0412",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "5041/QĐ-BQP"
+   ],
+   "file_id": "DOC-1798000527116-ZHCA",
+   "q": "đồng chí nào ký Quyết định 5041 thế",
+   "can": [
+    "Nguyễn Văn Gấu"
+   ]
+  },
+  {
+   "id": "H0413",
+   "loai": "hh-nguoi-ky-khong-dau",
+   "van_ban": [
+    "5041/QĐ-BQP"
+   ],
+   "file_id": "DOC-1798000527116-ZHCA",
+   "q": "ai dat but ky quyet dinh 5041/qd-bqp?",
+   "can": [
+    "Nguyễn Văn Gấu"
+   ]
+  },
+  {
+   "id": "H0414",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "5041/QĐ-BQP"
+   ],
+   "file_id": "DOC-1798000527116-ZHCA",
+   "q": "Quyết định 5041 được ban hành từ bao giờ?",
+   "can": [
+    "15 tháng 9 năm 2026|15/9/2026|15-9-2026|15 tháng 09 năm 2026|15/09/2026|15-09-2026"
+   ]
+  },
+  {
+   "id": "H0415",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "5041/QĐ-BQP"
+   ],
+   "file_id": "DOC-1798000527116-ZHCA",
+   "q": "Quyết định 5041/QĐ-BQP ra đời ngày mấy?",
+   "can": [
+    "15 tháng 9 năm 2026|15/9/2026|15-9-2026|15 tháng 09 năm 2026|15/09/2026|15-09-2026"
+   ]
+  },
+  {
+   "id": "H0416",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "5041/QĐ-BQP"
+   ],
+   "file_id": "DOC-1798000527116-ZHCA",
+   "q": "ngày ra Quyết định 5041 là ngày nào",
+   "can": [
+    "15 tháng 9 năm 2026|15/9/2026|15-9-2026|15 tháng 09 năm 2026|15/09/2026|15-09-2026"
+   ]
+  },
+  {
+   "id": "H0417",
+   "loai": "hh-ngay-ban-hanh-khong-dau",
+   "van_ban": [
+    "5041/QĐ-BQP"
+   ],
+   "file_id": "DOC-1798000527116-ZHCA",
+   "q": "quyet dinh 5041/qd-bqp ra doi ngay may?",
+   "can": [
+    "15 tháng 9 năm 2026|15/9/2026|15-9-2026|15 tháng 09 năm 2026|15/09/2026|15-09-2026"
+   ]
+  },
+  {
+   "id": "H0418",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "5041/QĐ-BQP"
+   ],
+   "file_id": "DOC-1798000527116-ZHCA",
+   "q": "Từ khi nào phải áp dụng Quyết định 5041?",
+   "can": [
+    "ngày ký|ngày ban hành|15 tháng 9 năm 2026|15/9/2026|15-9-2026|15 tháng 09 năm 2026|15/09/2026|15-09-2026"
+   ]
+  },
+  {
+   "id": "H0419",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "5041/QĐ-BQP"
+   ],
+   "file_id": "DOC-1798000527116-ZHCA",
+   "q": "bao giờ Quyết định 5041 mới có hiệu lực",
+   "can": [
+    "ngày ký|ngày ban hành|15 tháng 9 năm 2026|15/9/2026|15-9-2026|15 tháng 09 năm 2026|15/09/2026|15-09-2026"
+   ]
+  },
+  {
+   "id": "H0420",
+   "loai": "hh-hieu-luc-khong-dau",
+   "van_ban": [
+    "5041/QĐ-BQP"
+   ],
+   "file_id": "DOC-1798000527116-ZHCA",
+   "q": "bao gio quyet dinh 5041 moi co hieu luc",
+   "can": [
+    "ngày ký|ngày ban hành|15 tháng 9 năm 2026|15/9/2026|15-9-2026|15 tháng 09 năm 2026|15/09/2026|15-09-2026"
+   ]
+  },
+  {
+   "id": "H0421",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "5041/QĐ-BQP"
+   ],
+   "file_id": "DOC-1798000527116-ZHCA",
+   "q": "Quyết định 5041 viết về chuyện gì?",
+   "can": [
+    "giải trình"
+   ]
+  },
+  {
+   "id": "H0422",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "5041/QĐ-BQP"
+   ],
+   "file_id": "DOC-1798000527116-ZHCA",
+   "q": "Quyết định 5041 đề cập vấn đề gì",
+   "can": [
+    "giải trình"
+   ]
+  },
+  {
+   "id": "H0423",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "5041/QĐ-BQP"
+   ],
+   "file_id": "DOC-1798000527116-ZHCA",
+   "q": "Chủ đề của Quyết định 5041/QĐ-BQP là gì?",
+   "can": [
+    "giải trình"
+   ]
+  },
+  {
+   "id": "H0424",
+   "loai": "hh-ve-viec-gi-khong-dau",
+   "van_ban": [
+    "5041/QĐ-BQP"
+   ],
+   "file_id": "DOC-1798000527116-ZHCA",
+   "q": "quyet dinh 5041 de cap van de gi",
+   "can": [
+    "giải trình"
+   ]
+  },
+  {
+   "id": "H0425",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "5041/QĐ-BQP"
+   ],
+   "file_id": "DOC-1798000527116-ZHCA",
+   "q": "Nêu các ý chính của Quyết định 5041",
+   "can": [
+    "giải trình"
+   ]
+  },
+  {
+   "id": "H0426",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "5041/QĐ-BQP"
+   ],
+   "file_id": "DOC-1798000527116-ZHCA",
+   "q": "nội dung chủ yếu của Quyết định 5041",
+   "can": [
+    "giải trình"
+   ]
+  },
+  {
+   "id": "H0427",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "5041/QĐ-BQP"
+   ],
+   "file_id": "DOC-1798000527116-ZHCA",
+   "q": "Đọc Quyết định 5041 cần lưu ý gì?",
+   "can": [
+    "giải trình"
+   ]
+  },
+  {
+   "id": "H0428",
+   "loai": "hh-tom-tat-khong-dau",
+   "van_ban": [
+    "5041/QĐ-BQP"
+   ],
+   "file_id": "DOC-1798000527116-ZHCA",
+   "q": "noi dung chu yeu cua quyet dinh 5041",
+   "can": [
+    "giải trình"
+   ]
+  },
+  {
+   "id": "H0429",
+   "loai": "hh-can-cu",
+   "van_ban": [
+    "5041/QĐ-BQP"
+   ],
+   "file_id": "DOC-1798000527116-ZHCA",
+   "q": "Quyết định 5041 viện dẫn những luật nào làm căn cứ?",
+   "can": [
+    "36/2018/QH14"
+   ]
+  },
+  {
+   "id": "H0430",
+   "loai": "hh-can-cu",
+   "van_ban": [
+    "5041/QĐ-BQP"
+   ],
+   "file_id": "DOC-1798000527116-ZHCA",
+   "q": "cơ sở pháp lý của Quyết định 5041",
+   "can": [
+    "36/2018/QH14"
+   ]
+  },
+  {
+   "id": "H0431",
+   "loai": "hh-can-cu-khong-dau",
+   "van_ban": [
+    "5041/QĐ-BQP"
+   ],
+   "file_id": "DOC-1798000527116-ZHCA",
+   "q": "co so phap ly cua quyet dinh 5041",
+   "can": [
+    "36/2018/QH14"
+   ]
+  },
+  {
+   "id": "H0432",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "5041/QĐ-BQP"
+   ],
+   "file_id": "DOC-1798000527116-ZHCA",
+   "q": "Có văn bản nào nói về bộ tiêu chí đánh giá trách nhiệm giải trình không?",
+   "can": [
+    "5041/QĐ-BQP"
+   ]
+  },
+  {
+   "id": "H0433",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "5041/QĐ-BQP"
+   ],
+   "file_id": "DOC-1798000527116-ZHCA",
+   "q": "cho xem tài liệu liên quan đến bộ tiêu chí đánh giá trách nhiệm giải trình",
+   "can": [
+    "5041/QĐ-BQP"
+   ]
+  },
+  {
+   "id": "H0434",
+   "loai": "hh-tim-van-ban-khong-dau",
+   "van_ban": [
+    "5041/QĐ-BQP"
+   ],
+   "file_id": "DOC-1798000527116-ZHCA",
+   "q": "cho xem tai lieu lien quan den bo tieu chi danh gia trach nhiem giai trinh",
+   "can": [
+    "5041/QĐ-BQP"
+   ]
+  },
+  {
+   "id": "H0435",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "54/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000142721-2BU1",
+   "q": "Cho hỏi Văn bản hợp nhất 54 là chữ ký của vị lãnh đạo nào?",
+   "can": [
+    "Nguyễn Văn Gấu"
+   ]
+  },
+  {
+   "id": "H0436",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "54/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000142721-2BU1",
+   "q": "Ai đặt bút ký Văn bản hợp nhất 54/2026/VBHN-NĐ-BQP?",
+   "can": [
+    "Nguyễn Văn Gấu"
+   ]
+  },
+  {
+   "id": "H0437",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "54/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000142721-2BU1",
+   "q": "đồng chí nào ký Văn bản hợp nhất 54 thế",
+   "can": [
+    "Nguyễn Văn Gấu"
+   ]
+  },
+  {
+   "id": "H0438",
+   "loai": "hh-nguoi-ky-khong-dau",
+   "van_ban": [
+    "54/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000142721-2BU1",
+   "q": "ai dat but ky van ban hop nhat 54/2026/vbhn-nd-bqp?",
+   "can": [
+    "Nguyễn Văn Gấu"
+   ]
+  },
+  {
+   "id": "H0439",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "54/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000142721-2BU1",
+   "q": "Văn bản hợp nhất 54 được ban hành từ bao giờ?",
+   "can": [
+    "15 tháng 9 năm 2026|15/9/2026|15-9-2026|15 tháng 09 năm 2026|15/09/2026|15-09-2026"
+   ]
+  },
+  {
+   "id": "H0440",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "54/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000142721-2BU1",
+   "q": "Văn bản hợp nhất 54/2026/VBHN-NĐ-BQP ra đời ngày mấy?",
+   "can": [
+    "15 tháng 9 năm 2026|15/9/2026|15-9-2026|15 tháng 09 năm 2026|15/09/2026|15-09-2026"
+   ]
+  },
+  {
+   "id": "H0441",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "54/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000142721-2BU1",
+   "q": "ngày ra Văn bản hợp nhất 54 là ngày nào",
+   "can": [
+    "15 tháng 9 năm 2026|15/9/2026|15-9-2026|15 tháng 09 năm 2026|15/09/2026|15-09-2026"
+   ]
+  },
+  {
+   "id": "H0442",
+   "loai": "hh-ngay-ban-hanh-khong-dau",
+   "van_ban": [
+    "54/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000142721-2BU1",
+   "q": "van ban hop nhat 54/2026/vbhn-nd-bqp ra doi ngay may?",
+   "can": [
+    "15 tháng 9 năm 2026|15/9/2026|15-9-2026|15 tháng 09 năm 2026|15/09/2026|15-09-2026"
+   ]
+  },
+  {
+   "id": "H0443",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "54/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000142721-2BU1",
+   "q": "Văn bản hợp nhất 54 viết về chuyện gì?",
+   "can": [
+    "sĩ quan"
+   ]
+  },
+  {
+   "id": "H0444",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "54/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000142721-2BU1",
+   "q": "Văn bản hợp nhất 54 đề cập vấn đề gì",
+   "can": [
+    "sĩ quan"
+   ]
+  },
+  {
+   "id": "H0445",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "54/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000142721-2BU1",
+   "q": "Chủ đề của Văn bản hợp nhất 54/2026/VBHN-NĐ-BQP là gì?",
+   "can": [
+    "sĩ quan"
+   ]
+  },
+  {
+   "id": "H0446",
+   "loai": "hh-ve-viec-gi-khong-dau",
+   "van_ban": [
+    "54/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000142721-2BU1",
+   "q": "van ban hop nhat 54 de cap van de gi",
+   "can": [
+    "sĩ quan"
+   ]
+  },
+  {
+   "id": "H0447",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "54/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000142721-2BU1",
+   "q": "Nêu các ý chính của Văn bản hợp nhất 54",
+   "can": [
+    "sĩ quan"
+   ]
+  },
+  {
+   "id": "H0448",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "54/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000142721-2BU1",
+   "q": "nội dung chủ yếu của Văn bản hợp nhất 54",
+   "can": [
+    "sĩ quan"
+   ]
+  },
+  {
+   "id": "H0449",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "54/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000142721-2BU1",
+   "q": "Đọc Văn bản hợp nhất 54 cần lưu ý gì?",
+   "can": [
+    "sĩ quan"
+   ]
+  },
+  {
+   "id": "H0450",
+   "loai": "hh-tom-tat-khong-dau",
+   "van_ban": [
+    "54/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000142721-2BU1",
+   "q": "noi dung chu yeu cua van ban hop nhat 54",
+   "can": [
+    "sĩ quan"
+   ]
+  },
+  {
+   "id": "H0451",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "54/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000142721-2BU1",
+   "q": "Có văn bản nào nói về chế độ, chính sách đối với sĩ quan thôi phục vụ tại ngũ không?",
+   "can": [
+    "54/2026/VBHN-NĐ-BQP"
+   ]
+  },
+  {
+   "id": "H0452",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "54/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000142721-2BU1",
+   "q": "cho xem tài liệu liên quan đến chế độ, chính sách đối với sĩ quan thôi phục vụ tại ngũ",
+   "can": [
+    "54/2026/VBHN-NĐ-BQP"
+   ]
+  },
+  {
+   "id": "H0453",
+   "loai": "hh-tim-van-ban-khong-dau",
+   "van_ban": [
+    "54/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000142721-2BU1",
+   "q": "cho xem tai lieu lien quan den che do, chinh sach doi voi si quan thoi phuc vu tai ngu",
+   "can": [
+    "54/2026/VBHN-NĐ-BQP"
+   ]
+  },
+  {
+   "id": "H0454",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "56/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000166210-KLDZ",
+   "q": "Cho hỏi Văn bản hợp nhất 56 là chữ ký của vị lãnh đạo nào?",
+   "can": [
+    "Nguyễn Văn Gấu"
+   ]
+  },
+  {
+   "id": "H0455",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "56/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000166210-KLDZ",
+   "q": "Ai đặt bút ký Văn bản hợp nhất 56/2026/VBHN-NĐ-BQP?",
+   "can": [
+    "Nguyễn Văn Gấu"
+   ]
+  },
+  {
+   "id": "H0456",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "56/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000166210-KLDZ",
+   "q": "đồng chí nào ký Văn bản hợp nhất 56 thế",
+   "can": [
+    "Nguyễn Văn Gấu"
+   ]
+  },
+  {
+   "id": "H0457",
+   "loai": "hh-nguoi-ky-khong-dau",
+   "van_ban": [
+    "56/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000166210-KLDZ",
+   "q": "ai dat but ky van ban hop nhat 56/2026/vbhn-nd-bqp?",
+   "can": [
+    "Nguyễn Văn Gấu"
+   ]
+  },
+  {
+   "id": "H0458",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "56/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000166210-KLDZ",
+   "q": "Văn bản hợp nhất 56 được ban hành từ bao giờ?",
+   "can": [
+    "15 tháng 9 năm 2026|15/9/2026|15-9-2026|15 tháng 09 năm 2026|15/09/2026|15-09-2026"
+   ]
+  },
+  {
+   "id": "H0459",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "56/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000166210-KLDZ",
+   "q": "Văn bản hợp nhất 56/2026/VBHN-NĐ-BQP ra đời ngày mấy?",
+   "can": [
+    "15 tháng 9 năm 2026|15/9/2026|15-9-2026|15 tháng 09 năm 2026|15/09/2026|15-09-2026"
+   ]
+  },
+  {
+   "id": "H0460",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "56/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000166210-KLDZ",
+   "q": "ngày ra Văn bản hợp nhất 56 là ngày nào",
+   "can": [
+    "15 tháng 9 năm 2026|15/9/2026|15-9-2026|15 tháng 09 năm 2026|15/09/2026|15-09-2026"
+   ]
+  },
+  {
+   "id": "H0461",
+   "loai": "hh-ngay-ban-hanh-khong-dau",
+   "van_ban": [
+    "56/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000166210-KLDZ",
+   "q": "van ban hop nhat 56/2026/vbhn-nd-bqp ra doi ngay may?",
+   "can": [
+    "15 tháng 9 năm 2026|15/9/2026|15-9-2026|15 tháng 09 năm 2026|15/09/2026|15-09-2026"
+   ]
+  },
+  {
+   "id": "H0462",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "56/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000166210-KLDZ",
+   "q": "Văn bản hợp nhất 56 viết về chuyện gì?",
+   "can": [
+    "quân nhân chuyên nghiệp"
+   ]
+  },
+  {
+   "id": "H0463",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "56/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000166210-KLDZ",
+   "q": "Văn bản hợp nhất 56 đề cập vấn đề gì",
+   "can": [
+    "quân nhân chuyên nghiệp"
+   ]
+  },
+  {
+   "id": "H0464",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "56/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000166210-KLDZ",
+   "q": "Chủ đề của Văn bản hợp nhất 56/2026/VBHN-NĐ-BQP là gì?",
+   "can": [
+    "quân nhân chuyên nghiệp"
+   ]
+  },
+  {
+   "id": "H0465",
+   "loai": "hh-ve-viec-gi-khong-dau",
+   "van_ban": [
+    "56/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000166210-KLDZ",
+   "q": "van ban hop nhat 56 de cap van de gi",
+   "can": [
+    "quân nhân chuyên nghiệp"
+   ]
+  },
+  {
+   "id": "H0466",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "56/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000166210-KLDZ",
+   "q": "Nêu các ý chính của Văn bản hợp nhất 56",
+   "can": [
+    "quân nhân chuyên nghiệp"
+   ]
+  },
+  {
+   "id": "H0467",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "56/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000166210-KLDZ",
+   "q": "nội dung chủ yếu của Văn bản hợp nhất 56",
+   "can": [
+    "quân nhân chuyên nghiệp"
+   ]
+  },
+  {
+   "id": "H0468",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "56/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000166210-KLDZ",
+   "q": "Đọc Văn bản hợp nhất 56 cần lưu ý gì?",
+   "can": [
+    "quân nhân chuyên nghiệp"
+   ]
+  },
+  {
+   "id": "H0469",
+   "loai": "hh-tom-tat-khong-dau",
+   "van_ban": [
+    "56/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000166210-KLDZ",
+   "q": "noi dung chu yeu cua van ban hop nhat 56",
+   "can": [
+    "quân nhân chuyên nghiệp"
+   ]
+  },
+  {
+   "id": "H0470",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "56/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000166210-KLDZ",
+   "q": "Có văn bản nào nói về chế độ đối với quân nhân chuyên nghiệp, công nhân viên chức quốc phòng chuyển ngành không?",
+   "can": [
+    "56/2026/VBHN-NĐ-BQP"
+   ]
+  },
+  {
+   "id": "H0471",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "56/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000166210-KLDZ",
+   "q": "cho xem tài liệu liên quan đến chế độ đối với quân nhân chuyên nghiệp, công nhân viên chức quốc phòng chuyển ngành",
+   "can": [
+    "56/2026/VBHN-NĐ-BQP"
+   ]
+  },
+  {
+   "id": "H0472",
+   "loai": "hh-tim-van-ban-khong-dau",
+   "van_ban": [
+    "56/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000166210-KLDZ",
+   "q": "cho xem tai lieu lien quan den che do doi voi quan nhan chuyen nghiep, cong nhan vien chuc quoc phong chuyen nganh",
+   "can": [
+    "56/2026/VBHN-NĐ-BQP"
+   ]
+  },
+  {
+   "id": "H0473",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797999687122-SGA0",
+   "q": "Cho hỏi Quyết định 5834 là chữ ký của vị lãnh đạo nào?",
+   "can": [
+    "Nguyễn Văn Gấu"
+   ]
+  },
+  {
+   "id": "H0474",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797999687122-SGA0",
+   "q": "Ai đặt bút ký Quyết định 5834/QĐ-BQP?",
+   "can": [
+    "Nguyễn Văn Gấu"
+   ]
+  },
+  {
+   "id": "H0475",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797999687122-SGA0",
+   "q": "đồng chí nào ký Quyết định 5834 thế",
+   "can": [
+    "Nguyễn Văn Gấu"
+   ]
+  },
+  {
+   "id": "H0476",
+   "loai": "hh-nguoi-ky-khong-dau",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797999687122-SGA0",
+   "q": "ai dat but ky quyet dinh 5834/qd-bqp?",
+   "can": [
+    "Nguyễn Văn Gấu"
+   ]
+  },
+  {
+   "id": "H0477",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797999687122-SGA0",
+   "q": "Quyết định 5834 được ban hành từ bao giờ?",
+   "can": [
+    "16 tháng 10 năm 2026|16/10/2026|16-10-2026"
+   ]
+  },
+  {
+   "id": "H0478",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797999687122-SGA0",
+   "q": "Quyết định 5834/QĐ-BQP ra đời ngày mấy?",
+   "can": [
+    "16 tháng 10 năm 2026|16/10/2026|16-10-2026"
+   ]
+  },
+  {
+   "id": "H0479",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797999687122-SGA0",
+   "q": "ngày ra Quyết định 5834 là ngày nào",
+   "can": [
+    "16 tháng 10 năm 2026|16/10/2026|16-10-2026"
+   ]
+  },
+  {
+   "id": "H0480",
+   "loai": "hh-ngay-ban-hanh-khong-dau",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797999687122-SGA0",
+   "q": "quyet dinh 5834/qd-bqp ra doi ngay may?",
+   "can": [
+    "16 tháng 10 năm 2026|16/10/2026|16-10-2026"
+   ]
+  },
+  {
+   "id": "H0481",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797999687122-SGA0",
+   "q": "Từ khi nào phải áp dụng Quyết định 5834?",
+   "can": [
+    "ngày ký|ngày ban hành|16 tháng 10 năm 2026|16/10/2026|16-10-2026"
+   ]
+  },
+  {
+   "id": "H0482",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797999687122-SGA0",
+   "q": "bao giờ Quyết định 5834 mới có hiệu lực",
+   "can": [
+    "ngày ký|ngày ban hành|16 tháng 10 năm 2026|16/10/2026|16-10-2026"
+   ]
+  },
+  {
+   "id": "H0483",
+   "loai": "hh-hieu-luc-khong-dau",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797999687122-SGA0",
+   "q": "bao gio quyet dinh 5834 moi co hieu luc",
+   "can": [
+    "ngày ký|ngày ban hành|16 tháng 10 năm 2026|16/10/2026|16-10-2026"
+   ]
+  },
+  {
+   "id": "H0484",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797999687122-SGA0",
+   "q": "Quyết định 5834 viết về chuyện gì?",
+   "can": [
+    "xác minh tài sản"
+   ]
+  },
+  {
+   "id": "H0485",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797999687122-SGA0",
+   "q": "Quyết định 5834 đề cập vấn đề gì",
+   "can": [
+    "xác minh tài sản"
+   ]
+  },
+  {
+   "id": "H0486",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797999687122-SGA0",
+   "q": "Chủ đề của Quyết định 5834/QĐ-BQP là gì?",
+   "can": [
+    "xác minh tài sản"
+   ]
+  },
+  {
+   "id": "H0487",
+   "loai": "hh-ve-viec-gi-khong-dau",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797999687122-SGA0",
+   "q": "quyet dinh 5834 de cap van de gi",
+   "can": [
+    "xác minh tài sản"
+   ]
+  },
+  {
+   "id": "H0488",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797999687122-SGA0",
+   "q": "Nêu các ý chính của Quyết định 5834",
+   "can": [
+    "xác minh tài sản"
+   ]
+  },
+  {
+   "id": "H0489",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797999687122-SGA0",
+   "q": "nội dung chủ yếu của Quyết định 5834",
+   "can": [
+    "xác minh tài sản"
+   ]
+  },
+  {
+   "id": "H0490",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797999687122-SGA0",
+   "q": "Đọc Quyết định 5834 cần lưu ý gì?",
+   "can": [
+    "xác minh tài sản"
+   ]
+  },
+  {
+   "id": "H0491",
+   "loai": "hh-tom-tat-khong-dau",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797999687122-SGA0",
+   "q": "noi dung chu yeu cua quyet dinh 5834",
+   "can": [
+    "xác minh tài sản"
+   ]
+  },
+  {
+   "id": "H0492",
+   "loai": "hh-can-cu",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797999687122-SGA0",
+   "q": "Quyết định 5834 viện dẫn những luật nào làm căn cứ?",
+   "can": [
+    "36/2018/QH14"
+   ]
+  },
+  {
+   "id": "H0493",
+   "loai": "hh-can-cu",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797999687122-SGA0",
+   "q": "cơ sở pháp lý của Quyết định 5834",
+   "can": [
+    "36/2018/QH14"
+   ]
+  },
+  {
+   "id": "H0494",
+   "loai": "hh-can-cu-khong-dau",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797999687122-SGA0",
+   "q": "co so phap ly cua quyet dinh 5834",
+   "can": [
+    "36/2018/QH14"
+   ]
+  },
+  {
+   "id": "H0495",
+   "loai": "hh-trach-nhiem",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797999687122-SGA0",
+   "q": "Quyết định 5834 giao cho ai thực hiện?",
+   "can": [
+    "Thanh tra"
+   ]
+  },
+  {
+   "id": "H0496",
+   "loai": "hh-trach-nhiem",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797999687122-SGA0",
+   "q": "ai phải thi hành Quyết định 5834",
+   "can": [
+    "Thanh tra"
+   ]
+  },
+  {
+   "id": "H0497",
+   "loai": "hh-trach-nhiem-khong-dau",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797999687122-SGA0",
+   "q": "ai phai thi hanh quyet dinh 5834",
+   "can": [
+    "Thanh tra"
+   ]
+  },
+  {
+   "id": "H0498",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797999687122-SGA0",
+   "q": "Có văn bản nào nói về quy trình xác minh tài sản, thu nhập không?",
+   "can": [
+    "5834/QĐ-BQP"
+   ]
+  },
+  {
+   "id": "H0499",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797999687122-SGA0",
+   "q": "cho xem tài liệu liên quan đến quy trình xác minh tài sản, thu nhập",
+   "can": [
+    "5834/QĐ-BQP"
+   ]
+  },
+  {
+   "id": "H0500",
+   "loai": "hh-tim-van-ban-khong-dau",
+   "van_ban": [
+    "5834/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797999687122-SGA0",
+   "q": "cho xem tai lieu lien quan den quy trinh xac minh tai san, thu nhap",
+   "can": [
+    "5834/QĐ-BQP"
+   ]
+  },
+  {
+   "id": "H0501",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "5997/TSQS-QHNT"
+   ],
+   "file_id": "DOC-1797999768933-UTXX",
+   "q": "Cho hỏi Công văn 5997 là chữ ký của vị lãnh đạo nào?",
+   "can": [
+    "Nguyễn Bá Lực"
+   ]
+  },
+  {
+   "id": "H0502",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "5997/TSQS-QHNT"
+   ],
+   "file_id": "DOC-1797999768933-UTXX",
+   "q": "Ai đặt bút ký Công văn 5997/TSQS-QHNT?",
+   "can": [
+    "Nguyễn Bá Lực"
+   ]
+  },
+  {
+   "id": "H0503",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "5997/TSQS-QHNT"
+   ],
+   "file_id": "DOC-1797999768933-UTXX",
+   "q": "đồng chí nào ký Công văn 5997 thế",
+   "can": [
+    "Nguyễn Bá Lực"
+   ]
+  },
+  {
+   "id": "H0504",
+   "loai": "hh-nguoi-ky-khong-dau",
+   "van_ban": [
+    "5997/TSQS-QHNT"
+   ],
+   "file_id": "DOC-1797999768933-UTXX",
+   "q": "ai dat but ky cong van 5997/tsqs-qhnt?",
+   "can": [
+    "Nguyễn Bá Lực"
+   ]
+  },
+  {
+   "id": "H0505",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "5997/TSQS-QHNT"
+   ],
+   "file_id": "DOC-1797999768933-UTXX",
+   "q": "Công văn 5997 được ban hành từ bao giờ?",
+   "can": [
+    "23 tháng 9 năm 2026|23/9/2026|23-9-2026|23 tháng 09 năm 2026|23/09/2026|23-09-2026"
+   ]
+  },
+  {
+   "id": "H0506",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "5997/TSQS-QHNT"
+   ],
+   "file_id": "DOC-1797999768933-UTXX",
+   "q": "Công văn 5997/TSQS-QHNT ra đời ngày mấy?",
+   "can": [
+    "23 tháng 9 năm 2026|23/9/2026|23-9-2026|23 tháng 09 năm 2026|23/09/2026|23-09-2026"
+   ]
+  },
+  {
+   "id": "H0507",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "5997/TSQS-QHNT"
+   ],
+   "file_id": "DOC-1797999768933-UTXX",
+   "q": "ngày ra Công văn 5997 là ngày nào",
+   "can": [
+    "23 tháng 9 năm 2026|23/9/2026|23-9-2026|23 tháng 09 năm 2026|23/09/2026|23-09-2026"
+   ]
+  },
+  {
+   "id": "H0508",
+   "loai": "hh-ngay-ban-hanh-khong-dau",
+   "van_ban": [
+    "5997/TSQS-QHNT"
+   ],
+   "file_id": "DOC-1797999768933-UTXX",
+   "q": "cong van 5997/tsqs-qhnt ra doi ngay may?",
+   "can": [
+    "23 tháng 9 năm 2026|23/9/2026|23-9-2026|23 tháng 09 năm 2026|23/09/2026|23-09-2026"
+   ]
+  },
+  {
+   "id": "H0509",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "5997/TSQS-QHNT"
+   ],
+   "file_id": "DOC-1797999768933-UTXX",
+   "q": "Công văn 5997 viết về chuyện gì?",
+   "can": [
+    "tuyển bổ sung"
+   ]
+  },
+  {
+   "id": "H0510",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "5997/TSQS-QHNT"
+   ],
+   "file_id": "DOC-1797999768933-UTXX",
+   "q": "Công văn 5997 đề cập vấn đề gì",
+   "can": [
+    "tuyển bổ sung"
+   ]
+  },
+  {
+   "id": "H0511",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "5997/TSQS-QHNT"
+   ],
+   "file_id": "DOC-1797999768933-UTXX",
+   "q": "Chủ đề của Công văn 5997/TSQS-QHNT là gì?",
+   "can": [
+    "tuyển bổ sung"
+   ]
+  },
+  {
+   "id": "H0512",
+   "loai": "hh-ve-viec-gi-khong-dau",
+   "van_ban": [
+    "5997/TSQS-QHNT"
+   ],
+   "file_id": "DOC-1797999768933-UTXX",
+   "q": "cong van 5997 de cap van de gi",
+   "can": [
+    "tuyển bổ sung"
+   ]
+  },
+  {
+   "id": "H0513",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "5997/TSQS-QHNT"
+   ],
+   "file_id": "DOC-1797999768933-UTXX",
+   "q": "Nêu các ý chính của Công văn 5997",
+   "can": [
+    "tuyển bổ sung"
+   ]
+  },
+  {
+   "id": "H0514",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "5997/TSQS-QHNT"
+   ],
+   "file_id": "DOC-1797999768933-UTXX",
+   "q": "nội dung chủ yếu của Công văn 5997",
+   "can": [
+    "tuyển bổ sung"
+   ]
+  },
+  {
+   "id": "H0515",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "5997/TSQS-QHNT"
+   ],
+   "file_id": "DOC-1797999768933-UTXX",
+   "q": "Đọc Công văn 5997 cần lưu ý gì?",
+   "can": [
+    "tuyển bổ sung"
+   ]
+  },
+  {
+   "id": "H0516",
+   "loai": "hh-tom-tat-khong-dau",
+   "van_ban": [
+    "5997/TSQS-QHNT"
+   ],
+   "file_id": "DOC-1797999768933-UTXX",
+   "q": "noi dung chu yeu cua cong van 5997",
+   "can": [
+    "tuyển bổ sung"
+   ]
+  },
+  {
+   "id": "H0517",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "5997/TSQS-QHNT"
+   ],
+   "file_id": "DOC-1797999768933-UTXX",
+   "q": "Có văn bản nào nói về tuyển bổ sung vào đào tạo đại học quân sự năm 2026 không?",
+   "can": [
+    "5997/TSQS-QHNT"
+   ]
+  },
+  {
+   "id": "H0518",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "5997/TSQS-QHNT"
+   ],
+   "file_id": "DOC-1797999768933-UTXX",
+   "q": "cho xem tài liệu liên quan đến tuyển bổ sung vào đào tạo đại học quân sự năm 2026",
+   "can": [
+    "5997/TSQS-QHNT"
+   ]
+  },
+  {
+   "id": "H0519",
+   "loai": "hh-tim-van-ban-khong-dau",
+   "van_ban": [
+    "5997/TSQS-QHNT"
+   ],
+   "file_id": "DOC-1797999768933-UTXX",
+   "q": "cho xem tai lieu lien quan den tuyen bo sung vao dao tao dai hoc quan su nam 2026",
+   "can": [
+    "5997/TSQS-QHNT"
+   ]
+  },
+  {
+   "id": "H0520",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "62/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000978341-RH6U",
+   "q": "Cho hỏi Văn bản hợp nhất 62 là chữ ký của vị lãnh đạo nào?",
+   "can": [
+    "Nguyễn Văn Gấu"
+   ]
+  },
+  {
+   "id": "H0521",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "62/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000978341-RH6U",
+   "q": "Ai đặt bút ký Văn bản hợp nhất 62/VBHN-TT-BQP?",
+   "can": [
+    "Nguyễn Văn Gấu"
+   ]
+  },
+  {
+   "id": "H0522",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "62/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000978341-RH6U",
+   "q": "đồng chí nào ký Văn bản hợp nhất 62 thế",
+   "can": [
+    "Nguyễn Văn Gấu"
+   ]
+  },
+  {
+   "id": "H0523",
+   "loai": "hh-nguoi-ky-khong-dau",
+   "van_ban": [
+    "62/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000978341-RH6U",
+   "q": "ai dat but ky van ban hop nhat 62/vbhn-tt-bqp?",
+   "can": [
+    "Nguyễn Văn Gấu"
+   ]
+  },
+  {
+   "id": "H0524",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "62/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000978341-RH6U",
+   "q": "Văn bản hợp nhất 62 được ban hành từ bao giờ?",
+   "can": [
+    "14 tháng 11 năm 2026|14/11/2026|14-11-2026"
+   ]
+  },
+  {
+   "id": "H0525",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "62/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000978341-RH6U",
+   "q": "Văn bản hợp nhất 62/VBHN-TT-BQP ra đời ngày mấy?",
+   "can": [
+    "14 tháng 11 năm 2026|14/11/2026|14-11-2026"
+   ]
+  },
+  {
+   "id": "H0526",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "62/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000978341-RH6U",
+   "q": "ngày ra Văn bản hợp nhất 62 là ngày nào",
+   "can": [
+    "14 tháng 11 năm 2026|14/11/2026|14-11-2026"
+   ]
+  },
+  {
+   "id": "H0527",
+   "loai": "hh-ngay-ban-hanh-khong-dau",
+   "van_ban": [
+    "62/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000978341-RH6U",
+   "q": "van ban hop nhat 62/vbhn-tt-bqp ra doi ngay may?",
+   "can": [
+    "14 tháng 11 năm 2026|14/11/2026|14-11-2026"
+   ]
+  },
+  {
+   "id": "H0528",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "62/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000978341-RH6U",
+   "q": "Văn bản hợp nhất 62 viết về chuyện gì?",
+   "can": [
+    "quân nhân chuyên nghiệp"
+   ]
+  },
+  {
+   "id": "H0529",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "62/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000978341-RH6U",
+   "q": "Văn bản hợp nhất 62 đề cập vấn đề gì",
+   "can": [
+    "quân nhân chuyên nghiệp"
+   ]
+  },
+  {
+   "id": "H0530",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "62/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000978341-RH6U",
+   "q": "Chủ đề của Văn bản hợp nhất 62/VBHN-TT-BQP là gì?",
+   "can": [
+    "quân nhân chuyên nghiệp"
+   ]
+  },
+  {
+   "id": "H0531",
+   "loai": "hh-ve-viec-gi-khong-dau",
+   "van_ban": [
+    "62/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000978341-RH6U",
+   "q": "van ban hop nhat 62 de cap van de gi",
+   "can": [
+    "quân nhân chuyên nghiệp"
+   ]
+  },
+  {
+   "id": "H0532",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "62/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000978341-RH6U",
+   "q": "Nêu các ý chính của Văn bản hợp nhất 62",
+   "can": [
+    "quân nhân chuyên nghiệp"
+   ]
+  },
+  {
+   "id": "H0533",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "62/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000978341-RH6U",
+   "q": "nội dung chủ yếu của Văn bản hợp nhất 62",
+   "can": [
+    "quân nhân chuyên nghiệp"
+   ]
+  },
+  {
+   "id": "H0534",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "62/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000978341-RH6U",
+   "q": "Đọc Văn bản hợp nhất 62 cần lưu ý gì?",
+   "can": [
+    "quân nhân chuyên nghiệp"
+   ]
+  },
+  {
+   "id": "H0535",
+   "loai": "hh-tom-tat-khong-dau",
+   "van_ban": [
+    "62/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000978341-RH6U",
+   "q": "noi dung chu yeu cua van ban hop nhat 62",
+   "can": [
+    "quân nhân chuyên nghiệp"
+   ]
+  },
+  {
+   "id": "H0536",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "62/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000978341-RH6U",
+   "q": "Có văn bản nào nói về hướng dẫn chế độ quân nhân chuyên nghiệp nghỉ hưu, phục viên không?",
+   "can": [
+    "62/VBHN-TT-BQP"
+   ]
+  },
+  {
+   "id": "H0537",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "62/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000978341-RH6U",
+   "q": "cho xem tài liệu liên quan đến hướng dẫn chế độ quân nhân chuyên nghiệp nghỉ hưu, phục viên",
+   "can": [
+    "62/VBHN-TT-BQP"
+   ]
+  },
+  {
+   "id": "H0538",
+   "loai": "hh-tim-van-ban-khong-dau",
+   "van_ban": [
+    "62/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000978341-RH6U",
+   "q": "cho xem tai lieu lien quan den huong dan che do quan nhan chuyen nghiep nghi huu, phuc vien",
+   "can": [
+    "62/VBHN-TT-BQP"
+   ]
+  },
+  {
+   "id": "H0539",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "63/2024/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999630974-7KTS",
+   "q": "Cho hỏi Nghị định 63 là chữ ký của vị lãnh đạo nào?",
+   "can": [
+    "Trần Lưu Quang"
+   ]
+  },
+  {
+   "id": "H0540",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "63/2024/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999630974-7KTS",
+   "q": "Ai đặt bút ký Nghị định 63/2024/NĐ-CP?",
+   "can": [
+    "Trần Lưu Quang"
+   ]
+  },
+  {
+   "id": "H0541",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "63/2024/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999630974-7KTS",
+   "q": "đồng chí nào ký Nghị định 63 thế",
+   "can": [
+    "Trần Lưu Quang"
+   ]
+  },
+  {
+   "id": "H0542",
+   "loai": "hh-nguoi-ky-khong-dau",
+   "van_ban": [
+    "63/2024/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999630974-7KTS",
+   "q": "ai dat but ky nghi dinh 63/2024/nd-cp?",
+   "can": [
+    "Trần Lưu Quang"
+   ]
+  },
+  {
+   "id": "H0543",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "63/2024/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999630974-7KTS",
+   "q": "Nghị định 63 được ban hành từ bao giờ?",
+   "can": [
+    "10 tháng 6 năm 2024|10/6/2024|10-6-2024|10 tháng 06 năm 2024|10/06/2024|10-06-2024"
+   ]
+  },
+  {
+   "id": "H0544",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "63/2024/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999630974-7KTS",
+   "q": "Nghị định 63/2024/NĐ-CP ra đời ngày mấy?",
+   "can": [
+    "10 tháng 6 năm 2024|10/6/2024|10-6-2024|10 tháng 06 năm 2024|10/06/2024|10-06-2024"
+   ]
+  },
+  {
+   "id": "H0545",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "63/2024/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999630974-7KTS",
+   "q": "ngày ra Nghị định 63 là ngày nào",
+   "can": [
+    "10 tháng 6 năm 2024|10/6/2024|10-6-2024|10 tháng 06 năm 2024|10/06/2024|10-06-2024"
+   ]
+  },
+  {
+   "id": "H0546",
+   "loai": "hh-ngay-ban-hanh-khong-dau",
+   "van_ban": [
+    "63/2024/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999630974-7KTS",
+   "q": "nghi dinh 63/2024/nd-cp ra doi ngay may?",
+   "can": [
+    "10 tháng 6 năm 2024|10/6/2024|10-6-2024|10 tháng 06 năm 2024|10/06/2024|10-06-2024"
+   ]
+  },
+  {
+   "id": "H0547",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "63/2024/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999630974-7KTS",
+   "q": "Từ khi nào phải áp dụng Nghị định 63?",
+   "can": [
+    "ngày ký|ngày ban hành|10 tháng 6 năm 2024|10/6/2024|10-6-2024|10 tháng 06 năm 2024|10/06/2024|10-06-2024"
+   ]
+  },
+  {
+   "id": "H0548",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "63/2024/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999630974-7KTS",
+   "q": "bao giờ Nghị định 63 mới có hiệu lực",
+   "can": [
+    "ngày ký|ngày ban hành|10 tháng 6 năm 2024|10/6/2024|10-6-2024|10 tháng 06 năm 2024|10/06/2024|10-06-2024"
+   ]
+  },
+  {
+   "id": "H0549",
+   "loai": "hh-hieu-luc-khong-dau",
+   "van_ban": [
+    "63/2024/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999630974-7KTS",
+   "q": "bao gio nghi dinh 63 moi co hieu luc",
+   "can": [
+    "ngày ký|ngày ban hành|10 tháng 6 năm 2024|10/6/2024|10-6-2024|10 tháng 06 năm 2024|10/06/2024|10-06-2024"
+   ]
+  },
+  {
+   "id": "H0550",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "63/2024/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999630974-7KTS",
+   "q": "Nghị định 63 viết về chuyện gì?",
+   "can": [
+    "liên thông"
+   ]
+  },
+  {
+   "id": "H0551",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "63/2024/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999630974-7KTS",
+   "q": "Nghị định 63 đề cập vấn đề gì",
+   "can": [
+    "liên thông"
+   ]
+  },
+  {
+   "id": "H0552",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "63/2024/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999630974-7KTS",
+   "q": "Chủ đề của Nghị định 63/2024/NĐ-CP là gì?",
+   "can": [
+    "liên thông"
+   ]
+  },
+  {
+   "id": "H0553",
+   "loai": "hh-ve-viec-gi-khong-dau",
+   "van_ban": [
+    "63/2024/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999630974-7KTS",
+   "q": "nghi dinh 63 de cap van de gi",
+   "can": [
+    "liên thông"
+   ]
+  },
+  {
+   "id": "H0554",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "63/2024/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999630974-7KTS",
+   "q": "Nêu các ý chính của Nghị định 63",
+   "can": [
+    "liên thông"
+   ]
+  },
+  {
+   "id": "H0555",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "63/2024/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999630974-7KTS",
+   "q": "nội dung chủ yếu của Nghị định 63",
+   "can": [
+    "liên thông"
+   ]
+  },
+  {
+   "id": "H0556",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "63/2024/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999630974-7KTS",
+   "q": "Đọc Nghị định 63 cần lưu ý gì?",
+   "can": [
+    "liên thông"
+   ]
+  },
+  {
+   "id": "H0557",
+   "loai": "hh-tom-tat-khong-dau",
+   "van_ban": [
+    "63/2024/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999630974-7KTS",
+   "q": "noi dung chu yeu cua nghi dinh 63",
+   "can": [
+    "liên thông"
+   ]
+  },
+  {
+   "id": "H0558",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "63/2024/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999630974-7KTS",
+   "q": "Có văn bản nào nói về liên thông điện tử đăng ký khai sinh, thường trú, cấp thẻ bảo hiểm y tế cho trẻ em không?",
+   "can": [
+    "63/2024/NĐ-CP"
+   ]
+  },
+  {
+   "id": "H0559",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "63/2024/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999630974-7KTS",
+   "q": "cho xem tài liệu liên quan đến liên thông điện tử đăng ký khai sinh, thường trú, cấp thẻ bảo hiểm y tế cho trẻ em",
+   "can": [
+    "63/2024/NĐ-CP"
+   ]
+  },
+  {
+   "id": "H0560",
+   "loai": "hh-tim-van-ban-khong-dau",
+   "van_ban": [
+    "63/2024/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999630974-7KTS",
+   "q": "cho xem tai lieu lien quan den lien thong dien tu dang ky khai sinh, thuong tru, cap the bao hiem y te cho tre em",
+   "can": [
+    "63/2024/NĐ-CP"
+   ]
+  },
+  {
+   "id": "H0561",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "63/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000402938-AYTF",
+   "q": "Cho hỏi Văn bản hợp nhất 63 là chữ ký của vị lãnh đạo nào?",
+   "can": [
+    "Nguyễn Văn Gấu"
+   ]
+  },
+  {
+   "id": "H0562",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "63/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000402938-AYTF",
+   "q": "Ai đặt bút ký Văn bản hợp nhất 63/VBHN-TT-BQP?",
+   "can": [
+    "Nguyễn Văn Gấu"
+   ]
+  },
+  {
+   "id": "H0563",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "63/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000402938-AYTF",
+   "q": "đồng chí nào ký Văn bản hợp nhất 63 thế",
+   "can": [
+    "Nguyễn Văn Gấu"
+   ]
+  },
+  {
+   "id": "H0564",
+   "loai": "hh-nguoi-ky-khong-dau",
+   "van_ban": [
+    "63/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000402938-AYTF",
+   "q": "ai dat but ky van ban hop nhat 63/vbhn-tt-bqp?",
+   "can": [
+    "Nguyễn Văn Gấu"
+   ]
+  },
+  {
+   "id": "H0565",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "63/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000402938-AYTF",
+   "q": "Văn bản hợp nhất 63 được ban hành từ bao giờ?",
+   "can": [
+    "14 tháng 11 năm 2026|14/11/2026|14-11-2026"
+   ]
+  },
+  {
+   "id": "H0566",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "63/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000402938-AYTF",
+   "q": "Văn bản hợp nhất 63/VBHN-TT-BQP ra đời ngày mấy?",
+   "can": [
+    "14 tháng 11 năm 2026|14/11/2026|14-11-2026"
+   ]
+  },
+  {
+   "id": "H0567",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "63/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000402938-AYTF",
+   "q": "ngày ra Văn bản hợp nhất 63 là ngày nào",
+   "can": [
+    "14 tháng 11 năm 2026|14/11/2026|14-11-2026"
+   ]
+  },
+  {
+   "id": "H0568",
+   "loai": "hh-ngay-ban-hanh-khong-dau",
+   "van_ban": [
+    "63/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000402938-AYTF",
+   "q": "van ban hop nhat 63/vbhn-tt-bqp ra doi ngay may?",
+   "can": [
+    "14 tháng 11 năm 2026|14/11/2026|14-11-2026"
+   ]
+  },
+  {
+   "id": "H0569",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "63/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000402938-AYTF",
+   "q": "Văn bản hợp nhất 63 viết về chuyện gì?",
+   "can": [
+    "sĩ quan"
+   ]
+  },
+  {
+   "id": "H0570",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "63/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000402938-AYTF",
+   "q": "Văn bản hợp nhất 63 đề cập vấn đề gì",
+   "can": [
+    "sĩ quan"
+   ]
+  },
+  {
+   "id": "H0571",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "63/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000402938-AYTF",
+   "q": "Chủ đề của Văn bản hợp nhất 63/VBHN-TT-BQP là gì?",
+   "can": [
+    "sĩ quan"
+   ]
+  },
+  {
+   "id": "H0572",
+   "loai": "hh-ve-viec-gi-khong-dau",
+   "van_ban": [
+    "63/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000402938-AYTF",
+   "q": "van ban hop nhat 63 de cap van de gi",
+   "can": [
+    "sĩ quan"
+   ]
+  },
+  {
+   "id": "H0573",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "63/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000402938-AYTF",
+   "q": "Nêu các ý chính của Văn bản hợp nhất 63",
+   "can": [
+    "sĩ quan"
+   ]
+  },
+  {
+   "id": "H0574",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "63/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000402938-AYTF",
+   "q": "nội dung chủ yếu của Văn bản hợp nhất 63",
+   "can": [
+    "sĩ quan"
+   ]
+  },
+  {
+   "id": "H0575",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "63/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000402938-AYTF",
+   "q": "Đọc Văn bản hợp nhất 63 cần lưu ý gì?",
+   "can": [
+    "sĩ quan"
+   ]
+  },
+  {
+   "id": "H0576",
+   "loai": "hh-tom-tat-khong-dau",
+   "van_ban": [
+    "63/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000402938-AYTF",
+   "q": "noi dung chu yeu cua van ban hop nhat 63",
+   "can": [
+    "sĩ quan"
+   ]
+  },
+  {
+   "id": "H0577",
+   "loai": "hh-doi-tuong",
+   "van_ban": [
+    "63/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000402938-AYTF",
+   "q": "Những ai phải tuân theo Văn bản hợp nhất 63?",
+   "can": [
+    "thôi phục vụ tại ngũ"
+   ]
+  },
+  {
+   "id": "H0578",
+   "loai": "hh-doi-tuong",
+   "van_ban": [
+    "63/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000402938-AYTF",
+   "q": "đối tượng áp dụng của Văn bản hợp nhất 63",
+   "can": [
+    "thôi phục vụ tại ngũ"
+   ]
+  },
+  {
+   "id": "H0579",
+   "loai": "hh-doi-tuong-khong-dau",
+   "van_ban": [
+    "63/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000402938-AYTF",
+   "q": "doi tuong ap dung cua van ban hop nhat 63",
+   "can": [
+    "thôi phục vụ tại ngũ"
+   ]
+  },
+  {
+   "id": "H0580",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "63/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000402938-AYTF",
+   "q": "Có văn bản nào nói về hướng dẫn chế độ, chính sách đối với sĩ quan không?",
+   "can": [
+    "63/VBHN-TT-BQP"
+   ]
+  },
+  {
+   "id": "H0581",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "63/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000402938-AYTF",
+   "q": "cho xem tài liệu liên quan đến hướng dẫn chế độ, chính sách đối với sĩ quan",
+   "can": [
+    "63/VBHN-TT-BQP"
+   ]
+  },
+  {
+   "id": "H0582",
+   "loai": "hh-tim-van-ban-khong-dau",
+   "van_ban": [
+    "63/VBHN-TT-BQP"
+   ],
+   "file_id": "DOC-1798000402938-AYTF",
+   "q": "cho xem tai lieu lien quan den huong dan che do, chinh sach doi voi si quan",
+   "can": [
+    "63/VBHN-TT-BQP"
+   ]
+  },
+  {
+   "id": "H0583",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "65/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000482902-6OHR",
+   "q": "Văn bản hợp nhất 65 được ban hành từ bao giờ?",
+   "can": [
+    "25 tháng 11 năm 2026|25/11/2026|25-11-2026"
+   ]
+  },
+  {
+   "id": "H0584",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "65/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000482902-6OHR",
+   "q": "Văn bản hợp nhất 65/2026/VBHN-NĐ-BQP ra đời ngày mấy?",
+   "can": [
+    "25 tháng 11 năm 2026|25/11/2026|25-11-2026"
+   ]
+  },
+  {
+   "id": "H0585",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "65/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000482902-6OHR",
+   "q": "ngày ra Văn bản hợp nhất 65 là ngày nào",
+   "can": [
+    "25 tháng 11 năm 2026|25/11/2026|25-11-2026"
+   ]
+  },
+  {
+   "id": "H0586",
+   "loai": "hh-ngay-ban-hanh-khong-dau",
+   "van_ban": [
+    "65/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000482902-6OHR",
+   "q": "van ban hop nhat 65/2026/vbhn-nd-bqp ra doi ngay may?",
+   "can": [
+    "25 tháng 11 năm 2026|25/11/2026|25-11-2026"
+   ]
+  },
+  {
+   "id": "H0587",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "65/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000482902-6OHR",
+   "q": "Văn bản hợp nhất 65 viết về chuyện gì?",
+   "can": [
+    "biên giới"
+   ]
+  },
+  {
+   "id": "H0588",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "65/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000482902-6OHR",
+   "q": "Văn bản hợp nhất 65 đề cập vấn đề gì",
+   "can": [
+    "biên giới"
+   ]
+  },
+  {
+   "id": "H0589",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "65/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000482902-6OHR",
+   "q": "Chủ đề của Văn bản hợp nhất 65/2026/VBHN-NĐ-BQP là gì?",
+   "can": [
+    "biên giới"
+   ]
+  },
+  {
+   "id": "H0590",
+   "loai": "hh-ve-viec-gi-khong-dau",
+   "van_ban": [
+    "65/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000482902-6OHR",
+   "q": "van ban hop nhat 65 de cap van de gi",
+   "can": [
+    "biên giới"
+   ]
+  },
+  {
+   "id": "H0591",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "65/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000482902-6OHR",
+   "q": "Nêu các ý chính của Văn bản hợp nhất 65",
+   "can": [
+    "biên giới"
+   ]
+  },
+  {
+   "id": "H0592",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "65/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000482902-6OHR",
+   "q": "nội dung chủ yếu của Văn bản hợp nhất 65",
+   "can": [
+    "biên giới"
+   ]
+  },
+  {
+   "id": "H0593",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "65/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000482902-6OHR",
+   "q": "Đọc Văn bản hợp nhất 65 cần lưu ý gì?",
+   "can": [
+    "biên giới"
+   ]
+  },
+  {
+   "id": "H0594",
+   "loai": "hh-tom-tat-khong-dau",
+   "van_ban": [
+    "65/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000482902-6OHR",
+   "q": "noi dung chu yeu cua van ban hop nhat 65",
+   "can": [
+    "biên giới"
+   ]
+  },
+  {
+   "id": "H0595",
+   "loai": "hh-doi-tuong",
+   "van_ban": [
+    "65/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000482902-6OHR",
+   "q": "Những ai phải tuân theo Văn bản hợp nhất 65?",
+   "can": [
+    "Việt Nam và nước ngoài"
+   ]
+  },
+  {
+   "id": "H0596",
+   "loai": "hh-doi-tuong",
+   "van_ban": [
+    "65/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000482902-6OHR",
+   "q": "đối tượng áp dụng của Văn bản hợp nhất 65",
+   "can": [
+    "Việt Nam và nước ngoài"
+   ]
+  },
+  {
+   "id": "H0597",
+   "loai": "hh-doi-tuong-khong-dau",
+   "van_ban": [
+    "65/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000482902-6OHR",
+   "q": "doi tuong ap dung cua van ban hop nhat 65",
+   "can": [
+    "Việt Nam và nước ngoài"
+   ]
+  },
+  {
+   "id": "H0598",
+   "loai": "hh-thay-the",
+   "van_ban": [
+    "65/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000482902-6OHR",
+   "q": "Văn bản hợp nhất 65 thay cho văn bản nào trước đó?",
+   "can": [
+    "34/2000"
+   ]
+  },
+  {
+   "id": "H0599",
+   "loai": "hh-thay-the",
+   "van_ban": [
+    "65/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000482902-6OHR",
+   "q": "văn bản nào bị Văn bản hợp nhất 65 thay thế",
+   "can": [
+    "34/2000"
+   ]
+  },
+  {
+   "id": "H0600",
+   "loai": "hh-thay-the-khong-dau",
+   "van_ban": [
+    "65/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000482902-6OHR",
+   "q": "van ban nao bi van ban hop nhat 65 thay the",
+   "can": [
+    "34/2000"
+   ]
+  },
+  {
+   "id": "H0601",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "65/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000482902-6OHR",
+   "q": "Có văn bản nào nói về quy chế khu vực biên giới đất liền không?",
+   "can": [
+    "65/2026/VBHN-NĐ-BQP"
+   ]
+  },
+  {
+   "id": "H0602",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "65/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000482902-6OHR",
+   "q": "cho xem tài liệu liên quan đến quy chế khu vực biên giới đất liền",
+   "can": [
+    "65/2026/VBHN-NĐ-BQP"
+   ]
+  },
+  {
+   "id": "H0603",
+   "loai": "hh-tim-van-ban-khong-dau",
+   "van_ban": [
+    "65/2026/VBHN-NĐ-BQP"
+   ],
+   "file_id": "DOC-1798000482902-6OHR",
+   "q": "cho xem tai lieu lien quan den quy che khu vuc bien gioi dat lien",
+   "can": [
+    "65/2026/VBHN-NĐ-BQP"
+   ]
+  },
+  {
+   "id": "H0604",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "6820/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900846665-ACNW",
+   "q": "Cho hỏi Quyết định 6820 là chữ ký của vị lãnh đạo nào?",
+   "can": [
+    "Nguyễn Văn Hiền"
+   ]
+  },
+  {
+   "id": "H0605",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "6820/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900846665-ACNW",
+   "q": "Ai đặt bút ký Quyết định 6820/QĐ-BQP?",
+   "can": [
+    "Nguyễn Văn Hiền"
+   ]
+  },
+  {
+   "id": "H0606",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "6820/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900846665-ACNW",
+   "q": "đồng chí nào ký Quyết định 6820 thế",
+   "can": [
+    "Nguyễn Văn Hiền"
+   ]
+  },
+  {
+   "id": "H0607",
+   "loai": "hh-nguoi-ky-khong-dau",
+   "van_ban": [
+    "6820/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900846665-ACNW",
+   "q": "ai dat but ky quyet dinh 6820/qd-bqp?",
+   "can": [
+    "Nguyễn Văn Hiền"
+   ]
+  },
+  {
+   "id": "H0608",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "6820/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900846665-ACNW",
+   "q": "Quyết định 6820 được ban hành từ bao giờ?",
+   "can": [
+    "23 tháng 11 năm 2026|23/11/2026|23-11-2026"
+   ]
+  },
+  {
+   "id": "H0609",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "6820/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900846665-ACNW",
+   "q": "Quyết định 6820/QĐ-BQP ra đời ngày mấy?",
+   "can": [
+    "23 tháng 11 năm 2026|23/11/2026|23-11-2026"
+   ]
+  },
+  {
+   "id": "H0610",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "6820/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900846665-ACNW",
+   "q": "ngày ra Quyết định 6820 là ngày nào",
+   "can": [
+    "23 tháng 11 năm 2026|23/11/2026|23-11-2026"
+   ]
+  },
+  {
+   "id": "H0611",
+   "loai": "hh-ngay-ban-hanh-khong-dau",
+   "van_ban": [
+    "6820/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900846665-ACNW",
+   "q": "quyet dinh 6820/qd-bqp ra doi ngay may?",
+   "can": [
+    "23 tháng 11 năm 2026|23/11/2026|23-11-2026"
+   ]
+  },
+  {
+   "id": "H0612",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "6820/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900846665-ACNW",
+   "q": "Từ khi nào phải áp dụng Quyết định 6820?",
+   "can": [
+    "ngày ký|ngày ban hành|23 tháng 11 năm 2026|23/11/2026|23-11-2026"
+   ]
+  },
+  {
+   "id": "H0613",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "6820/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900846665-ACNW",
+   "q": "bao giờ Quyết định 6820 mới có hiệu lực",
+   "can": [
+    "ngày ký|ngày ban hành|23 tháng 11 năm 2026|23/11/2026|23-11-2026"
+   ]
+  },
+  {
+   "id": "H0614",
+   "loai": "hh-hieu-luc-khong-dau",
+   "van_ban": [
+    "6820/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900846665-ACNW",
+   "q": "bao gio quyet dinh 6820 moi co hieu luc",
+   "can": [
+    "ngày ký|ngày ban hành|23 tháng 11 năm 2026|23/11/2026|23-11-2026"
+   ]
+  },
+  {
+   "id": "H0615",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "6820/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900846665-ACNW",
+   "q": "Quyết định 6820 viết về chuyện gì?",
+   "can": [
+    "hóa chất"
+   ]
+  },
+  {
+   "id": "H0616",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "6820/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900846665-ACNW",
+   "q": "Quyết định 6820 đề cập vấn đề gì",
+   "can": [
+    "hóa chất"
+   ]
+  },
+  {
+   "id": "H0617",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "6820/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900846665-ACNW",
+   "q": "Chủ đề của Quyết định 6820/QĐ-BQP là gì?",
+   "can": [
+    "hóa chất"
+   ]
+  },
+  {
+   "id": "H0618",
+   "loai": "hh-ve-viec-gi-khong-dau",
+   "van_ban": [
+    "6820/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900846665-ACNW",
+   "q": "quyet dinh 6820 de cap van de gi",
+   "can": [
+    "hóa chất"
+   ]
+  },
+  {
+   "id": "H0619",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "6820/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900846665-ACNW",
+   "q": "Nêu các ý chính của Quyết định 6820",
+   "can": [
+    "hóa chất"
+   ]
+  },
+  {
+   "id": "H0620",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "6820/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900846665-ACNW",
+   "q": "nội dung chủ yếu của Quyết định 6820",
+   "can": [
+    "hóa chất"
+   ]
+  },
+  {
+   "id": "H0621",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "6820/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900846665-ACNW",
+   "q": "Đọc Quyết định 6820 cần lưu ý gì?",
+   "can": [
+    "hóa chất"
+   ]
+  },
+  {
+   "id": "H0622",
+   "loai": "hh-tom-tat-khong-dau",
+   "van_ban": [
+    "6820/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900846665-ACNW",
+   "q": "noi dung chu yeu cua quyet dinh 6820",
+   "can": [
+    "hóa chất"
+   ]
+  },
+  {
+   "id": "H0623",
+   "loai": "hh-can-cu",
+   "van_ban": [
+    "6820/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900846665-ACNW",
+   "q": "Quyết định 6820 viện dẫn những luật nào làm căn cứ?",
+   "can": [
+    "63/2025/QH15|69/2025/QH15"
+   ]
+  },
+  {
+   "id": "H0624",
+   "loai": "hh-can-cu",
+   "van_ban": [
+    "6820/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900846665-ACNW",
+   "q": "cơ sở pháp lý của Quyết định 6820",
+   "can": [
+    "63/2025/QH15|69/2025/QH15"
+   ]
+  },
+  {
+   "id": "H0625",
+   "loai": "hh-can-cu-khong-dau",
+   "van_ban": [
+    "6820/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900846665-ACNW",
+   "q": "co so phap ly cua quyet dinh 6820",
+   "can": [
+    "63/2025/QH15|69/2025/QH15"
+   ]
+  },
+  {
+   "id": "H0626",
+   "loai": "hh-trach-nhiem",
+   "van_ban": [
+    "6820/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900846665-ACNW",
+   "q": "Quyết định 6820 giao cho ai thực hiện?",
+   "can": [
+    "Hóa học"
+   ]
+  },
+  {
+   "id": "H0627",
+   "loai": "hh-trach-nhiem",
+   "van_ban": [
+    "6820/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900846665-ACNW",
+   "q": "ai phải thi hành Quyết định 6820",
+   "can": [
+    "Hóa học"
+   ]
+  },
+  {
+   "id": "H0628",
+   "loai": "hh-trach-nhiem-khong-dau",
+   "van_ban": [
+    "6820/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900846665-ACNW",
+   "q": "ai phai thi hanh quyet dinh 6820",
+   "can": [
+    "Hóa học"
+   ]
+  },
+  {
+   "id": "H0629",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "6820/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900846665-ACNW",
+   "q": "Có văn bản nào nói về danh mục hóa chất không được sử dụng trong sản phẩm, hàng hóa không?",
+   "can": [
+    "6820/QĐ-BQP"
+   ]
+  },
+  {
+   "id": "H0630",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "6820/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900846665-ACNW",
+   "q": "cho xem tài liệu liên quan đến danh mục hóa chất không được sử dụng trong sản phẩm, hàng hóa",
+   "can": [
+    "6820/QĐ-BQP"
+   ]
+  },
+  {
+   "id": "H0631",
+   "loai": "hh-tim-van-ban-khong-dau",
+   "van_ban": [
+    "6820/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900846665-ACNW",
+   "q": "cho xem tai lieu lien quan den danh muc hoa chat khong duoc su dung trong san pham, hang hoa",
+   "can": [
+    "6820/QĐ-BQP"
+   ]
+  },
+  {
+   "id": "H0632",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "6984/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900060716-4NBM",
+   "q": "Cho hỏi Quyết định 6984 là chữ ký của vị lãnh đạo nào?",
+   "can": [
+    "Nguyễn Văn Hiền"
+   ]
+  },
+  {
+   "id": "H0633",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "6984/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900060716-4NBM",
+   "q": "Ai đặt bút ký Quyết định 6984/QĐ-BQP?",
+   "can": [
+    "Nguyễn Văn Hiền"
+   ]
+  },
+  {
+   "id": "H0634",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "6984/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900060716-4NBM",
+   "q": "đồng chí nào ký Quyết định 6984 thế",
+   "can": [
+    "Nguyễn Văn Hiền"
+   ]
+  },
+  {
+   "id": "H0635",
+   "loai": "hh-nguoi-ky-khong-dau",
+   "van_ban": [
+    "6984/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900060716-4NBM",
+   "q": "ai dat but ky quyet dinh 6984/qd-bqp?",
+   "can": [
+    "Nguyễn Văn Hiền"
+   ]
+  },
+  {
+   "id": "H0636",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "6984/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900060716-4NBM",
+   "q": "Quyết định 6984 được ban hành từ bao giờ?",
+   "can": [
+    "28 tháng 11 năm 2026|28/11/2026|28-11-2026"
+   ]
+  },
+  {
+   "id": "H0637",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "6984/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900060716-4NBM",
+   "q": "Quyết định 6984/QĐ-BQP ra đời ngày mấy?",
+   "can": [
+    "28 tháng 11 năm 2026|28/11/2026|28-11-2026"
+   ]
+  },
+  {
+   "id": "H0638",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "6984/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900060716-4NBM",
+   "q": "ngày ra Quyết định 6984 là ngày nào",
+   "can": [
+    "28 tháng 11 năm 2026|28/11/2026|28-11-2026"
+   ]
+  },
+  {
+   "id": "H0639",
+   "loai": "hh-ngay-ban-hanh-khong-dau",
+   "van_ban": [
+    "6984/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900060716-4NBM",
+   "q": "quyet dinh 6984/qd-bqp ra doi ngay may?",
+   "can": [
+    "28 tháng 11 năm 2026|28/11/2026|28-11-2026"
+   ]
+  },
+  {
+   "id": "H0640",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "6984/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900060716-4NBM",
+   "q": "Từ khi nào phải áp dụng Quyết định 6984?",
+   "can": [
+    "ngày ký|ngày ban hành|28 tháng 11 năm 2026|28/11/2026|28-11-2026"
+   ]
+  },
+  {
+   "id": "H0641",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "6984/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900060716-4NBM",
+   "q": "bao giờ Quyết định 6984 mới có hiệu lực",
+   "can": [
+    "ngày ký|ngày ban hành|28 tháng 11 năm 2026|28/11/2026|28-11-2026"
+   ]
+  },
+  {
+   "id": "H0642",
+   "loai": "hh-hieu-luc-khong-dau",
+   "van_ban": [
+    "6984/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900060716-4NBM",
+   "q": "bao gio quyet dinh 6984 moi co hieu luc",
+   "can": [
+    "ngày ký|ngày ban hành|28 tháng 11 năm 2026|28/11/2026|28-11-2026"
+   ]
+  },
+  {
+   "id": "H0643",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "6984/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900060716-4NBM",
+   "q": "Quyết định 6984 viết về chuyện gì?",
+   "can": [
+    "giáo dục quốc phòng"
+   ]
+  },
+  {
+   "id": "H0644",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "6984/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900060716-4NBM",
+   "q": "Quyết định 6984 đề cập vấn đề gì",
+   "can": [
+    "giáo dục quốc phòng"
+   ]
+  },
+  {
+   "id": "H0645",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "6984/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900060716-4NBM",
+   "q": "Chủ đề của Quyết định 6984/QĐ-BQP là gì?",
+   "can": [
+    "giáo dục quốc phòng"
+   ]
+  },
+  {
+   "id": "H0646",
+   "loai": "hh-ve-viec-gi-khong-dau",
+   "van_ban": [
+    "6984/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900060716-4NBM",
+   "q": "quyet dinh 6984 de cap van de gi",
+   "can": [
+    "giáo dục quốc phòng"
+   ]
+  },
+  {
+   "id": "H0647",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "6984/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900060716-4NBM",
+   "q": "Nêu các ý chính của Quyết định 6984",
+   "can": [
+    "giáo dục quốc phòng"
+   ]
+  },
+  {
+   "id": "H0648",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "6984/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900060716-4NBM",
+   "q": "nội dung chủ yếu của Quyết định 6984",
+   "can": [
+    "giáo dục quốc phòng"
+   ]
+  },
+  {
+   "id": "H0649",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "6984/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900060716-4NBM",
+   "q": "Đọc Quyết định 6984 cần lưu ý gì?",
+   "can": [
+    "giáo dục quốc phòng"
+   ]
+  },
+  {
+   "id": "H0650",
+   "loai": "hh-tom-tat-khong-dau",
+   "van_ban": [
+    "6984/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900060716-4NBM",
+   "q": "noi dung chu yeu cua quyet dinh 6984",
+   "can": [
+    "giáo dục quốc phòng"
+   ]
+  },
+  {
+   "id": "H0651",
+   "loai": "hh-can-cu",
+   "van_ban": [
+    "6984/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900060716-4NBM",
+   "q": "Quyết định 6984 viện dẫn những luật nào làm căn cứ?",
+   "can": [
+    "01/2022/NĐ-CP"
+   ]
+  },
+  {
+   "id": "H0652",
+   "loai": "hh-can-cu",
+   "van_ban": [
+    "6984/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900060716-4NBM",
+   "q": "cơ sở pháp lý của Quyết định 6984",
+   "can": [
+    "01/2022/NĐ-CP"
+   ]
+  },
+  {
+   "id": "H0653",
+   "loai": "hh-can-cu-khong-dau",
+   "van_ban": [
+    "6984/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900060716-4NBM",
+   "q": "co so phap ly cua quyet dinh 6984",
+   "can": [
+    "01/2022/NĐ-CP"
+   ]
+  },
+  {
+   "id": "H0654",
+   "loai": "hh-trach-nhiem",
+   "van_ban": [
+    "6984/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900060716-4NBM",
+   "q": "Quyết định 6984 giao cho ai thực hiện?",
+   "can": [
+    "Tổng Tham mưu trưởng"
+   ]
+  },
+  {
+   "id": "H0655",
+   "loai": "hh-trach-nhiem",
+   "van_ban": [
+    "6984/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900060716-4NBM",
+   "q": "ai phải thi hành Quyết định 6984",
+   "can": [
+    "Tổng Tham mưu trưởng"
+   ]
+  },
+  {
+   "id": "H0656",
+   "loai": "hh-trach-nhiem-khong-dau",
+   "van_ban": [
+    "6984/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900060716-4NBM",
+   "q": "ai phai thi hanh quyet dinh 6984",
+   "can": [
+    "Tổng Tham mưu trưởng"
+   ]
+  },
+  {
+   "id": "H0657",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "6984/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900060716-4NBM",
+   "q": "Có văn bản nào nói về thủ tục hành chính bị bãi bỏ lĩnh vực giáo dục quốc phòng và an ninh không?",
+   "can": [
+    "6984/QĐ-BQP"
+   ]
+  },
+  {
+   "id": "H0658",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "6984/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900060716-4NBM",
+   "q": "cho xem tài liệu liên quan đến thủ tục hành chính bị bãi bỏ lĩnh vực giáo dục quốc phòng và an ninh",
+   "can": [
+    "6984/QĐ-BQP"
+   ]
+  },
+  {
+   "id": "H0659",
+   "loai": "hh-tim-van-ban-khong-dau",
+   "van_ban": [
+    "6984/QĐ-BQP"
+   ],
+   "file_id": "DOC-1797900060716-4NBM",
+   "q": "cho xem tai lieu lien quan den thu tuc hanh chinh bi bai bo linh vuc giao duc quoc phong va an ninh",
+   "can": [
+    "6984/QĐ-BQP"
+   ]
+  },
+  {
+   "id": "H0660",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "73/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999654716-IW55",
+   "q": "Cho hỏi Nghị định 73 là chữ ký của vị lãnh đạo nào?",
+   "can": [
+    "Trần Lưu Quang"
+   ]
+  },
+  {
+   "id": "H0661",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "73/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999654716-IW55",
+   "q": "Ai đặt bút ký Nghị định 73/2023/NĐ-CP?",
+   "can": [
+    "Trần Lưu Quang"
+   ]
+  },
+  {
+   "id": "H0662",
+   "loai": "hh-nguoi-ky",
+   "van_ban": [
+    "73/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999654716-IW55",
+   "q": "đồng chí nào ký Nghị định 73 thế",
+   "can": [
+    "Trần Lưu Quang"
+   ]
+  },
+  {
+   "id": "H0663",
+   "loai": "hh-nguoi-ky-khong-dau",
+   "van_ban": [
+    "73/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999654716-IW55",
+   "q": "ai dat but ky nghi dinh 73/2023/nd-cp?",
+   "can": [
+    "Trần Lưu Quang"
+   ]
+  },
+  {
+   "id": "H0664",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "73/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999654716-IW55",
+   "q": "Nghị định 73 được ban hành từ bao giờ?",
+   "can": [
+    "29 tháng 9 năm 2023|29/9/2023|29-9-2023|29 tháng 09 năm 2023|29/09/2023|29-09-2023"
+   ]
+  },
+  {
+   "id": "H0665",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "73/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999654716-IW55",
+   "q": "Nghị định 73/2023/NĐ-CP ra đời ngày mấy?",
+   "can": [
+    "29 tháng 9 năm 2023|29/9/2023|29-9-2023|29 tháng 09 năm 2023|29/09/2023|29-09-2023"
+   ]
+  },
+  {
+   "id": "H0666",
+   "loai": "hh-ngay-ban-hanh",
+   "van_ban": [
+    "73/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999654716-IW55",
+   "q": "ngày ra Nghị định 73 là ngày nào",
+   "can": [
+    "29 tháng 9 năm 2023|29/9/2023|29-9-2023|29 tháng 09 năm 2023|29/09/2023|29-09-2023"
+   ]
+  },
+  {
+   "id": "H0667",
+   "loai": "hh-ngay-ban-hanh-khong-dau",
+   "van_ban": [
+    "73/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999654716-IW55",
+   "q": "nghi dinh 73/2023/nd-cp ra doi ngay may?",
+   "can": [
+    "29 tháng 9 năm 2023|29/9/2023|29-9-2023|29 tháng 09 năm 2023|29/09/2023|29-09-2023"
+   ]
+  },
+  {
+   "id": "H0668",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "73/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999654716-IW55",
+   "q": "Từ khi nào phải áp dụng Nghị định 73?",
+   "can": [
+    "ngày ký|ngày ban hành|29 tháng 9 năm 2023|29/9/2023|29-9-2023|29 tháng 09 năm 2023|29/09/2023|29-09-2023"
+   ]
+  },
+  {
+   "id": "H0669",
+   "loai": "hh-hieu-luc",
+   "van_ban": [
+    "73/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999654716-IW55",
+   "q": "bao giờ Nghị định 73 mới có hiệu lực",
+   "can": [
+    "ngày ký|ngày ban hành|29 tháng 9 năm 2023|29/9/2023|29-9-2023|29 tháng 09 năm 2023|29/09/2023|29-09-2023"
+   ]
+  },
+  {
+   "id": "H0670",
+   "loai": "hh-hieu-luc-khong-dau",
+   "van_ban": [
+    "73/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999654716-IW55",
+   "q": "bao gio nghi dinh 73 moi co hieu luc",
+   "can": [
+    "ngày ký|ngày ban hành|29 tháng 9 năm 2023|29/9/2023|29-9-2023|29 tháng 09 năm 2023|29/09/2023|29-09-2023"
+   ]
+  },
+  {
+   "id": "H0671",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "73/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999654716-IW55",
+   "q": "Nghị định 73 viết về chuyện gì?",
+   "can": [
+    "năng động"
+   ]
+  },
+  {
+   "id": "H0672",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "73/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999654716-IW55",
+   "q": "Nghị định 73 đề cập vấn đề gì",
+   "can": [
+    "năng động"
+   ]
+  },
+  {
+   "id": "H0673",
+   "loai": "hh-ve-viec-gi",
+   "van_ban": [
+    "73/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999654716-IW55",
+   "q": "Chủ đề của Nghị định 73/2023/NĐ-CP là gì?",
+   "can": [
+    "năng động"
+   ]
+  },
+  {
+   "id": "H0674",
+   "loai": "hh-ve-viec-gi-khong-dau",
+   "van_ban": [
+    "73/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999654716-IW55",
+   "q": "nghi dinh 73 de cap van de gi",
+   "can": [
+    "năng động"
+   ]
+  },
+  {
+   "id": "H0675",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "73/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999654716-IW55",
+   "q": "Nêu các ý chính của Nghị định 73",
+   "can": [
+    "năng động"
+   ]
+  },
+  {
+   "id": "H0676",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "73/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999654716-IW55",
+   "q": "nội dung chủ yếu của Nghị định 73",
+   "can": [
+    "năng động"
+   ]
+  },
+  {
+   "id": "H0677",
+   "loai": "hh-tom-tat",
+   "van_ban": [
+    "73/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999654716-IW55",
+   "q": "Đọc Nghị định 73 cần lưu ý gì?",
+   "can": [
+    "năng động"
+   ]
+  },
+  {
+   "id": "H0678",
+   "loai": "hh-tom-tat-khong-dau",
+   "van_ban": [
+    "73/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999654716-IW55",
+   "q": "noi dung chu yeu cua nghi dinh 73",
+   "can": [
+    "năng động"
+   ]
+  },
+  {
+   "id": "H0679",
+   "loai": "hh-doi-tuong",
+   "van_ban": [
+    "73/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999654716-IW55",
+   "q": "Những ai phải tuân theo Nghị định 73?",
+   "can": [
+    "lãnh đạo, quản lý"
+   ]
+  },
+  {
+   "id": "H0680",
+   "loai": "hh-doi-tuong",
+   "van_ban": [
+    "73/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999654716-IW55",
+   "q": "đối tượng áp dụng của Nghị định 73",
+   "can": [
+    "lãnh đạo, quản lý"
+   ]
+  },
+  {
+   "id": "H0681",
+   "loai": "hh-doi-tuong-khong-dau",
+   "van_ban": [
+    "73/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999654716-IW55",
+   "q": "doi tuong ap dung cua nghi dinh 73",
+   "can": [
+    "lãnh đạo, quản lý"
+   ]
+  },
+  {
+   "id": "H0682",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "73/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999654716-IW55",
+   "q": "Có văn bản nào nói về bảo vệ cán bộ năng động, sáng tạo, dám nghĩ, dám làm không?",
+   "can": [
+    "73/2023/NĐ-CP"
+   ]
+  },
+  {
+   "id": "H0683",
+   "loai": "hh-tim-van-ban",
+   "van_ban": [
+    "73/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999654716-IW55",
+   "q": "cho xem tài liệu liên quan đến bảo vệ cán bộ năng động, sáng tạo, dám nghĩ, dám làm",
+   "can": [
+    "73/2023/NĐ-CP"
+   ]
+  },
+  {
+   "id": "H0684",
+   "loai": "hh-tim-van-ban-khong-dau",
+   "van_ban": [
+    "73/2023/NĐ-CP"
+   ],
+   "file_id": "DOC-1797999654716-IW55",
+   "q": "cho xem tai lieu lien quan den bao ve can bo nang dong, sang tao, dam nghi, dam lam",
+   "can": [
+    "73/2023/NĐ-CP"
+   ]
+  }
+ ]
+}

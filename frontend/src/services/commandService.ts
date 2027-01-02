@@ -37,6 +37,19 @@ export interface CommandOverview {
     failed_logins_24h: number;
     screenshot_attempts_24h: number;
     sensitive_views_24h: number;
+    unresolved_failed_logins_24h?: number;
+    unresolved_screenshot_attempts_24h?: number;
+    last_ack_at?: string | null;
+    last_ack_by?: string | null;
+    recent_alerts?: Array<{
+      log_id: string;
+      action: string;
+      timestamp: string;
+      user_name: string;
+      unit_name?: string | null;
+      note?: string | null;
+      acknowledged: boolean;
+    }>;
   };
   /** null: Thư viện số chưa khởi tạo hoặc truy vấn lỗi. Không có ở backend bản cũ. */
   library?: CommandLibrary | null;
@@ -46,4 +59,15 @@ export interface CommandOverview {
 
 export const commandService = {
   getOverview: (): Promise<CommandOverview> => http<CommandOverview>('/api/command/overview'),
+  ackSecurityAlerts: (note?: string): Promise<{
+    ok: boolean;
+    log_id: string;
+    acknowledged_count: number;
+    acknowledged_at: string;
+    message: string;
+  }> =>
+    http('/api/command/security-ack', {
+      method: 'POST',
+      body: JSON.stringify({ note: note || '' }),
+    }),
 };

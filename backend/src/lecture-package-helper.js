@@ -3,10 +3,9 @@
 
 const path = require('path');
 const fs = require('fs');
-const AdmZip = require('adm-zip');
 const { getModuleUploadPath, MODULES, sanitizeFolderName } = require('./storage-helper');
-const { validatePackage, writePackage, formatIssues } = require('./lecture-package-validator');
-const perfTrace = require('./perf-trace');
+const { formatIssues } = require('./lecture-package-validator');
+const { extractPackageFile } = require('./lecture-package-worker');
 
 const PROJECT_ROOT = path.resolve(__dirname, '..');
 const UPLOADS_ROOT = path.join(PROJECT_ROOT, 'uploads');
@@ -17,17 +16,24 @@ const VERSION_PREFIX = 'goi-';
  * Giải nén KHÔNG đụng tới bản đang dùng và KHÔNG xóa ZIP chờ duyệt.
  * Người gọi ghi CSDL xong thì gọi finishReplacement(); ghi lỗi thì gọi removePackage(entry mới).
  */
-async function extractAndParse({ lectureId, pendingPath, title, createdAt }) {
+// Giải nén chạy luồng riêng nên máy chủ vẫn nhận yêu cầu khác: chặn hai lượt duyệt cùng một bài chạy chồng nhau
+const extracting = new Set();
+
+async function extractAndParse(args) {
+    if (extracting.has(args.lectureId)) throw new Error('Bài giảng này đang được giải nén, vui lòng đợi lượt trước xong');
+    extracting.add(args.lectureId);
+    try {
+        return await extractVersion(args);
+    } finally {
+        extracting.delete(args.lectureId);
+    }
+}
+
+async function extractVersion({ lectureId, pendingPath, title, createdAt }) {
     const zipAbsPath = path.resolve(PROJECT_ROOT, pendingPath);
     if (!fs.existsSync(zipAbsPath)) {
         throw new Error(`Không tìm thấy file ZIP tại đường dẫn: ${zipAbsPath}`);
     }
-
-    // Kiểm tra lại ngay trước khi giải nén (gói chờ duyệt có thể đã bị thay trên đĩa).
-    // Kiểm tra và ghi cùng một dữ liệu trong bộ nhớ; không đạt thì không ghi tệp nào.
-    const check = perfTrace.step('Kiểm tra gói bài giảng trước khi giải nén',
-        () => validatePackage(new AdmZip(zipAbsPath)), (r) => ({ 'Số tệp trong gói': r.files.length, 'Đạt': r.ok ? 'Có' : 'Không' }));
-    if (!check.ok) throw new Error(formatIssues(check.issues));
 
     // ✅ THƯ MỤC: bai-giang-so/YYYY/MM/Ten_Bai_Giang_MaLecture/goi-<phiên bản>
     const folderName = `${sanitizeFolderName(title || 'Bai_Giang')}_${lectureId}`;
@@ -41,9 +47,10 @@ async function extractAndParse({ lectureId, pendingPath, title, createdAt }) {
     let contentType = 'HTML5';
 
     try {
-        fs.mkdirSync(targetDir, { recursive: true });
-        perfTrace.step('Giải nén gói bài giảng', () => writePackage(check.files, targetDir),
-            () => ({ 'Số tệp ghi ra': check.files.length }));
+        // Kiểm tra lại ngay trước khi giải nén (gói chờ duyệt có thể đã bị thay trên đĩa)
+        const check = await extractPackageFile(zipAbsPath, targetDir);
+        if (!check.ok) throw new Error(formatIssues(check.issues));
+        if (check.writeError) throw new Error(check.writeError);
 
         const manifestPath = path.join(targetDir, 'imsmanifest.xml');
 

@@ -11,6 +11,8 @@ const { checkPackageFile } = require('./lecture-package-worker');
 const { formatIssues } = require('./lecture-package-validator');
 const { finishReplacement, removeUploadFile: removeStoredFile } = require('./lecture-package-helper');
 const { updateReviewReady, delegatedReady } = require('./approval-authority');
+const lectureSandbox = require('./lecture-sandbox');
+const lectureCode = require('./lecture-code');
 
 module.exports = function createScormPackageRoutes({ requireAuth, requirePermission, writeAccessLog, getClientIp }) {
   const router = express.Router();
@@ -33,23 +35,25 @@ module.exports = function createScormPackageRoutes({ requireAuth, requirePermiss
   });
 
   const upload = multer({
+    defParamCharset: 'utf8', // tên tệp tiếng Việt: mặc định đọc latin1 nên bị lỗi chữ
     storage: diskStorage,
     limits: { fileSize: 300 * 1024 * 1024 }, // Nâng lên 300MB
     fileFilter: (req, file, cb) => {
       if (!file.originalname.toLowerCase().endsWith('.zip')) {
-        return cb(new Error('Chỉ chấp nhận tệp .zip (gói SCORM/HTML5)'));
+        return cb(Object.assign(new Error('Chỉ chấp nhận tệp .zip (gói SCORM/HTML5)'), { status: 400, expose: true }));
       }
       cb(null, true);
     },
   });
 
   const uploadPdf = multer({
+    defParamCharset: 'utf8', // tên tệp tiếng Việt: mặc định đọc latin1 nên bị lỗi chữ
     storage: diskStorage,
     limits: { fileSize: 150 * 1024 * 1024 }, // 150MB cho tệp PDF giáo án
     fileFilter: (req, file, cb) => {
       const ext = path.extname(file.originalname).toLowerCase();
       if (ext !== '.pdf' && file.mimetype !== 'application/pdf') {
-        return cb(new Error('Chỉ chấp nhận tệp tài liệu .pdf'));
+        return cb(Object.assign(new Error('Chỉ chấp nhận tệp tài liệu .pdf'), { status: 400, expose: true }));
       }
       cb(null, true);
     },
@@ -65,24 +69,6 @@ module.exports = function createScormPackageRoutes({ requireAuth, requirePermiss
         fs.unlinkSync(src);
       } else throw err;
     }
-  };
-
-  // ─── MIME map (Cập nhật thêm định dạng của ActivePresenter) ───
-  const MIME = {
-    '.html': 'text/html; charset=utf-8', '.htm': 'text/html; charset=utf-8',
-    '.js':   'application/javascript; charset=utf-8',
-    '.css':  'text/css; charset=utf-8',
-    '.json': 'application/json; charset=utf-8',
-    '.xml':  'application/xml; charset=utf-8',
-    '.png':  'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
-    '.gif':  'image/gif', '.svg': 'image/svg+xml', '.webp': 'image/webp',
-    '.mp3':  'audio/mpeg', '.mp4': 'video/mp4', '.wav': 'audio/wav', '.ogg': 'audio/ogg',
-    '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.otf': 'font/otf',
-    '.pdf':  'application/pdf', '.swf': 'application/x-shockwave-flash',
-    '.wasm': 'application/wasm',
-    '.m4v':  'video/mp4',
-    '.m4a':  'audio/mp4',
-    '.vtt':  'text/vtt'
   };
 
   // ────────────────────────────────────────────────────────────────────
@@ -189,228 +175,49 @@ module.exports = function createScormPackageRoutes({ requireAuth, requirePermiss
   }
 
   // ────────────────────────────────────────────────────────────────────
-  // Factory: handler serve asset tĩnh cho 1 loại content
+  // Gói HTML5/SCORM không phát ở địa chỉ này: cấp vé để mở ở cổng riêng (lecture-sandbox.js)
   // ────────────────────────────────────────────────────────────────────
-  function createAssetHandler(contentTypes) {
-    return async function serveAsset(req, res, next) {
-      const lectureId = req.params.lectureId;
-      try {
-        // ✅ FIX EXPRESS 5: req.params.path là Array (do khai báo *path)
-        const rawPath = req.params.path || req.params[0] || '';
-        const pathString = Array.isArray(rawPath) ? rawPath.join('/') : rawPath;
-        const subPath = pathString.replace(/\\/g, '/').replace(/^\/+/, '');
+  async function contentTicket(req, res) {
+    try {
+      const pkg = await loadLecturePackage(req.params.lectureId, req, res, {
+        requirePublished: true,
+        contentTypes: ['SCORM', 'HTML5'],
+      });
+      if (!pkg) return;
 
-        if (!subPath || subPath.includes('..')) {
-          return res.status(400).send('Đường dẫn không hợp lệ');
-        }
-
-        const pkg = await loadLecturePackage(lectureId, req, res, {
-          requirePublished: true,
-          contentTypes,
-        });
-        if (!pkg) return;
-
-        // Rewrite req.url để express.static tìm trong packageRoot của lecture hiện tại
-        const originalUrl = req.url;
-        req.url = '/' + subPath;
-
-        // Nếu tệp tĩnh là HTML (ví dụ demo.html khi iframe tự chuyển), inject <base> để không lạc đường dẫn
-        if (/\.(html|htm)$/i.test(subPath)) {
-          const targetHtmlPath = path.resolve(pkg.packageRoot, subPath);
-          if (targetHtmlPath.startsWith(pkg.packageRoot + path.sep) && fs.existsSync(targetHtmlPath)) {
-            let htmlContent = fs.readFileSync(targetHtmlPath, 'utf8');
-            const baseHref = `/api/lectures/${lectureId}/${contentTypes[0].toLowerCase()}/assets/`;
-            if (!/<base\b/i.test(htmlContent)) {
-              if (/<head(\s[^>]*)?>/i.test(htmlContent)) {
-                htmlContent = htmlContent.replace(/<head(\s[^>]*)?>/i, (m) => `${m}\n    <base href="${baseHref}" />`);
-              } else if (/<html(\s[^>]*)?>/i.test(htmlContent)) {
-                htmlContent = htmlContent.replace(/<html(\s[^>]*)?>/i, (m) => `${m}\n  <head><base href="${baseHref}" /></head>`);
-              } else {
-                htmlContent = `<base href="${baseHref}" />\n` + htmlContent;
-              }
-            }
-            if (htmlContent.includes('openPrez')) {
-              const overrideScript = `
-    <script>
-      (function() {
-        window.openPrez = function(url) {
-          if (!url) return false;
-          try {
-            if (window.parent && window.parent !== window) {
-              window.parent.postMessage({ type: 'AP_CHANGE_MODE', file: url }, '*');
-              return false;
-            }
-          } catch (_) {}
-          window.location.href = url;
-          return false;
-        };
-      })();
-    </script>
-`;
-              if (htmlContent.includes('</body>')) {
-                htmlContent = htmlContent.replace('</body>', `${overrideScript}</body>`);
-              } else {
-                htmlContent = htmlContent + overrideScript;
-              }
-            }
-            res.setHeader('Content-Type', 'text/html; charset=utf-8');
-            res.setHeader('Cache-Control', 'no-cache');
-            res.setHeader('X-Content-Type-Options', 'nosniff');
-            res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-            res.setHeader('Content-Security-Policy', [
-              "default-src 'self' blob: data:",
-              "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: data:",
-              "style-src 'self' 'unsafe-inline' blob: data:",
-              "img-src 'self' blob: data:",
-              "media-src 'self' blob: data:",
-              "font-src 'self' blob: data:",
-              "connect-src 'self' blob: data: ws: wss:",
-              "frame-ancestors 'self'",
-              "object-src 'none'",
-              "base-uri 'self'"
-            ].join('; '));
-            return res.send(htmlContent);
-          }
-        }
-
-        express.static(pkg.packageRoot, {
-          fallthrough: false,
-          setHeaders: (r, filePath) => {
-            r.setHeader('X-Content-Type-Options', 'nosniff');
-            r.setHeader('Cache-Control', 'private, max-age=300');
-            r.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
-            r.setHeader('X-Frame-Options', 'SAMEORIGIN');
-            r.setHeader('Content-Security-Policy', [
-              "default-src 'self' blob: data:",
-              "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: data:",
-              "style-src 'self' 'unsafe-inline' blob: data:",
-              "img-src 'self' blob: data:",
-              "media-src 'self' blob: data:",
-              "font-src 'self' blob: data:",
-              "connect-src 'self' blob: data: ws: wss:",
-              "frame-ancestors 'self'",
-              "object-src 'none'",
-              "base-uri 'self'"
-            ].join('; '));
-
-            const ext = path.extname(filePath).toLowerCase();
-            if (MIME[ext]) {
-              r.setHeader('Content-Type', MIME[ext]);
-            }
-          },
-        })(req, res, (err) => {
-          req.url = originalUrl;
-          if (err) {
-            if (err.status === 404 || err.code === 'ENOENT') {
-              return res.status(404).send('Không tìm thấy tệp trong gói');
-            }
-            return res.status(500).send(err.message || 'Lỗi serve tệp');
-          }
-          next();
-        });
-      } catch (e) {
-        console.error('[serve asset]', e);
-        if (!res.headersSent) res.status(500).send(e.message);
+      let entry = pkg.entryAbs;
+      const wanted = String(req.query.file || '').replace(/\\/g, '/').replace(/^\/+/, '');
+      if (wanted && !wanted.includes('..') && /\.(html|htm)$/i.test(wanted)) {
+        const custom = path.resolve(pkg.packageRoot, wanted);
+        if (custom.startsWith(pkg.packageRoot + path.sep) && fs.existsSync(custom)) entry = custom;
       }
-    };
+      const rel = path.relative(pkg.packageRoot, entry).split(path.sep);
+      const ticket = lectureSandbox.issueTicket({ root: pkg.packageRoot, userId: req.user?.user_id || 'GUEST' });
+      res.json({
+        port: lectureSandbox.PORT,
+        scheme: req.secure ? 'https' : 'http',
+        path: `/bai/${ticket}/${rel.map(encodeURIComponent).join('/')}`,
+        file: rel[rel.length - 1],
+      });
+    } catch (e) {
+      console.error('[content-ticket]', e);
+      res.status(500).json({ error: 'Không mở được bài giảng' });
+    }
   }
 
-  const serveScormAsset = createAssetHandler(['SCORM']);
-  const serveHtml5Asset = createAssetHandler(['HTML5']);
-
-  // ────────────────────────────────────────────────────────────────────
-  // Factory: handler launch (trả HTML entry point, inject <base>)
-  // ────────────────────────────────────────────────────────────────────
-  function createLaunchHandler(contentTypes) {
-    return async function launch(req, res) {
-      const lectureId = req.params.lectureId;
-      try {
-        const pkg = await loadLecturePackage(lectureId, req, res, {
-          requirePublished: true,
-          contentTypes,
-        });
-        if (!pkg) return;
-
-        // Cho phép chọn file cụ thể qua query param ?file= (vd: demo.html, tutorial.html)
-        let launchFilePath = pkg.entryAbs;
-        if (req.query.file) {
-          const reqFile = String(req.query.file).replace(/\\/g, '/').replace(/^\/+/, '');
-          if (!reqFile.includes('..') && /\.(html|htm)$/i.test(reqFile)) {
-            const customPath = path.resolve(pkg.packageRoot, reqFile);
-            if (customPath.startsWith(pkg.packageRoot + path.sep) && fs.existsSync(customPath)) {
-              launchFilePath = customPath;
-            }
-          }
-        }
-
-        const launchPath = req.originalUrl.split('?')[0];
-        const baseHref = launchPath.replace(/\/launch\/?$/, '/assets/');
-
-        let html = fs.readFileSync(launchFilePath, 'utf8');
-        if (!/<base\b/i.test(html)) {
-          if (/<head(\s[^>]*)?>/i.test(html)) {
-            html = html.replace(/<head(\s[^>]*)?>/i, (m) => `${m}\n    <base href="${baseHref}" />`);
-          } else if (/<html(\s[^>]*)?>/i.test(html)) {
-            html = html.replace(/<html(\s[^>]*)?>/i, (m) => `${m}\n  <head><base href="${baseHref}" /></head>`);
-          } else {
-            html = `<base href="${baseHref}" />\n` + html;
-          }
-        }
-
-        // Tối ưu chuyển trang trong iframe cho ActivePresenter menu launcher:
-        // Gửi tin nhắn qua postMessage tới cửa sổ cha (LiveSessionRoom) để chuyển đổi chế độ chuẩn
-        if (html.includes('openPrez')) {
-          const overrideScript = `
-    <script>
-      (function() {
-        window.openPrez = function(url) {
-          if (!url) return false;
-          try {
-            if (window.parent && window.parent !== window) {
-              window.parent.postMessage({ type: 'AP_CHANGE_MODE', file: url }, '*');
-              return false;
-            }
-          } catch (_) {}
-          window.location.href = url;
-          return false;
-        };
-      })();
-    </script>
-`;
-          if (html.includes('</body>')) {
-            html = html.replace('</body>', `${overrideScript}</body>`);
-          } else {
-            html = html + overrideScript;
-          }
-        }
-
-        res.setHeader('Content-Type', 'text/html; charset=utf-8');
-        res.setHeader('Cache-Control', 'no-cache');
-        res.setHeader('X-Content-Type-Options', 'nosniff');
-        res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-        res.setHeader('Content-Security-Policy', [
-          "default-src 'self' blob: data:",
-          "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: data:",
-          "style-src 'self' 'unsafe-inline' blob: data:",
-          "img-src 'self' blob: data:",
-          "media-src 'self' blob: data:",
-          "font-src 'self' blob: data:",
-          "connect-src 'self' blob: data: ws: wss:",
-          "frame-ancestors 'self'",
-          "object-src 'none'",
-          "base-uri 'self'"
-        ].join('; '));
-
-        res.send(html);
-      } catch (e) {
-        console.error('[launch]', e);
-        res.status(500).send(e.message);
-      }
-    };
+  // Băm theo từng khúc: không nạp cả tệp vào RAM, không chặn máy chủ
+  async function sha256File(absPath) {
+    const hash = crypto.createHash('sha256');
+    for await (const chunk of fs.createReadStream(absPath)) hash.update(chunk);
+    return hash.digest('hex');
   }
 
-  const launchScorm = createLaunchHandler(['SCORM']);
-  const launchHtml5 = createLaunchHandler(['HTML5']);
+  // Cùng nội dung tệp với bài khác trong khoa/đơn vị → báo trùng, trừ khi người đăng đã tích xác nhận
+  async function assertNewFile(tx, req, unitId, lectureId, fileHash) {
+    if (lectureCode.isConfirmed(req.body?.confirm_duplicate)) return;
+    const same = await lectureCode.findDuplicates(tx, { unitId, fileHash, excludeId: lectureId });
+    if (same.length) throw lectureCode.duplicateError('FILE', same, req.user.clearance_level_id);
+  }
 
   // ────────────────────────────────────────────────────────────────────
   // Factory: handler upload .zip vào pending (chưa extract)
@@ -426,6 +233,7 @@ module.exports = function createScormPackageRoutes({ requireAuth, requirePermiss
         const lr = await pool.request()
           .input('lid', sql.VarChar(50), lectureId)
           .query(`SELECT author_id, status, faculty_unit_id, pending_scorm_path FROM DIGITAL_LECTURE WHERE lecture_id=@lid`);
+        await lectureCode.ensureSchema();
         
         if (lr.recordset.length === 0) {
           if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
@@ -473,6 +281,7 @@ module.exports = function createScormPackageRoutes({ requireAuth, requirePermiss
           return res.status(400).json({ error: message, code: 'PACKAGE_REJECTED', issues: check.issues });
         }
 
+        const packageHash = await sha256File(req.file.path);
         const pendingDir = path.join(__dirname, '..', 'uploads', 'bai-giang-so', 'pending', folder);
         fs.mkdirSync(pendingDir, { recursive: true });
         // Tên riêng cho mỗi lần tải lên: bước duyệt biết chắc mình đang duyệt đúng tệp nào
@@ -494,17 +303,23 @@ module.exports = function createScormPackageRoutes({ requireAuth, requirePermiss
           : `pending_scorm_path=@pp, content_type=@ct, status='PENDING_FACULTY', reject_reason=NULL`;
         let saved;
         try {
-          saved = await pool.request()
-            .input('lid', sql.VarChar(50), lectureId)
-            .input('pp',  sql.NVarChar(500), relPending)
-            .input('ct',  sql.VarChar(20),   check.format || contentType) // định dạng thật của gói, kể cả khi chọn nhầm
-            .input('uid', sql.VarChar(50),   req.user.user_id)
-            .input('cur', sql.VarChar(30),   lec.status)
-            .query(`UPDATE DIGITAL_LECTURE
-                    SET ${changes}${clearValidation}, updated_at=GETDATE()
-                    WHERE lecture_id=@lid AND status=@cur`);
+          // Kiểm tra trùng và ghi trong cùng giao dịch: hai người nạp cùng một gói thì người sau bị báo
+          saved = await lectureCode.withCodeLock(async (tx) => {
+            await assertNewFile(tx, req, lec.faculty_unit_id, lectureId, packageHash);
+            return new sql.Request(tx)
+              .input('lid', sql.VarChar(50), lectureId)
+              .input('pp',  sql.NVarChar(500), relPending)
+              .input('ct',  sql.VarChar(20),   check.format || contentType) // định dạng thật của gói, kể cả khi chọn nhầm
+              .input('uid', sql.VarChar(50),   req.user.user_id)
+              .input('cur', sql.VarChar(30),   lec.status)
+              .input('h',   sql.Char(64),      packageHash)
+              .query(`UPDATE DIGITAL_LECTURE
+                      SET ${changes}, package_sha256=@h${clearValidation}, updated_at=GETDATE()
+                      WHERE lecture_id=@lid AND status=@cur`);
+          });
         } catch (dbErr) {
           removeStoredFile(relPending);
+          if (dbErr.duplicate) return res.status(409).json(dbErr.duplicate);
           throw dbErr;
         }
         if (saved.rowsAffected[0] === 0) {
@@ -609,8 +424,8 @@ module.exports = function createScormPackageRoutes({ requireAuth, requirePermiss
         return res.status(400).json({ error: 'Tệp tải lên không phải PDF hợp lệ' });
       }
 
-      const fileBuffer = fs.readFileSync(req.file.path);
-      const sha256 = crypto.createHash('sha256').update(fileBuffer).digest('hex');
+      await lectureCode.ensureSchema();
+      const sha256 = await sha256File(req.file.path);
       const fileSize = fs.statSync(req.file.path).size;
 
       const now = new Date();
@@ -626,23 +441,26 @@ module.exports = function createScormPackageRoutes({ requireAuth, requirePermiss
 
       fs.mkdirSync(path.dirname(absPath), { recursive: true });
       moveFileSafe(req.file.path, absPath);
-      movedAbs = absPath;
+      movedAbs = relPath === lec.pdf_path ? null : absPath; // trùng tệp đang dùng thì không được xoá khi hoàn tác
 
       const clearUpdate = ((await updateReviewReady()) ? ', update_status = NULL, update_reject_reason = NULL, update_by = NULL' : '')
         + ((await delegatedReady()) ? ', validated_by = NULL, validated_at = NULL, validate_decision = NULL, validate_note = NULL' : '');
-      await pool.request()
-        .input('lid', sql.VarChar(50), lectureId)
-        .input('p', sql.NVarChar(500), relPath)
-        .input('n', sql.NVarChar(255), String(req.file.originalname || fileName).slice(0, 255))
-        .input('s', sql.BigInt, fileSize)
-        .input('h', sql.Char(64), sha256)
-        .query(`
-          UPDATE DIGITAL_LECTURE
-          SET pdf_path = @p, pdf_name = @n, pdf_size = @s, pdf_sha256 = @h,
-              content_type = 'PDF', document_id = NULL, pending_scorm_path = NULL, scorm_entry_point = NULL${clearUpdate},
-              updated_at = GETDATE()
-          WHERE lecture_id = @lid
-        `);
+      await lectureCode.withCodeLock(async (tx) => {
+        await assertNewFile(tx, req, lec.faculty_unit_id, lectureId, sha256);
+        await new sql.Request(tx)
+          .input('lid', sql.VarChar(50), lectureId)
+          .input('p', sql.NVarChar(500), relPath)
+          .input('n', sql.NVarChar(255), String(req.file.originalname || fileName).slice(0, 255))
+          .input('s', sql.BigInt, fileSize)
+          .input('h', sql.Char(64), sha256)
+          .query(`
+            UPDATE DIGITAL_LECTURE
+            SET pdf_path = @p, pdf_name = @n, pdf_size = @s, pdf_sha256 = @h, package_sha256 = NULL,
+                content_type = 'PDF', document_id = NULL, pending_scorm_path = NULL, scorm_entry_point = NULL${clearUpdate},
+                updated_at = GETDATE()
+            WHERE lecture_id = @lid
+          `);
+      });
       movedAbs = null; // đã ghi DB thành công → không cần hoàn tác
 
       // Thay tệp: xóa tệp cũ (nếu khác đường dẫn mới)
@@ -658,9 +476,11 @@ module.exports = function createScormPackageRoutes({ requireAuth, requirePermiss
         message: 'Đã lưu tệp giáo án PDF cho bài giảng'
       });
     } catch (e) {
-      console.error('[PDF upload]', e);
       dropTemp();
+      // Tên tệp theo mã băm: nạp lại đúng tệp đang dùng của bài thì không được xoá nó
       if (movedAbs && fs.existsSync(movedAbs)) { try { fs.unlinkSync(movedAbs); } catch { /* ignore */ } }
+      if (e.duplicate) return res.status(409).json(e.duplicate);
+      console.error('[PDF upload]', e);
       res.status(500).json({ error: e.message });
     }
   }
@@ -798,27 +618,8 @@ module.exports = function createScormPackageRoutes({ requireAuth, requirePermiss
   router.get('/:lectureId/pdf',
     lectureContentReadGuard, servePdf);
 
-  // Launch
-  router.get('/:lectureId/scorm/launch',
-    lectureContentReadGuard, launchScorm);
-
-  router.get('/:lectureId/html5/launch',
-    lectureContentReadGuard, launchHtml5);
-
-  // ✅ FIX EXPRESS 5: Thêm tên cho wildcard (*path)
-  // Assets (đăng ký TRƯỚC catch-all)
-  router.get('/:lectureId/scorm/assets/*path',
-    lectureContentReadGuard, serveScormAsset);
-
-  router.get('/:lectureId/html5/assets/*path',
-    lectureContentReadGuard, serveHtml5Asset);
-
-  // Legacy catch-all (client cũ / HTML có ../ path)
-  router.get('/:lectureId/scorm/*path',
-    lectureContentReadGuard, serveScormAsset);
-
-  router.get('/:lectureId/html5/*path',
-    lectureContentReadGuard, serveHtml5Asset);
+  router.get('/:lectureId/content-ticket',
+    lectureContentReadGuard, contentTicket);
 
   // Lấy danh sách các chế độ trình chiếu khả dụng trong gói học liệu (Demo, Tutorial, Practice, Test...)
   router.get('/:lectureId/modes', lectureContentReadGuard, async (req, res) => {

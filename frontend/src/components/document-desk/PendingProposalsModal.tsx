@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom';
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, X } from 'lucide-react';
 import { documentService } from '../../services/documentService';
@@ -5,6 +6,9 @@ import { toast } from '../common/Toast';
 import { ApprovalDiffModal, DiffProposalData } from './ApprovalDiffModal';
 import { OwnerReviewSection } from './OwnerReviewSection';
 import { approvalService } from '../../services/approvalService';
+import { useApprovalContext } from '../../contexts/ApprovalContext';
+import { ApprovalQueuePage } from '../../pages/ApprovalQueuePage';
+import type { ApprovalModule } from '../../utils/approvalUtils';
 
 export interface PendingProposalItem extends DiffProposalData {
   file_id: string;
@@ -12,6 +16,8 @@ export interface PendingProposalItem extends DiffProposalData {
 }
 
 export interface PendingProposalsModalProps {
+  /** Trang đang mở: hộp này gồm cả yêu cầu xin xoá, xin xem của trang đó */
+  module?: ApprovalModule;
   open: boolean;
   proposals: PendingProposalItem[];
   canApprove: boolean; // Chỉ huy hoặc Admin
@@ -25,7 +31,11 @@ export const PendingProposalsModal: React.FC<PendingProposalsModalProps> = ({
   canApprove,
   onClose,
   onRefresh,
+  module,
 }) => {
+  const { moduleCounts, refresh } = useApprovalContext();
+  const requestCount = (module && moduleCounts[module]) || 0;
+  const [showRequests, setShowRequests] = useState<boolean>(true);
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [ownerCount, setOwnerCount] = useState<number>(0);
@@ -39,14 +49,34 @@ export const PendingProposalsModal: React.FC<PendingProposalsModalProps> = ({
       .catch(() => setOwnerCount(0));
   }, [open, proposals.length]);
 
+  useEffect(() => {
+    if (!open) return;
+    setShowRequests(true);
+    refresh();
+  }, [open]);
+
+  // Duyệt xong một yêu cầu (vd xoá văn bản) thì tải lại danh sách của trang
+  useEffect(() => {
+    if (open) onRefresh();
+  }, [requestCount]);
+
+  const [searchParams] = useSearchParams();
+  const wanted = searchParams.get('duyet');
+  useEffect(() => {
+    if (open && wanted === 'owner') { setShowRequests(false); setShowOwner(true); }
+    if (!open || !wanted?.startsWith('PROP-')) return;
+    const at = proposals.findIndex((p) => p.proposal_id === wanted);
+    if (at >= 0) { setSelectedIndex(at); setShowRequests(false); setShowOwner(false); }
+  }, [open, wanted, proposals.length]);
+
   if (!open) return null;
 
   // Có đề xuất chờ tôi xem: ưu tiên hiện trước, kể cả khi danh sách chỉ huy duyệt không rỗng
   if (proposals.length > 0 && ownerCount > 0 && showOwner) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-3xl max-h-[85vh] overflow-y-auto p-6 space-y-4 shadow-2xl relative">
-          <button onClick={onClose} className="absolute top-4 right-4 p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-3xl max-h-[85vh] overflow-y-auto p-6 space-y-4 shadow-2xl relative" data-tour="proposals-modal">
+          <button data-tour="proposals-close" onClick={onClose} className="absolute top-4 right-4 p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
             <X className="w-5 h-5" />
           </button>
           <OwnerReviewSection onCount={setOwnerCount} onChanged={onRefresh} />
@@ -61,12 +91,35 @@ export const PendingProposalsModal: React.FC<PendingProposalsModalProps> = ({
     );
   }
 
+  // Yêu cầu xin xoá, xin xem: mục riêng trong cùng hộp duyệt
+  if (module && requestCount > 0 && (showRequests || proposals.length === 0)) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-3xl max-h-[85vh] overflow-y-auto p-6 space-y-4 shadow-2xl relative" data-tour="proposals-modal">
+          <button data-tour="proposals-close" onClick={onClose} aria-label="Đóng" className="absolute top-4 right-4 p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+            <X className="w-5 h-5" />
+          </button>
+          {proposals.length === 0 && <OwnerReviewSection onCount={setOwnerCount} onChanged={onRefresh} />}
+          <h3 className="text-base font-bold text-slate-900 dark:text-white pr-10">Yêu cầu xin phép chờ duyệt ({requestCount})</h3>
+          <ApprovalQueuePage module={module} embedded />
+          <button
+            onClick={() => (proposals.length > 0 ? setShowRequests(false) : onClose())}
+            className="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-200 transition cursor-pointer"
+          >
+            {proposals.length > 0 ? `Xem ${proposals.length} đề xuất nội dung đang chờ duyệt →` : 'Đóng'}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   // Không có đề xuất nào ở bước chỉ huy duyệt (có thể vẫn có đề xuất đang chờ tôi — người đăng — xem)
   if (proposals.length === 0) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
-        <div className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full ${ownerCount > 0 ? 'max-w-3xl max-h-[85vh] overflow-y-auto text-left' : 'max-w-md text-center'} p-6 space-y-4 shadow-2xl relative`}>
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200 animate-in fade-in">
+        <div className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full ${ownerCount > 0 ? 'max-w-3xl max-h-[85vh] overflow-y-auto text-left' : 'max-w-md text-center'} p-6 space-y-4 shadow-2xl relative`} data-tour="proposals-modal">
           <button
+            data-tour="proposals-close"
             onClick={onClose}
             className="absolute top-4 right-4 p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           >
@@ -87,7 +140,7 @@ export const PendingProposalsModal: React.FC<PendingProposalsModalProps> = ({
           </div>
           <p className="text-[11px] text-slate-400">
             Bạn đã gửi đề xuất sửa văn bản của đơn vị khác? Xem và <b>rút lại</b> tại{' '}
-            <a href="/my-approvals" className="underline text-emerald-700 dark:text-emerald-400">Yêu cầu của tôi</a>.
+            <a href="/my-approvals" className="underline text-emerald-700 dark:text-emerald-400">Gửi yêu cầu hỗ trợ</a>.
           </p>
           </>)}
           <button
@@ -165,6 +218,14 @@ export const PendingProposalsModal: React.FC<PendingProposalsModalProps> = ({
         className="fixed bottom-4 left-4 z-[70] px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-lg cursor-pointer"
       >
         ← Có {ownerCount} đề xuất sửa đang chờ bạn xem
+      </button>
+    )}
+    {requestCount > 0 && (
+      <button
+        onClick={() => setShowRequests(true)}
+        className={`fixed left-4 ${ownerCount > 0 ? 'bottom-16' : 'bottom-4'} z-[70] px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold shadow-lg cursor-pointer`}
+      >
+        ← Có {requestCount} yêu cầu xin xoá, xin xem
       </button>
     )}
     <ApprovalDiffModal

@@ -1,4 +1,3 @@
-import React from 'react';
 import { lazyWithRetry } from '../../utils/lazyWithRetry';
 import { RouteObject } from 'react-router-dom';
 import { ROUTE_PATHS } from '../routePaths';
@@ -17,7 +16,7 @@ const myUnitRoutes: RouteModuleExport = {
     {
       path: ROUTE_PATHS.MY_UNIT,
       element: (
-        <ProtectedRoute>
+        <ProtectedRoute requiredPermission="DOC_VIEW">
           <MyUnitPage />
         </ProtectedRoute>
       ),

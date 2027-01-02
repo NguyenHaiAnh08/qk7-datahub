@@ -135,10 +135,11 @@ export interface LectureListFilters {
 export interface CreateLecturePayload {
   title: string;
   subject_id: string;
-  lecture_code?: string;
   security_level_id?: number;
   content_type?: ContentType;
   scorm_entry_point?: string;
+  /** Người đăng đã tích xác nhận dù tên bài trùng */
+  confirm_duplicate?: boolean;
 }
 
 export interface StartSchedulePayload {

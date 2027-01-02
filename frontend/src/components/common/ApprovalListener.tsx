@@ -27,7 +27,7 @@ export const ApprovalListener: React.FC = () => {
         );
       } else {
         toast.info(
-          `Đã gửi ${batch.length} yêu cầu, đang chờ phê duyệt trước khi có hiệu lực. Theo dõi tại mục "Yêu cầu của tôi".`,
+          `Đã gửi ${batch.length} yêu cầu, đang chờ phê duyệt trước khi có hiệu lực. Theo dõi tại mục "Gửi yêu cầu hỗ trợ".`,
           { title: 'ĐÃ GỬI YÊU CẦU — CHỜ PHÊ DUYỆT', badge: `${batch.length} YÊU CẦU`, duration: 8000 }
         );
       }

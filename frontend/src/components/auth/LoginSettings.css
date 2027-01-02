@@ -1,0 +1,31 @@
+/* Bánh răng xoay và khung cài đặt bung ra từ góc nút. Đường cong lò xo theo phong cách Lucian UX/UI
+   (cùng thông số với nút đổi giao diện sáng/tối #219). */
+.login-gear svg {
+  transition: transform 0.6s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+.login-gear:hover svg { transform: rotate(45deg); }
+.login-gear[aria-expanded='true'] svg { transform: rotate(180deg); }
+
+.login-settings-panel {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(-8px) scale(0.92);
+  transform-origin: top right;
+  transition: opacity 0.16s ease-out, transform 0.18s ease-out, visibility 0s 0.18s;
+}
+
+.login-settings-panel.is-open {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.16s ease-out, transform 0.42s cubic-bezier(0.34, 1.45, 0.64, 1), visibility 0s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-gear svg,
+  .login-settings-panel,
+  .login-settings-panel.is-open {
+    transition: none;
+  }
+}

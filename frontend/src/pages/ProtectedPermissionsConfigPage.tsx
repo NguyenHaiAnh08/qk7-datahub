@@ -11,8 +11,6 @@ import {
   X,
   Layers,
   ShieldAlert,
-  Check,
-  AlertCircle,
   ChevronDown,
   ChevronUp,
   ChevronLeft,
@@ -20,7 +18,6 @@ import {
   ArrowRight,
   FileText,
   Users,
-  KeyRound,
   Shield,
   Sparkles,
   Fingerprint,
@@ -32,7 +29,7 @@ import {
   Library,
   Gauge,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { approvalService } from '../services/approvalService';
 import { permissionService } from '../services/permissionService';
 import { toast } from '../components/common/Toast';
@@ -213,6 +210,160 @@ const getRiskSeverity = (code: string) => {
     color: 'text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700',
     dot: 'bg-emerald-500',
   };
+};
+
+// ─── CÔNG TẮC KHÓA BẢO VỆ (CHUYỂN MÀU ĐỎ ⇄ XANH LÁ MƯỢT MÀ) ───────────────
+interface PermissionLockSwitchProps {
+  isProtected: boolean;
+  isBusy: boolean;
+  onToggle: () => void;
+}
+
+const PermissionLockSwitch: React.FC<PermissionLockSwitchProps> = ({
+  isProtected,
+  isBusy,
+  onToggle,
+}) => {
+  const prefersReducedMotion = useReducedMotion();
+  const prevProtectedRef = useRef(isProtected);
+  const [pulse, setPulse] = useState<{ id: number; tone: 'emerald' | 'rose' } | null>(null);
+
+  useEffect(() => {
+    if (prevProtectedRef.current === isProtected) return;
+    prevProtectedRef.current = isProtected;
+
+    if (prefersReducedMotion) return;
+    const tone: 'emerald' | 'rose' = isProtected ? 'rose' : 'emerald';
+    setPulse({ id: Date.now(), tone });
+    const timer = window.setTimeout(() => setPulse(null), 460);
+    return () => window.clearTimeout(timer);
+  }, [isProtected, prefersReducedMotion]);
+
+  const springTransition = prefersReducedMotion
+    ? { duration: 0.01 }
+    : { type: 'spring' as const, stiffness: 460, damping: 30, mass: 0.75 };
+
+  const iconTransition = prefersReducedMotion
+    ? { duration: 0.01 }
+    : { duration: 0.16, ease: [0.22, 1, 0.36, 1] as const };
+
+  return (
+    <div className="relative inline-flex items-center justify-center shrink-0">
+      {/* Vòng xung lan tỏa khi chuyển trạng thái Đỏ (Khóa) ⇄ Xanh lá (Chưa khóa) */}
+      <AnimatePresence>
+        {pulse && (
+          <motion.span
+            key={pulse.id}
+            aria-hidden="true"
+            initial={{ opacity: 0.55, scale: 0.94 }}
+            animate={{ opacity: 0, scale: 1.24 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.44, ease: [0.16, 1, 0.3, 1] }}
+            className={`pointer-events-none absolute -inset-1 rounded-full border-2 ${
+              pulse.tone === 'emerald'
+                ? 'border-emerald-500/80 bg-emerald-400/20'
+                : 'border-rose-500/80 bg-rose-400/20'
+            }`}
+          />
+        )}
+      </AnimatePresence>
+
+      <button
+        type="button"
+        disabled={isBusy}
+        onClick={onToggle}
+        className={`group relative isolate inline-flex h-7 w-[54px] shrink-0 cursor-pointer items-center overflow-hidden rounded-full p-0.5 transition-shadow duration-300 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 disabled:cursor-wait disabled:opacity-80 ${
+          isProtected
+            ? 'shadow-[0_2px_10px_-2px_rgba(225,29,72,0.48)] ring-1 ring-inset ring-rose-700/25 focus-visible:ring-rose-500'
+            : 'shadow-[0_2px_10px_-2px_rgba(16,185,129,0.48)] ring-1 ring-inset ring-emerald-700/25 focus-visible:ring-emerald-500'
+        }`}
+        role="switch"
+        aria-checked={isProtected}
+        aria-label={isProtected ? 'Đang khóa bảo vệ, bấm để mở khóa tự do' : 'Chưa khóa tự do, bấm để bật khóa bảo vệ'}
+        title={isProtected ? 'Bấm để mở khóa (Chưa khóa - Tự do)' : 'Bấm để bật khóa bảo vệ 2 tầng'}
+      >
+        <span className="sr-only">Chuyển đổi khóa bảo vệ</span>
+
+        {/* Lớp nền Đỏ Quân Kỳ (trạng thái Đang Khóa Bảo Vệ) */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-rose-600 via-rose-500 to-red-600 transition-[filter] duration-200 group-hover:brightness-105"
+        />
+
+        {/* Lớp phủ Xanh Lá Quân Đội (trạng thái Chưa Khóa - Tự Do) quét mượt từ phải sang trái theo nút trượt */}
+        <motion.span
+          aria-hidden="true"
+          initial={false}
+          animate={{ scaleX: isProtected ? 0 : 1 }}
+          transition={springTransition}
+          style={{ transformOrigin: 'right center' }}
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-emerald-600 via-emerald-500 to-green-500 transition-[filter] duration-200 group-hover:brightness-105"
+        />
+
+        {/* Biểu tượng gợi ý trạng thái ẩn nhẹ trên rãnh trượt */}
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute left-1.5 z-10 flex items-center justify-center text-white/80 transition-opacity duration-200 ${
+            isProtected ? 'opacity-80' : 'opacity-0'
+          }`}
+        >
+          <Unlock className="w-3 h-3 stroke-[2.25]" />
+        </span>
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute right-1.5 z-10 flex items-center justify-center text-white/85 transition-opacity duration-200 ${
+            isProtected ? 'opacity-0' : 'opacity-80'
+          }`}
+        >
+          <Lock className="w-3 h-3 stroke-[2.25]" />
+        </span>
+
+        {/* Núm trượt trắng đàn hồi kèm hiệu ứng xoay chuyển biểu tượng Khóa ⇄ Mở khóa */}
+        <motion.span
+          aria-hidden="true"
+          initial={false}
+          animate={{ x: isProtected ? 26 : 0 }}
+          whileTap={isBusy || prefersReducedMotion ? undefined : { scale: 0.92 }}
+          transition={springTransition}
+          className="pointer-events-none relative z-20 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white shadow-[0_2px_6px_rgba(15,23,42,0.28)]"
+        >
+          {isBusy && (
+            <span
+              className={`absolute inset-0 rounded-full border-2 border-transparent animate-spin ${
+                isProtected ? 'border-t-rose-500' : 'border-t-emerald-500'
+              }`}
+            />
+          )}
+
+          <AnimatePresence mode="wait" initial={false}>
+            {isProtected ? (
+              <motion.span
+                key="locked"
+                initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.55, rotate: -28 }}
+                animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.55, rotate: 24 }}
+                transition={iconTransition}
+                className="flex items-center justify-center"
+              >
+                <Lock className="w-3.5 h-3.5 text-rose-600 stroke-[2.5]" />
+              </motion.span>
+            ) : (
+              <motion.span
+                key="unlocked"
+                initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.55, rotate: 28 }}
+                animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.55, rotate: -24 }}
+                transition={iconTransition}
+                className="flex items-center justify-center"
+              >
+                <Unlock className="w-3.5 h-3.5 text-emerald-600 stroke-[2.5]" />
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </motion.span>
+      </button>
+    </div>
+  );
 };
 
 export const ProtectedPermissionsConfigPage: React.FC = () => {
@@ -396,12 +547,6 @@ export const ProtectedPermissionsConfigPage: React.FC = () => {
     selectGroupAndScroll(allNavOptions[nextIndex]);
   };
 
-  const handlePrevGroup = () => {
-    const currentIndex = allNavOptions.indexOf(selectedGroup);
-    const prevIndex = (currentIndex - 1 + allNavOptions.length) % allNavOptions.length;
-    selectGroupAndScroll(allNavOptions[prevIndex]);
-  };
-
   const nextGroupLabel = useMemo(() => {
     const currentIndex = allNavOptions.indexOf(selectedGroup);
     const nextKey = allNavOptions[(currentIndex + 1) % allNavOptions.length];
@@ -455,7 +600,7 @@ export const ProtectedPermissionsConfigPage: React.FC = () => {
   return (
     <div className="space-y-4">
       {/* ── 1. EXECUTIVE SECURITY HEADER (THÍCH ỨNG LIGHT & DARK MODE) ── */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-emerald-50/90 via-white to-teal-50/70 dark:from-slate-900 dark:via-slate-900 dark:to-emerald-950/70 border border-emerald-200/80 dark:border-slate-800 shadow-xs relative overflow-hidden">
+      <div data-tour="adm-pp-head" className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-emerald-50/90 via-white to-teal-50/70 dark:from-slate-900 dark:via-slate-900 dark:to-emerald-950/70 border border-emerald-200/80 dark:border-slate-800 shadow-xs relative overflow-hidden">
         {/* Họa tiết an ninh chìm phía sau */}
         <div className="absolute right-0 top-0 bottom-0 w-96 bg-[radial-gradient(circle_at_top_right,rgba(16,185,129,0.12),transparent_70%)] pointer-events-none" />
         <div className="absolute right-8 top-1/2 -translate-y-1/2 opacity-5 dark:opacity-10 pointer-events-none">
@@ -498,7 +643,7 @@ export const ProtectedPermissionsConfigPage: React.FC = () => {
       </div>
 
       {/* ── 2. QUICK STATS HUD (CHỈ SỐ AN NINH TÁC CHIẾN) ── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+      <div data-tour="adm-pp-stats" className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
         {/* Thẻ 1: Tổng số quyền hạn */}
         <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 shadow-xs flex items-center justify-between">
           <div>
@@ -570,7 +715,7 @@ export const ProtectedPermissionsConfigPage: React.FC = () => {
       </div>
 
       {/* ── 3. TACTICAL TOOLBAR (TÌM KIẾM & BỘ LỌC ĐA NĂNG) ── */}
-      <div className="p-3 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
+      <div data-tour="adm-pp-toolbar" className="p-3 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
           {/* Ô tìm kiếm */}
           <div className="relative flex-1">
@@ -612,14 +757,14 @@ export const ProtectedPermissionsConfigPage: React.FC = () => {
                 label: 'Chưa khóa',
                 count: stats.unlockedCount,
                 icon: <Unlock className="w-3 h-3" />,
-                activeTone: 'amber',
+                activeTone: 'emerald',
               },
             ]}
           />
         </div>
 
         {/* Lọc theo Phân hệ Pills với nút điều hướng siêu mượt */}
-        <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80">
+        <div data-tour="adm-pp-modules" className="pt-2 border-t border-slate-100 dark:border-slate-800/80">
           <div className="flex items-center gap-1.5 sm:gap-2">
             <span className="text-[10.5px] uppercase font-bold text-slate-500 dark:text-slate-400 shrink-0 flex items-center gap-1.5 select-none pl-0.5">
               <Layers className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -641,10 +786,18 @@ export const ProtectedPermissionsConfigPage: React.FC = () => {
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
 
-            {/* Vùng thanh cuộn chứa các Phân hệ Pills */}
+            {/* Vùng thanh cuộn chứa các Phân hệ Pills — min-w-0 & fade mềm tránh cắt sát mũi tên */}
             <div
               ref={pillsContainerRef}
-              className="flex items-center gap-1.5 overflow-x-auto py-1 scroll-smooth no-scrollbar flex-1"
+              className="flex items-center gap-1.5 overflow-x-auto py-1 scroll-smooth no-scrollbar flex-1 min-w-0 pr-2"
+              style={
+                canScrollLeft || canScrollRight
+                  ? {
+                      maskImage: `linear-gradient(to right, ${canScrollLeft ? 'transparent 0, black 18px' : 'black 0'}, ${canScrollRight ? 'black calc(100% - 22px), transparent 100%' : 'black 100%'})`,
+                      WebkitMaskImage: `linear-gradient(to right, ${canScrollLeft ? 'transparent 0, black 18px' : 'black 0'}, ${canScrollRight ? 'black calc(100% - 22px), transparent 100%' : 'black 100%'})`,
+                    }
+                  : undefined
+              }
             >
               <button
                 type="button"
@@ -767,7 +920,7 @@ export const ProtectedPermissionsConfigPage: React.FC = () => {
             const isBatchBusy = batchLoading === groupCode;
 
             return (
-              <div
+              <div data-tour="adm-pp-group"
                 key={groupCode}
                 className="bg-white dark:bg-slate-900/90 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs transition"
               >
@@ -791,7 +944,7 @@ export const ProtectedPermissionsConfigPage: React.FC = () => {
                               ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30'
                               : groupLockedCount > 0
                               ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30'
-                              : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
+                              : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30'
                           }`}
                         >
                           {groupLockedCount}/{groupTotal} đã khóa
@@ -804,7 +957,7 @@ export const ProtectedPermissionsConfigPage: React.FC = () => {
                   </div>
 
                   {/* Cụm nút tác chiến phân khu */}
-                  <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+                  <div data-tour="adm-pp-group-actions" className="flex items-center gap-2 self-end sm:self-center shrink-0">
                     <button
                       type="button"
                       disabled={isBatchBusy || togglingId !== null}
@@ -855,10 +1008,10 @@ export const ProtectedPermissionsConfigPage: React.FC = () => {
                         return (
                           <div
                             key={p.permission_id}
-                            className={`p-3 sm:px-4 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
+                            className={`p-3 sm:px-4 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors duration-300 ${
                               isProtected
                                 ? 'bg-rose-50/20 dark:bg-rose-950/5 hover:bg-rose-50/40 dark:hover:bg-rose-950/10'
-                                : 'hover:bg-slate-50/60 dark:hover:bg-slate-800/30'
+                                : 'bg-emerald-50/15 dark:bg-emerald-950/5 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/15'
                             }`}
                           >
                             {/* Cột trái: Thông tin mã quyền, tên & rủi ro */}
@@ -877,17 +1030,25 @@ export const ProtectedPermissionsConfigPage: React.FC = () => {
                                 </span>
 
                                 {/* Badge trạng thái bảo vệ */}
-                                {isProtected ? (
-                                  <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30 font-bold">
-                                    <Lock className="w-2.5 h-2.5" />
-                                    <span>YÊU CẦU PHÊ DUYỆT</span>
-                                  </span>
-                                ) : (
-                                  <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 font-semibold">
-                                    <Unlock className="w-2.5 h-2.5" />
-                                    <span>THỰC THI TRỰC TIẾP</span>
-                                  </span>
-                                )}
+                                <span
+                                  className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full border font-bold transition-colors duration-300 ${
+                                    isProtected
+                                      ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30'
+                                      : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                                  }`}
+                                >
+                                  {isProtected ? (
+                                    <>
+                                      <Lock className="w-2.5 h-2.5" />
+                                      <span>YÊU CẦU PHÊ DUYỆT</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Unlock className="w-2.5 h-2.5" />
+                                      <span>THỰC THI TRỰC TIẾP</span>
+                                    </>
+                                  )}
+                                </span>
                               </div>
 
                               <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
@@ -902,46 +1063,34 @@ export const ProtectedPermissionsConfigPage: React.FC = () => {
                             </div>
 
                             {/* Cột phải: Tactical Cyber Toggle Switch */}
-                            <div className="flex items-center gap-3 self-end sm:self-center shrink-0">
+                            <div data-tour="adm-pp-toggle" className="flex items-center gap-3 self-end sm:self-center shrink-0">
                               <div className="text-right hidden md:block">
-                                <span className={`text-[11px] font-bold block ${isProtected ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400'}`}>
+                                <span
+                                  className={`text-[11px] font-bold block transition-colors duration-300 ${
+                                    isProtected
+                                      ? 'text-rose-600 dark:text-rose-400'
+                                      : 'text-emerald-700 dark:text-emerald-400'
+                                  }`}
+                                >
                                   {isProtected ? 'Đang Khóa Bảo Vệ' : 'Chưa Khóa (Tự Do)'}
                                 </span>
-                                <span className="text-[9.5px] text-slate-400 block">
+                                <span
+                                  className={`text-[9.5px] block transition-colors duration-300 ${
+                                    isProtected
+                                      ? 'text-rose-500/75 dark:text-rose-400/75'
+                                      : 'text-emerald-600/80 dark:text-emerald-400/75'
+                                  }`}
+                                >
                                   {isProtected ? 'Chờ Admin duyệt' : 'Không cần kiểm duyệt'}
                                 </span>
                               </div>
 
-                              {/* Nút Toggle dạng Switch Tactical Switch */}
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => toggle(p.permission_id)}
-                                className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden disabled:opacity-60 shadow-xs active:scale-95 ${
-                                  isProtected
-                                    ? 'bg-rose-600 hover:bg-rose-500 shadow-rose-600/30'
-                                    : 'bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600'
-                                }`}
-                                role="switch"
-                                aria-checked={isProtected}
-                                title={isProtected ? 'Bấm để tắt khóa bảo vệ' : 'Bấm để bật khóa bảo vệ 2 tầng'}
-                              >
-                                <span className="sr-only">Chuyển đổi khóa bảo vệ</span>
-                                <span
-                                  aria-hidden="true"
-                                  className={`pointer-events-none inline-flex h-6 w-6 shrink-0 transform items-center justify-center rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
-                                    isProtected ? 'translate-x-5' : 'translate-x-0'
-                                  }`}
-                                >
-                                  {isBusy ? (
-                                    <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-600" />
-                                  ) : isProtected ? (
-                                    <Lock className="w-3.5 h-3.5 text-rose-600 stroke-[2.5]" />
-                                  ) : (
-                                    <Unlock className="w-3.5 h-3.5 text-slate-400" />
-                                  )}
-                                </span>
-                              </button>
+                              {/* Nút Toggle chuyển màu Đỏ (Khóa) ⇄ Xanh lá (Chưa khóa) */}
+                              <PermissionLockSwitch
+                                isProtected={isProtected}
+                                isBusy={isBusy}
+                                onToggle={() => toggle(p.permission_id)}
+                              />
                             </div>
                           </div>
                         );

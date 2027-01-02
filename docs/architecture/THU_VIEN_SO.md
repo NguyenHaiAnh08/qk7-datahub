@@ -27,7 +27,7 @@ Nhãn kiểm chứng dùng trong tài liệu: **[Chạy]** đã kiểm chứng t
 ```mermaid
 flowchart LR
   subgraph Client["Trình duyệt (PC Widescreen / iPad Air M4)"]
-    P1["LibraryPage (/library)<br/>Kệ sách 5x6 · KPI luôn mở · Lọc 1 chạm"]
+    P1["LibraryPage (/library)<br/>Tiếp tục đọc · Kệ sách 5x6 · Lọc 1 chạm"]
     P2["LibraryReadingPage (/library/reading)<br/>Tủ sách cá nhân (4 tab)"]
     RD["LibraryBookReader + LibraryFlipbookStage<br/>Đọc 3D · 1 trang mượt · Cuộn dọc · Tập trung"]
     AD["AdminDashboardPage (/admin-dashboard)<br/>Khung 3: Tổng Quan Thư Viện Số"]
@@ -72,16 +72,16 @@ flowchart LR
 
 | Tệp | Nhiệm vụ |
 |---|---|
-| `pages/LibraryPage.tsx` | Trang chính Thư viện số (`/library`, redirect từ `/thu-vien-so`): tiêu đề điều hành, `LibraryOverview` luôn mở, kệ sách `30` cuốn/trang, thùng rác, lọc/sắp xếp và đồng bộ live qua `LIBRARY_ENGAGEMENT_EVENT` |
+| `pages/LibraryPage.tsx` | Trang chính Thư viện số (`/library`, redirect từ `/thu-vien-so`): tập trung hoàn toàn cho độc giả (dải *Tiếp tục đọc*, kệ sách `30` cuốn/trang, lọc/sắp xếp 1 chạm, thùng rác và đồng bộ live qua `LIBRARY_ENGAGEMENT_EVENT`; không hiển thị khối KPI quản trị) |
 | `pages/LibraryReadingPage.tsx` | **Tủ sách cá nhân** (`/library/reading`, bắt buộc đăng nhập): 4 tab (`Đang đọc`, `Đã đọc xong`, `Yêu thích`, `Tất cả đã đọc`), mở thẳng Phòng đọc 3D |
-| `pages/AdminDashboardPage.tsx` | Bổ sung **Khung 3: Tổng Quan Thư Viện Số** (4 KPI + 2 biểu đồ cân đối: *Thể loại* và *Top Cuốn Sách Được Đọc Nhiều Nhất*) |
+| `pages/AdminDashboardPage.tsx` | **Khung 3: Tổng Quan Thư Viện Số** tái sử dụng trực tiếp `LibraryOverview` (`mode="dashboard"`): 4 thẻ KPI mới + biểu đồ Donut *Cơ cấu theo thể loại* + *Tài liệu nổi bật* Top 5 (*Đọc nhiều nhất* / *Yêu thích nhất*), bấm mở trực tiếp sang `/library` |
 | `components/library/LibraryShelfGrid.tsx` | Lưới kệ sách `5` cuốn/hàng ngang (`lg:grid-cols-5`), hook `useHorizontalPager`, dải *Tiếp tục đọc* `3` cuốn/khung, dải lọc thể loại ghim cố định `Tất cả` & `♥ Yêu thích` |
 | `components/library/LibraryBookReader.tsx` | Vỏ Phòng đọc sách 3D: thanh công cụ, gộp **Toàn màn hình + Tập trung** (`F`), nút thoát `X` ngoài lề, thanh Scrubber đáy có ảnh thu nhỏ & ghim vàng kẹp trang, 4 ngăn kéo offline (`Mục lục`, `Lưới trang`, `Tìm kiếm`, `Kẹp trang`) |
 | `components/library/LibraryFlipbookStage.tsx` | Sân khấu hiển thị 2 chế độ: `StPageFlip` (`page-flip@2.0.7`) mở đôi 2 trang 3D và `.lbr-single-stage` lá giấy trượt mượt 1 trang đơn; con lăn chuột zoom `75%–200%`; Lazy LRU Bitmap Cache (`≤ 18` trang) |
 | `components/library/LibraryBookReader.css` | Stylesheet tĩnh cho `StPageFlip` (tuân thủ CSP Nonce), cô lập tuyệt đối 3 nền đọc (`day` / `sepia` / `night`), chống nhấp nháy thanh cuộn khi lật trang |
 | `components/library/LibraryBookDetailModal.tsx` | Cửa sổ chi tiết sách: bìa lớn, tem `MỚI`, biên mục, tóm tắt, `HeartBurstButton` dạng `pill`, nút đọc tiếp |
 | `components/library/LibraryCover.tsx` | Hiển thị ảnh bìa JPEG hoặc tự sinh **Bìa cứng Quân sự QK7** khi chưa có bìa, lỗi tải hoặc ảnh gốc nhỏ `< 90px` |
-| `components/library/LibraryOverview.tsx` | 4 thẻ KPI + 2 bảng phân bổ (*Đơn vị* & *Cơ cấu thư viện*) luôn mở sẵn (`defaultShowCharts = true`, `max-h-[260px]`) |
+| `components/library/LibraryOverview.tsx` & `LibraryAnalyticsModal.tsx` | 4 thẻ KPI tổng quan (*Kho tài liệu*, *Lượt mở đọc trực tuyến* kèm thanh độ phủ sách có nhãn rõ, *Độc giả khai thác thư viện* tính tỷ lệ % trên tổng quân nhân hoạt động + độ sâu đọc TB, *Chất lượng biên mục*) + 2 khung phân tích (`6+6` cột): *Cơ cấu theo thể loại* (SVG Donut) & *Tài liệu nổi bật* (Top 5) + hộp thoại phân tích chi tiết dành riêng cho Admin/Chỉ huy/IT (*Chi tiết từng độc giả* & *Đánh giá hiệu quả kho sách + xu hướng 7 ngày*) |
 | `components/library/LibraryTable.tsx` | Chế độ xem dạng bảng kèm tem `MỚI`, lượt đọc, số kẹp trang và `HeartBurstButton` dạng `icon` |
 | `components/library/LibraryFormModal.tsx` & `LibraryCategoryModal.tsx` | Form đăng tải/chỉnh sửa sách (chọn bìa riêng hoặc bìa tự động, AI gợi ý từ PDF) và quản trị danh mục thể loại |
 | `components/common/HeartBurstButton.tsx` & `.css` | Vi thành phần nút Yêu thích (Lucian UX/UI Prompt #022 — MIT License), 4 biến thể (`inline`, `pill`, `reader`, `icon`) |

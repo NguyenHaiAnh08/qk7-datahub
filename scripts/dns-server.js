@@ -16,6 +16,7 @@ const dgram = require('dgram');
 const net = require('net');
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const ENV_PATHS = [
@@ -108,14 +109,14 @@ function loadConfig(forceLog = false) {
   if (isValidIPv4(nextIp)) {
     state.serverIp = nextIp;
   } else {
-    console.warn(`[DNS] ⚠️ SERVER_IP "${nextIp}" không phải IPv4 hợp lệ, giữ nguyên ${state.serverIp}`);
+    console.warn(`[DNS] CẢNH BÁO: SERVER_IP "${nextIp}" không phải IPv4 hợp lệ, giữ nguyên ${state.serverIp}`);
   }
   state.serverDomain = nextDomain;
   state.baseZone = nextBaseZone;
   state.upstream = nextUpstream;
 
   if (forceLog || ipChanged) {
-    console.log(`[DNS] 🔄 Cấu hình phân giải: ${state.serverDomain} (*.${state.baseZone}, tqsqk7.cntt) -> ${state.serverIp} (TTL ${DNS_TTL}s)`);
+    console.log(`[DNS] Cấu hình phân giải: ${state.serverDomain} (*.${state.baseZone}, tqsqk7.cntt) -> ${state.serverIp} (TTL ${DNS_TTL}s)`);
     console.log(`[DNS]    Chế độ ngoài miền: ${state.upstream ? `Chuyển tiếp nội bộ tới ${state.upstream}:53` : '100% Air-Gapped (Trả NXDOMAIN tức thì)'}`);
   }
 }
@@ -268,6 +269,18 @@ function handleDnsPacket(msg, remoteAddr, sendReply) {
 }
 
 // ─── Khởi tạo cấu hình & Theo dõi thay đổi .env ───
+// Chỉ cửa sổ do start-dns.bat mở (--setup-window "<tên cửa sổ>"): đổi phông đủ dấu, tắt chế độ chọn chữ.
+// Phải xong trước khi in chữ; sau đó không mở thêm PowerShell trong cửa sổ này (phông sẽ bị đặt lại).
+if (process.platform === 'win32' && cliArgs['setup-window'] && process.stdout.isTTY) {
+  try {
+    execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'console-setup.ps1')], { stdio: 'inherit' });
+  } catch (err) {
+    console.warn(`[DNS] CẢNH BÁO: Không chỉnh được cửa sổ lệnh (${err.message})`);
+  }
+  process.title = cliArgs['setup-window']; // PowerShell vừa ghi đè tên cửa sổ, đặt lại
+}
+
+console.log(`[DNS] Đang khởi động TQS QK7 Internal Authoritative DNS Server (:${DNS_PORT})...`);
 loadConfig(true);
 setInterval(() => loadConfig(false), 3000);
 
@@ -282,7 +295,7 @@ udpServer.on('message', (msg, rinfo) => {
 
 udpServer.on('error', (err) => {
   if (err.code === 'EACCES' || err.code === 'EADDRINUSE') {
-    console.error(`[DNS:UDP:${DNS_PORT}] ❌ Không thể mở cổng ${DNS_PORT} (${err.code}).`);
+    console.error(`[DNS:UDP:${DNS_PORT}] LỖI: Không thể mở cổng ${DNS_PORT} (${err.code}).`);
     console.error('   - Hãy chạy với quyền Administrator (Run as Administrator).');
     console.error('   - Hoặc kiểm tra xem đã có dịch vụ DNS khác đang chạy trên cổng 53 chưa.');
     process.exit(1);
@@ -291,19 +304,26 @@ udpServer.on('error', (err) => {
 });
 
 udpServer.bind(DNS_PORT, DNS_BIND, () => {
-  console.log('');
-  console.log('  ╔══════════════════════════════════════════════════════════════════╗');
-  console.log('  ║  QK7 DataHub — MÁY CHỦ DNS NỘI BỘ TỰ CHỦ (PHƯƠNG ÁN 2)          ║');
-  console.log('  ╠══════════════════════════════════════════════════════════════════╣');
-  console.log(`  ║  Lắng nghe UDP/TCP : ${DNS_BIND}:${DNS_PORT}`);
-  console.log(`  ║  Tên miền nội bộ   : ${state.serverDomain} -> ${state.serverIp}`);
-  console.log(`  ║  Cổng cài chứng chỉ: http://${state.serverDomain}/ca`);
-  console.log(`  ║  Trang truy cập    : https://${state.serverDomain}`);
-  console.log('  ╠══════════════════════════════════════════════════════════════════╣');
-  console.log(`  ║  Hướng dẫn Router  : Đặt Primary DNS = ${state.serverIp} trong DHCP`);
-  console.log('  ║  Hiệu lực          : Mọi PC & iPad Air M4 tự nhận, không sửa hosts');
-  console.log('  ╚══════════════════════════════════════════════════════════════════╝');
-  console.log('');
+  // Khung đóng đủ 4 cạnh; bề rộng co giãn theo dòng dài nhất vì IP và tên miền đổi theo .env
+  const sections = [
+    ['TQS QK7 DataHub — MÁY CHỦ DNS NỘI BỘ TỰ CHỦ'],
+    [
+      `Lắng nghe UDP/TCP : ${DNS_BIND}:${DNS_PORT}`,
+      `Tên miền nội bộ   : ${state.serverDomain} -> ${state.serverIp}`,
+      `Cổng cài chứng chỉ: http://${state.serverDomain}/ca`,
+      `Trang truy cập    : https://${state.serverDomain}`,
+    ],
+    [
+      `Hướng dẫn Router  : Đặt Primary DNS = ${state.serverIp} trong DHCP`,
+      'Hiệu lực          : Mọi PC & iPad Air M4 tự nhận, không sửa hosts',
+    ],
+  ];
+  const width = Math.max(66, ...sections.flat().map((text) => text.length + 4));
+  const rule = (left, right) => `  ${left}${'═'.repeat(width)}${right}`;
+  const body = sections
+    .map((rows) => rows.map((text) => `  ║  ${text.padEnd(width - 2)}║`).join('\n'))
+    .join(`\n${rule('╠', '╣')}\n`);
+  console.log(['', rule('╔', '╗'), body, rule('╚', '╝'), ''].join('\n'));
 });
 
 // ─── 2. TCP DNS Server (:53 — Dự phòng chuẩn RFC 1035) ───
@@ -329,7 +349,7 @@ const tcpServer = net.createServer((socket) => {
 });
 
 tcpServer.on('error', (err) => {
-  console.warn(`[DNS:TCP:${DNS_PORT}] ⚠️ Không mở được TCP DNS (${err.code}), UDP vẫn hoạt động bình thường.`);
+  console.warn(`[DNS:TCP:${DNS_PORT}] CẢNH BÁO: Không mở được TCP DNS (${err.code}), UDP vẫn hoạt động bình thường.`);
 });
 
 tcpServer.listen(DNS_PORT, DNS_BIND);

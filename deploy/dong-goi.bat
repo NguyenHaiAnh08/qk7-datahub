@@ -59,7 +59,6 @@ echo [5/5] Kiem tra goi...
 set "MISS="
 if not exist "%OUT%\backend\server.js" set "MISS=%MISS% backend\server.js"
 if not exist "%OUT%\backend\public\index.html" set "MISS=%MISS% backend\public\index.html"
-if not exist "%OUT%\backend\migrations" set "MISS=%MISS% backend\migrations"
 if not exist "%OUT%\deploy\https\may-chu\certs\server.crt" set "MISS=%MISS% certs\server.crt"
 if not exist "%OUT%\deploy\https\may-chu\certs\server.key" set "MISS=%MISS% certs\server.key"
 if defined MISS (

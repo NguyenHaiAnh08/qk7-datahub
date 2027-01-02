@@ -27,6 +27,21 @@ LAYER_ANCHOR = "Nơi nhận"
 SIGN_MIN_LEFT = 0.40
 
 
+def layer_is_broken(text: str) -> bool:
+    """Lớp chữ hỏng mã (mất ToUnicode, ký tự cid/PUA/thay thế): đọc ra rác nên phải OCR lại."""
+    body = "".join(text.split())
+    if not body:
+        return False
+    if body.count("(cid:") >= 3:
+        return True
+    odd = sum(1 for c in body if c == "\ufffd" or "\ue000" <= c <= "\uf8ff" or ord(c) < 32 or "\u0080" <= c <= "\u009f")
+    if odd / len(body) > 0.05:
+        return True
+    letters = sum(c.isalpha() for c in body)
+    digits = sum(c.isdigit() for c in body)
+    return len(body) >= 200 and (letters + digits) / len(body) < 0.3
+
+
 def page_is_scan(page: pymupdf.Page) -> bool:
     """
     Trang quét: có ảnh phủ gần hết trang, hoặc không đủ chữ để đọc trực tiếp.
@@ -37,7 +52,8 @@ def page_is_scan(page: pymupdf.Page) -> bool:
     for info in page.get_image_info():
         if abs(pymupdf.Rect(info["bbox"]) & frame) > SCAN_IMAGE_COVER * area:
             return True
-    return len(page.get_text().strip()) <= MIN_TEXT_CHARS
+    layer = page.get_text().strip()
+    return len(layer) <= MIN_TEXT_CHARS or layer_is_broken(layer)
 
 
 def _has_text_anchor(page: pymupdf.Page) -> bool:

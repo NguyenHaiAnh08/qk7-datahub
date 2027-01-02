@@ -1,5 +1,5 @@
 import React from 'react';
-import { FileText, Eye, Download, Lock, Calendar, Building, HardDrive } from 'lucide-react';
+import { Eye, Lock } from 'lucide-react';
 import { DocumentItem } from '../../types';
 import { formatDate } from '../../utils/dateUtils';
 import { formatFileSize } from '../../utils/formatFileSize';
@@ -22,18 +22,19 @@ export const DocumentCard: React.FC<DocumentCardProps> = ({
 }) => {
   const isRestricted = (document.security_level_id || 1) > userClearanceLevel;
 
+  // Mã hóa màu 5 cấp độ mật phân hệ Văn bản số (riêng Văn bản số: Công khai Cấp 1 mang màu Xanh lá Emerald)
   const getLevelBadgeClass = (lv: number) => {
     switch (lv) {
       case 5:
-        return 'bg-red-500/15 text-red-700 dark:text-red-400 border-red-500/30';
+        return 'bg-red-700/15 text-[#b91c1c] dark:bg-red-500/20 dark:text-red-400 border-red-700/35';
       case 4:
-        return 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30';
+        return 'bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/35';
       case 3:
-        return 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30';
+        return 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/35';
       case 2:
-        return 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30';
+        return 'bg-sky-50 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300 border-sky-300 dark:border-sky-500/35';
       default:
-        return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30';
+        return 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 border-emerald-300 dark:border-emerald-500/35';
     }
   };
 
@@ -47,8 +48,11 @@ export const DocumentCard: React.FC<DocumentCardProps> = ({
       <div>
         {/* Top Badges */}
         <div className="flex items-center justify-between gap-2 mb-2.5">
-          <span className="font-mono text-xs font-semibold px-1.5 py-0.5 rounded text-amber-800 bg-amber-500/10 border border-amber-600/25 dark:text-amber-400 dark:bg-amber-500/10 dark:border-amber-500/25 tracking-wide truncate">
-            {document.document_code}
+          <span
+            data-u308-ph={document.file_id}
+            className="font-mono text-xs font-semibold px-1.5 py-0.5 rounded text-amber-800 bg-amber-500/10 border border-amber-600/25 dark:text-amber-400 dark:bg-amber-500/10 dark:border-amber-500/25 tracking-wide truncate"
+          >
+            {document.document_code || '—'}
           </span>
           <span
             className={`text-[10px] font-bold px-2 py-0.5 rounded border shrink-0 ${getLevelBadgeClass(
@@ -135,7 +139,7 @@ export const DocumentCard: React.FC<DocumentCardProps> = ({
                 } catch (_) {}
                 onPreview(document);
               }}
-              className="flex-1 min-h-[40px] py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
+              className="qk7-ipad-touch-btn flex-1 min-h-[40px] py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
             >
               <Eye className="w-3.5 h-3.5" />
               <span>Xem văn bản PDF</span>

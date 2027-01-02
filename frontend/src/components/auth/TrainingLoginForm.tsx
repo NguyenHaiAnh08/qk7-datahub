@@ -1,5 +1,5 @@
 /* <!-- Tactical Training Gateway Login Form · Trường Quân Sự Quân Khu 7 --> */
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import {
   Lock,
   GraduationCap,
@@ -7,18 +7,15 @@ import {
   EyeOff,
   UserCheck,
   Loader2,
-  Monitor,
-  ShieldAlert,
 } from 'lucide-react';
 import { authService } from '../../services/authService';
 import { useAuth } from '../../hooks/useAuth';
-import { isUserAdmin, getDestinationByRole } from '../../contexts/AuthContext';
+import { getDestinationByRole } from '../../contexts/AuthContext';
 import { User } from '../../types/user';
 import { useNavigate } from 'react-router-dom';
-import { ROUTE_PATHS } from '../../routes/routePaths';
 import { NotchedInput } from './NotchedInput';
 import { FingerprintScanModal } from '../users/FingerprintScanModal';
-import { DEMO_ACCOUNTS } from './LoginForm';
+import { QuickAccounts, useQuickAccounts } from './QuickAccounts';
 
 export interface TrainingLoginFormProps {
   onSuccess?: (user: User) => void;
@@ -26,57 +23,16 @@ export interface TrainingLoginFormProps {
   onForgotPassword?: () => void;
 }
 
-// Tài khoản kiểm thử vào Hệ Thống Quản Lý Đào Tạo — cổng giám sát CHỈ dành cho:
-//   ROL-01 (Admin / Quản trị viên), ROL-02 (Chỉ huy) và ROL-06 (Nhân viên IT).
-// Toàn bộ vai trò Giảng viên (ROL-07) và các vai trò khác đăng nhập tại Trung Tâm Dữ Liệu Số.
-export type TrainingDemoKey = 'chihuy' | 'it' | 'admin';
-
-export const TRAINING_DEMO_ACCOUNTS: Record<
-  TrainingDemoKey,
-  {
-    id: string;
-    code: string;
-    title: string;
-    subtitle: string;
-    label: string;
-    roleName: string;
-  }
-> = {
-  chihuy: {
-    id: DEMO_ACCOUNTS.chihuy.id,
-    code: '002',
-    title: DEMO_ACCOUNTS.chihuy.title,
-    subtitle: 'Cấp 5 • Tuyệt Mật',
-    label: DEMO_ACCOUNTS.chihuy.label,
-    roleName: DEMO_ACCOUNTS.chihuy.roleName,
-  },
-  it: {
-    id: DEMO_ACCOUNTS.it.id,
-    code: '006',
-    title: DEMO_ACCOUNTS.it.title,
-    subtitle: 'Cấp 5 • Kỹ thuật, Toàn quyền',
-    label: DEMO_ACCOUNTS.it.label,
-    roleName: DEMO_ACCOUNTS.it.roleName,
-  },
-  admin: {
-    id: DEMO_ACCOUNTS.admin.id,
-    code: '001',
-    title: 'Quản trị viên',
-    subtitle: 'Toàn quyền Admin',
-    label: DEMO_ACCOUNTS.admin.label,
-    roleName: DEMO_ACCOUNTS.admin.roleName,
-  },
-};
-
 export const TrainingLoginForm: React.FC<TrainingLoginFormProps> = ({
   onSuccess,
   onToast,
 }) => {
+  const uid = useId();
   const navigate = useNavigate();
   const { saveUserSession } = useAuth();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [selectedDemo, setSelectedDemo] = useState<TrainingDemoKey | null>(null);
+  const quick = useQuickAccounts();
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   // Admin bắt buộc quét vân tay 2FA (backend trả 202) — dùng chung modal với cổng Dữ liệu số
@@ -93,11 +49,6 @@ export const TrainingLoginForm: React.FC<TrainingLoginFormProps> = ({
     setUsername(val);
     if (usernameError) setUsernameError('');
     if (passwordError) setPasswordError('');
-    const upper = val.trim().toUpperCase();
-    if (upper === 'USR-002') setSelectedDemo('chihuy');
-    else if (upper === 'USR-006') setSelectedDemo('it');
-    else if (upper === 'USR-001') setSelectedDemo('admin');
-    else setSelectedDemo(null);
   };
 
   const handlePasswordChange = (val: string) => {
@@ -106,16 +57,11 @@ export const TrainingLoginForm: React.FC<TrainingLoginFormProps> = ({
     if (usernameError) setUsernameError('');
   };
 
-  const quickFillDemo = (key: TrainingDemoKey) => {
-    setSelectedDemo(key);
+  const pickAccount = (name: string, pass: string) => {
     setUsernameError('');
     setPasswordError('');
-    const acc = TRAINING_DEMO_ACCOUNTS[key];
-    if (acc) {
-      setUsername(acc.id);
-      setPassword('123456789');
-      if (onToast) onToast(`Đã chọn tài khoản: ${acc.label}`, 'info');
-    }
+    setUsername(name);
+    setPassword(pass);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -154,22 +100,17 @@ export const TrainingLoginForm: React.FC<TrainingLoginFormProps> = ({
       const loggedInUser = res?.user || (await authService.getMe());
       saveUserSession(loggedInUser);
 
-      if (onToast) {
-        onToast(
-          `Chào mừng đồng chí ${loggedInUser.full_name || username} đã truy cập Hệ Thống Quản Lý Đào Tạo!`,
-          'success'
-        );
-      }
-
       if (onSuccess) {
         onSuccess(loggedInUser);
       } else {
-        // Cổng giám sát chỉ có Admin / Chỉ huy / Nhân viên IT (backend đã chặn vai trò khác)
-        if (isUserAdmin(loggedInUser)) {
-          navigate(ROUTE_PATHS.ADMIN, { replace: true });
-        } else {
-          navigate(getDestinationByRole(loggedInUser), { replace: true });
+        if (onToast) {
+          onToast(
+            `Chào mừng đồng chí ${loggedInUser.full_name || username} đã truy cập Hệ Thống Quản Lý Đào Tạo!`,
+            'success'
+          );
         }
+        // Cổng giám sát chỉ có Admin / Chỉ huy / Nhân viên IT (backend đã chặn vai trò khác)
+        navigate(getDestinationByRole(loggedInUser), { replace: true });
       }
     } catch (err: any) {
       console.error('[Đăng nhập Đào tạo thất bại]:', err?.message || err);
@@ -207,9 +148,12 @@ export const TrainingLoginForm: React.FC<TrainingLoginFormProps> = ({
     try {
       const me = await authService.getMe();
       saveUserSession(me);
-      if (onToast) onToast('Xác thực vân tay Quản trị viên thành công!', 'success');
-      if (onSuccess) onSuccess(me);
-      else navigate(isUserAdmin(me) ? ROUTE_PATHS.ADMIN : getDestinationByRole(me), { replace: true });
+      if (onSuccess) {
+        onSuccess(me);
+      } else {
+        if (onToast) onToast('Xác thực vân tay Quản trị viên thành công!', 'success');
+        navigate(getDestinationByRole(me), { replace: true });
+      }
     } catch (err: any) {
       if (onToast) onToast('Lỗi khi lấy thông tin người dùng sau khi xác thực: ' + err.message, 'error');
     }
@@ -220,29 +164,11 @@ export const TrainingLoginForm: React.FC<TrainingLoginFormProps> = ({
     <form onSubmit={handleSubmit} className="w-full space-y-3.5">
       <input type="hidden" name="_csrf" value="qk7_training_auth" />
 
-      {/* Header Phân Hệ Đào Tạo: Logo Trường Quân Sự QK7 + Tên Hệ Thống (Đồng bộ với Trung Tâm Dữ Liệu Số) */}
-      <div className="text-center mb-3.5">
-        <div className="inline-flex items-center justify-center mb-1.5">
-          <img
-            src="/Logo_QSQK7.png"
-            alt="Logo Trường Quân Sự Quân Khu 7"
-            style={{ aspectRatio: '1074 / 1465' }}
-            className="h-12 sm:h-14 w-auto object-contain drop-shadow-md"
-          />
-        </div>
-        <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight leading-tight">
-          Hệ Thống Quản Lý Đào Tạo
-        </h2>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-          Cổng Điều Hành Giám Sát — Admin • Chỉ huy • Nhân viên IT
-        </p>
-      </div>
-
       {/* Input Fields có lớp bọc .u025-training kích hoạt sắc Xanh Cobalt trong NotchedInput */}
       <div className="u025-training space-y-3.5">
         {/* Input Tài khoản Quản trị / Chỉ huy / Nhân viên IT */}
         <NotchedInput
-          id="training-username"
+          id={`${uid}-training-username`}
           name="training_username"
           autoComplete="username"
           label="Tài khoản Quản trị / Chỉ huy / Nhân viên IT"
@@ -257,7 +183,7 @@ export const TrainingLoginForm: React.FC<TrainingLoginFormProps> = ({
 
         {/* Input Mật khẩu */}
         <NotchedInput
-          id="training-password"
+          id={`${uid}-training-password`}
           name="training_password"
           autoComplete="current-password"
           label="Mật khẩu"
@@ -282,81 +208,16 @@ export const TrainingLoginForm: React.FC<TrainingLoginFormProps> = ({
         />
       </div>
 
-      {/* Tài khoản kiểm thử đào tạo nhanh — Đồng bộ 100% UX/UI với Trung Tâm Dữ Liệu Số */}
-      <div className="space-y-1.5 pt-0.5">
-        <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-          <span className="font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-400">
-            Tài khoản kiểm thử nhanh:
-          </span>
-          <span className="text-[10px] text-amber-700 dark:text-amber-400 font-mono font-medium">Pass: 123456789</span>
-        </div>
-
-        {/* 3 Tài khoản thuộc nhóm được cấp quyền vào Hệ Thống Quản Lý Đào Tạo: Chỉ huy, Nhân viên IT, Admin */}
-        <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
-          {/* 1. Chỉ huy (002) */}
-          <button
-            type="button"
-            onClick={() => quickFillDemo('chihuy')}
-            title="Đại tá Lương Nhật Thăng - Trưởng phòng Tham mưu - Hành chính"
-            className={`p-1.5 sm:p-2 rounded-xl border text-left transition flex items-center justify-between cursor-pointer ${
-              selectedDemo === 'chihuy'
-                ? 'bg-blue-50 dark:bg-blue-950/70 border-blue-500/60 text-blue-800 dark:text-blue-200 ring-1 ring-blue-500/40 shadow-xs'
-                : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700 dark:bg-slate-800/60 dark:hover:bg-slate-800 dark:border-slate-700/80 dark:text-slate-200'
-            }`}
-          >
-            <div className="min-w-0 pr-1">
-              <div className="font-bold text-xs flex items-center gap-1">
-                <span>Chỉ huy</span>
-                <span className="text-[10px] font-mono text-slate-400">002</span>
-              </div>
-              <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">Cấp 5 • Tuyệt Mật</div>
-            </div>
-            <UserCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-500 dark:text-blue-400 shrink-0" />
-          </button>
-
-          {/* 2. Nhân viên IT (006) */}
-          <button
-            type="button"
-            onClick={() => quickFillDemo('it')}
-            title="Trung sĩ Nguyễn Hải Anh - Nhân viên IT"
-            className={`p-1.5 sm:p-2 rounded-xl border text-left transition flex items-center justify-between cursor-pointer ${
-              selectedDemo === 'it'
-                ? 'bg-cyan-50 dark:bg-cyan-950/70 border-cyan-500/60 text-cyan-800 dark:text-cyan-200 ring-1 ring-cyan-500/40 shadow-xs'
-                : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700 dark:bg-slate-800/60 dark:hover:bg-slate-800 dark:border-slate-700/80 dark:text-slate-200'
-            }`}
-          >
-            <div className="min-w-0 pr-1">
-              <div className="font-bold text-xs flex items-center gap-1">
-                <span>Nhân viên IT</span>
-                <span className="text-[10px] font-mono text-slate-400">006</span>
-              </div>
-              <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">Cấp 5 • Kỹ thuật, Toàn quyền</div>
-            </div>
-            <Monitor className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-cyan-500 dark:text-cyan-400 shrink-0" />
-          </button>
-
-          {/* 3. Quản trị viên (001) — chiếm trọn hàng dưới cân đối lưới 2 cột */}
-          <button
-            type="button"
-            onClick={() => quickFillDemo('admin')}
-            title="Thiếu tá QNCN Nguyễn Mạnh Nam - Quản trị viên"
-            className={`col-span-2 p-1.5 sm:p-2 rounded-xl border text-left transition flex items-center justify-between cursor-pointer ${
-              selectedDemo === 'admin'
-                ? 'bg-amber-50 dark:bg-amber-950/70 border-amber-500/60 text-amber-800 dark:text-amber-200 ring-1 ring-amber-500/40 shadow-xs'
-                : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700 dark:bg-slate-800/60 dark:hover:bg-slate-800 dark:border-slate-700/80 dark:text-slate-200'
-            }`}
-          >
-            <div className="min-w-0 pr-1">
-              <div className="font-bold text-xs flex items-center gap-1">
-                <span>Quản trị viên</span>
-                <span className="text-[10px] font-mono text-amber-700 dark:text-amber-400 font-semibold bg-amber-500/10 px-1 rounded">001</span>
-              </div>
-              <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">Toàn quyền Admin</div>
-            </div>
-            <ShieldAlert className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-500 dark:text-amber-400 shrink-0" />
-          </button>
-        </div>
-      </div>
+      {/* Chỉ các vai trò được vào cổng Đào tạo: Chỉ huy, Nhân viên IT, Admin */}
+      {quick && (
+        <QuickAccounts
+          accounts={quick.accounts.filter((a) => a.training)}
+          password={quick.password}
+          current={username}
+          layout="grid"
+          onPick={pickAccount}
+        />
+      )}
 
       {/* Nút Đăng nhập chính - Màu Xanh Cobalt Quân Sự */}
       <button

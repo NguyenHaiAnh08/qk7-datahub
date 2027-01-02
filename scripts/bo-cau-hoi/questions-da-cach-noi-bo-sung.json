@@ -1,0 +1,49 @@
+{
+  "_ghi_chu": "Bộ BỔ SUNG đợt 3 (sau lượt đo nền 180 cách hỏi). Phủ các bẫy còn thiếu: viet_tat (viết tắt), moc-ngay (mốc ngày tháng/thời hạn), dao (đảo chủ ngữ). Các mục có hậu tố '+' dùng LẠI neo của câu chuẩn cùng số trong hai bộ trước (chỉ thêm cách hỏi mới, không thêm câu đáp án mới). match_mode: 'any' = trúng bất kỳ neo nào là đúng (mặc định). Với viet_tat: nếu chữ viết tắt không nằm nguyên văn trong dữ liệu, ghi nhận riêng là thiếu ánh xạ viết tắt, không tính là lỗi xếp hạng.",
+  "tai_lieu": [
+    { "van_ban": "216/2026/TT-BQP", "ten_goi": "theo thông tư 216/2026/TT-BQP", "items": [
+      { "id": "A1+", "chu_de": "ai cấp giấy phép (viết tắt)", "neo": ["Quyết định cấp, thu hồi giấy phép"], "match_mode": "any",
+        "hoi": [ { "kieu": "viet-tat", "q": "Ai cấp GP sử dụng thiết bị phát tín hiệu của xe QS?" } ] },
+      { "id": "D12+", "chu_de": "số bộ cấp phát (đảo chủ ngữ)", "neo": ["05 bộ"], "match_mode": "any",
+        "hoi": [ { "kieu": "dao", "q": "05 bộ thiết bị được cấp phát cho mỗi đơn vị nào?" } ] },
+      { "id": "D09+", "chu_de": "văn bản bị thay thế (đảo chủ ngữ)", "neo": ["Thông tư số 167/2018/TT-BQP"], "match_mode": "any",
+        "hoi": [ { "kieu": "dao", "q": "Thông tư số 167/2018/TT-BQP bị thay thế bởi văn bản nào?" } ] },
+      { "id": "D10+", "chu_de": "hạn báo cáo (mốc ngày)", "neo": ["trước ngày 15 tháng 12"], "match_mode": "any",
+        "hoi": [ { "kieu": "moc-ngay", "q": "Báo cáo thống kê phải gửi chậm nhất vào ngày tháng nào?" }, { "kieu": "moc-ngay", "q": "Tháng 12 hằng năm hạn nộp báo cáo là ngày mấy?" } ] }
+    ] },
+    { "van_ban": "65/2026/VBHN-NĐ-BQP", "ten_goi": "theo văn bản hợp nhất 65/2026/VBHN-NĐ-BQP về khu vực biên giới đất liền", "items": [
+      { "id": "B1+", "chu_de": "ai quy định mẫu biển báo (viết tắt)", "neo": ["Bộ trưởng Bộ Quốc phòng quy định mẫu biển báo"], "match_mode": "any",
+        "hoi": [ { "kieu": "viet-tat", "q": "Bộ trưởng BQP quy định mẫu biển báo KVBG phải không?" } ] },
+      { "id": "J2+", "chu_de": "ai xác định vành đai (đảo chủ ngữ)", "neo": ["Hội đồng nhân dân tỉnh biên giới đất liền xác định phạm vi vành đai biên giới"], "match_mode": "any",
+        "hoi": [ { "kieu": "dao", "q": "Phạm vi vành đai biên giới đất liền được ai xác định?" } ] },
+      { "id": "K2", "chu_de": "nghị định 34/2014 có hiệu lực (mốc ngày)", "neo": ["có hiệu lực kể từ ngày 15 tháng 6 năm 2014"], "match_mode": "any",
+        "hoi": [ { "kieu": "moc-ngay", "q": "Nghị định số 34/2014/NĐ-CP có hiệu lực từ ngày nào?" }, { "kieu": "moc-ngay", "q": "nghị định 34 năm 2014 bắt đầu có hiệu lực khi nào" }, { "kieu": "khong-dau", "q": "nghi dinh 34/2014 co hieu luc tu ngay nao" } ] }
+    ] },
+    { "van_ban": "137/2026/TT-BQP", "ten_goi": "theo thông tư 137/2026/TT-BQP", "items": [
+      { "id": "J9+", "chu_de": "ai cấp giấy chứng nhận (viết tắt)", "neo": ["Hội đồng nghiệm thu, trình Cục trưởng Cục Xe máy - Vận tải cấp Giấy Chứng nhận"], "match_mode": "any",
+        "hoi": [ { "kieu": "viet-tat", "q": "Ai cấp giấy chứng nhận chất lượng ATKT và BVMT cho xe máy chuyên dùng?" } ] }
+    ] },
+    { "van_ban": "56/2026/VBHN-NĐ-BQP", "ten_goi": "theo văn bản hợp nhất 56/2026/VBHN-NĐ-BQP", "items": [
+      { "id": "J11+", "chu_de": "ai thu hồi quyết định phục viên (đảo chủ ngữ)", "neo": ["chỉ đạo thu hồi quyết định phục viên và các khoản trợ cấp"], "match_mode": "any",
+        "hoi": [ { "kieu": "dao", "q": "Quyết định phục viên và các khoản trợ cấp được thu hồi theo chỉ đạo của ai?" } ] },
+      { "id": "K3", "chu_de": "nghị định 209/2025 có hiệu lực (mốc ngày)", "neo": ["có hiệu lực kể từ ngày 21 tháng 7 năm 2025"], "match_mode": "any",
+        "hoi": [ { "kieu": "moc-ngay", "q": "Nghị định số 209/2025/NĐ-CP có hiệu lực từ ngày nào?" }, { "kieu": "moc-ngay", "q": "nghị định 209 năm 2025 hiệu lực từ bao giờ" } ] }
+    ] },
+    { "van_ban": "5834/QĐ-BQP", "ten_goi": "theo quyết định 5834/QĐ-BQP về quy trình xác minh tài sản, thu nhập", "items": [
+      { "id": "G1+", "chu_de": "tổ xác minh gồm ai (viết tắt)", "neo": ["Tổ xác minh tài sản, thu nhập gồm có Tổ trưởng và các thành viên"], "match_mode": "any",
+        "hoi": [ { "kieu": "viet-tat", "q": "TXM TSTN gồm những ai?" } ] }
+    ] },
+    { "van_ban": "5997/TSQS-QHNT", "ten_goi": "theo công văn 5997/TSQS-QHNT về tuyển bổ sung đại học quân sự", "items": [
+      { "id": "H1+", "chu_de": "thời gian nhận hồ sơ (viết tắt)", "neo": ["Từ ngày 28/9 đến ngày 07/10/2026"], "match_mode": "any",
+        "hoi": [ { "kieu": "viet-tat", "q": "TSQS nhận hồ sơ xét tuyển bổ sung ĐH từ ngày nào đến ngày nào?" } ] },
+      { "id": "K4", "chu_de": "ngày ban hành công văn (mốc ngày)", "neo": ["ngày 23 tháng 9 năm 2026"], "match_mode": "any",
+        "hoi": [ { "kieu": "moc-ngay", "q": "Công văn này được ban hành vào ngày nào?" }, { "kieu": "moc-ngay", "q": "văn bản ký ngày mấy tháng mấy" }, { "kieu": "khong-dau", "q": "cong van nay ban hanh ngay nao" } ] }
+    ] },
+    { "van_ban": "14/2026/NĐ-CP", "ten_goi": "theo nghị định 14/2026/NĐ-CP", "items": [
+      { "id": "J18+", "chu_de": "vùng hoạt động tàu lặn (đảo chủ ngữ)", "neo": ["Tàu lặn chỉ được phép hoạt động lặn tại vùng hoạt động lặn đã được Ủy ban nhân dân cấp tỉnh chấp thuận"], "match_mode": "any",
+        "hoi": [ { "kieu": "dao", "q": "Vùng hoạt động lặn phải do cơ quan nào chấp thuận thì tàu lặn mới được hoạt động?" } ] },
+      { "id": "K1", "chu_de": "giấy chứng nhận thí nghiệm hết hiệu lực (mốc thời hạn)", "neo": ["hết hiệu lực sau 90 ngày kể từ ngày Nghị định này có hiệu lực thi hành"], "match_mode": "any",
+        "hoi": [ { "kieu": "moc-ngay", "q": "Giấy chứng nhận đủ điều kiện hoạt động thí nghiệm chuyên ngành xây dựng đã cấp hết hiệu lực sau bao nhiêu ngày?" }, { "kieu": "moc-ngay", "q": "giấy chứng nhận phòng thí nghiệm xây dựng cũ dùng được thêm bao lâu" }, { "kieu": "khong-dau", "q": "giay chung nhan thi nghiem xay dung het hieu luc sau bao nhieu ngay" } ] }
+    ] }
+  ]
+}

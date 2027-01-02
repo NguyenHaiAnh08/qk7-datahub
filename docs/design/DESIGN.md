@@ -82,7 +82,7 @@ QK7 DataHub là phần mềm nghiệp vụ nội bộ phục vụ quản trị v
 - **Read Mode (~10% bề mặt):** Trình đọc PDF có đóng dấu watermark (`DynamicWatermark`), chi tiết nội dung văn bản, phòng học `LiveSessionRoom`, luồng trả lời kèm trích dẫn trang của Trợ lý AI (`AIChatDrawer`).
   - Ưu tiên **độ tương phản chữ cao, khoảng thở đọc thoải mái và đường dẫn trích dẫn minh bạch**.
 
-**Mặc định giao diện:** Khởi động ở **Light Mode** cho công tác hành chính ban ngày (`ThemeContext.tsx` với key `qk7_theme_default_light_v1`). **Dark Mode** (`#090e17` / `#111827`) phục vụ phòng trực ban và giám sát an ninh SOC dài giờ. Mọi component mới bắt buộc hoạt động hoàn chỉnh ở cả hai chế độ.
+**Mặc định giao diện:** Mọi lần truy cập mới hoặc khởi động hệ thống bắt buộc khởi động ở **Light Mode** (`ThemeContext.tsx` và `frontend/public/theme-init.js` lưu lựa chọn theo phiên tab qua `sessionStorage` với khóa `qk7_theme_session`, đồng thời xóa mọi khóa `localStorage` cũ như `qk7_theme` để tránh bị kẹt Dark Mode giữa các lần mở trình duyệt). **Dark Mode** (`#090e17` / `#111827`) phục vụ chuyển đổi tạm thời trong phiên trực ban và giám sát an ninh SOC dài giờ. Mọi component mới bắt buộc hoạt động hoàn chỉnh ở cả hai chế độ.
 
 ---
 
@@ -106,8 +106,8 @@ Không dùng màu tím AI (`#722ED1`, violet, indigo) hay màu pastel ngẫu nhi
 
 | Cấp độ | Tên gọi chuẩn | Nhóm màu | Yêu cầu xác thực UX bắt buộc |
 | :---: | :--- | :--- | :--- |
-| **Cấp 1** | Công khai | Xám đá (`Slate`) | Mở xem/tải trực tiếp qua `/api/files/:fileId/view`. |
-| **Cấp 2** | Nội bộ | Xanh Lục Quân (`Emerald` / `#166534`) | Yêu cầu đăng nhập & thuộc đơn vị/quyền hợp lệ. |
+| **Cấp 1** | Công khai | Xám đá (`Slate`) *(riêng phân hệ **Văn bản số**: Xanh lá `Emerald`)* | Mở xem/tải trực tiếp qua `/api/files/:fileId/view`. |
+| **Cấp 2** | Nội bộ | Xanh Lam Quân Sự (`Sky` / `#0369a1` Light · `#7dd3fc` Dark) | Yêu cầu đăng nhập & thuộc đơn vị/quyền hợp lệ; tách biệt rõ với Xanh Lục Quân (`Emerald`) của mã hiệu và trạng thái `Đã xuất bản`. |
 | **Cấp 3** | Mật | Vàng Kim (`Amber` / `#d97706`) | Bắt buộc biểu tượng khóa/vân tay + mở hộp thoại quét **ZKTeco ZK9500** (`X-Fingerprint-Token` 5 phút). |
 | **Cấp 4** | Tối Mật | Cam đậm (`Orange` / `#ea580c`) | Bắt buộc quét vân tay 2FA + đóng dấu `DynamicWatermark` dày đặc; hỗ trợ `VerificationCodeInput` khi cấu hình PIN. |
 | **Cấp 5** | Tuyệt Mật | Đỏ Quân Kỳ (`Red` / `#b91c1c`) | Bắt buộc quét vân tay 2FA + giới hạn quyền tối cao + cảnh báo rõ trên SOC `ACCESS_LOG`. |
@@ -130,7 +130,7 @@ Không dùng màu tím AI (`#722ED1`, violet, indigo) hay màu pastel ngẫu nhi
 
 ## 4. Bố cục & Công thái học Đa Nền tảng (Layout & Dual-Platform)
 
-Hệ thống hỗ trợ song song hai chế độ qua `DeviceModeContext` (`frontend/src/contexts/DeviceModeContext.tsx`):
+Hệ thống hỗ trợ song song hai chế độ qua `DeviceModeContext` (`frontend/src/contexts/DeviceModeContext.tsx`). Mặc định **Auto**: nhận diện theo User-Agent (iPad, Safari iPadOS báo "Macintosh" kèm cảm ứng), số điểm chạm và tỉ lệ khung hình, cập nhật khi xoay màn hình. Người dùng gạt tay sang chế độ khác thì chỉ giữ trong phiên (`sessionStorage`); huy hiệu "Tay" bấm vào để về Auto.
 
 1. **Desktop PC Widescreen (`deviceMode === 'pc'`):**
    - Tối ưu thao tác chuột và phím, mật độ cột bảng cao, phản hồi tức thì (`0ms` độ trễ thao tác chọn chế độ, không ép hiệu ứng trượt rườm rà lên nút công cụ PC).
@@ -150,9 +150,14 @@ Hệ thống hỗ trợ song song hai chế độ qua `DeviceModeContext` (`fron
 
 - **Nguyên tắc cốt lõi — Solid Tonal Layering First:**
   - Phân biệt các lớp giao diện bằng bước chuyển sắc độ nền (`Canvas → Surface → Header/Elevated`) kết hợp viền mảnh `1px` sắc nét thay vì đổ bóng mờ đục lớn hoặc phủ kính mờ tràn lan.
-- **Phạm vi được phép dùng `backdrop-filter: blur(...)`:**
-  - Chỉ dùng cho các lớp thực sự nổi lên trên nội dung nền: hộp thoại quét vân tay 2FA (`TouchIDFingerprint` render qua React Portal), ngăn kéo AI (`AIChatDrawer`), popover/menu nổi hoặc modal xác nhận.
+- **Phạm vi được phép dùng `backdrop-filter: blur(...)` & Thống nhất Nền mờ Modal / Drawer ("layout sau"):**
+  - Chỉ dùng cho các lớp thực sự nổi lên trên nội dung nền: hộp thoại quét vân tay 2FA (`TouchIDFingerprint` render qua React Portal), ngăn kéo AI (`AIChatDrawer`), popover/menu nổi hoặc modal xác nhận/kiểm duyệt.
+  - **Quy chuẩn Bắt buộc cho Nền mờ phía sau Modal / Drawer ("layout sau") theo Light / Dark Mode:**
+    - **Light Mode:** Phải dùng lớp phủ trắng dịu trong mờ `bg-white/80 backdrop-blur-md` (`.ant-modal-mask`, `.ant-drawer-mask`, `.ai-drawer-backdrop` là `rgba(255, 255, 255, 0.8)` kèm `backdrop-filter: blur(10px)`).
+    - **Dark Mode:** Phải dùng lớp phủ tối mờ `dark:bg-slate-950/75 backdrop-blur-md` (`.ant-modal-mask`, `.ant-drawer-mask`, `.ai-drawer-backdrop` là `rgba(2, 6, 23, 0.75)` kèm `backdrop-filter: blur(10px)`).
+    - **Cấm:** Sử dụng `bg-black/*`, `bg-slate-950/*` đơn lẻ hoặc màu đặc không có cặp `bg-white/80 dark:...` (tránh làm tối sầm hoặc đặc cứng màn hình phía sau khi đang ở Light Mode).
   - **Không dùng** glassmorphism trên toàn bộ card danh sách, bảng dữ liệu hay khu vực đọc tài liệu (gây giảm tương phản và tốn GPU trên iPad khi cuộn danh sách dài).
+- **Tương phản Avatar & Chữ trên nền màu:** Mọi avatar người dùng và Chatbox AI có chữ viết tắt/icon trên nền màu (từ Header, bảng, Modal Kiểm Duyệt đến Trợ lý AI) bắt buộc gắn `qk7-avatar-white !text-white` (kèm `<span className="!text-white select-none">` nếu cần) để bảo đảm chữ luôn trắng sắc nét ở cả Light Mode lẫn Dark Mode.
 - **Họa tiết bản sắc (Trống đồng & Chữ S):** Giữ ở tầng nền trang đăng nhập hoặc khu vực trang trí tĩnh với độ mờ thấp, không chồng lên vùng chữ hay số liệu bảng.
 
 ---
@@ -163,10 +168,11 @@ Hệ thống hỗ trợ song song hai chế độ qua `DeviceModeContext` (`fron
   - Control nhỏ (`Tag`, checkbox, badge): `6px` (`borderRadiusSM`).
   - Nút bấm, ô nhập liệu, hộp chọn, bảng (`Button`, `Input`, `Select`, `Table`): `8px` (`borderRadius`).
   - Thẻ lớn, hộp thoại, cây chọn (`Card`, `Modal`, `TreeSelect`): `12px` (`borderRadiusLG`).
-  - Viên thuốc (`pill` `9999px`): chỉ dùng cho badge trạng thái nhỏ hoặc thanh chuyển tab iPad.
+  - Viên thuốc (`pill` `9999px`): chỉ dùng cho badge trạng thái nhỏ, thanh chuyển tab iPad hoặc thanh chuyển cổng đăng nhập.
 - **Kỷ luật chuyển động (Motion Budget):**
   - Tương tác thường ngày (hover nút, đóng mở menu, chuyển trạng thái input): **`150–250ms`** dùng `--ux-tactile` (`cubic-bezier(0.16, 1, 0.3, 1)`) hoặc `--ux-smooth` (`cubic-bezier(0.2, 0.8, 0.2, 1)`).
   - Phản hồi có tính nhịp điệu (Toast xếp tầng `Toast.tsx`, bước duyệt `ApprovalStepper.tsx`, cuộn số `RollingNumber.tsx`, chuyển trang bảng `PageTransitionStage.tsx`): dùng `--ux-spring` (`cubic-bezier(0.34, 1.45, 0.64, 1)`).
+  - Ngoại lệ ở trang đăng nhập: hai biểu mẫu trượt khi chuyển cổng dùng `520ms`, hàng dưới trễ thêm tối đa `140ms`.
   - **Cấm:** Chạy animation tự động dài hơi cản trở thao tác khi vào màn hình làm việc; cấm `transition: all ... linear`.
   - **Bắt buộc:** Mọi keyframe và transition mới phải hỗ trợ `@media (prefers-reduced-motion: reduce)`.
 
@@ -179,11 +185,13 @@ Kỹ sư bắt buộc tái sử dụng các thành phần đã chuẩn hóa dư�
 | Thành phần | Tệp mã nguồn | Vai trò thực tế |
 | :--- | :--- | :--- |
 | **Điều hướng & Khung** | `Layout.tsx`, `Header.tsx`, `Sidebar.tsx`, `MainNavBar.tsx` | Khung ứng dụng 3 tầng responsive, tự ẩn sidebar khi rỗng. |
-| **Bảng & Phân trang** | `DataTable.tsx`, `PaginationBar.tsx`, `PageTransitionStage.tsx`, `DateRangePicker.tsx` | Bảng mật độ cao, phân trang 7 khe thống nhất, bộ lọc ngày. |
+| **Bảng & Phân trang** | `DataTable.tsx`, `PaginationBar.tsx`, `PageTransitionStage.tsx`, `DateRangePicker.tsx` | Bảng mật độ cao; phân trang cố định toàn hệ thống chuẩn **Lucian #449 + #043** (cửa sổ trượt 7 khe `1 2 3 4 5 ... N`, cuộn số & viên thuốc kéo giãn + sóng chuyển trang `usePageTransition`); bộ lọc ngày. |
 | **Phản hồi & Hộp thoại** | `Toast.tsx`, `ConfirmDialog.tsx`, `TacticalEmptyState.tsx`, `LoadingSpinner.tsx` | Thông báo xếp tầng có đếm ngược & throttle 403, modal xác nhận 2 bước, trạng thái trống có hướng dẫn. |
 | **Nghiệp vụ & Số liệu** | `ApprovalStepper.tsx`, `RollingNumber.tsx`, `CompactDownloadButton.tsx`, `DocumentReadingRing.tsx` | Tiến trình duyệt 2 tầng, số liệu đồng hồ `tabular-nums`, nút tải tiến trình, vòng đọc tài liệu. |
 | **Bảo mật & Sinh trắc** | `TouchIDFingerprint.tsx`, `VerificationCodeInput.tsx`, `DynamicWatermark.tsx`, `SecurityScreenShield.tsx`, `ProtectedRoute.tsx` | Modal quét ZK9500 (React Portal), mã PIN 6 số, watermark 45° không italic, lá chắn chống lệch giờ. |
 | **Chế độ Nền tảng** | `DeviceModeSwitch.tsx`, `ThemeToggle.tsx` | Chuyển đổi PC/iPad và Light/Dark với hiệu ứng View Transitions có fallback. |
+| **Nút gạt & Báo sai** | `SpringSwitch.tsx`, `hooks/useShake.ts` | Nút gạt bật/tắt dùng chung (#433); rung phần tử khi thao tác sai. |
+| **Trang đăng nhập** | `components/auth/`: `DualGatewayPortal.tsx`, `PortalPillTabs.tsx`, `LoginSettings.tsx` | Một khung hai cổng, viên thuốc chuyển cổng (#039), nút bánh răng bật/tắt nền động. |
 
 **Yêu cầu bắt buộc:** Mọi thành phần tương tác mới (hoặc chuyển hóa từ `uiverse-galaxy`) phải có đủ **7 trạng thái**: `default`, `hover`, `focus-visible`, `active`, `disabled`, `loading`, `error`.
 
@@ -196,8 +204,13 @@ Kỹ sư bắt buộc tái sử dụng các thành phần đã chuẩn hóa dư�
 | **Bảng màu** | Sót màu tím AI mặc định (`#722ED1`), dùng gradient cầu vồng hoặc glow neon trên thẻ dữ liệu. | Tuân thủ Triad Quân đội (`#166534` / `#10b981`, `#d97706` / `#fbbf24`, `#b91c1c` / `#f87171`) và bề mặt trung tính sạch. |
 | **Bề mặt & Viền** | Phủ `backdrop-blur` lên mọi card trong bảng dài; đổ bóng nặng ở trạng thái nghỉ. | Phân tầng bằng sắc độ nền + viền `1px`; chỉ đổ bóng/mờ cho thành phần thực sự nổi (modal, drawer, menu). |
 | **Typography** | Dùng `JetBrains Mono` hoặc font lập trình monospace (số `0` chấm giữa, dấu tiếng Việt thô cứng kiểu AI/terminal). | Thống nhất `Be Vietnam Pro` thân thiện tiếng Việt cho toàn hệ thống, kèm `tabular-nums lining-nums` (tắt `zero`) cho số liệu, mã hiệu, IP, timestamp, SHA-256. |
-| **Phân trang & Cột** | Tự viết nút chuyển trang riêng lẻ ở từng màn hình; để chuỗi `User-Agent` thô làm lệch bảng. | Dùng `PaginationBar` thống nhất; tóm gọn `HĐH • Trình duyệt` kèm icon và căn cột rõ ràng. |
+| **Phân trang & Cột** | Tự viết nút `Trước / Sau` riêng lẻ hoặc bật phân trang mặc định của AntD `<Table>` / `<Pagination>`; để chuỗi `User-Agent` thô làm lệch bảng. | **Cố định bắt buộc** dùng `PaginationBar` (Lucian #449 + #043, 7 khe `1 2 3 4 5 ... N`) kết hợp `usePageTransition` (#043) cho mọi danh sách/bảng/lưới có phân trang; tóm gọn `HĐH • Trình duyệt` kèm icon và căn cột rõ ràng. |
 | **Thông báo & Lỗi** | Dùng `window.alert()`, toast đứng yên che nút bấm, hoặc để toast lỗi `403` bắn liên tục. | Dùng `ToastProvider` (`Toast.tsx`) với throttle 2s cho lỗi `403`; thông báo lỗi form đặt ngay dưới ô nhập. |
 | **Hành động nguy hiểm** | Xóa vĩnh viễn chỉ bằng 1 cú click hoặc xác nhận sơ sài. | Hộp thoại `ConfirmDialog` màu Đỏ Quân Kỳ, nêu rõ hậu quả và yêu cầu xác nhận 2 bước. |
 | **Sắp xếp thứ tự** | Bắt người dùng gõ số thứ tự thủ công gây trùng lặp. | Kéo-thả trực quan với tay cầm `GripVertical` và cập nhật tức thì (như tab Cấu hình Quyền). |
 | **Tài liệu mật Cấp 3–5** | Hiển thị link trực tiếp tới `uploads/` hoặc để modal 2FA nằm trong container `overflow: hidden`. | Stream qua `/api/files/:fileId/view` kèm `X-Fingerprint-Token`; render modal 2FA qua React Portal vào `document.body`. |
+| **Nền mờ Modal / Drawer ("layout sau")** | Dùng `bg-black/*` hoặc `bg-slate-950/*` đơn lẻ làm tối sầm màn hình khi đang ở Light Mode. | Dùng đồng bộ `bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200` (Light trắng mờ / Dark tối mờ). |
+| **Avatar Người dùng & Chatbox** | Để Tailwind `text-white` bị Light Mode adapter ghi đè thành chữ tối chìm trên nền xanh/đậm. | Luôn gắn `qk7-avatar-white !text-white` cho mọi avatar chữ/icon trên nền màu ở cả Header, bảng và Chatbox AI. |
+| **Mặc định Giao diện Light Mode** | Lưu `qk7_theme` vĩnh viễn vào `localStorage` khiến lần sau mở trang/khởi động bị kẹt Dark Mode. | Lưu tạm theo phiên tab trong `sessionStorage` (`qk7_theme_session`) + xóa khóa `localStorage` cũ để luôn mở mới ở Light Mode. |
+| **Công tắc Máy tính / iPad** | Lưu lựa chọn gạt tay vĩnh viễn vào `localStorage`, khiến mọi lần vào sau đều kẹt "Tay" và bỏ qua tự nhận diện. | Gạt tay chỉ lưu theo phiên trong `sessionStorage` (`qk7_manual_device_mode`), mở mới luôn **Auto**; bấm trùng chế độ máy tự nhận ra thì giữ Auto; tự xóa khóa `localStorage` cũ. |
+| **Ẩn khối khi chuyển trạng thái** | Chỉ đặt `visibility: hidden` cho khối cũ: nút bên trong có `transition-all` vẫn hiện thêm 200ms, đè lên khối mới. | Kèm `opacity: 0` ở khối ngoài; bấm dồn nhiều lần để kiểm. |

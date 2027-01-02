@@ -1,5 +1,6 @@
 /* Lucian UX/UI Prompt #407 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#407 */
-import React, { useId, useLayoutEffect, useRef } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef } from 'react';
+import { useShake } from '../../hooks/useShake';
 import './PasskeyScanButton.css';
 
 export type PasskeyScanState = 'idle' | 'scanning' | 'verified';
@@ -14,6 +15,8 @@ export interface PasskeyScanButtonProps {
   /** Nội dung đọc cho trình đọc màn hình khi xác thực thành công */
   verifiedAriaText?: string;
   disabled?: boolean;
+  /** Tăng thêm 1 mỗi lần quét sai để rung nút */
+  shakeKey?: number;
   onClick: () => void;
 }
 
@@ -32,8 +35,15 @@ export const PasskeyScanButton: React.FC<PasskeyScanButtonProps> = ({
   scanningAriaText = 'Đang chờ quét vân tay trên máy quét',
   verifiedAriaText = 'Xác thực vân tay thành công',
   disabled = false,
+  shakeKey = 0,
   onClick,
 }) => {
+  const { ref: shakeRef, shake } = useShake<HTMLDivElement>();
+
+  useEffect(() => {
+    if (shakeKey > 0) shake();
+  }, [shakeKey, shake]);
+
   const rawId = useId();
   const uid = `u407-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const clipId = `${uid}-c`;
@@ -82,7 +92,7 @@ export const PasskeyScanButton: React.FC<PasskeyScanButtonProps> = ({
     state === 'scanning' ? scanningAriaText : state === 'verified' ? verifiedAriaText : '';
 
   return (
-    <div className={`u407${isScan ? ' is-scan' : ''}${isOk ? ' is-ok' : ''}`}>
+    <div ref={shakeRef} className={`u407${isScan ? ' is-scan' : ''}${isOk ? ' is-ok' : ''}`}>
       <button
         ref={btnRef}
         type="button"

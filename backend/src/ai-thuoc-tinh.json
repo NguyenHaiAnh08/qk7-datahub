@@ -1,0 +1,25 @@
+{
+  "_ghi_chu": "Thuộc tính/thực thể ĐẶC THÙ mà người dùng hay hỏi nhưng nhiều văn bản không có. Nếu câu hỏi nhắc tới (hoi) mà CẢ văn bản không có dấu vết nào (bang) thì chat nói thẳng là văn bản không nêu, không đưa câu gần nghĩa ra như đáp án. hoi và bang là biểu thức chính quy (không phân biệt hoa thường, có dấu). Chỉ thêm các từ ít khi có từ đồng nghĩa; từ có nhiều cách nói (nộp lại / trả lại / thu hồi) KHÔNG đưa vào đây. Số tiền, mức phạt, lệ phí do answerMoneyMissing lo.",
+  "muc": [
+    { "ten": "bảo hành", "hoi": "bảo hành", "bang": "bảo hành" },
+    { "ten": "luật sư / người bào chữa", "hoi": "luật sư|người bào chữa", "bang": "luật sư|bào chữa" },
+    { "ten": "khiếu nại", "hoi": "khiếu nại", "bang": "khiếu nại" },
+    { "ten": "nhà ở công vụ", "hoi": "nhà ở công vụ|nhà công vụ", "bang": "nhà ở công vụ|nhà công vụ" },
+    { "ten": "bồi thường", "hoi": "bồi thường|bồi hoàn", "bang": "bồi thường|bồi hoàn" },
+    { "ten": "tai nạn lao động", "hoi": "tai nạn lao động", "bang": "tai nạn lao động" },
+    { "ten": "tập sự", "hoi": "tập sự", "bang": "tập sự" },
+    { "ten": "nghỉ phép", "hoi": "nghỉ phép|phép năm", "bang": "nghỉ phép|phép năm" },
+    { "ten": "tuổi nghỉ hưu", "hoi": "tuổi nghỉ hưu|tuổi hưu", "bang": "tuổi nghỉ hưu|tuổi hưu" },
+    { "ten": "phụ cấp", "hoi": "phụ cấp", "bang": "phụ cấp" },
+    { "ten": "học phí", "hoi": "học phí", "bang": "học phí" },
+    { "ten": "học bổng", "hoi": "học bổng", "bang": "học bổng" },
+    { "ten": "điểm chuẩn", "hoi": "điểm chuẩn", "bang": "điểm chuẩn|điểm trúng tuyển" },
+    { "ten": "thuế", "hoi": "(?<![\\p{L}])thuế", "bang": "(?<![\\p{L}])thuế" },
+    { "ten": "đường sắt", "hoi": "đường sắt", "bang": "đường sắt" },
+    { "ten": "xe đạp điện", "hoi": "xe đạp điện", "bang": "xe đạp điện" },
+    { "ten": "doanh nghiệp tư nhân / nước ngoài", "hoi": "doanh nghiệp (tư nhân|nước ngoài)", "bang": "doanh nghiệp (tư nhân|nước ngoài)" },
+    { "ten": "chiều dài (km)", "hoi": "(?<![\\p{L}])km(?![\\p{L}])|ki-lô-mét|kilômét", "bang": "(?<![\\p{L}])km(?![\\p{L}])|ki-lô-mét|kilômét" },
+    { "ten": "biên giới trên biển", "hoi": "biên giới (trên )?biển", "bang": "biên giới (trên )?biển" },
+    { "ten": "ký thay / vắng mặt", "hoi": "vắng mặt|ký thay|thay mặt", "bang": "vắng mặt|ký thay|thay mặt|thừa lệnh" }
+  ]
+}

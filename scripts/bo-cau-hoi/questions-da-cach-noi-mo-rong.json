@@ -1,0 +1,749 @@
+{
+  "_ghi_chu": "Bộ mở rộng: 30 câu chuẩn mới (10 câu của 216 lấy từ bộ 14 câu cũ, 20 câu mới trên 8 tài liệu). Cùng định dạng với questions-da-cach-noi-9-tai-lieu.json.",
+  "tai_lieu": [
+    {
+      "van_ban": "216/2026/TT-BQP",
+      "ten_goi": "theo thông tư 216/2026/TT-BQP",
+      "items": [
+        {
+          "id": "D01",
+          "chu_de": "thời hạn giấy phép",
+          "neo": [
+            "không quá 05 năm"
+          ],
+          "hoi": [
+            {
+              "kieu": "goc",
+              "q": "Thời hạn của giấy phép sử dụng thiết bị phát tín hiệu là bao lâu?"
+            },
+            {
+              "kieu": "nguoi",
+              "q": "giấy phép dùng được tối đa mấy năm"
+            },
+            {
+              "kieu": "khong-dau",
+              "q": "thoi han giay phep thiet bi phat tin hieu la bao lau"
+            },
+            {
+              "kieu": "dong-nghia",
+              "q": "giấy phép có hiệu lực trong bao nhiêu năm"
+            },
+            {
+              "kieu": "dao",
+              "q": "bao lâu thì giấy phép hết hạn"
+            }
+          ]
+        },
+        {
+          "id": "D03",
+          "chu_de": "thời hạn thẩm định hồ sơ",
+          "neo": [
+            "trong thời hạn 03 ngày làm việc, kể từ ngày nhận đủ hồ sơ"
+          ],
+          "hoi": [
+            {
+              "kieu": "goc",
+              "q": "Trong bao nhiêu ngày thì hồ sơ đề nghị cấp giấy phép được thẩm định?"
+            },
+            {
+              "kieu": "nguoi",
+              "q": "nộp hồ sơ xin cấp phép bao lâu thì có kết quả"
+            },
+            {
+              "kieu": "khong-dau",
+              "q": "thoi gian tham dinh ho so cap giay phep la may ngay"
+            },
+            {
+              "kieu": "dong-nghia",
+              "q": "thời gian xử lý hồ sơ đề nghị cấp phép tối đa là bao nhiêu ngày"
+            }
+          ]
+        },
+        {
+          "id": "D04",
+          "chu_de": "hồ sơ không đủ điều kiện",
+          "neo": [
+            "trong thời hạn 02 ngày làm việc, Cục Quân huấn"
+          ],
+          "hoi": [
+            {
+              "kieu": "goc",
+              "q": "Hồ sơ không đủ điều kiện thì Cục Quân huấn trả lời trong bao lâu?"
+            },
+            {
+              "kieu": "nguoi",
+              "q": "nếu hồ sơ không đạt thì mấy ngày có văn bản trả lời"
+            },
+            {
+              "kieu": "dong-nghia",
+              "q": "trường hợp hồ sơ không hợp lệ, thời hạn phản hồi là bao nhiêu ngày"
+            }
+          ]
+        },
+        {
+          "id": "D05",
+          "chu_de": "nơi gửi hồ sơ",
+          "neo": [
+            "Hồ sơ gửi về Bộ Tổng Tham mưu qua Cục Quân huấn"
+          ],
+          "hoi": [
+            {
+              "kieu": "goc",
+              "q": "Hồ sơ đề nghị cấp giấy phép được gửi về đâu?"
+            },
+            {
+              "kieu": "nguoi",
+              "q": "nộp hồ sơ xin cấp phép cho cơ quan nào"
+            },
+            {
+              "kieu": "khong-dau",
+              "q": "ho so cap giay phep gui ve dau"
+            },
+            {
+              "kieu": "dong-nghia",
+              "q": "hồ sơ xin cấp giấy phép gửi qua đường nào"
+            }
+          ]
+        },
+        {
+          "id": "D07",
+          "chu_de": "vị trí cờ hiệu",
+          "neo": [
+            "cờ hiệu ưu tiên lắp đặt ở đầu xe, phía bên trái của người lái xe"
+          ],
+          "hoi": [
+            {
+              "kieu": "goc",
+              "q": "Cờ hiệu ưu tiên lắp đặt ở vị trí nào trên xe?"
+            },
+            {
+              "kieu": "nguoi",
+              "q": "lá cờ ưu tiên gắn ở phía nào của xe"
+            },
+            {
+              "kieu": "dong-nghia",
+              "q": "cờ ưu tiên được gắn ở đâu so với người lái"
+            }
+          ]
+        },
+        {
+          "id": "D09",
+          "chu_de": "văn bản bị thay thế",
+          "neo": [
+            "Thông tư số 167/2018/TT-BQP"
+          ],
+          "hoi": [
+            {
+              "kieu": "goc",
+              "q": "Thông tư này thay thế văn bản nào?"
+            },
+            {
+              "kieu": "nguoi",
+              "q": "thông tư này có hiệu lực thì cái cũ nào hết hiệu lực"
+            },
+            {
+              "kieu": "dong-nghia",
+              "q": "văn bản nào bị bãi bỏ khi thông tư có hiệu lực"
+            },
+            {
+              "kieu": "khong-dau",
+              "q": "thong tu nay thay the thong tu nao"
+            }
+          ]
+        },
+        {
+          "id": "D10",
+          "chu_de": "hạn báo cáo định kỳ",
+          "neo": [
+            "trước ngày 15 tháng 12"
+          ],
+          "hoi": [
+            {
+              "kieu": "goc",
+              "q": "Báo cáo thống kê định kỳ hằng năm nộp trước ngày nào?"
+            },
+            {
+              "kieu": "nguoi",
+              "q": "hạn chót báo cáo hàng năm là bao giờ"
+            },
+            {
+              "kieu": "dong-nghia",
+              "q": "đến ngày nào phải nộp báo cáo thống kê thiết bị"
+            }
+          ]
+        },
+        {
+          "id": "D11",
+          "chu_de": "lực lượng kiểm tra xử lý vi phạm",
+          "neo": [
+            "phát hiện, xử lý và báo cáo cấp có thẩm quyền những hành vi vi phạm"
+          ],
+          "hoi": [
+            {
+              "kieu": "goc",
+              "q": "Lực lượng Kiểm soát quân sự có nhiệm vụ gì đối với thiết bị phát tín hiệu?"
+            },
+            {
+              "kieu": "nguoi",
+              "q": "ai kiểm tra việc dùng còi đèn ưu tiên"
+            },
+            {
+              "kieu": "dong-nghia",
+              "q": "lực lượng nào xử lý hành vi vi phạm sử dụng thiết bị ưu tiên"
+            }
+          ]
+        },
+        {
+          "id": "D12",
+          "chu_de": "số bộ thiết bị cấp phát",
+          "neo": [
+            "05 bộ"
+          ],
+          "hoi": [
+            {
+              "kieu": "goc",
+              "q": "Mỗi đầu mối trực thuộc Bộ Quốc phòng được cấp phát bao nhiêu bộ thiết bị?"
+            },
+            {
+              "kieu": "nguoi",
+              "q": "mỗi đơn vị trực thuộc bộ được cấp mấy bộ"
+            },
+            {
+              "kieu": "dong-nghia",
+              "q": "số lượng thiết bị cấp cho từng đầu mối là bao nhiêu"
+            }
+          ]
+        },
+        {
+          "id": "D14",
+          "chu_de": "đối tượng xe chỉ huy",
+          "neo": [
+            "Tư lệnh, phó tư lệnh - tham mưu trưởng"
+          ],
+          "hoi": [
+            {
+              "kieu": "goc",
+              "q": "Tư lệnh các quân khu có được lắp còi ưu tiên cố định trên xe chỉ huy không?"
+            },
+            {
+              "kieu": "nguoi",
+              "q": "xe của tư lệnh quân khu có gắn còi ưu tiên không"
+            },
+            {
+              "kieu": "dong-nghia",
+              "q": "chức danh nào ở quân khu, quân chủng được lắp còi trên xe chỉ huy"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "van_ban": "65/2026/VBHN-NĐ-BQP",
+      "ten_goi": "theo văn bản hợp nhất 65/2026/VBHN-NĐ-BQP về khu vực biên giới đất liền",
+      "items": [
+        {
+          "id": "J1",
+          "chu_de": "kinh phí biên giới",
+          "neo": [
+            "do ngân sách Nhà nước đảm bảo theo phân cấp hiện hành"
+          ],
+          "hoi": [
+            {
+              "kieu": "goc",
+              "q": "Kinh phí quản lý, bảo vệ biên giới đất liền do nguồn nào đảm bảo?"
+            },
+            {
+              "kieu": "nguoi",
+              "q": "tiền làm việc ở biên giới lấy ở đâu ra"
+            },
+            {
+              "kieu": "khong-dau",
+              "q": "kinh phi bao ve bien gioi do ai dam bao"
+            },
+            {
+              "kieu": "dong-nghia",
+              "q": "nguồn tài chính cho công tác biên giới lấy từ đâu"
+            }
+          ]
+        },
+        {
+          "id": "J2",
+          "chu_de": "ai xác định vành đai",
+          "neo": [
+            "Hội đồng nhân dân tỉnh biên giới đất liền xác định phạm vi vành đai biên giới"
+          ],
+          "hoi": [
+            {
+              "kieu": "goc",
+              "q": "Ai xác định phạm vi vành đai biên giới?"
+            },
+            {
+              "kieu": "nguoi",
+              "q": "phạm vi vành đai biên giới do cấp nào quyết định"
+            },
+            {
+              "kieu": "khong-dau",
+              "q": "ai xac dinh pham vi vanh dai bien gioi"
+            },
+            {
+              "kieu": "dong-nghia",
+              "q": "thẩm quyền khoanh vùng vành đai biên giới thuộc về ai"
+            }
+          ]
+        },
+        {
+          "id": "J3",
+          "chu_de": "người được cư trú",
+          "neo": [
+            "Người có giấy phép của cơ quan Công an có thẩm quyền cho phép cư trú"
+          ],
+          "hoi": [
+            {
+              "kieu": "goc",
+              "q": "Những người nào được cư trú ở khu vực biên giới đất liền?"
+            },
+            {
+              "kieu": "nguoi",
+              "q": "muốn ở khu vực biên giới thì cần giấy phép của ai"
+            },
+            {
+              "kieu": "dong-nghia",
+              "q": "đối tượng nào được phép sinh sống ở vùng biên giới"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "van_ban": "5041/QĐ-BQP",
+      "ten_goi": "theo quyết định 5041/QĐ-BQP",
+      "items": [
+        {
+          "id": "J4",
+          "chu_de": "điểm tối đa một vụ việc",
+          "neo": [
+            "tối đa 100 điểm"
+          ],
+          "hoi": [
+            {
+              "kieu": "goc",
+              "q": "Điểm vụ việc tối đa là bao nhiêu?"
+            },
+            {
+              "kieu": "nguoi",
+              "q": "một vụ việc giải trình chấm cao nhất bao nhiêu điểm"
+            },
+            {
+              "kieu": "khong-dau",
+              "q": "diem vu viec toi da bao nhieu"
+            },
+            {
+              "kieu": "dong-nghia",
+              "q": "thang điểm cao nhất của mỗi yêu cầu giải trình là mấy"
+            }
+          ]
+        },
+        {
+          "id": "J5",
+          "chu_de": "ai thi hành quyết định",
+          "neo": [
+            "Thủ trưởng các cơ quan, đơn vị trực thuộc Bộ Quốc phòng và các tổ chức, cá nhân có liên quan chịu trách nhiệm thi hành"
+          ],
+          "hoi": [
+            {
+              "kieu": "goc",
+              "q": "Ai chịu trách nhiệm thi hành Quyết định này?"
+            },
+            {
+              "kieu": "nguoi",
+              "q": "đơn vị nào phải thực hiện quyết định này"
+            },
+            {
+              "kieu": "khong-dau",
+              "q": "ai chiu trach nhiem thi hanh quyet dinh"
+            },
+            {
+              "kieu": "dong-nghia",
+              "q": "trách nhiệm tổ chức thực hiện quyết định thuộc về ai"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "van_ban": "159/2026/TT-BQP",
+      "ten_goi": "theo thông tư 159/2026/TT-BQP",
+      "items": [
+        {
+          "id": "J6",
+          "chu_de": "số chuyên ngành mã cấp 3",
+          "neo": [
+            "Mã cấp 3 gồm 51 chuyên ngành"
+          ],
+          "hoi": [
+            {
+              "kieu": "goc",
+              "q": "Mã cấp 3 gồm bao nhiêu chuyên ngành nghiên cứu?"
+            },
+            {
+              "kieu": "nguoi",
+              "q": "danh mục có bao nhiêu chuyên ngành"
+            },
+            {
+              "kieu": "khong-dau",
+              "q": "ma cap 3 gom bao nhieu chuyen nganh"
+            },
+            {
+              "kieu": "dong-nghia",
+              "q": "tổng số chuyên ngành nghiên cứu ở cấp thứ ba là bao nhiêu"
+            }
+          ]
+        },
+        {
+          "id": "J7",
+          "chu_de": "số ngành mã cấp 2",
+          "neo": [
+            "Mã cấp 2 gồm 10 ngành khoa học và công nghệ"
+          ],
+          "hoi": [
+            {
+              "kieu": "goc",
+              "q": "Mã cấp 2 gồm bao nhiêu ngành khoa học và công nghệ?"
+            },
+            {
+              "kieu": "nguoi",
+              "q": "có mấy ngành khoa học công nghệ trong danh mục"
+            },
+            {
+              "kieu": "khong-dau",
+              "q": "ma cap 2 co bao nhieu nganh"
+            }
+          ]
+        },
+        {
+          "id": "J8",
+          "chu_de": "ai thi hành thông tư",
+          "neo": [
+            "Tổng Tham mưu trưởng, Chủ nhiệm Tổng cục Công nghiệp quốc phòng và Thủ trưởng các cơ quan"
+          ],
+          "hoi": [
+            {
+              "kieu": "goc",
+              "q": "Ai chịu trách nhiệm thi hành Thông tư này?"
+            },
+            {
+              "kieu": "nguoi",
+              "q": "thông tư này giao cho ai thực hiện"
+            },
+            {
+              "kieu": "khong-dau",
+              "q": "ai chiu trach nhiem thi hanh thong tu"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "van_ban": "137/2026/TT-BQP",
+      "ten_goi": "theo thông tư 137/2026/TT-BQP",
+      "items": [
+        {
+          "id": "J9",
+          "chu_de": "ai cấp giấy chứng nhận chất lượng",
+          "neo": [
+            "Hội đồng nghiệm thu, trình Cục trưởng Cục Xe máy - Vận tải cấp Giấy Chứng nhận"
+          ],
+          "hoi": [
+            {
+              "kieu": "goc",
+              "q": "Ai cấp Giấy chứng nhận chất lượng an toàn kỹ thuật và bảo vệ môi trường?"
+            },
+            {
+              "kieu": "nguoi",
+              "q": "cơ quan nào cấp giấy chứng nhận chất lượng cho xe"
+            },
+            {
+              "kieu": "khong-dau",
+              "q": "ai cap giay chung nhan chat luong an toan ky thuat"
+            },
+            {
+              "kieu": "dong-nghia",
+              "q": "thẩm quyền cấp chứng nhận chất lượng xe máy chuyên dùng thuộc về ai"
+            }
+          ]
+        },
+        {
+          "id": "J10",
+          "chu_de": "xe thông quan trước hiệu lực",
+          "neo": [
+            "đã được thông quan trước ngày Thông tư này có hiệu lực thi hành thì không áp dụng"
+          ],
+          "hoi": [
+            {
+              "kieu": "goc",
+              "q": "Xe máy chuyên dùng đã thông quan trước ngày thông tư có hiệu lực thì xử lý thế nào?"
+            },
+            {
+              "kieu": "nguoi",
+              "q": "xe nhập về trước khi thông tư có hiệu lực có phải làm lại thủ tục không"
+            },
+            {
+              "kieu": "dong-nghia",
+              "q": "điều khoản chuyển tiếp với xe đã được thông quan là gì"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "van_ban": "56/2026/VBHN-NĐ-BQP",
+      "ten_goi": "theo văn bản hợp nhất 56/2026/VBHN-NĐ-BQP",
+      "items": [
+        {
+          "id": "J11",
+          "chu_de": "ai thu hồi quyết định phục viên",
+          "neo": [
+            "chỉ đạo thu hồi quyết định phục viên và các khoản trợ cấp"
+          ],
+          "hoi": [
+            {
+              "kieu": "goc",
+              "q": "Ai chỉ đạo thu hồi quyết định phục viên và các khoản trợ cấp?"
+            },
+            {
+              "kieu": "nguoi",
+              "q": "thu hồi trợ cấp của quân nhân phục viên do ai chỉ đạo"
+            },
+            {
+              "kieu": "khong-dau",
+              "q": "ai chi dao thu hoi quyet dinh phuc vien"
+            },
+            {
+              "kieu": "dong-nghia",
+              "q": "việc lấy lại quyết định phục viên thuộc trách nhiệm của ai"
+            }
+          ]
+        },
+        {
+          "id": "J12",
+          "chu_de": "khi nào hưởng lương mới",
+          "neo": [
+            "Công nhân và viên chức quốc phòng được xếp và hưởng lương theo công việc mới"
+          ],
+          "hoi": [
+            {
+              "kieu": "goc",
+              "q": "Công nhân và viên chức quốc phòng hưởng lương theo công việc mới từ khi nào?"
+            },
+            {
+              "kieu": "nguoi",
+              "q": "chuyển ngành rồi thì tính lương mới từ ngày nào"
+            },
+            {
+              "kieu": "khong-dau",
+              "q": "cong nhan vien chuc quoc phong huong luong moi tu khi nao"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "van_ban": "5834/QĐ-BQP",
+      "ten_goi": "theo quyết định 5834/QĐ-BQP về quy trình xác minh tài sản, thu nhập",
+      "items": [
+        {
+          "id": "J13",
+          "chu_de": "công bố quyết định xác minh",
+          "neo": [
+            "Việc công bố quyết định xác minh phải thiết lập biên bản"
+          ],
+          "hoi": [
+            {
+              "kieu": "goc",
+              "q": "Việc công bố quyết định xác minh phải thực hiện như thế nào?"
+            },
+            {
+              "kieu": "nguoi",
+              "q": "công bố quyết định xác minh có phải lập biên bản không"
+            },
+            {
+              "kieu": "khong-dau",
+              "q": "cong bo quyet dinh xac minh can lam gi"
+            }
+          ]
+        },
+        {
+          "id": "J14",
+          "chu_de": "bốc thăm người được xác minh",
+          "neo": [
+            "thiết lập biên bản ghi nhận việc bốc thăm lựa chọn ngẫu nhiên người được xác minh"
+          ],
+          "hoi": [
+            {
+              "kieu": "goc",
+              "q": "Việc bốc thăm chọn người được xác minh được ghi nhận bằng gì?"
+            },
+            {
+              "kieu": "nguoi",
+              "q": "chọn ngẫu nhiên người xác minh thì làm biên bản gì"
+            },
+            {
+              "kieu": "dong-nghia",
+              "q": "lựa chọn ngẫu nhiên đối tượng xác minh phải lập văn bản nào"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "van_ban": "5997/TSQS-QHNT",
+      "ten_goi": "theo công văn 5997/TSQS-QHNT về tuyển bổ sung đại học quân sự",
+      "items": [
+        {
+          "id": "J15",
+          "chu_de": "điều kiện đã sơ tuyển",
+          "neo": [
+            "Đã tham gia sơ tuyển và được 01 trường Quân đội gửi thông báo đủ điều kiện sơ tuyển"
+          ],
+          "hoi": [
+            {
+              "kieu": "goc",
+              "q": "Thí sinh phải đáp ứng điều kiện gì về sơ tuyển để đăng ký xét tuyển bổ sung?"
+            },
+            {
+              "kieu": "nguoi",
+              "q": "muốn xét tuyển bổ sung có cần qua sơ tuyển không"
+            },
+            {
+              "kieu": "khong-dau",
+              "q": "dieu kien so tuyen de xet tuyen bo sung"
+            }
+          ]
+        },
+        {
+          "id": "J16",
+          "chu_de": "ngày xét tuyển bổ sung",
+          "neo": [
+            "Ngày 12/10/2026, các trường xét tuyển"
+          ],
+          "hoi": [
+            {
+              "kieu": "goc",
+              "q": "Các trường xét tuyển bổ sung vào ngày nào?"
+            },
+            {
+              "kieu": "nguoi",
+              "q": "bao giờ trường xét điểm trúng tuyển bổ sung"
+            },
+            {
+              "kieu": "khong-dau",
+              "q": "ngay nao cac truong xet tuyen bo sung"
+            },
+            {
+              "kieu": "dong-nghia",
+              "q": "thời điểm các trường báo cáo đề xuất điểm trúng tuyển là khi nào"
+            }
+          ]
+        },
+        {
+          "id": "J17",
+          "chu_de": "hồ sơ gồm phiếu đăng ký",
+          "neo": [
+            "Phiếu đăng ký xét tuyển (theo mẫu của trường tuyển sinh)"
+          ],
+          "hoi": [
+            {
+              "kieu": "goc",
+              "q": "Hồ sơ đăng ký xét tuyển bổ sung gồm những gì?"
+            },
+            {
+              "kieu": "nguoi",
+              "q": "nộp hồ sơ xét tuyển cần chuẩn bị giấy tờ nào"
+            },
+            {
+              "kieu": "khong-dau",
+              "q": "ho so dang ky xet tuyen gom nhung gi"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "van_ban": "14/2026/NĐ-CP",
+      "ten_goi": "theo nghị định 14/2026/NĐ-CP",
+      "items": [
+        {
+          "id": "J18",
+          "chu_de": "vùng hoạt động tàu lặn",
+          "neo": [
+            "Tàu lặn chỉ được phép hoạt động lặn tại vùng hoạt động lặn đã được Ủy ban nhân dân cấp tỉnh chấp thuận"
+          ],
+          "hoi": [
+            {
+              "kieu": "goc",
+              "q": "Tàu lặn được phép hoạt động ở vùng nào?"
+            },
+            {
+              "kieu": "nguoi",
+              "q": "tàu lặn muốn lặn ở đâu phải xin phép ai"
+            },
+            {
+              "kieu": "khong-dau",
+              "q": "tau lan chi duoc hoat dong o vung nao"
+            },
+            {
+              "kieu": "dong-nghia",
+              "q": "khu vực lặn của tàu lặn phải được cơ quan nào chấp thuận"
+            }
+          ]
+        },
+        {
+          "id": "J19",
+          "chu_de": "thẩm định đóng cảng hàng không",
+          "neo": [
+            "Cục Hàng không Việt Nam có trách nhiệm thẩm định và báo cáo kết quả thẩm định cho Bộ trưởng Bộ Xây dựng"
+          ],
+          "hoi": [
+            {
+              "kieu": "goc",
+              "q": "Ai thẩm định hồ sơ đóng tạm thời cảng hàng không, sân bay?"
+            },
+            {
+              "kieu": "nguoi",
+              "q": "đóng cửa sân bay tạm thời thì cơ quan nào thẩm định"
+            },
+            {
+              "kieu": "khong-dau",
+              "q": "ai tham dinh ho so dong tam thoi cang hang khong"
+            },
+            {
+              "kieu": "dong-nghia",
+              "q": "đơn vị nào xem xét hồ sơ đóng tạm thời sân bay và báo cáo bộ trưởng"
+            }
+          ]
+        },
+        {
+          "id": "J20",
+          "chu_de": "nộp hồ sơ cơ sở phá dỡ tàu",
+          "neo": [
+            "Chủ cơ sở phá dỡ tàu biển nộp 01 bộ hồ sơ"
+          ],
+          "hoi": [
+            {
+              "kieu": "goc",
+              "q": "Chủ cơ sở phá dỡ tàu biển nộp hồ sơ đề nghị đưa vào hoạt động ở đâu?"
+            },
+            {
+              "kieu": "nguoi",
+              "q": "muốn mở cơ sở phá dỡ tàu thì nộp hồ sơ cho ai"
+            },
+            {
+              "kieu": "khong-dau",
+              "q": "chu co so pha do tau bien nop ho so o dau"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

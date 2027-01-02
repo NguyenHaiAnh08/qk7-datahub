@@ -95,6 +95,10 @@ export const aiService = {
     file_id?: string;
     history?: Array<{ role: string; content: string }>;
     fingerprint_token?: string;
+    /** Token mở khoá cấp 3-5 cho chat chung (có hạn); không có thì chỉ tìm tài liệu cấp 1-2 */
+    unlock_token?: string;
+    /** Người dùng bấm "Dừng" */
+    signal?: AbortSignal;
   }): Promise<AIChatResponse> {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
@@ -113,8 +117,19 @@ export const aiService = {
         file_id: params.file_id,
         history: params.history,
         fingerprint_token: effectiveToken,
+        unlock_token: params.unlock_token,
       }),
       skipErrorNotification: false,
+      signal: params.signal,
+    });
+  },
+
+  /** Báo một câu trả lời sai: máy chủ lưu câu hỏi và mã văn bản trích dẫn */
+  async reportWrong(query: string, citations: AICitation[] = []): Promise<{ ok: boolean }> {
+    return http<{ ok: boolean }>('/api/ai/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query, citations: citations.map((c) => ({ file_id: c.file_id, page: c.page })) }),
     });
   },
 

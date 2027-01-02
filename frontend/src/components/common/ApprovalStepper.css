@@ -40,10 +40,10 @@
 }
 
 .u444.is-compact {
-  --dot: 26px;
+  --dot: 28px;
   --dot-fs: 11px;
   --check-sz: 13px;
-  --label-fs: 9.5px;
+  --label-fs: 10px;
   --gap: 6px;
   --line-gap: 3px;
 }
@@ -169,6 +169,10 @@
   z-index: 1;
   width: var(--dot);
   height: var(--dot);
+  min-width: var(--dot);
+  min-height: var(--dot);
+  aspect-ratio: 1 / 1;
+  flex-shrink: 0;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -192,6 +196,13 @@
 
 .u444-dot:hover {
   --k: 1.07;
+}
+
+/* Mở rộng vùng bấm cảm ứng >= 44px trên iPad mà vẫn giữ nguyên đường kính vòng tròn sắc nét */
+[data-device-mode="ipad"] .u444-dot::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
 }
 
 .u444-dot:active {

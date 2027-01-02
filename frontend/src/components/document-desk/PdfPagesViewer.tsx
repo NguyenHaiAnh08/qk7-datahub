@@ -10,6 +10,43 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
 const EMPTY_STROKES: HighlighterStroke[] = [];
 
+// Vẽ toàn bộ nét bút dạ quang trong 1 path liên tục để màu đều 100%, không bị chồng chấm tròn đậm/nhạt
+function drawSmoothHighlighterStroke(ctx: CanvasRenderingContext2D, stroke: HighlighterStroke) {
+  const pts = stroke.points;
+  if (!pts || pts.length === 0) return;
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 0.4;
+  ctx.strokeStyle = stroke.color;
+  ctx.lineWidth = stroke.width;
+  // Đầu bút dẹt (butt) + nối góc mượt (round) loại bỏ hoàn toàn hình tròn ở hai đầu nét vẽ
+  ctx.lineCap = 'butt';
+  ctx.lineJoin = 'round';
+
+  ctx.beginPath();
+  if (pts.length === 1) {
+    // Chạm đơn: vẽ vạch dạ quang ngang ngắn thay vì chấm tròn
+    const half = Math.max(4, stroke.width * 0.35);
+    ctx.moveTo(pts[0].x - half, pts[0].y);
+    ctx.lineTo(pts[0].x + half, pts[0].y);
+  } else if (pts.length === 2) {
+    ctx.moveTo(pts[0].x, pts[0].y);
+    ctx.lineTo(pts[1].x, pts[1].y);
+  } else {
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length - 1; i++) {
+      const midX = (pts[i].x + pts[i + 1].x) / 2;
+      const midY = (pts[i].y + pts[i + 1].y) / 2;
+      ctx.quadraticCurveTo(pts[i].x, pts[i].y, midX, midY);
+    }
+    const last = pts[pts.length - 1];
+    ctx.lineTo(last.x, last.y);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
 export interface HighlighterStroke {
   color: string;
   width: number;
@@ -31,6 +68,10 @@ export interface PdfPagesViewerProps {
   showFloatingProgressRing?: boolean;
   /** Văn bản watermark dự phòng vẽ trực tiếp lên Canvas nếu pdf-lib fallback */
   fallbackWatermarkText?: string;
+  /** Hệ số phóng to trang PDF ở chế độ cuộn dọc */
+  zoom?: number;
+  /** Callback cập nhật zoom khi người dùng thao tác 2 ngón pinch-to-zoom trên iPad */
+  onPinchZoom?: (nextZoom: number) => void;
 }
 
 export const PdfPagesViewer: React.FC<PdfPagesViewerProps> = React.memo(({
@@ -47,6 +88,8 @@ export const PdfPagesViewer: React.FC<PdfPagesViewerProps> = React.memo(({
   viewerRef,
   showFloatingProgressRing = true,
   fallbackWatermarkText,
+  zoom: controlledZoom,
+  onPinchZoom,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [numPages, setNumPages] = useState<number>(0);
@@ -55,6 +98,8 @@ export const PdfPagesViewer: React.FC<PdfPagesViewerProps> = React.memo(({
   const [currentPage, setCurrentPage] = useState<number>(initialPage || 1);
   const [readingPercent, setReadingPercent] = useState<number>(0);
   const [isCompleted, setIsCompleted] = useState<boolean>(false);
+  const [internalZoom, setInternalZoom] = useState<number>(1);
+  const zoom = controlledZoom ?? internalZoom;
 
   // Đo chiều rộng hiển thị chuẩn của container để tính toán kích thước trang đồng nhất 100% từ frame đầu tiên
   const [targetWidth, setTargetWidth] = useState<number>(() => {
@@ -63,6 +108,74 @@ export const PdfPagesViewer: React.FC<PdfPagesViewerProps> = React.memo(({
     }
     return 880;
   });
+
+  // Hỗ trợ 2 ngón pinch-to-zoom mượt trên iPad khi đọc dạng cuộn dọc (cả Thư viện số & Khai thác văn bản)
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  const onPinchZoomRef = useRef(onPinchZoom);
+  onPinchZoomRef.current = onPinchZoom;
+  const pinchStateRef = useRef<{ active: boolean; startDist: number; startZoom: number }>({
+    active: false,
+    startDist: 0,
+    startZoom: 1,
+  });
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const getTouchDist = (touches: TouchList) => {
+      if (touches.length < 2) return 0;
+      const dx = touches[0].clientX - touches[1].clientX;
+      const dy = touches[0].clientY - touches[1].clientY;
+      return Math.hypot(dx, dy);
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        const dist = Math.max(12, getTouchDist(e.touches));
+        pinchStateRef.current = {
+          active: true,
+          startDist: dist,
+          startZoom: zoomRef.current || 1,
+        };
+        e.preventDefault();
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!pinchStateRef.current.active || e.touches.length !== 2) return;
+      e.preventDefault();
+      const dist = getTouchDist(e.touches);
+      if (dist <= 0 || pinchStateRef.current.startDist <= 0) return;
+      const raw = pinchStateRef.current.startZoom * (dist / pinchStateRef.current.startDist);
+      const clamped = Math.round(Math.min(2.25, Math.max(0.75, raw)) * 100) / 100;
+      if (onPinchZoomRef.current) {
+        onPinchZoomRef.current(clamped);
+      } else {
+        setInternalZoom(clamped);
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (pinchStateRef.current.active && e.touches.length < 2) {
+        pinchStateRef.current.active = false;
+      }
+    };
+
+    container.addEventListener('touchstart', onTouchStart, { passive: false, capture: true });
+    container.addEventListener('touchmove', onTouchMove, { passive: false, capture: true });
+    container.addEventListener('touchend', onTouchEnd, { capture: true });
+    container.addEventListener('touchcancel', onTouchEnd, { capture: true });
+    return () => {
+      container.removeEventListener('touchstart', onTouchStart, { capture: true } as any);
+      container.removeEventListener('touchmove', onTouchMove, { capture: true } as any);
+      container.removeEventListener('touchend', onTouchEnd, { capture: true } as any);
+      container.removeEventListener('touchcancel', onTouchEnd, { capture: true } as any);
+    };
+  }, []);
+
+  const effectiveTargetWidth = Math.round(targetWidth * zoom);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -340,7 +453,6 @@ export const PdfPagesViewer: React.FC<PdfPagesViewerProps> = React.memo(({
     }
 
     let percent = 0;
-    let completed = false;
 
     // A. XỬ LÝ CHO TÀI LIỆU CÓ 1 TRANG (numPages === 1)
     // Người dùng mở tài liệu ban đầu BẮT BUỘC ở 0% (hoặc đang đọc).
@@ -352,23 +464,18 @@ export const PdfPagesViewer: React.FC<PdfPagesViewerProps> = React.memo(({
 
         if (isAtBottom) {
           percent = 100;
-          completed = true;
         } else if (scrollTop <= 15) {
           percent = 0;
-          completed = false;
         } else {
           const scrollRatio = scrollTop / maxScroll;
           percent = Math.min(99, Math.max(1, Math.round(scrollRatio * 100)));
-          completed = false;
         }
       } else {
         // Trang ngắn vừa vặn màn hình không cần thanh cuộn
         if (singlePageCompletedRef.current) {
           percent = 100;
-          completed = true;
         } else {
           percent = 0;
-          completed = false;
         }
       }
     } else {
@@ -380,16 +487,13 @@ export const PdfPagesViewer: React.FC<PdfPagesViewerProps> = React.memo(({
 
       if (isAtBottom) {
         percent = 100;
-        completed = true;
       } else if (scrollTop <= 15 && detectedPage === 1) {
         percent = 0;
-        completed = false;
       } else {
         const pageRatio = (detectedPage - 1) / Math.max(1, numPages - 1);
         const scrollRatio = maxScroll > 0 ? scrollTop / maxScroll : 0;
         const blended = pageRatio * 0.7 + scrollRatio * 0.3;
         percent = Math.min(99, Math.max(1, Math.round(blended * 100)));
-        completed = false;
       }
     }
 
@@ -472,7 +576,7 @@ export const PdfPagesViewer: React.FC<PdfPagesViewerProps> = React.memo(({
             }
           }
         }}
-        className={`w-full h-full overflow-y-auto overscroll-contain scrollbar-thin bg-slate-100 dark:bg-slate-950 flex flex-col items-center py-6 px-2 sm:px-4 relative transition-colors ${
+        className={`w-full h-full overflow-x-auto overflow-y-auto overscroll-contain scrollbar-thin bg-slate-100 dark:bg-slate-950 flex flex-col items-center py-6 px-2 sm:px-4 relative transition-colors ${
           isHighSecurity ? 'select-none' : 'select-text'
         }`}
         style={{
@@ -528,13 +632,14 @@ export const PdfPagesViewer: React.FC<PdfPagesViewerProps> = React.memo(({
                 pageNum={pageNum}
                 isCitedPage={Boolean(isAiCitation) && pageNum === initialPage && initialPage > 0}
                 securityLevel={securityLevel}
-                targetWidth={targetWidth}
+                targetWidth={effectiveTargetWidth}
                 originalWidth={originalDim.width}
                 originalHeight={originalDim.height}
                 isHighlighterActive={isHighlighterActive}
                 highlighterColor={highlighterColor}
                 strokes={pageStrokes[pageNum] || EMPTY_STROKES}
                 fallbackWatermarkText={fallbackWatermarkText}
+                badgeLeft={showFloatingProgressRing}
                 onSaveStroke={(newStroke) => {
                   setPageStrokes((prev) => {
                     const currentList = prev[pageNum] || EMPTY_STROKES;
@@ -588,6 +693,7 @@ interface SinglePdfPageProps {
   highlighterColor: string;
   strokes: HighlighterStroke[];
   fallbackWatermarkText?: string;
+  badgeLeft?: boolean;
   onSaveStroke: (stroke: HighlighterStroke) => void;
 }
 
@@ -603,6 +709,7 @@ const SinglePdfPage: React.FC<SinglePdfPageProps> = React.memo(({
   highlighterColor,
   strokes,
   fallbackWatermarkText,
+  badgeLeft = false,
   onSaveStroke,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -647,8 +754,9 @@ const SinglePdfPage: React.FC<SinglePdfPageProps> = React.memo(({
     return () => observer.disconnect();
   }, [isCitedPage]);
 
-  // Vẽ lại toàn bộ strokes của trang này lên highlightCanvas
-  const redrawStrokes = useCallback(() => {
+  // Vẽ lại toàn bộ strokes (kèm nét đang kéo nếu có) lên highlightCanvas trong 1 lượt duy nhất
+  // để tránh hiện tượng chồng alpha/chấm tròn gây chỗ đậm chỗ nhạt khi di chuột
+  const redrawStrokes = useCallback((activeStroke?: HighlighterStroke | null) => {
     const canvas = highlightCanvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -660,30 +768,12 @@ const SinglePdfPage: React.FC<SinglePdfPageProps> = React.memo(({
     ctx.restore();
 
     strokes.forEach((stroke) => {
-      if (!stroke.points || stroke.points.length === 0) return;
-      ctx.save();
-      ctx.globalCompositeOperation = 'multiply';
-      ctx.globalAlpha = 0.42;
-      ctx.strokeStyle = stroke.color;
-      ctx.lineWidth = stroke.width;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-
-      ctx.beginPath();
-      const p0 = stroke.points[0];
-      ctx.moveTo(p0.x, p0.y);
-
-      if (stroke.points.length === 1) {
-        ctx.lineTo(p0.x + 0.1, p0.y + 0.1);
-      } else {
-        for (let i = 1; i < stroke.points.length; i++) {
-          const p = stroke.points[i];
-          ctx.lineTo(p.x, p.y);
-        }
-      }
-      ctx.stroke();
-      ctx.restore();
+      drawSmoothHighlighterStroke(ctx, stroke);
     });
+
+    if (activeStroke && activeStroke.points.length > 0) {
+      drawSmoothHighlighterStroke(ctx, activeStroke);
+    }
   }, [strokes]);
 
   // Render trang PDF và TextLayer bằng pdf.js khi isInView = true
@@ -817,22 +907,11 @@ const SinglePdfPage: React.FC<SinglePdfPageProps> = React.memo(({
     const pos = getPos(e);
     currentPointsRef.current = [pos];
 
-    const canvas = highlightCanvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    ctx.save();
-    ctx.globalCompositeOperation = 'multiply';
-    ctx.globalAlpha = 0.42;
-    ctx.strokeStyle = highlighterColor;
-    ctx.lineWidth = 20;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(pos.x, pos.y);
-    ctx.lineTo(pos.x + 0.1, pos.y + 0.1);
-    ctx.stroke();
-    ctx.restore();
+    redrawStrokes({
+      color: highlighterColor,
+      width: 20,
+      points: currentPointsRef.current,
+    });
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -844,23 +923,11 @@ const SinglePdfPage: React.FC<SinglePdfPageProps> = React.memo(({
 
     pts.push(pos);
 
-    const canvas = highlightCanvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    ctx.save();
-    ctx.globalCompositeOperation = 'multiply';
-    ctx.globalAlpha = 0.42;
-    ctx.strokeStyle = highlighterColor;
-    ctx.lineWidth = 20;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo(last.x, last.y);
-    ctx.lineTo(pos.x, pos.y);
-    ctx.stroke();
-    ctx.restore();
+    redrawStrokes({
+      color: highlighterColor,
+      width: 20,
+      points: pts,
+    });
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -942,19 +1009,20 @@ const SinglePdfPage: React.FC<SinglePdfPageProps> = React.memo(({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
-        className={`absolute inset-0 w-full h-full ${
+        className={`absolute inset-0 w-full h-full opacity-100 ${
           isHighlighterActive
-            ? 'cursor-crosshair opacity-100 pointer-events-auto z-20'
-            : 'pointer-events-none opacity-90 z-5'
+            ? 'cursor-crosshair pointer-events-auto z-20'
+            : 'pointer-events-none z-5'
         }`}
         style={{
           touchAction: isHighlighterActive ? 'none' : 'auto',
+          mixBlendMode: 'multiply',
         }}
       />
 
-      {/* Số trang góc dưới — Tiệp màu giấy trắng A4 (không đảo màu đen khi bật Dark Mode) */}
+      {/* Số trang góc dưới — đặt bên trái khi có vòng tiến độ nổi ở góc phải để tuyệt đối không đè chữ */}
       <div
-        className={`absolute bottom-2.5 right-3 px-2.5 py-0.5 rounded-md text-[10px] font-mono tabular-nums pointer-events-none z-20 transition-all ${
+        className={`absolute bottom-2.5 ${badgeLeft ? 'left-3' : 'right-3'} px-2.5 py-0.5 rounded-md text-[10px] font-mono tabular-nums pointer-events-none z-20 transition-all ${
           isCitedPage
             ? 'bg-amber-500 text-amber-950 font-extrabold shadow-md border border-amber-600 animate-pulse'
             : 'bg-slate-100/95 text-slate-600 border border-slate-300/80 shadow-2xs font-semibold backdrop-blur-[2px]'

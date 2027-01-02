@@ -14,6 +14,8 @@ export interface PinVerifyModalProps {
   pinChallengeToken: string;
   securityLevelId: number;
   documentLabel?: string;
+  /** Có giá trị: mở khoá bậc PIN của chat AI (cấp 4-5), không dùng pinChallengeToken */
+  unlockToken?: string;
   onSuccess: (fingerprintToken: string) => void;
   onCancel: () => void;
 }
@@ -25,6 +27,7 @@ export const PinVerifyModal: React.FC<PinVerifyModalProps> = ({
   pinChallengeToken,
   securityLevelId,
   documentLabel,
+  unlockToken,
   onSuccess,
   onCancel,
 }) => {
@@ -91,7 +94,9 @@ export const PinVerifyModal: React.FC<PinVerifyModalProps> = ({
       const rm = prefersReducedMotion();
 
       try {
-        const res = await pinService.verify(pinChallengeToken, value);
+        const res = unlockToken
+          ? await pinService.unlockHigher(unlockToken, value)
+          : await pinService.verify(pinChallengeToken, value);
         if (!mountedRef.current) return;
 
         if (res.success && res.fingerprint_token) {
@@ -123,7 +128,7 @@ export const PinVerifyModal: React.FC<PinVerifyModalProps> = ({
         }, rm ? 300 : 700);
       }
     },
-    [codeStatus, pinChallengeToken, onSuccess]
+    [codeStatus, pinChallengeToken, unlockToken, onSuccess]
   );
 
   // ✅ Đóng modal AN TOÀN: blur + clear trước khi gọi onCancel
@@ -147,7 +152,7 @@ export const PinVerifyModal: React.FC<PinVerifyModalProps> = ({
         <motion.div
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
           onClick={loading ? undefined : handleClose}
-          className="fixed inset-0 bg-slate-950/70 backdrop-blur-md"
+          className="fixed inset-0 bg-white/80 dark:bg-slate-950/75 backdrop-blur-md transition-colors duration-200"
         />
         <motion.div
           initial={{ opacity: 0, scale: 0.92, y: 20 }}
@@ -228,7 +233,7 @@ export const PinVerifyModal: React.FC<PinVerifyModalProps> = ({
           {/* Quên mã: tự xem lại bằng vân tay. Nghi lộ mã: gọi hỗ trợ để được cấp mã mới. */}
           <div className="flex flex-col gap-1.5 mt-1 mb-4 pt-3 border-t border-slate-200 dark:border-slate-800 text-center text-xs text-slate-600 dark:text-slate-300">
             <p>
-              <strong>Quên mã?</strong> Đóng bảng này, bấm <strong>nút chuông</strong> ở thanh trên cùng và quét vân tay để xem lại.
+              <strong>Quên mã?</strong> Đóng bảng này, vào menu tài khoản, mục <strong>Gửi yêu cầu hỗ trợ</strong>, và quét vân tay để xem lại.
             </p>
             <p>
               <strong>Nghi bị lộ mã?</strong> Liên hệ Quản trị viên hoặc Nhân viên IT để được cấp mã mới.

@@ -215,10 +215,11 @@ export const CompactDownloadButton: React.FC<CompactDownloadButtonProps> = ({
   if (disabled) {
     return (
       <button
+        type="button"
         disabled
         title={disabledTitle}
         className={`
-          flex items-center justify-center gap-1.5 cursor-not-allowed opacity-60
+          u004-btn flex items-center justify-center gap-1.5 cursor-not-allowed opacity-60
           bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700
           text-slate-400 dark:text-slate-500 font-semibold select-none
           ${

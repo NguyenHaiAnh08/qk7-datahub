@@ -1,0 +1,137 @@
+/* Scoped editorial styling for LibraryFormModal (Create & Edit) — QK7 DataHub */
+
+.qk7-lib-form-modal .ant-modal-container,
+.qk7-lib-form-modal .ant-modal-content {
+  padding: 0 !important;
+  border-radius: 22px !important;
+  overflow: hidden !important;
+  background: #ffffff !important;
+  box-shadow:
+    0 0 0 1px rgba(15, 23, 42, 0.08),
+    0 28px 64px -22px rgba(15, 23, 42, 0.28),
+    0 6px 18px -6px rgba(15, 23, 42, 0.1) !important;
+}
+
+html.dark .qk7-lib-form-modal .ant-modal-container,
+html.dark .qk7-lib-form-modal .ant-modal-content,
+:root[data-theme='dark'] .qk7-lib-form-modal .ant-modal-container,
+:root[data-theme='dark'] .qk7-lib-form-modal .ant-modal-content {
+  background: #111827 !important;
+  border: 1px solid rgba(16, 185, 129, 0.22) !important;
+  box-shadow:
+    0 32px 72px -20px rgba(0, 0, 0, 0.72),
+    0 8px 24px -8px rgba(0, 0, 0, 0.5) !important;
+}
+
+.qk7-lib-form-modal .ant-modal-body {
+  padding: 0 !important;
+}
+
+/* Compact, crisp AntD Form controls inside LibraryFormModal */
+.qk7-lib-form-modal .ant-form-item {
+  margin-bottom: 14px;
+}
+
+.qk7-lib-form-modal .ant-form-item-label {
+  padding-bottom: 5px !important;
+}
+
+.qk7-lib-form-modal .ant-form-item-label > label {
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  color: #334155 !important;
+  letter-spacing: -0.005em;
+}
+
+html.dark .qk7-lib-form-modal .ant-form-item-label > label,
+:root[data-theme='dark'] .qk7-lib-form-modal .ant-form-item-label > label {
+  color: #cbd5e1 !important;
+}
+
+.qk7-lib-form-modal .ant-input,
+.qk7-lib-form-modal .ant-input-affix-wrapper,
+.qk7-lib-form-modal .ant-input-number,
+.qk7-lib-form-modal .ant-select-selector,
+.qk7-lib-form-modal .ant-select {
+  border-radius: 12px !important;
+}
+
+.qk7-lib-form-modal .ant-input,
+.qk7-lib-form-modal .ant-input-number-input {
+  font-size: 13.5px;
+}
+
+.qk7-lib-form-modal .ant-input-number {
+  width: 100% !important;
+}
+
+/* Ensure zero spinner buttons on InputNumber / native number inputs inside this modal */
+.qk7-lib-form-modal .ant-input-number-handler-wrap,
+.qk7-lib-form-modal .ant-input-number-actions {
+  display: none !important;
+}
+
+.qk7-lib-form-modal input[type='number']::-webkit-outer-spin-button,
+.qk7-lib-form-modal input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Smooth attention highlight when jumping to Title field from Duplicate dock */
+@keyframes qk7-lib-field-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(217, 119, 6, 0.18);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(217, 119, 6, 0);
+  }
+}
+
+.qk7-lib-title-highlight .ant-input {
+  border-color: #d97706 !important;
+  animation: qk7-lib-field-pulse 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Dock entrance animation for footer alerts (zero scroll frustration) */
+@keyframes qk7-lib-dock-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.qk7-lib-dock-enter {
+  animation: qk7-lib-dock-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Custom thin scrollbar for modal body */
+.qk7-lib-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.qk7-lib-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.qk7-lib-scroll::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.28);
+  border-radius: 999px;
+}
+
+.qk7-lib-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.48);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qk7-lib-title-highlight .ant-input,
+  .qk7-lib-dock-enter {
+    animation: none !important;
+  }
+}

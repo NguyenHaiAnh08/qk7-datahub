@@ -1,10 +1,9 @@
 /* <!-- Tactical Command Access Denied & Clearance Enforcement --> */
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ShieldAlert, Send, Home, Lock, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { ShieldAlert, Send, Home, Lock, CheckCircle2 } from 'lucide-react';
 import { toast } from './Toast';
 import { useAuth } from '../../hooks/useAuth';
-import { ROUTE_PATHS } from '../../routes/routePaths';
 import { getDestinationByRole } from '../../contexts/AuthContext';
 
 export interface AccessDeniedCardProps {
@@ -30,7 +29,6 @@ export const AccessDeniedCard: React.FC<AccessDeniedCardProps> = ({
   const { user } = useAuth();
   const [requested, setRequested] = useState(false);
   const [loading, setLoading] = useState(false);
-  const docRef = documentCode || documentNumber;
 
   const userClearanceLevel = user?.clearance_level_id || 1;
   const userClearanceName = user?.clearance_name || `Cấp ${userClearanceLevel}`;

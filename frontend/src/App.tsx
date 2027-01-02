@@ -13,6 +13,7 @@ import { NetworkStatusProvider } from './contexts/NetworkStatusContext';
 import AIChatDrawer from './components/ai-chat/AIChatDrawer';
 import { ApprovalProvider } from './contexts/ApprovalContext';
 import { AIChatProvider } from './contexts/AIChatContext';
+import { TourProvider } from './contexts/TourContext';
 import { PerfMonitorGate } from './components/common/PerfMonitorGate';
 import './index.css';
 
@@ -168,10 +169,12 @@ export const App: React.FC = () => {
               <NetworkStatusProvider>
                 <AuthProvider>
                   <AIChatProvider>
-                    <ApprovalProvider pollMs={0}>
-                      <RouterProvider />
-                      <AIChatWrapper />
-                      <PerfMonitorGate />
+                    <ApprovalProvider>
+                      <TourProvider>
+                        <RouterProvider />
+                        <AIChatWrapper />
+                        <PerfMonitorGate />
+                      </TourProvider>
                     </ApprovalProvider>
                   </AIChatProvider>
                 </AuthProvider>
